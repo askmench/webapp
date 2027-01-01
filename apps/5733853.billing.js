@@ -22,7 +22,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const zones = require('../zones');                             // a month begins at midnight where the company works
-const { titles } = require('../listorder');
+const { titles } = require('../listorder'), { unitsOf } = require('./20326');
 
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
@@ -89,8 +89,7 @@ function month(props, stays, ym, opts = {}) {
 }
 
 /* ---------- money ---------- */
-const ZERO = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
-const cents = (amount, currency) => Math.round(N(amount) * (ZERO.has(String(currency).toUpperCase()) ? 1 : 100));
+const cents = (amount, currency) => unitsOf(Math.round(N(amount) * 100), currency);      // as Stripe counts it (apps/20326.js)
 const BILLS = require('../numbers')({ least: 'SmallestFeeInvoiced' });                                           // the least Stripe charges in most currencies: a fee below it is not invoiced
 const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: String(currency || 'USD').toUpperCase() }).format(N(amount)); } catch (e) { return N(amount).toFixed(2) + ' ' + currency; } };
 

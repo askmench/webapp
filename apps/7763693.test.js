@@ -10,7 +10,7 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
 (async () => {
   await test('a domain is read however it is typed', () => {
     for (const t of ['mybrand.com', ' MyBrand.com ', 'https://www.mybrand.com/shop?x=1', 'www.mybrand.com.', 'http://me@mybrand.com:8080/']) assert.strictEqual(D.tidy(t).host, 'mybrand.com', t);
-    assert.strictEqual(D.tidy('shop.mybrand.co.uk').host, 'shop.mybrand.co.uk'); assert.strictEqual(D.tidy('bücher.de').host, 'xn--bcher-kva.de');
+    assert.strictEqual(D.tidy('shop.mybrand.co.uk').host, 'shop.mybrand.co.uk'); assert.deepStrictEqual(['mybrand.co.uk', 'mybrand.com.au', 'shop.mybrand.de', 'mybrand.coop.fr'].map(D.nameFrom), ['Mybrand', 'Mybrand', 'Mybrand Shop', 'Coop Mybrand'], 'what stands before the letters of a country is as Mench lists it'); assert.strictEqual(D.tidy('bücher.de').host, 'xn--bcher-kva.de');
     assert.strictEqual(D.tidy('').bad, 'empty'); assert.strictEqual(D.tidy('co.uk').host, 'co.uk', 'two parts are a name of their own where the first is no shared ending of three');
     for (const t of ['mybrand', '10.0.0.1', 'my brand', 'a..com', '-x.com', 'thing.local', 'x.test']) assert.ok(D.tidy(t).bad, t);
   });
@@ -69,6 +69,16 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
     const [, rule] = /const begins = (.+);\n/.exec(read('apps/5736771.page.js')), to = p => { const a = new Function('p', 'LEGEND', 'opensTo', 'return ' + rule)({ nexts: [], ...p }, { appsOnIntent: { domains: { to: '/domains/{intent}', begins: true }, sheet: { to: '/sheet/{intent}' } } }, () => true); return a ? a.to : ''; };
     assert.strictEqual(to({ known: ['@MENCH', '@Domains'] }), '/domains/{intent}'); assert.strictEqual(to({ known: ['@Domains'], nexts: [{}] }) + to({ known: ['@Domains'], closedNexts: 1 }), '', 'one that leads on is gone through first');
     assert.strictEqual(to({ known: ['@Sheet', '#Domains'] }), '', 'an app that only shows an intent begins nothing');
+  });
+  if (process.env.MENCH_TEST_PG) await test('what our host says is wrong with a domain is told once, whichever server asks, and again only once it is another thing', async () => {
+    const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows, mench = require('../interactions'), ID = require('../ids');
+    try {
+      await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+      const by = ID.ENTITY, entity = handle => mench.write(q, by, by, ID.ENTITY, { value: mench.entityOf({ handle, name: handle }) }), list = await entity('DomainHeldUpBy'), site = await entity('MyBrand'), write = work => require('../together')(pool, work);
+      const says = (host, why) => D.heldUp(q, write, { list, site, host, why, by }), stands = async () => (await mench.links(q, { entity_in: list, entity_out: site }, 'l.value', 'l.value')).map(l => l.value);
+      assert.deepStrictEqual([await says('mybrand.com', ''), await says('mybrand.com', 'none'), await says('mybrand.com', 'none'), await says('shop.mybrand.com', 'none')], [false, true, false, true]); assert.deepStrictEqual(await stands(), ['mybrand.com: none', 'shop.mybrand.com: none']);
+      assert.deepStrictEqual([await says('mybrand.com', 'read'), await says('mybrand.com', ''), await says('mybrand.com', ''), await says('mybrand.com', 'read')], [true, true, false, true]); assert.deepStrictEqual(await stands(), ['mybrand.com: read', 'shop.mybrand.com: none']);
+    } finally { await pool.end(); }
   });
   console.log(passed + ' domain tests passed');
 })();

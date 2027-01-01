@@ -32,9 +32,8 @@ const N = Number;
 const lower = s => String(s || '').toLowerCase().replace(/\.$/, '');
 
 /* ---------- a domain as it is typed ---------- */
-// Names under which anyone registers, in two parts (mybrand.co.uk): the second part of a country's own domain
-const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob', 'nic', 'mil', 'ltd', 'plc', 'sch', 'nom', 'gen', 'biz', 'info', 'id', 'web']);
-const suffixOf = labels => (labels.length > 2 && labels[labels.length - 1].length === 2 && SECOND.has(labels[labels.length - 2]) ? 2 : 1);
+// Names under which anyone registers, in two parts (mybrand.co.uk): what stands before the letters of a country, a line of the skill below
+const suffixOf = labels => (labels.length > 2 && labels[labels.length - 1].length === 2 && KEEPERS.means('second', labels[labels.length - 2]) ? 2 : 1);
 /** The host in what was typed ("https://www.MyBrand.com/shop" is mybrand.com), or why it is none: { host } or { bad } */
 function tidy(typed) {
   const s = String(typed || '').trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^[^/@\s]*@/, '').split(/[/?#:\s]/)[0].replace(/\.+$/, '').replace(/^www\./, '');
@@ -50,9 +49,17 @@ function nameFrom(host) {
   return [said(labels[at] || ''), ...labels.slice(0, at).reverse().filter(l => l !== 'www').map(said)].filter(Boolean).join(' ').slice(0, TYPED.name);
 }
 
+/** What our host last said is wrong with a domain stands on Mench (`list`, @DomainHeldUpBy), so that it is told once, whichever server asks. `why`: '' where nothing is. Gives whether that is news
+    @param {Mench.Query} q @param {(work: (run: Mench.Query) => Promise<boolean>) => Promise<boolean>} write @param {{ list: number, site: number, host: string, why: string, by: number }} what */
+async function heldUp(q, write, { list, site, host, why, by }) {
+  const says = host + ': ', its = async (/** @type {Mench.Query} */ run) => (await mench.links(run, { entity_in: list, entity_out: site, entity_type: INCLUDE, alone: true }, 'l.id, l.value')).filter(l => String(l.value).startsWith(says)), known = (/** @type {any[]} */ had) => (why ? had.some(l => l.value === says + why) : !had.length);
+  if (!list) return !!why; if (known(await its(q))) return false;
+  return write(async run => { const had = await its(run); if (known(had)) return false; await mench.takeBack(run, by, by, had.map(l => N(l.id))); if (why) await mench.write(run, by, by, INCLUDE, { entity_in: list, entity_out: site, value: says + why }); return true; });
+}
+
 /* ---------- what its DNS says ---------- */
 // Who keeps the DNS of a domain, by its name servers: a line for each in the skill #TellWhoKeepsTheDNSOfADomain, which stands for one of @DomainProviders. Gives { id, name } of it, or null
-const KEEPERS = require('../theirwords').of('TellWhoKeepsTheDNSOfADomain', { which: { keeper: 'dns is kept by', front: 'in front of a site stands' } });
+const KEEPERS = require('../theirwords').of('TellWhoKeepsTheDNSOfADomain', { means: { second: 'before the letters of a country stands' }, which: { keeper: 'dns is kept by', front: 'in front of a site stands' } });
 const providerOf = ns => { for (const n of ns || []) { const e = KEEPERS.which('keeper', n); if (e) return e; } return null; };
 // ...and whether an address is that company's own, which is what a record answers while it stands in front of the site: its other line there. Never where it has none
 const frontOf = ns => { const who = providerOf(ns), its = new net.BlockList(); for (const [, at, size] of (who ? KEEPERS.said('front', who.id) : '').matchAll(/([\d.]+)\/(\d+)/g)) if (net.isIPv4(at) && N(size) <= 32) its.addSubnet(at, N(size)); return ip => net.isIPv4(ip) && its.check(ip); };
@@ -122,7 +129,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   target, now = Date.now, log = () => {} }) => {      // target: where a domain points, { host: the name its www or a part of it leads to, ip: the address its root does }
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
-  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
+  const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainHeldUpBy', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, held: N(g.domainheldupby) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
   const setting = async (id, otherwise) => { const [r] = id ? await mench.links(q, { entity_out: id, entity_type: INCLUDE, alone: true, value: { match: '^[0-9]{1,5}$' } }, 'value', 'l.id + 0 DESC', 1) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
   const add = async (run, domain, by, type, c) => await mench.write(run, N(domain), N(by), type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_out: c.intent_out, num: c.num, value: c.value, replaces: c.replaces });
@@ -168,7 +175,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     const client = await pms.clientFor(conn.id), given = await service(), one = given ? { id: given } : (await client.services()).find(s => String((s.serviceDetails || {}).url || '').includes('//' + target.host));
     return one ? { client, id: String(one.id) } : { why: 'none' };
   }
-  const troubled = new Map();                                 // host → what our host last said was wrong, so that it is told once
+  const troubled = async (c, why) => heldUp(q, write, { list: (await ids()).held, site: c.site, host: c.host, why, by: HOME.id });
   async function atHost(c) {
     let h; try { h = await hosting(); } catch (e) { return { why: String(e.message || e).slice(0, 200) }; }
     if (h.why) return { why: h.why };
@@ -192,8 +199,8 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (rivals.length) await write(async run => { const k = await ids(); for (const r of rivals) for (const l of [...await linksAt(run, k.waiting, r.site, r.host), ...await linksAt(run, k.proof, r.site, r.host)]) await add(run, HOME.id, HOME.id, REMOVAL, { replaces: N(l.id) }); });
     for (const r of rivals) await tell(r.creator, Sx('SayWasProvedBySomebodyElse23fu', "{} was proved by somebody else", c.host), [Sx('SayAnotherMemberProvedThatIsTheirsSoItIsNoLonge9ou7', "Another {member} proved that {} is theirs, so it is no longer waited for as @{}. Your {site} and its {intents} are kept: connect another {domain} to it in {Domains}.", c.host, r.handle)], r).catch(() => {});
     const at = await atHost(c);
-    if (at.why) { if (troubled.get(c.host) !== at.why) { troubled.set(c.host, at.why); await toAdmins(c, at.why).catch(e => log('whoever runs every space was not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
-    troubled.delete(c.host);
+    if (at.why) { if (await troubled(c, at.why)) { await toAdmins(c, at.why).catch(e => log('whoever runs every space was not told of ' + c.host + ': ' + e.message)); } return { ...out, stage: 'host', held: true }; }
+    await troubled(c, '');
     if (!at.verified) return { ...out, stage: 'host' };
     await list(c);
     if (!(await answers(c.host, c.handle).catch(() => false))) return { ...out, stage: 'certificate' };
@@ -375,4 +382,4 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   }
   return { kinds, page, count, look, make, check, close, tick, claims, advance };
 };
-Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, frontOf, dnsReader, hostsIn, kindsIn });
+Object.assign(module.exports, { tidy, nameFrom, heldUp, needs, ledHere, providerOf, frontOf, dnsReader, hostsIn, kindsIn });

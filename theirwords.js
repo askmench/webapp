@@ -12,7 +12,7 @@
    The code says which kind of line it looks in, and never which entities there are. */
 const phrases = require('./apps/3901966.phrases');
 const KEY = 'KnowWhatOtherServicesMean';
-const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often' };
+const MEANS = { live: 'a listing is live', off: 'a listing is off', never: 'a listing was never there', stop: 'write to me no more', small: 'a small version', credit: 'out of credit', busy: 'asked too often', centless: 'a currency has no cents' };
 const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not at all', room: 'less room for an answer than was asked for', used: 'the room for an answer is used up',      // a line the intent may go without: nothing is taken to mean it then, and nothing goes wrong
   unproven: 'an address to send from is not proven', beyond: 'a sign-in does not reach that', over: 'a sign-in is over', stranger: 'an application is not known', back: 'a return address is not known', quoted: 'the mail before begins', person: 'a page asks for a person', five: 'a rating is out of 5', ten: 'a rating is out of 10',
   machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question',

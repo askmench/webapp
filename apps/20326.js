@@ -37,7 +37,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
 const N = Number;
 const text = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
@@ -56,8 +56,8 @@ function form(obj, pre = '', out = new URLSearchParams()) {
 const card = pm => pm && pm.id && pm.card ? { id: String(pm.id), brand: text(pm.card.brand), last4: text(pm.card.last4).slice(-4), month: N(pm.card.exp_month) || 0, year: N(pm.card.exp_year) || 0 } : null;
 
 // an amount in hundredths as Stripe counts it, and back
-const unitsOf = (cents, cur) => (WHOLE.has(String(cur).toUpperCase()) ? Math.round(cents / 100) : cents), centsOf = (units, cur) => (WHOLE.has(String(cur).toUpperCase()) ? units * 100 : units);
-const WHOLE = new Set('BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF'.split(' '));      // the currencies Stripe counts without cents
+const whole = cur => means('centless', cur, true);           // one it counts without cents: a line of #KnowWhatOtherServicesMean (theirwords.js)
+const unitsOf = (cents, cur) => (whole(cur) ? Math.round(cents / 100) : cents), centsOf = (units, cur) => (whole(cur) ? units * 100 : units);
 /** What a payment came to: { cents: what was taken, less what was given back, details: what stands beside it, by: what tells its payer from another }; null where nothing of it is left, or it was never taken */
 const paid = c => {
   const units = c && c.status === 'succeeded' && c.captured ? N(c.amount_captured ?? c.amount) - N(c.amount_refunded || 0) : 0; if (!(units > 0)) return null;

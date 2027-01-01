@@ -46,6 +46,7 @@
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .slsoft { filter: blur(64px) brightness(.36) saturate(1.2); transform: scale(1.3); }
   .slover { padding: 96px var(--side) var(--foot); }
+  .slover.long::before { flex: 0 0 0; }      /* the photo stands beside the words here, so long ones begin at the top */
   .slover > .fxin::before { right: -340px; opacity: .8; mask-image: linear-gradient(to right, #000 calc(100% - 380px), transparent); }
   .slshade { background: linear-gradient(to bottom, rgba(0, 0, 0, .45), transparent 120px), linear-gradient(to right, rgba(0, 0, 0, .74), rgba(0, 0, 0, .46) 38%, transparent 68%), linear-gradient(to top, rgba(0, 0, 0, .5), transparent 46%); }
   .slpic.whole > img:not(.slsoft), .slpic.whole > video { --at: calc((100% - var(--wide, 100%)) * .82); object-position: 82% 50%; mask-image: linear-gradient(to right, transparent var(--at), #000 calc(var(--at) + 72px), #000 calc(var(--at) + var(--wide, 100%) - 72px), transparent calc(var(--at) + var(--wide, 100%))); }
