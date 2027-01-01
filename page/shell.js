@@ -269,21 +269,21 @@
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, for whoever was given it (@MayUseNewButton), and sign in when not. It is what stands in its place around the menu, and is not drawn where nothing does
     const big = ME && !given('MayUseNewButton') ? null : button(ME ? 'member' : 'visitor'), bigName = big ? big.name : '';
-    /* The bar at the foot of a phone is the left menu. First, for whoever has it in the menu, the button that writes an intent, "in a
-       very clear plus way that's different from the menu"; then the member's own profile, always there; then every
-       entry of the menu in its order, in a strip that moves sideways: "the top 5 are shown. The 6th one needs to be kind
-       of half shown to indicate that there is more". A visitor has the button that signs in where the plus is. Last in
-       the strip is the cog that opens the Left Menu Editor, which a wide screen keeps at the foot of its open menu. The
-       strip stays where the reader left it from page to page; arriving on a page whose entry is past the edge, it opens
-       on that entry. */
+    /* The bar at the foot of a phone is the left menu. Every entry of it, in its order, stands in a strip that begins at the
+       left edge and moves sideways: as many as fit, the last of them cut in half by the line the strip ends at, which says
+       that there are more. Past that line, always there, the member's own profile and, at the far right, for whoever has it in the
+       menu, the button that writes an intent: a filled circle with a plus, so that nobody takes it for an entry. Last in the
+       strip, for whoever may change a menu, is the cog that opens the Left Menu window, which a wide screen keeps at the foot
+       of its open menu. The strip stays where the reader left it from page to page; arriving on a page whose entry is past
+       its end, it opens on that entry. */
     const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
     const stripWas = $('tabstrip'), stripAt = stripWas ? stripWas.scrollLeft : -1;
     /* A visitor's bar is the one button that signs in, and nothing else. It leads where the site's own sign-in button leads,
        its login page, on every domain alike. */
     $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
-      : (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' : '') + barRow(mine, 'tabme')
-      + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
-      + (menuMay('any') ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+      : '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
+      + (menuMay('any') ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>'
+      + barRow(mine, 'tabme') + (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' : '');
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;

@@ -210,19 +210,20 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
   .mhead .brand { padding: 4px 0; font-size: 22px; }
   .head { top: 50px; }                                       /* a page's own title bar stays under the logo */
   body.at-home .mhead { display: none; } body.at-home .head { top: 0; }
-  /* The bar at the foot is the left menu. First, for whoever has it, the plus that writes an intent, a filled circle so it is not taken for an
-     entry, then the member's own profile, always there. Then the menu's entries in a strip that moves sideways: as
-     many as fit at 40 to 50px each, the last of them cut in half by the screen's edge, which says there is more: six and
-     a half on a narrow phone, and more as the window widens (--shown). With few entries they share the strip. */
+  /* The bar at the foot is the left menu. Its entries stand first, in a strip that moves sideways: as many as fit at 40 to
+     50px each, the last of them cut in half by the line the strip ends at, which says there is more: six and a half on a
+     narrow phone, and more as the window widens (--shown). With few entries they share the strip. Past the line, always
+     there, the member's own profile and, at the far right, for whoever has it, the plus that writes an intent, a filled
+     circle so it is not taken for an entry. */
   .tabbar { display: flex; align-items: center; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar a, .tabbar .tabcog { flex: none; display: grid; place-items: center; height: 55px; font-size: 21px; color: var(--muted); }
   .tabbar a[aria-current="page"] { color: var(--ink); }
-  .tabbar .tabnew { width: 40px; height: 40px; margin: 0 4px 0 10px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 18px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
-  .tabbar .tabme { width: 42px; }
+  .tabbar .tabnew { width: 40px; height: 40px; margin: 0 10px 0 4px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 18px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+  .tabbar .tabme { width: 42px; } .tabbar .tabme:last-child { width: 58px; }
   /* a visitor's bar: the one button that signs in, across the whole bar */
   .tabbar a.tabsignin { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; margin: 7px 12px; border-radius: 23px; background: var(--ink); color: var(--bg); font-size: 16px; font-weight: 650; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
   .tabbar a.tabsignin .ic { width: 17px; height: 17px; fill: currentColor; }
-  .tabstrip { --shown: var(--icons); flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-left: 1px solid var(--line); }
+  .tabstrip { --shown: var(--icons); flex: 1 1 0; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; border-right: 1px solid var(--line); }
   .tabstrip::-webkit-scrollbar { display: none; }
   .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / var(--shown)); scroll-snap-align: start; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
@@ -332,7 +333,7 @@ body.ink-dark .rail .btn.big { background: #000; color: #fff; }
 body.lit .tabbar { background: rgba(0, 0, 0, .46); border-top-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .tabbar a, body.lit .tabbar .tabcog { color: rgba(255, 255, 255, .88); }
 body.lit .tabbar .tabnew, body.lit .tabbar a.tabsignin { background: #fff; color: #000; }
-body.lit .tabstrip { border-left-color: rgba(255, 255, 255, .16); }
+body.lit .tabstrip { border-right-color: rgba(255, 255, 255, .16); }
 /* on a phone there is no menu beside the content, so the logo starts just under the top edge */
 @media (max-width: 690px) { .hero > div { padding-top: max(24px, calc(env(safe-area-inset-top) + 14px)); } }
 

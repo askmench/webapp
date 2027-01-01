@@ -37,6 +37,10 @@ test('a menu that is changed already offers it as soon as the window opens, and 
   assert.deepStrictEqual([{ from: 'everyone' }, { from: 'space', space: 'Cleaners' }, { from: 'space' }].map(back => open([], {}, back).says()), ['Changed from everyone\'s menu', 'Changed from the menu of Cleaners', 'Changed from the menu of your spaces']);
 });
 
+test('the menu as a phone shows it has the bar as the page draws it: the entries, the profile, then the plus', () => {
+  const bar = (/<div class="lmbar">.*/.exec(src) || [''])[0], at = ['list.map(', 'ownPic()', "icon('plus')"].map(x => bar.indexOf(x)); assert.ok(at[0] > 0 && at[1] > at[0] && at[2] > at[1], bar);
+});
+
 // a row of the library: `x` as the server gave it
 const row = (x, inIt = () => null) => { const h = new Function('x', 'inIt', 'itself', 'esc', 'art', 'info', 'marks', 'Hx', 'icon', cut('    const adds = ', '    const ofApp = ') + '\nreturn adds(x);')(x, inIt, y => String(y.key).split(' ')[0], String, () => '', () => '(i)', () => '', text, k => k);
   return { says: h.replace(/<button.*?<\/button>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), plus: /data-lmadd/.test(h), on: /aria-pressed="true"/.test(h), bare: (/data-abare="([^"]*)"/.exec(h) || [])[1] }; };

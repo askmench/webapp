@@ -1,5 +1,5 @@
 // https://mench.com/@3904759 Left Menu
-// The left menu on a window it is taller than and on a tablet, and the second menu of Tasks and Messages: the code that decides
+// The left menu on a window it is taller than, on a tablet and in the bar of a phone, and the second menu of Tasks and Messages: the code that decides
 // is run here on a menu made of numbers. How it looks was tried in a browser, on eight sizes of window. Run: node page/shell.menu.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
@@ -56,6 +56,15 @@ test('on a tablet one press opens the whole menu over the page, which waits; a p
   const open = () => { set(true); assert.deepStrictEqual(state(), [true, true, true, 1]); }, shut = how => assert.deepStrictEqual(state(), [false, false, false, 0], how);
   open(); assert.strictEqual(rail['--rail-x'], '44.5px', 'its icons would move'); on['beside click'](); shut('a press beside it'); open(); let kept = 0; on.keydown({ key: 'Escape', preventDefault: () => kept++ }); shut('Escape'); assert.strictEqual(kept, 1);
   open(); on.click({ target: { closest: q => q.includes('.rail a') } }); shut('going somewhere'); open(); on.click({ target: { closest: () => null } }); assert.strictEqual(is(), true, 'a press on the menu itself closed it'); on.popstate(); shut('a page back'); assert.deepStrictEqual(focus.slice(0, 2), ['entry', 'arrow']);
+});
+
+test('in the bar of a phone the menu begins at the left edge; past a line stand the member\'s own profile and, at the far right, the plus. A visitor has the button that signs in alone', () => {
+  const begin = "$('tabbar').innerHTML = ", from = shell.indexOf(begin), code = shell.slice(from + begin.length, shell.indexOf(';\n    const strip = ', from)); assert.ok(from > 0 && code.length < 2000, 'the bar is not made where it was');
+  const bar = (ME, may, big = ME && {}) => vm.runInNewContext(code, { ME, menuMay: () => may, all: ['tasks', 'messages', 'me'], mine: 'me', barRow: (e, cls) => '<a ' + (cls || e) + '></a>', icon: k => '<i ' + k + '></i>', esc: x => x, Hx: (k, x) => x, bigName: 'New', big, urlOf: k => '/' + k, name: 'tasks' });
+  const order = h => [...h.matchAll(/<(a tasks|a messages|a tabme|button|\/div|a class="tabnew")|id="(tabstrip)"/g)].map(m => m[2] || m[1].split(' ').pop().replace(/^class="(.*)"$/, '$1'));
+  assert.deepStrictEqual(order(bar({}, true)), ['tabstrip', 'tasks', 'messages', 'button', '/div', 'tabme', 'tabnew']); assert.deepStrictEqual(order(bar({}, false)), ['tabstrip', 'tasks', 'messages', '/div', 'tabme', 'tabnew']); assert.deepStrictEqual(order(bar({}, false, null)), ['tabstrip', 'tasks', 'messages', '/div', 'tabme'], 'whoever was not given the plus');
+  const visitor = bar(null, false); assert.strictEqual((visitor.match(/<a /g) || []).length, 1); assert.ok(/class="tabsignin"/.test(visitor) && !/tabstrip|tabnew/.test(visitor));
+  const strip = (/\.tabstrip \{([^}]*)\}/.exec(css) || [])[1] || ''; assert.ok(/border-right: 1px solid/.test(strip) && !/border-left/.test(strip), 'the line is not after the menu');
 });
 
 console.log(passed + ' tests of the menu on a small window passed.');
