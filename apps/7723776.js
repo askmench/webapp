@@ -121,7 +121,7 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
   // what a member may do with Optimize Context: what can be asked, and who would write
   async function choices(k, me) { const [options, list, d] = await Promise.all([optionsOf(k), ai.modelChoices(me).catch(() => []), ai.resolveModel(me, '').catch(() => null)]); return { options, choices: list, connected: !!d, dflt: d ? { handle: d.handle, name: d.name } : null }; }
   /* The context of an intent, as an AI is told it where another intent leads to it: { text, files, intents, entities: [ids] } */
-  async function ofIntent(id, { me = null, them }) { const tree = await context.tree(me, { id: 0, leads: [id] }, them); return { text: tree.text, files: tree.files.length, intents: tree.ids.length, entities: await context.namedBy(tree.ids) }; }
+  async function ofIntent(id, { me = null, them }) { const tree = await context.tree(me, { id: 0, leads: [id] }, them), goes = await context.belongs(tree.ids, { me, them }); return { text: [tree.text, goes].filter(Boolean).join('\n\n'), files: tree.files.length, intents: tree.ids.length, entities: await context.namedBy(tree.ids) }; }
   /* The page of an intent: what an AI is told where another intent leads to it, what their own question in it brings of the entities it references, and, of an answer
      an AI wrote for this member, what that was told. Only for who may read the intent */
   async function intentPage(me, typed) {

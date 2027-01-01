@@ -366,6 +366,8 @@
  "DisagreementsLookedForAnHour": 10,
  "CharactersOfAnAgentToldWhole": 5000,
  "TitlesToldOfAnAgent": 80,
+ "LinksToldOfWhatBelongsTogether": 30,
+ "CorrectionsToldOfLinks": 40,
  "ActionsToldInFull": 10,
   "AgentsAskedInAnAnswer": 3,
  "CharactersInTheNameOfAnAgent": 60,

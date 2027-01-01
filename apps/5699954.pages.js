@@ -34,9 +34,10 @@ const cell = c => (!c ? '' : c.t !== undefined ? c.t + (c.d ? ' ' + c.d : '') : 
 /* page(me, site, path, args)   what an address of the site gives this member: its answer, or null
    entity(me, site, handle)     what Mench holds of an entity, as this member may read it: { text, open }, or null
    intent(me, site, hashtag)    an intent with everything it leads to: { text, open: everybody may read it }, or null
+   about(me, ids)               what links say is about these entities: Map(id → [{ tag, title }])
    skills(me, site, { words, app })   some skills: [{ tag, name, about, app }]
    agents(me)                   the agents this member may ask: { groups: [{ handle, name }], list: [{ handle, name, about, group }] } */
-module.exports = ({ page, entity, intent, skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ page, entity, intent, about = async () => new Map(), skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page says, waited for where what the connections brought in is being read for the first time
   async function read(me, site, path, args = {}, { none = false } = {}) {      // none: a page that says there is nothing there for them is answered as it is
     for (let i = 0; ; i++) {
@@ -139,7 +140,8 @@ module.exports = ({ page, entity, intent, skills, agents = async () => ({ groups
     // of no app: any answer may use them
     { key: 'search', is: 'FindSomethingOnMench', takes: ['words'], run: async ({ me, site }, g) => {
       if (!words(g.words).length) refuse(Sx('SaySayWhatToLookFor', "Say what to look for")); const d = await read(me, site, 'search', { q: String(g.words).slice(0, 200), full: '1' });
-      return bare({ entities: (d.entities || []).slice(0, 15).map(u => bare({ entity: '@' + u.handle, name: u.name, about: short(u.bio, 160) })), intents: (d.intents || []).slice(0, 20).map(p => bare({ intent: '#' + p.hashtag, title: (p.limited ? told : clean)(short(p.title, 160)), says: (p.limited ? told : clean)(short(p.text, 200)), by: p.author && p.author.name })) });
+      const near = (d.entities || []).slice(0, 15), held = await about(me, near.slice(0, 5).map(u => N(u.id)).filter(Boolean));      // (what says nothing of an entity and is about it all the same: apps/3904406.tied.js)
+      return bare({ entities: near.map(u => bare({ entity: '@' + u.handle, name: u.name, about: short(u.bio, 160), intents_about_it: (held.get(N(u.id)) || []).map(p => '#' + p.tag + ' ' + told(clean(short(p.title, 120)))) })), intents: (d.intents || []).slice(0, 20).map(p => bare({ intent: '#' + p.hashtag, title: (p.limited ? told : clean)(short(p.title, 160)), says: (p.limited ? told : clean)(short(p.text, 200)), by: p.author && p.author.name })) });
     } },
     { key: 'read', is: 'ReadAnIntentOrAnEntityWhole', takes: ['what'], run: async ({ me, site }, g) => {
       const want = String(g.what || '').trim(), got = /^@/.test(want) ? await entity(me, site, want.slice(1)) : await intent(me, site, want.replace(/^#/, '')); if (!got || !got.text) refuse(Sx('SayNothingOnMenchIsCalledOrItIsNotOpenToWhoever666i', "Nothing on {Mench} is called {}, or it is not open to whoever asks you", want.slice(0, 80) || '?'));

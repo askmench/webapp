@@ -68,6 +68,10 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     // what no AI model is told of an entity (apps/7723776.context.js)
     { handle: 'FieldsNoAIIsTold', name: 'Fields No {AI Model} Is Told', cover: 'far fa-eye-slash', under: [['MENCHPlatform']], named: 'AIApps', bio: 'The lists whose fields {an AI model} is not told when {an intent} references {an entity}: how the website of {a space} looks, and what it is connected to. Place a list here, and its fields are left out of every answer. Take it away, and they are told again.' },
+    // what belongs together, told to an AI model, and a link of it that is not right, taken off (apps/3904406.tied.js)
+    { handle: 'NotRight', name: 'Not Right', cover: 'far fa-link-slash', under: [['WhatLinksSay', 111]], bio: 'Said of {a link} that ties what belongs together, by whoever took it off. Nothing makes it again, and the {AI model} that looks for such {links} is told of it before it makes others.' },
+    { handle: 'LinksToldOfWhatBelongsTogether', name: '{Links} Told of What Belongs Together', cover: 'far fa-link', under: [['ContextLimits', 54, '30']], bio: 'How many {links} {an AI model} is told that say what the {intents} it is shown have to do with, those of the {intent} that asks first.' },
+    { handle: 'CorrectionsToldOfLinks', name: 'Wrong {Links} Told', cover: 'far fa-link-slash', under: [['LoopLimits', 54, '40']], bio: 'How many of the {links} that somebody took off as not right {an AI model} is told, the newest first, before it makes others.' },
     // what an AI model is told of what happened (apps/3445693.told.js)
     { handle: 'InteractionsLookedThrough', name: 'Interactions Looked Through', cover: 'far fa-clock-rotate-left', under: [['ActionLimits', 29, '3000']], bio: 'How many {interactions}, the newest first, are looked through at the most when {an AI model} is asked what happened. Where there were more, it says so, and whoever asks can name a day or who did it.' },
     { handle: 'ChangesAlikeToldOneByOne', name: 'Changes Alike Told One by One', cover: 'far fa-layer-group', under: [['ActionLimits', 30, '3']], bio: 'Of what one person did alike to many things at once, such as putting a hundred homes into {a space}, this many are told one by one. The rest is one line that says how many they were.' },
@@ -82,6 +86,8 @@ module.exports = {
     ['LookedIntoFirst', 'history'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
+    // what a list says an intent is about brings the context of that entity, as a reference does (apps/7723776.context.js)
+    ['ContextLinks', 'IsAbout', 7], ['ContextLinks', 'CauseOfATask', 8],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -101,6 +107,13 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // what links say belongs together is told to an AI model, and one that is not right is taken off (apps/3904406.tied.js)
+    { handle: 'ContextLinks', was: 'The types of link that bring the context of an entity into the intent that has one.', now: 'The types of {link} that bring the context of {an entity} into the {intent} that has one, and the lists that say what {an intent} is about where it does not say so itself.' },
+    { handle: 'IsAbout', was: 'What an answer of an AI model, a question of a form or a task is about, each an entity on Mench.', now: 'What an answer of {an AI model}, a question of a form, {a task} or a text of {Mench} is about, each {an entity} on {Mench}. Whoever is told of that {entity} is told of these too, after what references it.' },
+    { handle: 'WhatBelongsTogether', was: 'an answer and what it is about, a question and the same one in another form.', now: 'an answer and what it is about, a question and the same one in another form, a text of {Mench} and the app it explains. What somebody takes off as not right is never made again.' },
+    { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what AI models answered.', now: 'what people wrote before what {AI models} answered. Last it is told what links say those {intents} have to do with, such as the {message} that first said what {a review} complains of, or what {a task} came of.' },
+    { intent: 'MakeEveryEntityAndIntentAContext', by: '', was: 'and what stands under it, as far as its member chose.', now: 'and what stands under it, as far as its {member} chose. Beneath that it is told what the links of @@WhatBelongsTogether say of those {intents}.' },
+    { intent: 'HaveWorkRepeatItself', was: 'What an intent belongs with stands on its page.', now: 'What {an intent} belongs with stands on its page, and {AI models} are told it. Take off there what is not right, and it is never made again.' },
     // what an AI model may propose about projects, and that it may look up what happened (apps/5734145.doing.js, apps/3445693.told.js). (5734145 is that app, by its number: an intent keeps what it names so)
     { intent: 'PutPeopleInProjects', was: 'where it stands by the clock there.', now: 'where it stands by the clock there.\nYou can tell {an AI model} or {an agent} such as {Genie} as well: reference @5734145 in your {intent}, and say who is to be in {a space}, where one is to stand, or that you want a new one. It shows what would change and who would see what, and does it once you say yes.' },
     { intent: 'LetAnAIModelActForYou', was: 'what stands in your calendar. In {Mench} it only reads, only what you can open, and only where nobody else reads the answer.', now: 'what stands in your calendar, and who did what and when. In {Mench} it sees only what you can open, and only where nobody else reads the answer.' },
@@ -194,6 +207,13 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    // what belongs together (apps/3904406.ties.js, apps/7723776.context.js)
+    { key: 'ShowWhatBelongsTogether', by: '', after: 'ImproveWhatMenchTellsAIs', refs: ['AIModels', 'Context', 'WhatBelongsTogether'], title: 'Tell {an AI model} what belongs together', when: 'Each time {an intent} asks {an AI model}, of the {intents} it is shown.',
+      words: 'What links on {Mench} say of the {intents} named here:\n{{each ties}}\n- #{{intent}}, {{how}}{{if for}}, for {{for}}{{end}}: {{what}}\n{{end}}\nA rule or another {AI model} found most of these. Where one does not fit what the {intents} say, go by the {intents}.' },
+    { key: 'GoByWhatWasTakenOff', by: '', after: 'ImproveWhatMenchTellsAIs', refs: ['AIModels', 'WhatBelongsTogether'], title: 'Go by what people took off as not right', when: 'Each time {an AI model} is asked what belongs together, once somebody took such a link off.',
+      words: 'People looked at what was answered before, and took these off, because they are not right:\n{{each links}}\n- {{one}}: not {{never}}\n{{end}}\nDo not give one of these again. Where something below is like one of them, go by what they say.' },
+    { key: 'SayWhichAppEachTextIsAbout', by: '', after: 'ImproveWhatMenchTellsAIs', refs: ['AIModels', 'WhatBelongsTogether', 'apps'], title: 'Say which app each text of {Mench} is about', when: 'When {a loop} ties the texts of {Mench} that name no {entity} to the app they explain.',
+      words: 'These are the apps of {Mench}, each with its number and what it is for:\n\n{{apps}}\n\nBelow are texts that explain {Mench}, each on a line with its number before it. Say of each which app it explains: the one somebody would open after reading it, or two where it is as much about both. Where it explains {Mench} as a whole, or none of these apps does what it says, the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the app. Such as 12:4, or 12:4;9' },
     // what an AI model may propose about projects (apps/5734145.doing.js)
     { key: 'ChangeWhoIsInAProjectOnceApproved', by: '', after: 'ProposeAChangeOnMench', refs: ['workspaces', 'Changes'], title: 'Change who is in {a space}, once its {member} says yes', when: 'When somebody is to be put into {a space}, to run one, or to be taken out.',
       words: 'Who is in one {space} that this {member} runs. Whoever is in {a space} reads what is kept to it and opens every {space} under it, so name those this {member} named, and nobody else. Whoever is put in has an account on {Mench} already. What follows from it is shown to this {member} before they say yes.\n\nspace: the name or the handle of the {space}\nmembers: who is in it from then on, by name or handle. {An administrator} named here is a {member} from then on\nadministrators: who runs it from then on, by name or handle\nout: who is taken out of it, by name or handle' },

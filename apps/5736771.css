@@ -24,3 +24,6 @@
 .goeswith { margin: 10px 0 0; font-size: .92em; }
 .goeswith p { margin: 3px 0; overflow-wrap: anywhere; }
 .goeswith .u { color: var(--blue); }
+.goeswith .tie:not([hidden]) ~ .tie:not([hidden])::before { content: ", "; }
+.tieoff { padding: 2px 5px; margin-left: 1px; color: var(--muted); font-size: 12px; vertical-align: 1px; border-radius: 99px; }
+.tieoff:hover, .tieoff:focus-visible { color: var(--ink); background: var(--hover); }

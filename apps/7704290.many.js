@@ -13,9 +13,10 @@
    which takes a millisecond: only the links that are newer than the last one looked at. So a new skill counts, and answers a guest, at once.
 
    A part of them is asked of the database as it is needed, fifty at a time: those of one app by their names, or whichever hold the words somebody typed. A word that is the name of an app narrows them to that app: "slack
-   message" is every skill of Slack with a message in it, and those come first, since the whole name of Slack was typed. */
+   message" is every skill of Slack with a message in it, and those come first, since the whole name of Slack was typed. And of an app that is named, whatever works on the kind of thing that was typed is found too (`worksOn`):
+   "quickbooks invoice" holds Create a Bill. */
 const mench = require('../interactions'), born = require('../born'), { made, sign } = require('../memory');
-const { MENTION, INCLUDE } = require('../ids'), EFFECTS = require('./7748583').births('SkillEffects');
+const { onList } = require('../listed'), { MENTION, INCLUDE } = require('../ids'), EFFECTS = require('./7748583').births('SkillEffects');
 const N = Number, low = v => String(v || '').toLowerCase();
 const WHOLE = 600000, FEW = 4000;                            // how often all of it is counted again, whatever was written, and how many are looked through for some words
 const PART = 50;
@@ -44,8 +45,9 @@ function wholeOf(words, apps) {
 }
 
 /* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
+   worksOn       of some words, the kinds of thing they name, which skills are tied to (apps/3904406.tied.js): { list, kinds: [ids], rest: the words that are left }, or null
    pub, LIMITS   how a title is read of an intent's words, and which types of link keep an intent to some */
-module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), LIMITS, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), worksOn = async () => null, LIMITS, now = Date.now, log = () => {} }) => {
   /** Every entity that is an app: what stands in a group of the connectors or of the agents, the AI apps and the views, but for the entities of the skills themselves: [{ id, handle, name, words, at: the app its skills are counted for: the one it is a tab of, or itself }] */
   const apps = () => made('the entities that are apps', async () => {
     const at = await born.idsOf(q, ['ConnectorGroups', 'AgentGroups', 'AIApps', 'apps']), of = async list => (list.length ? (await mench.links(q, { entity_in: list, entity_type: INCLUDE, alone: true }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : []);
@@ -102,10 +104,12 @@ module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(),
     if (!typed.length) sql = `SELECT ${say} FROM mench.active_intents p WHERE p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = ANY(${put(within)}::bigint[]) AND ${PLAIN('a')}) AND ${open} ORDER BY ${byName}, p.id ${cut()}`;
     else {
       // first those of an app whose whole name was typed, whose own name holds the rest; then those whose name holds every word (of them those whose title does: a hashtag says the app too); then those of an app of which some word was
-      // typed; then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
+      // typed; then those of a named app that work on a kind of thing that was typed, whatever they are called ("Create a bill" of invoices); then whichever say them anywhere. What makes an intent a skill stands in its words, as a number, so the index gives skills alone
       const those = list.filter(its$), holds = (text, says) => `${text} @@ to_tsquery('simple', ${put(says)})`, mark = '(' + kind.join(' | ') + ')';
       const theirs = (its, rank) => (its ? [`(SELECT p.id, ${rank} AS rank FROM mench.active_intents p WHERE p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = ANY(${put(its.apps)}::bigint[]) AND ${PLAIN('a')})${its.rest.length ? ' AND ' + holds(NAME, asked(its.rest)) : ''} LIMIT ${FEW})`] : []);
-      const hits = [...theirs(wholeOf(typed, those), 4), `(SELECT p.id, 3 AS rank FROM mench.active_intents p WHERE ${holds(NAME, asked(typed))} AND ${holds(TEXT, mark)} LIMIT ${FEW})`, ...theirs(namesOf(typed, those), 2),
+      const named = of ? { apps: within, rest: typed } : wholeOf(typed, those) || namesOf(typed, those), on = named && named.rest.length ? await worksOn(named.rest) : null;
+      const tied = on ? [`(SELECT p.id, 1.5 AS rank FROM mench.active_intents p WHERE p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = ANY(${put(named.apps)}::bigint[]) AND ${PLAIN('a')}) AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND ${onList('w', put(on.list))} AND w.entity_in = ANY(${put(on.kinds)}::bigint[]))${on.rest.length ? ' AND ' + holds(NAME, asked(on.rest)) : ''} LIMIT ${FEW})`] : [];
+      const hits = [...tied, ...theirs(wholeOf(typed, those), 4), `(SELECT p.id, 3 AS rank FROM mench.active_intents p WHERE ${holds(NAME, asked(typed))} AND ${holds(TEXT, mark)} LIMIT ${FEW})`, ...theirs(namesOf(typed, those), 2),
         `(SELECT p.id, 1 AS rank FROM mench.active_intents p WHERE ${holds(TEXT, mark + ' & ' + asked(typed))} LIMIT ${FEW})`];
       sql = `WITH hit AS MATERIALIZED (${hits.join(' UNION ALL ')}), fit AS MATERIALIZED (SELECT p.id, p.rank FROM (SELECT id, max(rank) AS rank FROM hit GROUP BY 1) p WHERE ${open})
         SELECT ${say}, (SELECT max(y.n) >= ${FEW} FROM (SELECT count(*) AS n FROM hit GROUP BY rank) y) AS cut FROM fit JOIN mench.active_intents p ON p.id = fit.id ORDER BY fit.rank DESC, (${holds(`to_tsvector('simple', ${byName})`, asked(typed))}) DESC, length(${byName}), ${byName}, p.id ${cut()}`;
