@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   // what stands over the lists: how a payout can stand, its numbers, its parts, and the days it can look at, each so many back or 'all'
-  PayoutStands: { _: 'names tips', late: 'PayoutStandsOverdue', now: 'PayoutStandsDueNow', later: 'PayoutStandsNotDueYet', paid: 'PayoutStandsPaid', never: 'PayoutStandsNothingToCome' },
+  PayoutStands: { _: 'names tips', late: 'PayoutStandsOverdue', wait: 'PayoutStandsWaiting', now: 'PayoutStandsDueNow', later: 'PayoutStandsNotDueYet', paid: 'PayoutStandsPaid', never: 'PayoutStandsNothingToCome' },
   PayoutTiles: { _: 'names tips', owed: 'PayoutTilesOutstanding', reservations: 'PayoutTilesUnpaidReservations', listings: 'PayoutTilesUnpaidListings', highest: 'PayoutTilesHighestBalance' },
   PayoutCards: { _: 'names tips', most: 'PayoutCardsMostUnpaid', highest: 'PayoutCardsHighestBalance', days: 'PayoutCardsDaysSinceCheckIn', soon: 'PayoutCardsDaysAhead', course: 'PayoutCardsOverTime', ahead: 'PayoutCardsReservationsAhead' },
   PayoutDaysBack: { _: 'names values' },

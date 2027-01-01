@@ -47,6 +47,9 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what was done about a payout, written right on it (apps/7930782.notes.js), and how its payout stands then
+    { handle: 'DoneAboutAPayout', name: 'Done about a Payout', cover: 'far fa-comment-check', under: [['Reconciliation'], ['OnlyWhoRunsTheTeam']], bio: 'What was done about a payout: the {channel} was asked, a card was charged again, or somebody said when it comes. {An intent} that references this and the {reservation} says so, and stands on its payout in {Payout Monitor}. With @@HoldsUntil and a day the payout waits until then, and is not called overdue. Whoever runs the {space} reads it, and nobody else there.' },
+    { handle: 'PayoutStandsWaiting', name: 'Waiting', cover: 'far fa-hourglass-half', under: [['PayoutStands', 2]], bio: 'It would be overdue, but somebody wrote down by which day it is to come. Once that day is over, it is overdue again.' },
     // what a member declined is told to every AI model they ask (apps/5699954.declined.js), and what is worth remembering of what they say is named by it (apps/7723776.learned.js)
     { handle: 'DeclinesToldOfAnAnswer', name: 'Declined Changes Told of an Answer', cover: 'far fa-hand', under: [['ContextLimits', 56, '10']], bio: 'How many of the changes somebody declined before {an AI model} is told with a question of theirs, so that it proposes none of them again: those that have to do with the question first, then the last ones.' },
     { handle: 'WorthRememberingInAnAnswer', name: 'Things Worth Remembering in an Answer', cover: 'far fa-brain', under: [['ContextLimits', 57, '3']], bio: 'How many things {an AI model} may name in one answer that whoever asks said and that are worth remembering.' },
@@ -297,6 +300,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    // what waits for a day somebody named stands right after what is overdue (apps/7930782.notes.js)
+    ['PayoutStands', 'PayoutStandsNothingToCome', 5, 6], ['PayoutStands', 'PayoutStandsPaid', 4, 5], ['PayoutStands', 'PayoutStandsNotDueYet', 3, 4], ['PayoutStands', 'PayoutStandsDueNow', 2, 3],
     // a run that did a part of its work stands between one that did all of it and one that did none
     ['LoopViewKinds', 'LoopViewsTrouble', 4, 5], ['LoopViewKinds', 'LoopViewsNone', 5, 6], ['LoopViewKinds', 'LoopViewsUnderWay', 6, 7], ['LoopViewKinds', 'LoopViewsCutOff', 7, 8],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
@@ -310,6 +315,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhatItShows: 'the line of the privacy policy that says it, which the owner reads first (apps/3904406.shows.js)' },
   /** @type {any[]} */ changes: [
+    // what was done about a payout is written right on it, and it waits for the day that names (apps/7930782.notes.js)
+    { intent: 'KnowWhatIsOutstanding', was: '- Overdue: those days are over, and it is not here.', now: '- Overdue: those days are over, and it is not here.\n- Waiting: it would be overdue, but somebody wrote down by which day it is to come. Once that day is over, it is overdue again.' },
+    { intent: 'SeeThatEveryReservationIsPaidOut', was: '- It needs no bank.', now: '- Write down what was done about a payout, right on it: that you asked the {channel}, or charged the card again. Say by which day it is to come, and it waits until then and is not called overdue. Press Select to write it down for several at once. Each is {an intent} on the {reservation}: whoever runs the {space} reads it, and {an AI model} they ask about that {reservation} knows it.\n- It needs no bank.' },
+    { intent: 'SeeWhichPayoutsHaveNotArrived', by: '', was: 'later is not due yet.', now: 'later is not due yet, and wait would be late, but somebody wrote down by which day it is to come (waits_until). What was done about one so far stands with it (what_was_done). To keep what was done, propose {an intent} that says it in a line, with @DoneAboutAPayout, the address of the {reservation} as its handle, and where a day was named @HoldsUntil with that day, each on a line of its own.' },
     { intent: 'SeeWhatAnAIModelIsTold', was: '- For an answer you asked for, it shows what that model was told,', now: '- Under an answer of an {AI model} may stand what you said that is worth remembering. Keep it for good or for this week, or press No. What you keep is {an intent} of yours that every {AI model} you ask is told from then on. In {AI Settings} you can choose that nothing is suggested.\n- What you declined is told to every {AI model} you ask, whichever proposed it, so that none proposes it again.\n- For an answer you asked for, it shows what that model was told,' },
     { intent: 'LetAnAIModelActForYou', was: 'What is about your guests it looks at only where not everybody reads the answer.', now: 'What you decline is told to every {AI model} you ask from then on, so that none proposes it again, and you can say why in a word. What is about your {guests} it looks at only where not everybody reads the answer.' },
     // an intent asks for a yes or a no too, and the model that reads the code asks so (apps/7756197.js, apps/3904406.codecheck.js)

@@ -48,7 +48,7 @@ const month = (stays, ym = '2026-12', keyOf = undefined, more) => R.beside(R.hom
   });
   await test('what became of the payouts of the month is what Payout Monitor says of the reservations that begin in it, and of the same homes where one city or one owner is looked at', async () => {
     const asked = [], stood = async (who, how) => { asked.push([who.id, how.from, how.to, [1, 3, 5].filter(how.fits)]); return { n: 3, cur: 'CAD', there: 61000, mixed: true, lacks: [], when: { late: { sum: 30000 }, now: { sum: 0 }, later: { sum: 70000 } } }; }, stays = [S(1, '2026-12-01', '2026-12-05'), S(3, '2026-12-13', '2026-12-14')];
-    assert.deepStrictEqual((await app(stays, undefined, undefined, stood).page(me, {})).payouts, { n: 3, cur: 'CAD', from: '2026-12-01', to: '2026-12-31', mixed: true, lacks: [], sums: { late: 30000, now: 0, later: 70000, paid: 61000 } }); await app(stays, undefined, undefined, stood).page(me, { month: '2026-02', city: 'tofino' });
+    assert.deepStrictEqual((await app(stays, undefined, undefined, stood).page(me, {})).payouts, { n: 3, cur: 'CAD', from: '2026-12-01', to: '2026-12-31', mixed: true, lacks: [], sums: { late: 30000, wait: 0, now: 0, later: 70000, paid: 61000 } }); await app(stays, undefined, undefined, stood).page(me, { month: '2026-02', city: 'tofino' });
     assert.deepStrictEqual(asked, [[1, '2026-12-01', '2026-12-31', [1, 3, 5]], [1, '2026-02-01', '2026-02-28', [3]]]); assert.strictEqual((await app(stays, undefined, undefined, async () => { throw new Error('still being read'); }).page(me, {})).payouts, undefined, 'the month is shown all the same');
   });
   await test('the goal is that of each home, weighed by its nights where several are added up, with the nights that are missing to it', async () => {

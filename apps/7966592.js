@@ -72,7 +72,7 @@ module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log })
   async function paidOf(me, ym, homes) {
     const from = ym + '-01', to = P.dayOf(P.dayNo(B.addMonth(ym, 1) + '-01') - 1), ids = homes && new Set(homes.flatMap(h => h.ids));
     const r = await Promise.race([payouts.stood(me, { from, to, fits: id => !ids || ids.has(id) }).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), 5000); if (t.unref) t.unref(); })]);
-    return r ? { n: r.n, cur: r.cur, from, to, mixed: r.mixed, lacks: r.lacks, sums: { late: r.when.late.sum, now: r.when.now.sum, later: r.when.later.sum, paid: r.there } } : undefined;
+    return r ? { n: r.n, cur: r.cur, from, to, mixed: r.mixed, lacks: r.lacks, sums: { late: r.when.late.sum, wait: (r.when.wait || { sum: 0 }).sum, now: r.when.now.sum, later: r.when.later.sum, paid: r.there } } : undefined;
   }
   /** The homes a member looks after, and what day it is there: { today, homes, worth, channels: each there is, and what they cost (places, at, tops, conns) }, or what the page says where there are none to show. action: the key action that opens them to somebody who runs nothing (rights.js) @param {any} me @param {number} [wait] @param {string} [action] */
   async function read(me, wait, action = '') {

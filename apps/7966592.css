@@ -14,6 +14,7 @@
 .rppaid .pfchip::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--green); }
 .rppaid .pay-late::before { background: var(--red); }
 .rppaid .pay-now::before { background: var(--amber); }
+.rppaid .pay-wait::before { background: var(--chart7); }
 .rppaid .pay-later::before { background: var(--chart1); }
 .rppaid .pfchip b { font-variant-numeric: tabular-nums; }
 .rppaid span.pfchip { cursor: default; }

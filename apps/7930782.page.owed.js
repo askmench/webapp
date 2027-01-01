@@ -2,6 +2,7 @@
      says (GET /api/reconciliation/owed): how much, how it stands, by which skill it is due, or none comes. Whoever may not read what the host is paid for it sees no such part */
   const rnBoxStay = s => '<p class="rnbx"><b>' + esc(rnMoney(s.stand === 'paid' ? s.cents : s.stand === 'never' ? 0 : s.left, s.cur)) + '</b><span class="rn-' + s.stand + '">' + (s.note !== undefined ? Hx('SaySettled2151', "settled: {}", esc(s.note)) : rnStand(s)) + '</span></p>'
     + (s.rule && s.stand !== 'paid' ? '<p class="hint">' + (s.stand === 'never' ? Hx('SayNoPayoutComesByTheSkill4b6t', "No payout comes, by the {skill} {}", rnSkill(s.rule)) : Hx('SayItIsDueByTheSkill1nfn', "It is due by the {skill} {}", rnSkill(s.rule))) + '</p>' : '')
+    + (s.did && s.stand !== 'paid' ? '<p class="hint">' + rnDid(s.did) + '</p>' : '')
     + '<p class="pfbtns"><button type="button" class="btn small line" data-rnstay="' + esc(s.h) + '">' + pic('Reconciliation') + '<span>' + Hx('SayOpenItsPayout', "Open its payout") + '</span></button></p>';
   function rnBoxListing(x) {
     const its = menuChoices('PayoutStands').filter(e => x.when[e.key] && x.when[e.key].n);
