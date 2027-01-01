@@ -1,6 +1,6 @@
 # Choose what each AI model is told
 
-Reference an entity in your intent and the model is told of it; leave it out and it is not. Of an entity it is told the intents that reference it, not the ones that entity wrote. Of a project it is told those of the projects under it too, as far as there is room. What you keep private is told only for an intent that is as private. Where an intent is not right, say so on it, and what you say is told in its place.
+Reference an entity in your intent and the model is told of it; leave it out and it is not. Of an entity it is told the intents that reference it, not the ones that entity wrote. Of a project it is told those of the projects under it too, as far as there is room. What you keep private is told only for an intent that is as private. Over the box where you ask, and under the words of a new intent, stands what the model goes by: you, a project, a home. Press the x of one, and nothing of it is told there from then on. Press the plus to add one. Press yourself away, and you ask off the record: nothing about you is told, and nothing is looked up for the answer. Where an intent is not right, say so on it, and what you say is told in its place.
 
 @ContextAssemble:
 

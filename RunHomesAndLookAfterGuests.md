@@ -260,7 +260,7 @@ One table of every listing Genie is on for and every field you added in your boo
 Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
 
 - It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.
-- Where no skill fits, it answers from what is known of the listing and the stay, and names what is left for a person.
+- Where no skill fits, it answers from what is known of the listing and the stay, and of what is near: the closest grocery stores, pharmacy, station, airport and sights, with how far each is. It names what is left for a person.
 - A few rules beat every skill, such as never promising a refund. What comes under one always waits for a person.
 - What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
 - A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
@@ -1218,7 +1218,7 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 
 - Before they arrive the guest says when they come, signs your agreement, shows their ID and leaves a card for the deposit: whichever of these you ask for.
 - How to get in stands there from a few days before the stay. You can have it wait until everything you ask for is done. Genie AI tells nobody sooner than their page does.
-- They read about the home, ask Genie AI, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
+- They read about the home and what is around it, with how far each is: the nearest grocery stores, pharmacy, station, airport and sights. They ask Genie AI, which knows the same, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
 - You see how far each guest is, copy their link, and look at the page as they do. Make a new link, and the one before opens nothing any more.
 - The photo of an ID is kept locked. Only whoever runs the project sees it, and members who were given that, as Superpowers says, and it is deleted a week after they leave.
 - The card for the deposit is left on the page of Stripe, by guests who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the project can charge it for what is broken or missing, up to the deposit, and the guest reads what for. Then it is taken off. The account is chosen in Upsells.

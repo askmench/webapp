@@ -95,6 +95,7 @@ What others did stands in Messages, in your conversation with each of them. What
 
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
+- Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Or press Both hold, and you are not asked again.
 - What did not work stands there too, with why, and what to do about it.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
 
@@ -433,6 +434,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - One that references @@WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
+- One that references @@WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
 - Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
@@ -1028,7 +1030,7 @@ One table of every listing Genie is on for and every field you added in your boo
 Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
 
 - It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.
-- Where no skill fits, it answers from what is known of the listing and the stay, and names what is left for a person.
+- Where no skill fits, it answers from what is known of the listing and the stay, and of what is near: the closest grocery stores, pharmacy, station, airport and sights, with how far each is. It names what is left for a person.
 - A few rules beat every skill, such as never promising a refund. What comes under one always waits for a person.
 - What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
 - A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
@@ -1986,7 +1988,7 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 
 - Before they arrive the guest says when they come, signs your agreement, shows their ID and leaves a card for the deposit: whichever of these you ask for.
 - How to get in stands there from a few days before the stay. You can have it wait until everything you ask for is done. Genie AI tells nobody sooner than their page does.
-- They read about the home, ask Genie AI, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
+- They read about the home and what is around it, with how far each is: the nearest grocery stores, pharmacy, station, airport and sights. They ask Genie AI, which knows the same, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
 - You see how far each guest is, copy their link, and look at the page as they do. Make a new link, and the one before opens nothing any more.
 - The photo of an ID is kept locked. Only whoever runs the project sees it, and members who were given that, as Superpowers says, and it is deleted a week after they leave.
 - The card for the deposit is left on the page of Stripe, by guests who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the project can charge it for what is broken or missing, up to the deposit, and the guest reads what for. Then it is taken off. The account is chosen in Upsells.
@@ -2360,6 +2362,7 @@ Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you
 - Ask that service for your export, and choose its files here, all at once. They are read in your own browser, and you see what is in them, and what is left out, before anything is written.
 - What the service remembers of you, and what you told it to do, is offered as lines. Tick the ones to keep, change their words if you like, and say whether they are about you or about a project of yours. Each becomes an intent only you and administrators can read.
 - Your documents and your conversations come in only when you ask for them. The files are kept in your Drive.
+- Whoever builds Mench in chats with Anthropic is offered what they asked for there, chat by chat. What they tick stands in What You Asked, in their own words.
 - Choose the same files again, and it goes on where it stopped. Nothing is written twice.
 - Go on with an old conversation here, with any AI model you connected.
 - Download everything of yours, for another AI service or as one document.
@@ -2830,6 +2833,14 @@ What Mench says of countries, cities, companies and clubs came from Wikidata, wh
 - @Loops 1800
 
 #KeepTheFactsOfTheWorldTrue @JobCheckFacts
+
+#### Find what is near each home, and how far
+
+The server looks around every home that is in use: the nearest grocery stores, pharmacy, station and bus stop, the airport and the sights, and how far each is. Genie AI tells guests, the page of their stay shows it, and a question by the links finds it. What Mench does not know it asks of OpenStreetMap, the map anybody may use: for a box some kilometers wide, and never for an address. What is looked for stands in @LookedForNearHomes.
+
+- @Loops 1800
+
+#FindWhatIsNearEachHome @JobNearHomes
 
 ### Look at what was reported
 

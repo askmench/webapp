@@ -3,7 +3,7 @@
 Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
 
 - It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.
-- Where no skill fits, it answers from what is known of the listing and the stay, and names what is left for a person.
+- Where no skill fits, it answers from what is known of the listing and the stay, and of what is near: the closest grocery stores, pharmacy, station, airport and sights, with how far each is. It names what is left for a person.
 - A few rules beat every skill, such as never promising a refund. What comes under one always waits for a person.
 - What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
 - A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
