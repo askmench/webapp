@@ -29,7 +29,7 @@ function world(over = {}) {
       nightly: async () => ({ currency: 'CAD', nights: [{ day: '2027-02-12', price: 200 }, { day: '2027-02-13', price: 220, shut: true }] }), nights: async (s, who, b) => { done.push(['pricenights', b]); const all = b.nights.map(n => ({ ...n, price: over.moved && done.length > 1 ? 300 : 200, after: Math.round(200 * (1 + n.pct / 100)) })); return b.confirmed ? { app: 'PriceLabs', sent: all.length, nights: all } : { app: 'PriceLabs', may: true, nights: all, own: 0, currency: 'CAD' }; } }
   };
   const names = [{ id: 501, handle: 'PMSTitle', name: 'Title' }, { id: 502, handle: 'PMSHouseRules', name: 'House Rules' }, { id: 601, handle: 'CustomFieldDoorCode', name: 'Door Code' }], mench = require('../interactions'); mench.entities = async (q, { id }) => names.filter(n => id.includes(n.id));
-  const all = require('./5699954.hosts')({ q: null, Say, Refuse, ...api }), find = (key, c) => Object.values(all).flat().find(a => a.key === key), ctx = c => ({ me, site, conn: c, signs: 'Proposed by @claude' });
+  const all = require('./5699954.hosts')({ q: null, Say, Refuse, now: () => Date.parse('2027-01-01T20:00:00Z'), ...api }), find = (key, c) => Object.values(all).flat().find(a => a.key === key), ctx = c => ({ me, site, conn: c, signs: 'Proposed by @claude' });
   return { all, done, run: (key, g, c = conn) => find(key).run({}, g, ctx(c)), plan: (key, g, c = conn) => find(key).plan({}, g, ctx(c)) };
 }
 const no = (work, re) => assert.rejects(work, e => e instanceof PmsError && re.test(e.message));

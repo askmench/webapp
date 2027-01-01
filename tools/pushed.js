@@ -31,7 +31,7 @@ async function pushed(sha, { ask = gh, say = console.log, sleep = () => new Prom
   for (const [name, at] of [['tests', 'runs?head_sha=' + sha], ['proof', 'runs?branch=main']]) {
     let run; for (let i = 0; !(run && run.status === 'completed'); i++) {
       if (i) { if (i > tries) throw new Error('GitHub is not done with the ' + name + ' yet: ' + REPO + '/actions'); await sleep(); }
-      run = (await get('actions/workflows/' + name + '.yml/' + at + '&per_page=30')).workflow_runs.filter((/** @type {any} */ r) => r.created_at >= since && r.conclusion !== 'cancelled').pop();      // (one that waited is cancelled where another push came: the next tries the site with both)
+      run = (await get('actions/workflows/' + name + '.yml/' + at + '&per_page=30')).workflow_runs.filter((/** @type {any} */ r) => r.created_at >= since && !['cancelled', 'skipped'].includes(r.conclusion)).pop();      // (one that waited is cancelled where another push came, and skipped where the tests of another failed: the next tries the site with both)
     }
     const jobs = (await get('actions/runs/' + run.id + '/jobs')).jobs; since = jobs.map((/** @type {any} */ j) => j.completed_at).sort().pop() || '';
     if (run.conclusion === 'success') { say('ok   ' + name + (name === 'tests' ? LATER : '')); continue; }

@@ -23,7 +23,7 @@ const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== u
 const coin = (v, cur) => (cur ? cur + ' ' : '') + N(v).toFixed(2), home = l => (l ? l.t + (l.parent ? ' (' + l.parent + ')' : '') : '');
 const goes = (was, now) => (was === now ? [' ' + now] : [...(was ? ['-' + was] : []), ...(now ? ['+' + now] : [])]);      // a line as it is, and as it would be
 
-module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging, Say, Refuse }) => {
+module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging, Say, Refuse, now = Date.now }) => {
   // what one of those functions says instead of doing it, said to the model, and on the proposal once it was approved
   const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse) refuse(e.message); throw e; } };
   const homesOf = async me => { const P = await portfolio.forBooking(me, 60000); if (P.none || P.loading) refuse(P.loading ? Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No {connection} of yours brought in {a listing}")); return P; };
@@ -40,7 +40,7 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
   // the reservation a confirmation code or a guest's name means: of several of one guest, the one that is not over
   async function bookingOf(me, conn, asked) {
     const P = await homesOf(me), want = line(asked, 120).replace(/^[@#]/, ''), none = Sx('SayNoReservationOfThisConnectionHasAsItsCodeOrI9tvh', "No {reservation} of this {connection} has {} as its code or its {guest}", want || '?'); if (!want) refuse(none);
-    const got = await portfolio.reservations(me, { view: 'list', sort: 'in', status: 'all', q: want }), today = new Date().toISOString().slice(0, 10), rows = (got.rows || []).filter(b => low(b.code) === low(want) || low(b.h) === low(want) || fits(want, b.guest));
+    const got = await portfolio.reservations(me, { view: 'list', sort: 'in', status: 'all', q: want }), today = new Date(now()).toISOString().slice(0, 10), rows = (got.rows || []).filter(b => low(b.code) === low(want) || low(b.h) === low(want) || fits(want, b.guest));
     const just = rows.filter(b => low(b.code) === low(want) || low(b.h) === low(want)), ahead = rows.filter(b => b.out >= today), hit = just.length ? just : ahead.length ? ahead : rows, b = meant(hit, hit.length === 1 ? hit[0].code || hit[0].h : want, x => x.code + ' (' + [x.guest, x.in + ' → ' + x.out, home(x.listing)].filter(Boolean).join(', ') + ')', x => [x.code, x.h, x.guest], none), whole = P.booking(b.h);
     if (!whole || !whole.keepers.includes(N(conn.id))) refuse(none); return { P, b: whole };
   }
@@ -133,7 +133,7 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
   const tool = (conn, l) => ({ connection: conn.handle, listing: l.h }), PRICE = { base: 'BasePrice', lowest: 'MinPrice', highest: 'MaxPrice' };
   const PriceLabs = actions([
     { key: 'prices', is: 'SeeThePricesOfAListing', takes: ['listing', 'first_night?', 'last_night?'], run: async (client, g, { me, site, conn }) => {
-      const { l } = await listingOf(me, conn, g.listing, true), s = await as(() => pms.settings(site, me, tool(conn, l))), of = k => (s.holds.find(h => h.key === k) || {}).value, from = dayOf(g.first_night) || new Date().toISOString().slice(0, 10), last = dayOf(g.last_night) || (g.first_night ? from : shift(from, 13)), to = shift(from, Math.max(0, Math.min(MOST.nights, Math.round((Date.parse(last) - Date.parse(from)) / DAY) + 1) - 1));
+      const { l } = await listingOf(me, conn, g.listing, true), s = await as(() => pms.settings(site, me, tool(conn, l))), of = k => (s.holds.find(h => h.key === k) || {}).value, from = dayOf(g.first_night) || new Date(now()).toISOString().slice(0, 10), last = dayOf(g.last_night) || (g.first_night ? from : shift(from, 13)), to = shift(from, Math.max(0, Math.min(MOST.nights, Math.round((Date.parse(last) - Date.parse(from)) / DAY) + 1) - 1));
       const by = await as(() => pms.nightly(me, conn.handle, l.h, from, to)); return bare({ listing: home(l), currency: by.currency || of('Currency'), base: of('BasePrice'), lowest: of('MinPrice'), highest: of('MaxPrice'), recommended_base: of('RecommendedBasePrice'), nights: (by.nights || []).map(n => bare({ night: n.day, price: n.price, shortest_stay: n.stay, demand: n.demand, booked_or_blocked: n.shut || undefined })) });
     } },
     { key: 'change_price', is: 'ChangeABasePriceOnceApproved', takes: ['listing', 'base?', 'lowest?', 'highest?'],
