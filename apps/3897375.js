@@ -318,15 +318,23 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return new Map(are.map(id => { const s = at.get(id + ':' + id); return [id, { state: s ? s.state : STATES[0], at: s ? s.at : 0 }]; }));
   }
 
-  /** Of these intents, those that are a task or a step of one, that this member may open and that are not done: Map(its number → { state, said: 'yes' where the task asked and they said so }). One that was said no to is over.
-      The tasks they stand under are looked for above them */
-  async function undone(ids, me) {
+  /** Of these intents, those that are a task or a step of one and that this member may open: Map(its number → { state, done: whether that is the end of it, said: 'yes' or 'no' where the task asked and they said so }).
+      What was said no to is over. The tasks they stand under are looked for above them */
+  async function standOf(ids, me) {
     const of = new Set(ids.map(String)), out = new Map(); if (!of.size || !me) return out; const k = await ready(), all = new Set(of);
     for (let front = [...of], level = 0; front.length && level < MAY.deep; level++) {
       front = (await mench.links(q, { entity_type: NEXT, intent_out: front, intent_in: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)).filter(x => !all.has(x)); front.forEach(x => all.add(x)); }
     const on = (await mench.links(q, { intent_in: [...all], entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)); if (!on.length) return out;
-    const [own, states, said] = await Promise.all([stepsOf(q, on, me, k), statesOf(q, on, k), k.yn ? saidOf(q, on, k) : new Map()]), put = (id, state, s) => { if (!isClosed(state) && !(s && s.said === 'no')) out.set(N(id), { state, said: s ? s.said : undefined }); };
+    const [own, states, said] = await Promise.all([stepsOf(q, on, me, k), statesOf(q, on, k), k.yn ? saidOf(q, on, k) : new Map()]), put = (id, state, s) => { const done = isClosed(state) || !!(s && s.said === 'no'), had = out.get(N(id)); if (!had || (had.done && !done)) out.set(N(id), { state, done, said: s ? s.said : undefined }); };      // (a step of several tasks is open as long as it is in one of them)
     for (const t of on) { if (of.has(t)) put(t, stepState(states, t, t, true)); const o = own.get(t); for (const s of o ? o.list : []) if (of.has(s)) put(s, stepState(states, t, s, o.tasks.has(s)), said.get(t + ':' + s)); }
+    return out;
+  }
+  /** Of these, those that are not done */
+  const undone = async (ids, me) => new Map([...await standOf(ids, me)].filter(([, x]) => !x.done));
+  /** What an intent that is no task comes to, by the tasks and the steps of tasks it leads to: Map(its number → { state, of: how many it leads to, done: how many of these are }). One that leads to none has no such state */
+  async function comesTo(ids, me) {
+    const leads = ids.length ? await mench.links(q, { entity_type: NEXT, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT intent_in, intent_out') : [], at = await standOf([...new Set(leads.map(l => N(l.intent_out)))], me), out = new Map();
+    for (const id of ids.map(N)) { const all = leads.filter(l => N(l.intent_in) === id).map(l => at.get(N(l.intent_out))).filter(Boolean), done = all.filter(x => x.done).length; if (all.length) out.set(id, { state: STATES[done === all.length ? (all.some(x => x.state === STATES[2]) ? 2 : 3) : done || all.some(x => x.state === STATES[1]) ? 1 : 0], of: all.length, done }); }
     return out;
   }
 
@@ -1394,7 +1402,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, undone, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
+  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, standing: standOf, undone, comesTo, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), aided (one of those is an agent, which works for whoever wrote it), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), there (they open its space), priv (it has a

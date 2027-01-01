@@ -83,10 +83,10 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     }
     return { last: null, since: runs.length ? runs[runs.length - 1].created_at : '', page: runs.length ? runs[0].html_url : '' };
   }
-  /** What changed in one entity, the newest first: [{ hashtag, title, at }] @param {number} id */
-  async function of(id) {
-    const app = N(await born.idOf(q, APP)) || 0; if (!app || !LINE.id('changed')) return [];
-    return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: LINE.changed, given: { app } }, `p.hashtag, ${TITLE_PLAIN('p.body')} AS title, (SELECT s.value FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_in = :app AND s.entity_creator = l.entity_creator LIMIT 1) AS made`, 'l.id DESC', MOST.shown))
+  /** What changed in one entity, the newest first: [{ hashtag, title, at }]. Of a chat (`how`: 'chat') what was made in it @param {number} id @param {'changed' | 'chat'} [how] */
+  async function of(id, how = 'changed') {
+    const app = N(await born.idOf(q, APP)) || 0; if (!app || !LINE.id(how)) return [];
+    return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: LINE[how], given: { app } }, `p.hashtag, ${TITLE_PLAIN('p.body')} AS title, (SELECT s.value FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_in = :app AND s.entity_creator = l.entity_creator LIMIT 1) AS made`, 'l.id DESC', MOST.shown))
       .map(r => ({ hashtag: r.hashtag, title: r.title, at: String(r.made || '').slice(0, 16).replace(' ', 'T') + 'Z' }));
   }
   return { look, of, nights, LINE, REPO };

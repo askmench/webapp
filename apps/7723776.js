@@ -9,7 +9,7 @@
                 reads it and how many answers it was told to; and, for a question typed into the page, which of them would be told. Of the member themselves also
                 what goes with every question of theirs
      an intent     what an intent that leads to it brings; what a question in it would be told; and of an answer, what that one was told
-     as text    /@Handle.md: what everyone may read of an entity, for a program and for an AI outside Mench. Of an app, all there is to know of it, as far as whoever asks may read it (apps/7723776.app.js)
+     as text    /@Handle.md: what everyone may read of an entity, for a program and for an AI outside Mench. Of an app, all there is to know of it, as far as whoever asks may read it (apps/7723776.app.js), and of a chat Mench is built in, what the next one needs to go on (apps/7723776.chat.js)
 
    Two readings stand side by side where they differ: an answer everyone reads is told less than one its member alone reads.
    No model is asked for any of it, and no token is spent.
@@ -64,7 +64,10 @@ function versionOf(raw, had) {
 const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
 module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, readers, theirSpaces = async _me => [], app = null, log = () => {} }) => {
-  const { Say } = pub, apps = app ? require('./7723776.app')({ q, split, limited: async ids => new Set([...await readers.limitsOf(ids)].filter(([, l]) => l).map(([id]) => String(id))), ...app }) : null;
+  const { Say } = pub, limited = async (/** @type {number[]} */ ids) => new Set([...await readers.limitsOf(ids)].filter(([, l]) => l).map(([id]) => String(id)));
+  // the words of intents as a reader is told them. `only`: of what is kept to a few, no more than what is kept to these (what a member lets an AI app be told, apps/7694841.js)
+  const readAs = async (/** @type {any[]} */ rows, /** @type {any} */ me, /** @type {number[] | null} */ only = null) => { const told = await app.reads(rows, me); if (!only) return told; for (const [id, l] of await readers.limitsOf(rows.map(r => N(r.id)))) if (l && !l.split(' ').map((/** @type {string} */ x) => N(x.split(':')[1])).filter(Boolean).every((/** @type {number} */ x) => only.includes(x))) told.delete(String(id)); return told; };
+  const apps = app ? require('./7723776.app')({ q, split, limited, ...app, reads: readAs }) : null, chats = app ? require('./7723776.chat')({ q, split, ...app, reads: readAs }) : null;
   const known = () => made('the entities of Context', async () => { const at = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisMenchYet0h96', "{Context} is not set up on this {Mench} yet")); return k; };
   const onSite = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
@@ -166,16 +169,17 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
   }
   // the same, asked for by the answer's hashtag: the window an answer's dropdown opens
   async function answered(me, tag) { onSite(me); const p = await intentAt(me, tag); if (!p) throw new Say(Sx('SayThereIsNoSuchAnswer', "There is no such answer")); return { ok: true, intent: p.hashtag, ...await entities(me, p.id) }; }
-  /** All there is to know of an app, or of another part of the site, besides what it is: its rules, what is open, what changed (apps/7723776.app.js), as `me` may read it. None where the entity is no such part @param {number} id @param {any} me @param {string} where @returns {Promise<string[]>} */
-  async function partsOf(id, me, where) {
-    if (!apps || !(await context.parts([N(id)])).has(N(id))) return []; const [u] = await mench.entities(q, { id: N(id) }, `u.id, u.handle, ${BIRTH('u')} AS born`);
-    return u ? apps.parts(u, me, where, String(u.born || '')).catch(e => { log('what there is to know of @' + u.handle + ' was not read: ' + (e && e.message)); return []; }) : [];
+  /** All there is to know of an app, or of another part of the site, besides what it is: its rules, what is open, what changed (apps/7723776.app.js); and of a chat Mench is built in what it knows, what was asked there and what it has in hand
+      (apps/7723776.chat.js). As `me` may read it, and none of any other entity. `only`: as in readAs @param {number} id @param {any} me @param {string} where @param {number[] | null} [only] @returns {Promise<string[]>} */
+  async function partsOf(id, me, where, only = null) {
+    const of = !apps ? null : (await context.parts([N(id)])).has(N(id)) ? apps : await chats.is(N(id)) ? chats : null; if (!of) return []; const [u] = await mench.entities(q, { id: N(id) }, `u.id, u.handle, ${BIRTH('u')} AS born`);
+    return u ? of.parts(u, me, where, String(u.born || ''), only).catch(e => { log('what there is to know of @' + u.handle + ' was not read: ' + (e && e.message)); return []; }) : [];
   }
   // The context of an entity as text, for a program and an AI outside Mench (/@Handle.md): what everyone may read of it, and of a part of the site what `me` may read. `where`: the site's address
   async function asText(typed, where, me = null) {
     const u = await find(typed), part = !!u && (await context.parts([u.id])).has(u.id), got = u ? await context.entity(u, { them: EVERYONE, room: MOST.asText, alone: part }) : null; if (!got || !got.text) return null;      // (a part of the site, an AI model or a command, is told as what it is: the intents that name one ask it something)
     const files = code.of(u.id);      // (from an entity to its code, as the number in a file leads from the code to its entity: apps/6287.code.js)
-    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), ...(part ? (await partsOf(u.id, me, where)).map(t => t.replace(/\u2060/g, '')) : []), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where), ...(files.length ? [Sx('SayItsFilesInTheCodeOfMenchWhichIsOpen6c3k', "Its files in the code of {Mench}, which is open:") + '\n' + files.map(f => '- ' + code.address(f)).join('\n')] : [])].filter(Boolean).join('\n\n') + '\n' };
+    return { handle: u.handle, text: ['# ' + oneLine(u.name || u.handle, 120), got.text.replace(/\u2060/g, ''), ...(await partsOf(u.id, me, where)).map(t => t.replace(/\u2060/g, '')), Sx('SayEachEntityNamedHereHasATextOfItsOwnAtHandleM3nh7', "Each {entity} named here has a text of its own at {}/@Handle.md, and each {intent} at {}/Hashtag.md.", where, where), ...(files.length ? [Sx('SayItsFilesInTheCodeOfMenchWhichIsOpen6c3k', "Its files in the code of {Mench}, which is open:") + '\n' + files.map(f => '- ' + code.address(f)).join('\n')] : [])].filter(Boolean).join('\n\n') + '\n' };
   }
   // what can be asked, as Mench lists it today: the entities under @OptimizeContext that this code knows what to tell a model for
   const optionsOf = async k => (await under(k.optimize)).filter(u => skill.about(u.id)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.about || u.bio || '').split('\n')[0] }));

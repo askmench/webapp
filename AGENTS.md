@@ -7,6 +7,8 @@ short orientation: what Mench is, where things are, how to test and push, and wh
 - **How each thing is done here**: an intent for each, listed below by when it is needed. Read the one for what you are about to do.
 - **What an app does**, in full: an intent for each, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on Mench, is in `apps/<id>.md`,
   beside its code; what several apps share is in `docs/`.
+- **All a chat knows, at one address**: the entity of your chat with `.md` after it, such as https://mench.com/@DBCoreFrameworkChat.md, in a browser where the owner is signed in. What it knows, what was asked there and how far that is,
+  what it has in hand, what it told the others. Read it first, and keep it true as you work: `#KeepWhatYourChatKnowsOnMench`.
 - **All of one app, at one address**: `https://mench.com/@Handle.md`, such as https://mench.com/@tasks.md. What it does, its rules, what was decided about it, the skills AI models use it by, what changed last, where the server is asked for it, and its files.
   Read it before you change the app. In a browser where somebody is signed in it says what is kept to them as well: what is open on it, and what the other chats said of it.
 
@@ -109,6 +111,7 @@ follows is only which rules there are, so that you know what to look for:
 
 | Before you change or add | read |
 |---|---|
+| anything, as a chat begins; and whenever its owner asks for something | `#KeepWhatYourChatKnowsOnMench` |
 | anything: what is left to do, who is on it, and what was decided | `#WorkFromTheOneListOfWhatIsLeft` |
 | and before each push: what the other chats have to be told, and what they tell you | `#TellTheOtherChatsWhatTheyHaveToMind` |
 | words the site did not say before | `#GiveATextOfTheSiteItsEntity` |
