@@ -90,6 +90,9 @@ const CACHES = [
   'SELECT mench.recount();',
   "SELECT setval('mench.interactions_id_seq', (SELECT greatest(max(id), 100000000) FROM mench.interactions));"];
 
+/* A long list, a piece at a time: between two pieces whoever else waits for the server has their turn. (With the places of the world it is some hundred thousand interactions, and in one go nobody would be answered for seconds) */
+const PIECE = 2000, breath = () => new Promise(done => setImmediate(done)), eachOf = async (rows, work) => { for (let i = 0; i < rows.length; i += PIECE) { for (const row of rows.slice(i, i + PIECE)) work(row); await breath(); } };
+
 // One value in PostgreSQL's COPY text form
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 const ID = require('../ids'), { NEXT, INTENT, MENTION, REPLY, LOCATE_ENTITY: LIES } = ID;
@@ -108,7 +111,7 @@ const OF_A_SITE = ['GenieFinishesTheJob', 'PrivacyPolicy', 'TermsofService'], ME
 const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], makers = async () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
-  const N = Number, S$ = x => String(x);
+  const N = Number, S$ = x => String(x); let coded = null;      // (coded: what the code names, read from its files once: it does not change while it runs)
 
   /* The intents an app reads by a mark (MARKS), those the agents everybody may ask are told, and the skills that answer one of them by replying to it: what whoever runs Mench wrote. `agents`: the ids of these agents; `own`: sites that
      go along, each with what its home page and its footer say and every intent it wrote itself. Whether one is open to everyone is looked at with the skills, in `basic` */
@@ -123,7 +126,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
   // The basic entities and the interactions that carry them. `taken`: the sites that come too, by number: every one Mench gives a domain (a fork made inside this database, below), or the one the file was asked for with,
   // which brings what is its own (`own`). Without any, a fork starts with the home site alone.
   async function basic(taken = [], own = false) {
-    const code = namesInCode();
+    const code = coded || (coded = namesInCode());
     const BORN = born.BORN('u');
     const entities = await mench.entities(q, {}, `u.id, ${BORN} AS born`);
     const sets = async (sql, args) => new Set((await q(sql, args)).map(r => S$(r.id)));
@@ -168,14 +171,17 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       const now = new Set(front), got = [...await placed('entity_in', front.filter(whole)), ...versions.filter(r => now.has(S$(r.list)))];
       front = [...new Set(got.map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));
     }
-    // With a site, which is there to be used at once, the places of the world too, so that whatever its members bring in lies somewhere (apps/3900164.places.js): what lies in a country, and what lies in that
-    for (let front = own && taken.length ? (await placed('entity_in', [called$('Countries')])).map(r => S$(r.id)) : [], d = 0; d < 2 && front.length; d++) { front = [...new Set((await placed('entity_in', front, LIES)).map(r => S$(r.id)))].filter(id => !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id)); }
+    // With a site, which is there to be used at once, the places its members' homes and guests lie in too (apps/3900164.places.js). Every country is there; here the states and the provinces of each, which are what lies in one and has letters by ISO
+    const lying = async (ids, list) => { const its = new Set((await placed('entity_in', [called$(list)])).map(r => S$(r.id))); return (await placed('entity_in', ids, LIES)).filter(r => its.has(S$(r.id)) && !people.has(S$(r.id)) && !theirs.has(S$(r.id))); };
+    const regions = own && taken.length ? await lying((await placed('entity_in', [called$('Countries')])).map(r => S$(r.id)), 'ISOCode') : []; for (const r of regions) keep.add(S$(r.id));
     // the skills the core engine works by, the loops the site keeps for itself, what the apps read by a mark, and every intent they lead to: open ones alone, by whoever wrote these
     const begin = [...new Set([...(await skills()).map(N), ...await marked(agents, own ? taken : [])])], wrote = (await mench.intents(q, { id: begin }, 'DISTINCT entity_creator AS id')).map(r => N(r.id));
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) UNION
         SELECT p.id FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.active_intents p ON p.id = l.intent_out AND p.entity_creator = ANY($3::bigint[]))
       SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = t.id AND x.entity_type = ANY($2::bigint[]))`, [begin, LIMITS, wrote])).map(r => S$(r.id));
-    for (const r of intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
+    const about = new Set((intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []).map(r => S$(r.id))); for (const id of about) if (!people.has(id) && !theirs.has(id)) keep.add(id);      // and what they are about
+    // ...and every city of the countries one of these intents names a state of, as the law does: a city has rules of its own. Elsewhere a home lies in its state, and a guest in theirs, until somebody adds the city
+    const lands = new Set(regions.filter(r => about.has(S$(r.id))).map(r => S$(r.list))), lawful = regions.filter(r => lands.has(S$(r.list))).map(r => S$(r.id)); for (const r of lawful.length ? await lying(lawful, 'Cities') : []) keep.add(S$(r.id));
     const entityIds = [...keep];
 
     // what may not leave: the private fields and the hidden types
@@ -184,13 +190,13 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     // the interactions: each entity as it was born and as it reads now, then the live links between them
     const interactions = [], now = new Map((await mench.entities(q, { id: entityIds }, 'id, version, handle, cover, name')).map(r => [S$(r.id), r])), called = new Map(Object.entries(ID.CALLED).map(([name, id]) => [S$(id), name]));
     // (whom a description names is said by name here: a fork may not hold them. Those it holds are given their number at its first start: apps/31912.refnames.js)
-    for (const r of await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.map(k => (k === 'value' ? 'mench.by_name(value) AS value' : k)).join(', '), 'id')) {
+    await eachOf(await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.map(k => (k === 'value' ? 'mench.by_name(value) AS value' : k)).join(', '), 'id'), r => {
       const id = S$(r.id), u = now.get(id);
       if (id !== S$(r.entity_in)) r.replaces = r.entity_in;          // the version it reads as now replaces the one it was born with
       // ...and that one says what the code finds it by, and what it is called now: nothing it was called on the way here
       else if (u && S$(u.version) !== id && r.value !== null) { const was = String(r.value).split('\n')[0].slice(1); r.value = ['@' + (called.get(id) || (code.numbers.has(id) && !code.words.has(was.toLowerCase()) ? u.handle : was)), u.cover || '', u.name || ''].join('\n'); }
       interactions.push(r);
-    }
+    });
     // (which version each reads as is asked first: "this one or its version" in one question has every interaction there is read)
     const asNow = intents.length ? (await mench.intents(q, { id: intents }, 'version')).map(r => S$(r.version)) : [];
     for (const r of intents.length ? await mench.interactions(q, { id: [...new Set([...intents, ...asNow])] }, COLUMNS.join(', '), 'id') : []) {
@@ -203,25 +209,23 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
         SELECT l.* FROM unnest($1::bigint[]) AS k(id) JOIN mench.active_links l ON l.entity_out = k.id WHERE l.entity_in = ANY($1::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
         UNION ALL SELECT l.* FROM mench.active_links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.entity_creator IN (SELECT v.entity_creator FROM mench.interactions v WHERE v.intent_in = l.intent_in AND v.entity_type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
       ) l JOIN mench.interactions c ON c.id = l.id`, [entityIds, intents]);
-    for (const l of links) {
+    await eachOf(links, l => {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none. What an intent says of one is no such value: it stands in the words of the intent, which everybody may read and
       // which come along, and a connector finds by it which field it fills in
-      const said = l.intent_in !== null; if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || (!said && secret.has(S$(l.entity_in)))) { dropped++; continue; }
+      const said = l.intent_in !== null; if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || (!said && secret.has(S$(l.entity_in)))) { dropped++; return; }
       const value = N(l.type) === N(FOLLOW) && !isRef(l.value) ? null : l.value;      // what a follower keeps on a Follow (an app's key) stays here; what one is for (@NamedAfter, listed.js) goes along
-      if (!said && (PERSONAL(value) || (N(l.entity_in) === N(domains) && S$(l.entity_out) !== S$(HOME) && !site.has(S$(l.entity_out))))) { dropped++; continue; }
+      if (!said && (PERSONAL(value) || (N(l.entity_in) === N(domains) && S$(l.entity_out) !== S$(HOME) && !site.has(S$(l.entity_out))))) { dropped++; return; }
       interactions.push({ id: l.id, time: l.time, entity_domain: HOME, entity_creator: l.creator, entity_type: l.type, entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: l.num, replaces: null, value });
-    }
-    interactions.sort((a, b) => N(a.id) - N(b.id));
-    const ids = new Set(interactions.map(c => S$(c.id)));
-    for (const c of interactions) {
+    });
+    const byId = new Map(); await eachOf(interactions, c => byId.set(N(c.id), c)); const inOrder = []; let linkCount = 0; await eachOf([...Float64Array.from(byId.keys()).sort()], id => inOrder.push(byId.get(id)));
+    await eachOf(inOrder, c => {
       c.entity_domain = HOME;
       if (!keep.has(S$(c.entity_creator))) c.entity_creator = HOME;                // written by someone the fork does not hold: written by its home site
-      if (c.replaces !== null && !ids.has(S$(c.replaces))) c.replaces = null;   // a version that replaced one not carried over starts the entity afresh
+      if (c.replaces !== null && !byId.has(N(c.replaces))) c.replaces = null;   // a version that replaced one not carried over starts the entity afresh
       if (!keep.has(S$(c.entity_type))) c.entity_type = c.intent_in && !c.entity_in ? INTENT : ID.ENTITY;      // an entity or an intent, by the types the code writes them with
-    }
-
-    const linkCount = interactions.filter(c => [c.entity_in, c.entity_out, c.intent_in, c.intent_out].filter(x => x !== null && x !== undefined).length >= 2).length;
-    return { interactions, entities: entityIds.length, intents: intents.length, links: linkCount, left: dropped, people: people.size, sites: taken.length };
+      if ([c.entity_in, c.entity_out, c.intent_in, c.intent_out].filter(x => x !== null && x !== undefined).length >= 2) linkCount++;
+    });
+    return { interactions: inOrder, entities: entityIds.length, intents: intents.length, links: linkCount, left: dropped, people: people.size, sites: taken.length };
   }
 
   async function make(site = null) {
@@ -237,12 +241,10 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       Sx('SayEntitiesIntentsAndLinksInInteractionsNoMembe3lre', "{} {entities}, {} {intents} and {} {links}, in {} {interactions}. No {member}, no {private value}, no key.", about.entities, about.intents, about.links, about.interactions),
       Sx('SayLoadItOnceIntoAnEmptyDatabase2vtj', "Load it once, into an empty database: {}", 'psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ' + about.file),
       Sx('SayThenRunTheCodeWithSetReadForTheRest2mfq', "Then run the code ({}) with {} set. Read {} for the rest.", 'github.com/askmench/webapp', 'DATABASE_URL', 'mench.com/fork')].map(l => '-- ' + l.replace(/\s+/g, ' ') + '\n').join('');
-    const body = ['BEGIN;', 'COPY mench.interactions (' + COLUMNS.join(', ') + ') FROM stdin;',
-      ...interactions.map(c => COLUMNS.map(k => cell(k === 'time' && c.time instanceof Date ? c.time.toISOString() : c[k])).join('\t')), '\\.',
-      '-- the three caches, from the last state of the interactions (mench.rebuild() replays them, which this needs no more), and the next interaction number',
-      ...CACHES, 'COMMIT;', ''].join('\n');
-    const sql = head + '\n' + schema + '\n\n' + body;
-    about.bytes = Buffer.byteLength(sql);
+    const parts = [Buffer.from(head + '\n' + schema + '\n\nBEGIN;\nCOPY mench.interactions (' + COLUMNS.join(', ') + ') FROM stdin;\n')], line = c => COLUMNS.map(k => cell(k === 'time' && c.time instanceof Date ? c.time.toISOString() : c[k])).join('\t') + '\n';
+    for (let i = 0; i < interactions.length; i += PIECE) { parts.push(Buffer.from(interactions.slice(i, i + PIECE).map(line).join(''))); await breath(); }
+    parts.push(Buffer.from(['\\.', '-- the three caches, from the last state of the interactions (mench.rebuild() replays them, which this needs no more), and the next interaction number', ...CACHES, 'COMMIT;', ''].join('\n')));
+    const sql = Buffer.concat(parts); about.bytes = sql.length;
     log('the basic Mench' + (site ? ' with @' + site.handle : '') + ': ' + about.entities + ' entities, ' + about.intents + ' intents, ' + about.links + ' links (' + dropped + ' left out), ' + Math.round(about.bytes / 1024) + ' KB, in ' + (Date.now() - t0) + ' ms');
     return { sql, about };
   }

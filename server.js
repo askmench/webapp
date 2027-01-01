@@ -3856,7 +3856,7 @@ const serve = async (req, res) => {
     if (url === '/fork.sql' && pool && state.mench) {                             // the basic Mench, to start one of your own from (apps/5705313.js): open to everyone
       try {
         const f = await forkOf().get(new URL(req.url, 'http://x').searchParams.get('site') || ''); if (!f) return json(res, 404, { ok: false, error: Sx('SayNoSiteOfThisMenchHasThatName3sd5', "No {site} of this {Mench} has that name") });
-        res.writeHead(200, { 'content-type': 'application/sql; charset=utf-8', 'content-disposition': 'attachment; filename="' + f.about.file + '"', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
+        res.writeHead(200, { 'content-type': 'application/sql; charset=utf-8', 'content-disposition': 'attachment; filename="' + f.about.file + '"', 'cache-control': 'public, max-age=600', 'content-length': f.sql.length, 'x-powered-by': PLATFORM });
         return res.end(f.sql);
       } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute") }); }
     }
