@@ -1,5 +1,5 @@
 // App 3904955 on mench.com: Mench Tests (@TestCases): everything that has to hold for Mench to work, each thing a test of its own,
-// and a check of all of it each time the app is opened. When every test passes the site is
+// and a check of all of it every fifteen minutes, and whenever it is asked for. When every test passes the site is
 // whole; when one does not, the page says which, and what it found, in words that can be handed to whoever (a person or an
 // AI) will put it right.
 //
@@ -521,9 +521,11 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
   }
   // The last run there was, however old, or null: for a reader who may not start one.
   const last = () => kept.run;
+  // The run that goes on right now, or null: for a page that waits for it.
+  const going = () => under;
   // What everyone is told: how many pass, and when that was looked at. No case, and nothing a case found.
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
-  return { run, last, brief };
+  return { run, last, going, brief };
 };
 // the nightly run of GitHub that presses through the left menu (.github/workflows/iphone.yml), and the tool that says how it went
 const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' };

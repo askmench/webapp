@@ -132,6 +132,9 @@ module.exports = {
     { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },
     // a program reads a PDF as well (apps/9347229.check.js)
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
+    // a page of tests shows the last run at once (apps/3904955.page.js)
+    { handle: 'TestCases', was: 'checked each time this is opened and every fifteen minutes by the server itself:', now: 'checked every fifteen minutes by the server itself, and again whenever you ask:' },
+    { intent: 'CheckThatAllOfMenchWorks', was: 'each time it is opened and every 15 minutes by itself.', now: 'every 15 minutes by itself, and again whenever you ask.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)

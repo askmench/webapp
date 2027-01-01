@@ -1988,8 +1988,8 @@ const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms,
 // a conversation is done when a person says so, and where a key is sent is said by a person too: no intent gains a reference to one of these through an API key
 pub.editWith({ words: (run, x) => pms.refusal(run, x) });
 pub.guardWith(async entity => Object.values(await born.idsOf(q, ['PMSConversationDone', ...pms.keysGo]).catch(() => ({}))).map(Number).includes(Number(entity)));
-// Mench Tests (apps/3904955.js): everything that has to hold for the site and Mench to work, checked each time the app is
-// opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for a page asks this
+// Mench Tests (apps/3904955.js): everything that has to hold for the site and Mench to work, checked every fifteen minutes and whenever it is
+// asked for. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for a page asks this
 // same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
 const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Set(), askedOutside = new Map();
 // What each page asks the server for once it is open: what Mench says of its app (@AppPageReads), else the address that is called as the app was born, where there is one. It is asked for as the
@@ -2041,16 +2041,18 @@ const shutTests = async me => { const app = Number(await born.idOf(q, 'TestCases
   const gated = !app || (await mench.links(q, { with: { u: 'entity_in' }, entity_out: app, entity_type: pub.INCLUDE, alone: true, if: `${born.BORN('u')} LIKE 'superpowerof%'` }, '1', '', 1)).length > 0;
   return { admin, reads: admin || !!(me && !me.viaKey && !gated) }; };
 const toldOfTests = (run, r) => (r ? { ...run.brief(r), locked: true } : { ok: true, locked: true, never: true });      // nobody else starts a run: they are told what the last one found, in numbers
-async function testCases(me, fresh) {
+// A run takes half a minute, and no page waits for that with nothing to show: it is given the last run where that is not old, and within a moment the word that they are running, and asks again (`going`) until they are done
+const runOf = (of, old, me, fresh, going) => (going && of.going()) || of.run({ fresh, old: going ? Infinity : old, me }), inAMoment = runs => Promise.race([Promise.all(runs), new Promise(done => { const t = setTimeout(done, 1500, null); if (t.unref) t.unref(); })]);
+async function testCases(me, fresh, going) {
   const { admin, reads } = await shutTests(me); if (!reads) return toldOfTests(health, health.last());
-  const r = await health.run({ fresh: fresh && admin, me });
+  const [r] = await inAMoment([runOf(health, 1200000, me, fresh && admin, going)]) || []; if (!r) return { ok: true, running: true };
   testCasesSay(r);
   return { ...r, full: true, told: watch.open(), turns: await testTurns().catch(() => []) };
 }
 // Genie Tests (apps/11550558.js): those of the homes Genie looks after, and below them all of Mench Tests, as its last run found them. Both are run anew where somebody asks for it
-async function genieTests(me, fresh) {
+async function genieTests(me, fresh, going) {
   const { admin, reads } = await shutTests(me); if (!reads) return { ok: true, locked: true, never: !genieHealth.last() || undefined, at: (genieHealth.last() || {}).at, genie: toldOfTests(genieHealth, genieHealth.last()), mench: toldOfTests(health, health.last()) };
-  const [genie, whole] = await Promise.all([genieHealth.run({ fresh: fresh && admin, me }), health.run({ fresh: fresh && admin, old: 1200000, me })]); testCasesSay(whole); testCasesSay(genie, 'genietests');
+  const [genie, whole] = await inAMoment([runOf(genieHealth, 3900000, me, fresh && admin, going), runOf(health, 1200000, me, fresh && admin, going)]) || []; if (!genie) return { ok: true, running: true }; testCasesSay(whole); testCasesSay(genie, 'genietests');
   return { ok: true, full: true, at: genie.at, genie: { ...genie, turns: await testTurns('JobGenieTests').catch(() => []) }, mench: whole };
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
@@ -3546,7 +3548,7 @@ const READS = new Map(Object.entries({
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
-    widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), genietests: (site, me, arg) => genieTests(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
+    widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1', arg('going') === '1'), genietests: (site, me, arg) => genieTests(me, arg('fresh') === '1', arg('going') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
       try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
         return { ok: true, ...(await forkOf().about()), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id }; }

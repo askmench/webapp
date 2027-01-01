@@ -1,4 +1,4 @@
-  /* Mench Tests, born @TestCases: everything that has to hold for the site and Mench to work, checked as the page opens. The groups and
+  /* Mench Tests, born @TestCases: everything that has to hold for the site and Mench to work, as the last run found it. The groups and
      the cases are entities on Mench, each shown under its own name and picture: the cases of Pages, The API and Sites
      are Mench's own apps, endpoints and sites. Who reads the cases is Mench's to say (the app sits under a
      superpower); everyone else is told how many pass. */
@@ -40,22 +40,28 @@
     return '<details class="tcg"' + (g.failed || g.waits ? ' open' : '') + '><summary>' + head + '</summary>' + (g.about ? '<p class="dim tca">' + esc(g.about) + '</p>' : '') + '<ul>' + [...g.cases].sort((a, b) => order(a) - order(b)).map(tcRow).join('') + '</ul></details>';
   }
   const tcGroups = list => [...list].sort((a, b) => (a.failed ? 0 : a.waits ? 1 : 2) - (b.failed ? 0 : b.waits ? 1 : 2)).map(tcGroup).join('');
-  const tcButtons = failed => '<p class="tcb"><button type="button" class="btn small" data-tcagain>' + pic('TestRunAgain', 'redo') + '<span>' + esc(W('TestRunAgain')) + '</span></button>' + (failed ? '<button type="button" class="btn small line" data-tccopy>' + pic('TestCopyFailures', 'copy') + '<span>' + esc(W('TestCopyFailures')) + '</span></button>' : '') + '</p>';
+  const tcButtons = (failed, at) => '<p class="tcb"><button type="button" class="btn small" data-tcagain="' + esc(at) + '">' + pic('TestRunAgain', 'redo') + '<span>' + esc(W('TestRunAgain')) + '</span></button>' + (failed ? '<button type="button" class="btn small line" data-tccopy>' + pic('TestCopyFailures', 'copy') + '<span>' + esc(W('TestCopyFailures')) + '</span></button>' : '') + '</p>';
   async function tcPage(of, at, draw) {
-    document.title = W(of) + ' | ' + SITE.name; const fresh = tcFresh; tcFresh = false;
-    const r = await get('/api/' + at + (fresh ? '?fresh=1' : '')).catch(() => null);
+    document.title = W(of) + ' | ' + SITE.name; const r = await get('/api/' + at).catch(() => null);
     if (!r || !r.ok) return appHead(of) + empty(Tx('SayTheTestsCouldNotBeRun', "The tests could not be run"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
+    if (r.running) { tcWait(at); return appHead(of) + '<div class="tcs"><p class="hint">' + pic('TestRunAgain', 'redo') + ' ' + Hx('SayTheTestsAreRunningWhatTheyFoundStandsHereInA3xfj', "The tests are running. What they found stands here in about half a minute.") + '</p></div>'; }
     if (r.never) return appHead(of) + '<div class="tcs"><p class="hint">' + icon('lock') + ' ' + Hx('SayNotLookedAtSinceTheServerStartedTheTestsAreR1n4j', "Not looked at since the server started. The tests are run when somebody who may run them opens this page.") + '</p></div>';
     return appHead(of) + '<div class="tcs">' + draw(r) + '</div>';
   }
   views.testcases = () => tcPage('TestCases', 'testcases', r => { tcKept = { of: 'TestCases', at: r.at, runs: [r] };
-    return tcSum(r, SITE.name) + (r.locked ? '<div class="tcgs">' + tcGroups(r.groups) + '</div>' + notGiven() : tcButtons(r.failed) + tcGroups(r.groups)); });
+    return tcSum(r, SITE.name) + (r.locked ? '<div class="tcgs">' + tcGroups(r.groups) + '</div>' + notGiven() : tcButtons(r.failed, 'testcases') + tcGroups(r.groups)); });
   // Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right. tcKept: { of: the app, at: when, runs: the runs on the page }
-  let tcFresh = false, tcKept = null;
+  let tcKept = null, tcTurn = 0;
+  // Asks every two seconds until the run that goes on is done (`how`: '?fresh=1' begins one), and draws the page then. Somebody who went to another page meanwhile, or pressed again, is left alone
+  async function tcWait(at, how = '?going=1') {
+    const mine = ++tcTurn; let r = { running: true };
+    for (let first = true; r && r.running; first = false) { if (!first || how === '?going=1') await new Promise(done => { setTimeout(done, 2000); }); if (mine !== tcTurn || route()[0] !== at) return; r = await get('/api/' + at + (first ? how : '?going=1')).catch(() => null); }
+    if (mine === tcTurn && route()[0] === at) render();
+  }
   document.addEventListener('click', async e => {
     const again = e.target.closest('[data-tcagain]'), copy = e.target.closest('[data-tccopy]');
-    if (again) { if (again.disabled) return; again.disabled = true; tcFresh = true; return render(); }
+    if (again) { if (again.disabled) return; again.disabled = true; again.querySelector('span').textContent = Tx('SayRunning2gjr', "Running…"); return tcWait(again.dataset.tcagain, '?fresh=1'); }
     if (copy && tcKept) {
       const runs = tcKept.runs.filter(r => r.groups.some(g => g.cases)), lines = runs.flatMap(r => r.groups.flatMap(g => (g.cases || []).filter(c => !c.ok).map(c => '- ' + g.name + ' › ' + c.name + ' (@' + c.handle + '): ' + c.says)));
       const text = SITE.name + ', ' + W(tcKept.of) + ', ' + new Date(tcKept.at).toISOString() + ': ' + Tx('SayOfDoNotPass5ool', "{} of {} do not pass", runs.reduce((k, r) => k + r.failed, 0), runs.reduce((k, r) => k + r.total, 0)) + '\n' + lines.join('\n');

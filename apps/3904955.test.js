@@ -117,6 +117,9 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.ok(asked.q.every(c => !/\b(INSERT|UPDATE|DELETE|mench\.append)\b/i.test(c.sql)), 'nothing is written');
   });
 
+  await test('a run that goes on is there for whoever waits for it, and gone once it is done', async () => {
+    const h = health(world().x); assert.strictEqual(h.going(), null); const r = h.run({ me: { id: 1 } }); assert.ok(h.going() instanceof Promise); assert.strictEqual(h.last(), null); const got = await r; assert.strictEqual(h.going(), null); assert.strictEqual(h.last(), got); assert.strictEqual(await h.run({ old: Infinity }), got, 'the last one is given however old it is');
+  });
   await test('what everyone else is told: how many pass, and no case', async () => {
     const { x } = world(), h = health(x), b = h.brief(await h.run());
     assert.deepStrictEqual(Object.keys(b), ['ok', 'at', 'total', 'passed', 'failed', 'healthy', 'groups']);
