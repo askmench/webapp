@@ -16,6 +16,7 @@ Where most days on Mench begin: something to write, something to read, somebody 
 New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. What you have not published yet is kept for you alone, and is there when you open the window again, on any device.
 
 - Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
+- You can leave the @ out. A name that is on Mench, such as Airbnb or Vancouver, becomes a link, and your words stay as you wrote them. Where it could be more than one thing, or somebody would be told of it, you are asked once.
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
 - Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
 - Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
@@ -199,6 +200,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.
 - A lead with a next step is a task as well, and stands here until that step is done.

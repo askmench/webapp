@@ -9,6 +9,7 @@ Where most days on Mench begin: something to write, something to read, somebody 
 New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. What you have not published yet is kept for you alone, and is there when you open the window again, on any device.
 
 - Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
+- You can leave the @ out. A name that is on Mench, such as Airbnb or Vancouver, becomes a link, and your words stay as you wrote them. Where it could be more than one thing, or somebody would be told of it, you are asked once.
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
 - Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
 - Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
