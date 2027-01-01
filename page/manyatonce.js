@@ -113,7 +113,7 @@
     if (!form) return;
     e.preventDefault();
     const of = form.dataset.reply, box = form.text, text = box.value.trim(), mark = ((word('PublicReply') || {}).cover || '').trim(), line = document.createElement('p'), grown = () => box.dispatchEvent(new Event('input', { bubbles: true })); if (!text) return;
-    line.className = 'replied'; line.innerHTML = avatar(ME) + '<span>' + esc(text) + ' <small class="dim">' + icon('clock') + ' ' + Hx('SaySending5hyx', "Sending…") + '</small></span>'; box.value = ''; grown(); sayIn(form, '');
+    line.className = 'replysent'; line.innerHTML = avatar(ME) + '<span>' + esc(text) + ' <small class="dim">' + icon('clock') + ' ' + Hx('SaySending5hyx', "Sending…") + '</small></span>'; box.value = ''; grown(); sayIn(form, '');
     atOnce({ on: 'intent/' + of, quiet: true, to: '/api/intents', body: { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + of }, show: is => { if (is) form.after(line); else line.remove(); },
       no: r => { if (!form.isConnected) return false; if (!box.value.trim()) { box.value = text; grown(); } sayIn(form, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
       yes: r => {

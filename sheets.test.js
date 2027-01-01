@@ -67,4 +67,8 @@ test('one line hides whatever is hidden', () => {
     for (const m of css.matchAll(/([^{}]*)\{\s*display:\s*none[^{};]*;?\s*\}/g)) for (const sel of commas(m[1])) if (sel !== '[hidden]' && /\[hidden\][^\s>+~]*$/.test(sel)) again.push(pageparts.sheetOf(id) + ' ' + sel); }
   assert.deepStrictEqual(again, [], 'said again of one thing');
 });
+test('what an intent on its own page is called beside that (.now.replied) is the name of nothing else, or the style of that other thing lays out the whole page of the intent', () => {
+  const all = selectors(pageparts.read('web/styles.css')).map(x => x.sel), beside = new Set(all.flatMap(s => [...s.matchAll(/(?:^|\s)\.now\.([a-z][\w-]*)/g)].map(m => m[1]))); assert.ok(beside.size);
+  assert.deepStrictEqual(all.filter(s => [...beside].some(k => new RegExp('^\\.' + k + '(?![\\w-])').test(s))), []);
+});
 if (!process.exitCode) console.log('sheets: ' + pageparts.styled().length + ' apps with styles of their own, ' + passed + ' tests passed');
