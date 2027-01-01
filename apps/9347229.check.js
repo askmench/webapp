@@ -8,6 +8,9 @@
 
      in turn      of one site a page at a time, and the next one @SecondsBetweenPagesOfAWebsite later: many turn a program away that asks for several at once
      a file       the words are taken out of a PDF as Knowledge does it (apps/7694820.read.js). One that gives none, a scan, counts as a whole
+     a section    a page is read with a line for each of its blocks: a section stands where a line begins with its number, and ends where one begins with the next. A list of contents, a menu and a sentence that names it are
+                  none. Where a rule stands on two acts, each is looked for on the page of its own
+     a map        what one is drawn from (GeoJSON) is read as a row for each place on it, and those that name the place of the rule count
      seen         a mark made of that text stands on the list @LawPageSeen at the rule. The first look writes it
      changed      a later look that makes another mark looks twice, since a page may say something else each time it is asked: only where both say the same is the text another one. Then the rule stands on @LawPageChanged, and
                   the run says so. Who writes the rule anew takes it off: what counts is a change that is newer than the rule
@@ -28,37 +31,48 @@ const hash = v => createHash('sha256').update(String(v)).digest('hex');
 const due = (url, day, days) => (day + parseInt(hash(url).slice(0, 8), 16)) % Math.max(1, days) === 0;
 /** Where a program reads a rule: an address for each of its sections, else its official page @param {any} r @returns {string[]} */
 const pagesOf = r => (r.texts && r.texts.length ? r.texts : [r.url || '']).filter(u => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(u));
+// what begins a line of its own on a page, and in the files of the acts of Canada, which set the title of a section before its number
+const BLOCK = /<\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|header|footer|nav|main|aside|form|blockquote|pre|center|[bh]r|heading|marginalnote|label|historicalnote)\b[^>]*>/gi;
+/** Words with one space between them and a line for each block. A dash inside a number is a plain one, however a site sets it, and the dots of a list of contents go @param {string} t */
+const lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/(?:\. ?){5,}/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
 /** The words of a page @param {any} html */
-const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;/g, '"').replace(/&sect;/g, '§').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-/** What was sent as the words of a page: what a service hands over as JSON is every text in it, and a page that is no Unicode says so @param {Uint8Array} bytes @param {string} type */
+const plain = html => lines(String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ').replace(BLOCK, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;|&[lr]dquo;/g, '"').replace(/&[lr]squo;/g, "'").replace(/&sect;/g, '§').replace(/&[nm]dash;/g, '–').replace(/&amp;/g, '&'));
+/** What was sent as the words of a page: what a service hands over as JSON is every text in it, what a map is drawn from a row for each place on it. A page that is no Unicode says so, or is taken for what Windows writes @param {Uint8Array} bytes @param {string} type */
 function wordsOf(bytes, type) {
-  let text = ''; try { text = new TextDecoder((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8').decode(bytes); } catch { text = new TextDecoder().decode(bytes); } if (!/json/.test(type)) return plain(text); try { return plain(textsIn(JSON.parse(text))); } catch { return ''; }
+  const as = (/** @type {string} */ v) => { try { return new TextDecoder(v).decode(bytes); } catch { return ''; } }; let text = as((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8') || as('utf-8'); if (text.includes('\ufffd')) text = as('windows-1252'); if (!/json/.test(type)) return plain(text);
+  try { return /geo\+json/.test(type) ? ROWS + [...text.matchAll(/"properties"\s*:\s*(\{[^{}]*\})/g)].map(m => textsIn(JSON.parse(m[1])).join(' ')).join('\n') : textsIn(JSON.parse(text)).join('\n'); } catch { return ''; }
 }
-/** Every text in what a service hands over as JSON @param {any} v @returns {string} */
-const textsIn = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(textsIn).join(' ') : '');
+/** The words of every text in what a service hands over as JSON @param {any} v @returns {string[]} */
+const textsIn = v => (typeof v === 'string' ? [plain(v)].filter(Boolean) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
+// a text of rows begins with this
+const ROWS = 'rows\n', isRows = (/** @type {string} */ t) => t.startsWith(ROWS);
 const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // the words of a rule a page that speaks of it holds too: the long ones, and its numbers
 const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (/** @type {string} */ text, /** @type {string[]} */ words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
-const LONG = 40000, SIDE = 24;      // what is read of one section at the most, and how many sites are open side by side
+const LONG = 40000, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, how many sites are open side by side, and what stands between two pages
 /** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
 const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
 /** The number of a section @param {string} cite */
 const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '';
-/** Where on a page a section stands: [from, to] of each place its own text begins at, up to where the next section does. `how`: 2 where no sentence leads up to the number, as one that speaks of the section does, 1 where
-    something begins behind it, 0 wherever it is said. Of a whole act, whose sections are 1, 2 and 3, a number counts only where something begins @param {string} text @param {string} cite one section @param {number} how
-    @returns {[number, number][]} */
+/** Where on a page a section stands: [from, to] of each place its own text begins at, up to where the next section does. `how`: 3 where its number begins a line and something begins behind it, 2 where no sentence leads up to the
+    number, as one that speaks of the section does, 1 where something begins behind it, 0 wherever it is said. Of a whole act, whose sections are 1, 2 and 2A, a number counts only where something begins
+    @param {string} text @param {string} cite one section @param {number} how @returns {[number, number][]} */
 function places(text, cite, how) {
-  const num = numberOf(cite), act = /^\d{1,3}$/.test(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[A-Z“"]', out = /** @type {[number, number][]} */ ([]); if (!num || (act && !how)) return out;
-  const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), next = new RegExp(act ? '\\s' + (N(num) + 1) + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
-  for (const m of text.matchAll(new RegExp((how > 1 ? '(?:^|(?<![a-z,]|ORS)[^\\w.])' : '(?:^|[^\\w.])') + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)'), 'g'))) { const from = m.index + num.length + 2, end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 100) break; }
+  const num = numberOf(cite), act = /^\d{1,3}[A-Z]{0,2}$/.test(num), on = parseInt(num, 10), then = '(?:' + (on + 1) + '|' + on + '[A-Z]{1,2}|' + rx(num) + '\\.\\d+)', head = '\\s?[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[\\p{Lu}“"]', line = '(?:^|\\n)(?:§+ ?|(?:[A-Z]' + (act ? '[a-z.]{1,9}' : '[\\w.]{0,9}') + ' ){0,2})', out = /** @type {[number, number][]} */ ([]); if (!num || (act && !how)) return out;
+  const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), after = [...(how > 2 ? [line + (act ? then : kin + '\\d[\\w.:-]*') + head] : []), act ? '\\s' + then + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[\\p{Lu}“"]'].map(x => new RegExp(x, 'u'));
+  const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
+  for (const m of text.matchAll(begins)) { const at = m.index + m[0].length, from = at + num.length + 1, rest = text.slice(from, from + LONG).split(PAGE)[0], end = after.map(x => rest.search(x)).find(i => i >= 0) ?? -1; out.push([at, from + (end < 0 ? rest.length : end)]); if (out.length === 100) break; }
   return out;
 }
-/** Where each section of a rule stands on a page, [from, to]: of the places its text begins at the one with the most words of the rule in it, the last of several, so that the list of sections a chapter or an act begins with is
-    not taken for the section. Where no text begins with the number of the first one, as on a page that says it in its title alone, what follows the number @param {string} text @param {any} cite @param {string[]} words
-    @returns {[number, number][]} */
+/** Where each section of a rule stands on a page, [from, to]: where a line begins with its number, unless another place holds far more of the rule's words; of several the one with the most of them, and of those the last, so that
+    the list of sections a chapter or an act begins with is not taken for the section. The menu of a site is none: hardly a word of the rule is in it, and no line of it is longer than a name. Where no text begins with the number of the first one, as on a page
+    that says it in its title alone, what follows the number, if it speaks of what the rule does @param {string} text @param {any} cite @param {string[]} words @returns {[number, number][]} */
 function stands(text, cite, words) {
-  const out = /** @type {[number, number][]} */ ([]), best = (c, how, least) => { let at = /** @type {[number, number] | null} */ (null), most = -1; for (const [from, to] of places(text, c, how)) { const n = to - from < least ? -1 : near(text.slice(from, how ? to : Math.min(to, from + 4000)), words); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at; };
-  sectionsOf(cite).forEach((c, i) => { const at = best(c, 2, 80) || best(c, 1, 80) || (i ? null : best(c, 0, 200)); if (at && !out.some(x => x[0] === at[0])) out.push(at); });
+  const out = /** @type {[number, number][]} */ ([]), best = (c, how, least) => { let at = /** @type {[number, number] | null} */ (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), act = /^\d{1,3}[A-Z]{0,2}[.\s]*[(\p{Lu}]/u.test(its), page = act ? text.lastIndexOf(PAGE, from) + 1 : 0, n = to - from < least ? -1 : near(its, words) + (act && /^\w+[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0) + (act && text.slice(page, page + 4000).split(PAGE)[0].toLowerCase().includes(c.split(',')[0].trim().toLowerCase()) ? 4 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && (most > 2 || /[^\n]{60}/.test(text.slice(...at))) ? { at, n: most } : null; };
+  sectionsOf(cite).forEach((c, i) => {
+    const own = best(c, 3, 80), other = best(c, 2, 80) || best(c, 1, 80), said = own || other || i ? null : best(c, 0, 200);
+    const at = own && !(other && other.n > 2 * own.n + 2) ? own.at : other ? other.at : said && said.n > 2 ? said.at : null; if (at && !out.some(x => x[0] === at[0])) out.push(at);
+  });
   return out.map(([from, to]) => [from, Math.min(to, ...out.map(x => x[0]).filter(x => x > from + 80))]);
 }
 /** What counts of a page for a rule: its sections, 4,000 characters of each at the most. A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither
@@ -66,7 +80,7 @@ function stands(text, cite, words) {
 function part(text, cite, says = '') {
   const words = wordsIn(says), its = stands(text, cite, words); if (its.length) return its.map(([from, to]) => text.slice(from, Math.min(to, from + 4000)).trim()).join('\n');
   const long = words.filter(w => /^\p{L}/u.test(w)); if (long.length < 3) return '';
-  const best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
+  const best = text.split(/(?<=[.!?])\s+|\n/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
 }
 /** Of a text that is longer than it may be, the pieces that hold the most of some words, in their order, and its beginning where that says what it is; […] stands where something was left out
     @param {string} text @param {string[]} words @param {number} most @param {boolean} begins */
@@ -81,23 +95,29 @@ function passages(text, r, most) {
   return its.map(([from, to]) => pieces(text.slice(from, to), words, Math.floor(most / its.length), true)).join('\n\n');
 }
 /** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed @param {string} t */
-const CUT = '3.', markOf = t => CUT + hash(t).slice(0, 16);
+const CUT = '4.', markOf = t => CUT + hash(t).slice(0, 16);
 // a file no word could be taken out of is known by its mark alone
 const isFile = t => t.startsWith('pdf ');
-/** What counts of its pages for a rule, '' where one of them could not be read @param {string[]} texts @param {any} r */
-const partOf = (texts, r) => { if (!texts.length || texts.some(t => !t)) return ''; const files = texts.filter(isFile), its = part(texts.filter(t => !isFile(t)).join(' '), r.cite, r.title + ' ' + r.says); return its || files.length === texts.length ? [...files, its].join(' ').trim() : ''; };
+/** Of texts of rows, those that name the place a rule is of @param {string[]} texts @param {any} r */
+const rowsOf = (texts, r) => { const place = String(r.where || '').toLowerCase(); return place ? texts.flatMap(t => t.slice(ROWS.length).split('\n')).filter(l => l.toLowerCase().includes(place)).join('\n') : ''; };
+/** What counts of its pages for a rule, '' where one of them could not be read, or none of them speaks of it @param {string[]} texts @param {any} r @param {(text: string, r: any) => string} [cut] how the words of a page are cut */
+function partOf(texts, r, cut = (text, r) => part(text, r.cite, r.title + ' ' + r.says)) {
+  if (!texts.length || texts.some(t => !t)) return ''; const files = texts.filter(isFile), tables = texts.filter(isRows), words = texts.filter(t => !isFile(t) && !isRows(t)), rows = rowsOf(tables, r), its = words.length ? cut(words.join('\n' + PAGE + '\n'), r) : '';
+  return (its || !words.length) && (rows || !tables.length) ? [...files, rows, its].filter(Boolean).join('\n\n') : '';
+}
 
 /** @param {any} at */
 module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
-  const turns = new Map(), away = new Map();      // when a site may be asked again, and why one gave nothing
-  const why = () => { const all = [...away].map(([site, said]) => site + ' ' + said); away.clear(); return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
+  const turns = new Map(), away = new Map(), siteOf = (/** @type {string} */ url) => new URL(url).host.replace(/^www\./, '');      // when a site may be asked again, and why a page gave nothing the last time
+  /** Which sites of some rules gave nothing, and why @param {any[]} rules */
+  const why = rules => { const all = [...new Set(rules.flatMap(pagesOf).filter(u => away.has(u)).map(u => siteOf(u) + ' ' + away.get(u)))]; return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
   async function look(url) {
-    const site = new URL(url).host.replace(/^www\./, ''), ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     try {
-      const r = await fetcher(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }); if (!r.ok) { away.set(site, r.status); return ''; } const type = r.headers.get('content-type') || '';
-      const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = String((await words('law.pdf', file)).text || '').replace(/\s+/g, ' ').trim(); return said.length > 400 ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
-      const text = wordsOf(file, type); if (text.length > 400) return text; away.set(site, 'shows no text'); return '';
-    } catch (e) { away.set(site, String((e && e.name) || 'failed')); return ''; } finally { clearTimeout(t); }
+      const r = await fetcher(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }); if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
+      away.delete(url); const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = lines(String((await words('law.pdf', file)).text || '')); return said.length > 400 ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
+      const text = wordsOf(file, type); if (text.length > 400) return text; away.set(url, 'shows no text'); return '';
+    } catch (e) { away.set(url, String((e && e.cause && e.cause.code) || (e && e.name) || 'failed')); return ''; } finally { clearTimeout(t); }
   }
   /** What a page says, in the turn of its site @param {string} url @returns {Promise<string>} */
   const open = url => { const site = new URL(url).host, mine = (turns.get(site) || Promise.resolve()).then(() => look(url)); turns.set(site, mine.then(() => wait(MOST.pause))); return mine; };
@@ -124,7 +144,7 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
     const again = await pages(anew.map(([r]) => r), (texts, r) => markOf(partOf(texts, r))); for (const [r, mark] of anew) if (again.get(r.id) === mark) { other.push(r); await see(r, mark); await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed }); }
     const come = await law.dueFor(stamp), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
     for (const r of turned) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed, value: r.changes.slice(0, 10) });
-    log('[law] the official text of ' + looked + ' rules was looked at, ' + other.length + ' of them stand on one that changed, the day of ' + turned.length + ' has come, and ' + (today.length - looked) + ' could not be read' + why());
+    log('[law] the official text of ' + looked + ' rules was looked at, ' + other.length + ' of them stand on one that changed, the day of ' + turned.length + ' has come, and ' + (today.length - looked) + ' could not be read' + why(today));
     const found = []; if (other.length) found.push(Sx('SayTheTextChangedUnderTheseRulesWhichAreToBeRea2c9x', "the text changed under these rules, which are to be read again: {}", other.slice(0, 30).map(r => '#' + r.hashtag).join(' ')));
     if (turned.length) found.push(Sx('SayADayHasComeThatChangesTheseRulesWhichAreToBe550a', "a day has come that changes these rules, which are to be written anew: {}", turned.slice(0, 30).map(r => '#' + r.hashtag + ' (' + r.changes + ')').join(' ')));
     return { found, trouble: first.length > 1 && !looked ? [Sx('SayNoneOfTheOfficialPagesOfTheDayCouldBeRead2g6z', "none of the {} official pages of the day could be read", first.length)] : [] };
@@ -132,7 +152,7 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
   /** What counts of its official pages for one rule, '' where a program cannot read it there @param {any} r */
   const said = async r => (await pages([r], (texts, r) => (texts.some(isFile) ? '' : partOf(texts, r)))).get(r.id) || '';
   /** What of its pages a model is shown beside a rule, '' where a program cannot read it there @param {string[]} texts @param {any} r @param {number} most */
-  const shown = (texts, r, most) => (texts.length && texts.every(t => t && !isFile(t)) ? passages(texts.join(' '), r, most) : '');
+  const shown = (texts, r, most) => (texts.some(isFile) ? '' : partOf(texts, r, (text, r) => passages(text, r, most)));
   return { run, pages, said, shown, why };
 };
-require('../numbers').live(module.exports, { due, plain, part, passages, markOf, sectionsOf, pagesOf });
+require('../numbers').live(module.exports, { due, plain, part, partOf, passages, markOf, sectionsOf, pagesOf });

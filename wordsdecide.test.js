@@ -46,6 +46,7 @@ const ACCEPTED = {
     '/throttl|too many|rate exceeded|sending rate/i', '/quota|SendingPaused|AccountSuspended/i',      // Amazon and Twilio, asked to send faster or more than they let
     '/^\\W*(start|unstop)\\W*$/i',                             // the two words Twilio itself takes to text a phone again
     '/\\b(mutation|subscription)\\b/', '/^authorization\\s*:/i',      // how GraphQL begins what changes something, and the header a key stands in
+    '/<\\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|header|footer|nav|main|aside|form|blockquote|pre|center|[bh]r|heading|marginalnote|label|historicalnote)\\b[^>]*>/gi',      // the tags of a page that begin a line, and those of the acts of Canada as their government hands them out
     '/^(subject|title)\\s*:\\s*/i', '/statement timeout|canceling statement/i', '/AccessDenied|not authorized/i', '/^timeout exceeded when trying to connect/'],
   shown: ['/, a menu of the site\\.$/', '/^Data\\s+/i'],
   lock: ['/(secret|token|password|passcode|api ?key|\\bauth\\b|credential|private ?key|\\bsid\\b)/i']
