@@ -47,8 +47,6 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
     { handle: 'SpacesThatShowTheirPeople', name: '{Spaces} That Show Who Is in Them', cover: 'far fa-users-viewfinder', named: 'Workspaces', bio: 'Everybody may see who is in {a space} that stands here. Of any other only whoever opens it reads the list of its {members}. Whoever runs {a space} says so in its settings.' },
-    // the second button under the left menu, which an administrator alone has until somebody is given it (page/shell.js)
-    { handle: 'MayUseNewEntityButton', name: 'Use the {New Entity} Button', cover: 'far fa-circle-plus', under: [['KeyActions', 42]], bio: 'The button {New Entity} under the {left menu}, and in the whole menu of a phone, with the key U. Everybody else makes {entities} all the same, where they need one: by a name nobody has yet, or with a photo or a file.' },
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)
     { handle: 'BuildAppsForOthers', name: 'Build New {Apps} for Others', cover: 'far fa-hand-holding-heart', under: [['AIFeatures', 4, '90']], bio: 'Somebody who has connected no {AI model} connects {an app} nobody had connected before. Yours finds out how it is asked, on your key, for a few dollars at the most. What they typed is never shown to it.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
@@ -122,8 +120,6 @@ module.exports = {
   /** @type {any[]} */ changes: [
     // who is told of the people of a space (spaces.js, UNTOLD)
     { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
-    { handle: 'SuperpowerOfErasingOnRequest', was: 'Say yes or no to whoever asks to be erased. After a yes, what they are and wrote here is blanked for good.', now: 'Confirm that whoever asks to be erased is erased. Nobody can refuse it. What they are and wrote here is then blanked for good.' },
-    { handle: 'LeftMenuFrameSecondButton', was: 'The button under the big one, for every member who may open its app.', now: 'The button under the big one, for {members} who were given it, as {Superpowers} says.' },
     // what a limit says alone (limits.js)
     { handle: ID.INTENT_FILTERS, was: 'An intent that has one of these is closed as one with a filter of the other kind is, and having viewed the other opens it to nobody yet.', now: 'These say when, as @' + ID.ENTITY_FILTERS + ' say who, and where {an intent} has both, both have to fit. With these alone it opens to every {member} who has viewed, or has not viewed yet, what they name.' },
     { handle: ID.ENTITY_FILTERS, was: 'and whom its links let in. Place a type here', now: 'and whom its links let in. Where they say only whom it is not for, those are all the other {members}. Place a type here' },
