@@ -1837,14 +1837,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // One answer in a conversation a messaging connection carries on (apps/3541686.assistant.js: Genie AI or one of its member's agents answers a number). Asked of the model that answers as the agent (apps/7694826.js), with that member's own key: Mench pays for none.
   // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
   // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
-  // apps/3900252.ratingsread.js), the AI model `app` names answers, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
-  //   { text, by: { id, handle, name }, model, app: { handle, name }, lines } or { error }
+  // apps/3900252.ratingsread.js), the AI model `app` names answers, in the version `model`, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
+  //   { text, by: { id, handle, name }, model, app: { handle, name }, lines, cost: in US dollars } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { agent = null, feature: born = '', app: name = '', system, text }) {
+  async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
     const key = agent ? '' : String(born || '').toLowerCase(), does = key ? await featureDoer(me, key, { chars: String(system || '').length + String(text || '').length }).catch(() => null) : null, want = String(name).replace(/^@/, '').toLowerCase();
     if (key && !does && await features.isOff(me, key).catch(() => true)) return { error: Sx('SayGenieGuestRepliesIsOffInAISettingsSoNobodyAn0lib', "{Genie Guest Replies} is off in {AI Settings}, so nobody answers"), gone: true };
-    const theirs = agent || does ? [] : await mine(me), chosen = agent ? await agents.modelOf(me, agent) : does ? { app: does.app, model: does.h.model } : { app: want ? theirs.find(a => a.handle.toLowerCase() === want) : theirs[0] }, app = chosen ? chosen.app : null;
+    const theirs = agent || does ? [] : await mine(me), chosen = agent ? await agents.modelOf(me, agent) : does ? { app: does.app, model: does.h.model } : { app: want ? theirs.find(a => a.handle.toLowerCase() === want) : theirs[0], model: named }, app = chosen ? chosen.app : null;
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
@@ -1868,7 +1868,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       ...(what && g.set.entities.mask ? ['@' + g.set.entities.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(kept && g.set.entities.neverAnswer ? ['@' + g.set.entities.neverAnswer.handle + ' ' + harness.heldLine(kept)] : [])];
     log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (kept ? '; held back by a rule of theirs' : ''));
     if (kept) return { error: harness.heldTalk(kept, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
-    return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
+    return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines, cost: got.used ? N(await costNow(f, by.id, got.used).catch(() => 0)) || 0 : 0 };
   }
   // what an AI reads of a draft, and what an answer to it would be made of (New)
   const { readDraft, tagDraft, draftThings, connectionsLine, previewDraft } = require('./44403.ai')({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,

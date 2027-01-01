@@ -1436,6 +1436,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     return { items, total: rows.length, K };
   }
+  // For what ties a review to what it is of (apps/3904406.ties.js): every review of this member's homes, with the connection that brought it in, its stay, and what it complains of. Where it names no stay, `only` is the one it has to be of: the only stay at that home, booked where the
+  // review was written, that had ended by then, half a year before it at most, and has no other review. null while they are being read
+  async function reviewsOf(me) {
+    const { r, st } = await begin(me); if (!st) return []; if (!(await ensure(st, ['listings', 'bookings', 'people'], 180000))) return null;
+    const one = await homesOf(r, st), K = await ratingIds(), rows = (await ratingRows(st)).filter(x => x.listing && x.keeper).map(x => ({ x, b: tiesOf(st, x).b })), taken$ = new Set(rows.filter(y => y.b).map(y => y.b.id)), byHome = new Map(), half = 183 * 86400000;
+    if (rows.some(y => !y.b)) for (const o of st.objs.values()) if (o.kind === 'Reservations' && !taken$.has(o.id) && standing.taken((o.o.ReservationStatus || [])[0])) for (const h of new Set(o.rel.filter(id => (st.objs.get(id) || {}).kind === 'Listings').map(id => one(id)))) { const l = byHome.get(h); if (l) l.push(o); else byHome.set(h, [o]); }
+    return rows.map(({ x, b }) => {
+      const fit = b ? [] : (byHome.get(one(x.listing)) || []).filter(o => { const z = Date.parse(day(o.f.CheckOutDate)); return z <= x.wrote && x.wrote - z < half && low((o.o.Channels || [])[0]) === low(x.site); });
+      return { intent: x.intent, by: x.keeper, at: x.wrote, stay: b ? b.id : 0, from: b ? day(b.f.CheckInDate) : '', only: fit.length === 1 ? fit[0].id : 0, fit: fit.length, complaints: x.reasons.filter(z => z.feel < 0 && z.why && K.byId.has(z.p) && K.byId.get(z.p).key !== RT.NO_REASON).map(z => ({ p: z.p, name: K.byId.get(z.p).name, why: z.why })) }; });
+  }
   // For Genie Billing (apps/5733853.js): every property of a company whose bill this member sees (billed) whose listing Genie was ever on for, with each
   // stretch it was on (a link from @GenieActivated, until it was taken back), the company of the connection that keeps it,
   // and whether a PMS keeps it or only a booking site connected straight; and the stays booked at each, before taxes. A
@@ -2260,7 +2270,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

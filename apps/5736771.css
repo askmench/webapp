@@ -21,3 +21,6 @@
 .fvadd { margin: 6px 0 0; }
 .fvadd .linkish { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .fvadd .linkish.busy { opacity: .5; pointer-events: none; }
+.goeswith { margin: 10px 0 0; font-size: .92em; }
+.goeswith p { margin: 3px 0; overflow-wrap: anywhere; }
+.goeswith .u { color: var(--blue); }
