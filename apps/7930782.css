@@ -109,6 +109,7 @@
 .upt .upall :is(th, td) { font-weight: 700; }
 .upt th > :is(svg, i, img) { width: 15px; height: 15px; margin-right: 3px; font-size: 15px; vertical-align: -2px; }
 .rntwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.rnvs { scroll-margin-top: 58px; }      /* what is pressed over the lists leads here, under the title of the page */
 /* Under it the share of the past payouts that is reconciled, then a line for each reservation or transaction. One of them opens in a window, with what may be its other half: what fits, and a search of the rest */
 .rntop { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .rntop > * { margin: 0; }
@@ -169,7 +170,8 @@
 .rnwin .rntally { display: flex; flex: 1 1 100%; justify-content: space-between; gap: 12px; margin: 0; font-size: 14.5px; font-variant-numeric: tabular-nums; }
 .rn .u, .rnwin .u { text-decoration: underline; text-underline-offset: 2px; }
 @media (min-width: 720px) { .rnwin .rndl { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); } }
-@media (max-width: 640px) { [data-rnviews].pfchips { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } [data-rnviews] .pfchip { padding-inline: 9px; } .rnwin .dlgbtns { flex-wrap: wrap; } .rnr .pcn small, .rntk .pcn small { white-space: normal; } }
+@media (max-width: 640px) { .rnwin .dlgbtns { flex-wrap: wrap; } .rnr .pcn small, .rntk .pcn small { white-space: normal; } }
+@media (max-width: 690px) { .rnvs { scroll-margin-top: 108px; } }
 @container (max-width: 1000px) { .rnup { --amount: 108px; --gap: 14px; } }
 @container (max-width: 860px) { .rncs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 650px) {

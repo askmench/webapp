@@ -18,29 +18,33 @@
 const N = Number, sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
 
 /* What a payout rule says (apps/7949897.rules.js), as this file reads it: its channels, whether it is for stays on a listing where reservations wait for a home (`waits`), where the money comes in (`via`; one that does not say it
-   leaves it open), how many days after it was booked, after check-in or after check-out it is sent, how many days it may take, how much may come off, and how many days lie between its parts; or that none comes (`never`) */
+   leaves it open), how many days after it was booked, after check-in or after check-out it is sent, how many days it may take, how much may come off, and how many days lie between its parts; or that none comes (`never`). `is`: the
+   statuses it is for, each by its entity. One that names none is for every stay that goes ahead */
 function ruleOf(r) {
   const to = k => { const d = r.does.find(x => x.key === k); return d ? d.to ?? 0 : null; }, has = k => r.does.some(d => d.key === k);
   const said = ['bank', 'stripe'].filter(has);
-  return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), waits: has('waits'), never: has('never'), via: said.length ? said : ['bank', 'stripe'], booked: to('booked'), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
+  return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), is: new Set(r.does.filter(d => d.key.startsWith('is ')).map(d => N(d.key.slice(3)))), waits: has('waits'), never: has('never'), via: said.length ? said : ['bank', 'stripe'], booked: to('booked'), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
 }
-// whether a rule is for this stay: of its channel, on such a listing, and with everything else that it asks for (`says`: what the stay's own fields say). One that names neither channels nor those listings is for none
-const isFor = (r, s, holds) => (r.ch.size || r.waits) && (!r.ch.size || r.ch.has(s.ch)) && (!r.waits || !!s.waits) && !!holds(r, { nights: s.nights, ...s.says }, { every: true });
+// whether a rule is for this stay: of its channel, on such a listing, of its status, and with everything else that it asks for (`says`: what the stay's own fields say). One that names neither channels nor those listings is for none
+const isFor = (r, s, holds) => (r.ch.size || r.waits) && (!r.ch.size || r.ch.has(s.ch)) && (!r.waits || !!s.waits) && (!r.is.size || r.is.has(s.statusId)) && !!holds(r, { nights: s.nights, ...s.says }, { every: true });
 // the day it names, of this stay; null where it names none
 const dayIn = (r, s) => (r.booked !== null ? s.b + r.booked : r.in !== null ? s.a + r.in : r.out !== null ? s.z + r.out : null);
-/* When the money of a stay may come, by the rules that hold for it: [{ rule, booked: it counts from the day of booking, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked */
+/* When the money of a stay may come, by the rules that hold for it: [{ rule, booked: it counts from the day of booking, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked.
+   One that was canceled (`off`) goes by the rules of its channel as well, or by those that name its status alone where they say a day themselves. What is left of it is owed from the day it was canceled on (`c`), and as one sum */
 function termsFor(s, rules, holds) {
-  const out = [];
-  for (const r of rules) {
-    const sent = r.never ? null : dayIn(r, s); if (sent === null || !isFor(r, s, holds)) continue;
-    const parts = r.every ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
-    for (const via of r.via) out.push({ rule: r.h, ...(r.booked !== null ? { booked: true } : {}), via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts, every: r.every });
+  const out = [], its = rules.filter(r => !r.never && dayIn(r, s) !== null && isFor(r, s, holds)), own = its.filter(r => r.is.size);
+  for (const r of own.length ? own : its) {
+    const day = dayIn(r, s), sent = s.off && s.c ? Math.max(day, s.c) : day, parts = r.every && !s.off ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
+    for (const via of r.via) out.push({ rule: r.h, ...(r.booked !== null ? { booked: true } : {}), via, sent, from: (via === 'stripe' ? Math.min(s.b, day) : day) - 1, to, less: r.less, parts, every: r.every });
   }
   return out;
 }
-/** From which day on nothing is to come of a stay, and by which rule: the first of those that say so, null where none does. One that names no day holds from the day the stay was booked
+/** The rule by which a stay that was canceled is still paid for: one that names its status, and not that nothing comes. '' where none does: then nothing is to come of it @returns {string} */
+const stillOf = (s, rules, holds) => (rules.find(r => r.is.size && !r.never && isFor(r, s, holds)) || { h: '' }).h;
+/** From which day on nothing is to come of a stay, and by which rule: the first of those that say so, null where none does. One that names no day holds from the day the stay was booked. What is owed for a stay that was canceled is so
+    whether it got a home or not, so of those only a rule that names its status says it
     @returns {{ rule: string, from: number } | null} */
-function neverOf(s, rules, holds) { let first = null; for (const r of rules) if (r.never && isFor(r, s, holds)) { const from = dayIn(r, s) ?? s.b; if (!first || from < first.from) first = { rule: r.h, from }; } return first; }
+function neverOf(s, rules, holds) { let first = null; for (const r of rules) if (r.never && (!s.off || r.is.size) && isFor(r, s, holds)) { const from = dayIn(r, s) ?? s.b; if (!first || from < first.from) first = { rule: r.h, from }; } return first; }
 
 const pair = (p, s) => p.id + ' ' + s.id, left = s => s.due - (s.got || 0);
 // what a stay asks for once its channel has kept its part, where a rule lets something come off; null where it keeps none
@@ -218,4 +222,4 @@ function uses(p, { stays, apart = new Set(), curs = new Map(), most = 6, late = 
   return out.sort((a, b) => a.far - b.far).slice(0, first).map(({ far, ...o }) => o);
 }
 
-module.exports = { ruleOf, termsFor, neverOf, currencies, sums, choose, together, match, leastOf, stand, offers, uses, fitter, pair };
+module.exports = { ruleOf, termsFor, stillOf, neverOf, currencies, sums, choose, together, match, leastOf, stand, offers, uses, fitter, pair };

@@ -1,5 +1,5 @@
   /* What is still to come, over the lists of Payout Monitor (apps/7930782.board.js): how much of it is overdue, how much is due and how much not yet; then what is due, of how many reservations and listings, which listings it is of, and how
-     long ago those reservations began. It looks at the reservations of the last days, by check-in, and at every one ahead, of every channel; other days, one tag or one channel are chosen over it, stand in the address, and are kept for whoever chose
+     long ago those reservations began. It looks at the reservations of the last days, by check-in, and at every one ahead, of every channel; other days, one tag, one channel or one status are chosen over it, stand in the address, and are kept for whoever chose
      them (RNKEEPS). A number, a listing or a column of it that is pressed shows the reservations it is made of in the list below (rn.pick), until they are let go of there. What each number and each part is called, and their order, are menus:
      @PayoutStands, @PayoutTiles and @PayoutCards */
   const rnWhole = (cents, cur) => esc(pfMoney(cents / 100, cur)), rnShort = cents => shortNum(Math.round(cents / 100)), rnMany = c => c === 1 ? Hx('Say1Reservation63da', "1 {reservation}") : Hx('SayReservations8a6i', "{} {reservations}", n(c));
@@ -15,11 +15,16 @@
     const b = rn.board, p = rn.pick, [, soon, from, to] = /^(in-)?(\d+)(?:-(\d+))?$/.exec(p) || []; if (p.includes('@')) return ((rn.data && rn.data.called) || p) + (p[0] === '@' ? '' : ' · ' + menuSay('PayoutStands', p.split('@')[0])); if (p === 'before') return rnSpan(b.before); if (p === 'due') return menuSay('PayoutTiles', 'owed'); if (p === 'ahead') return Tx('SayNotBegunYet', "Not begun yet");
     return soon ? rnInDays(Number(from), Number(to)) : from ? Tx('SayToDaysSinceCheckIn3i5x', "{} to {} days since check-in", n(Number(from)), n(Number(to))) : menuSay('PayoutStands', p);
   }
+  // one row of what it can be narrowed to, all of it first, each with what it would leave: the channels, and how the reservations stand. None where there is but one
+  function rnChips(k, list, name, says) {
+    const at = low(rn.b[k]), on = x => at === low(x.id || x.name) || (!!x.name && at === low(x.name)); if (list.length < 2 && !at) return '';
+    return '<div class="pfchips rnby" role="group" aria-label="' + esc(name) + '">' + [{ name: '', n: list.reduce((t, x) => t + x.n, 0), sum: list.reduce((t, x) => t + x.sum, 0) }, ...list].map(x => '<button type="button" class="pfchip" data-rn' + k + '="' + esc(x.id || x.name) + '" aria-pressed="' + on(x) + '">' + (x.name ? esc(x.name) : Hx('SayAll', "All")) + ' <i>' + says(x) + '</i></button>').join('') + '</div>';
+  }
   function rnBoard() {
-    const b = rn.board; if (!b) return ''; const few = b.channels.length > 1 || rn.b.by, on = x => low(rn.b.by) === low(x.id || x.name) || (!!x.name && low(rn.b.by) === low(x.name));
+    const b = rn.board; if (!b) return '';
     return '<section class="rnbd"><div class="rnbh"><p>' + Hx('SayWhatYourReservationsAreStillToBringInAndWhen3bh8', "What your {reservations} are still to bring in, and when it is due") + ' <button type="button" class="pfchip" aria-haspopup="dialog" data-rnhow>' + icon('circle-info') + Hx('SayHowPayoutsWork', "How payouts work") + '</button></p>'
       + (b.tags.length ? pfPill('data-rnb="tag"', esc(menuSay('ListingsFilters', 'tag')), [['', Hx('SayAll', "All")], ...b.tags.map(t => [String(t.id || t.name), esc(t.name), t.n])], (b.tags.map(t => String(t.id || t.name)).find(v => low(v) === low(rn.b.tag))) || rn.b.tag) : '') + '<button type="button" class="fpill" aria-haspopup="dialog" data-rndays title="' + esc(Tx('SayByCheckIn4xbe', "By check-in")) + '">' + pic('PayoutDaysBack', 'calendar') + ' ' + esc(rnSpan(b)) + '</button></div>'
-      + (few ? '<div class="pfchips rnby" role="group" aria-label="' + esc(W('ListingChannels')) + '">' + [{ name: '', sum: b.channels.reduce((t, x) => t + x.sum, 0) }, ...b.channels].map(x => '<button type="button" class="pfchip" data-rnby="' + esc(x.id || x.name) + '" aria-pressed="' + on(x) + '">' + (x.name ? esc(x.name) : Hx('SayAll', "All")) + ' <i>' + rnWhole(x.sum, b.cur) + '</i></button>').join('') + '</div>' : '')
+      + rnChips('by', b.channels, W('ListingChannels'), x => rnWhole(x.sum, b.cur)) + rnChips('status', b.statuses, menuSay('ReservationsFilters', 'status'), x => n(x.n) + (x.name ? ' · ' + rnWhole(x.sum, b.cur) : ''))
       + rnStands(b) + rnTiles(b) + (b.lacks.length ? '<p class="rnnote">' + icon('circle-info') + '<span>' + Hx('SayNoRateIsKnownForWhatIsOwedInItIsNotInTheSums0ehf', "No rate is known for {}: what is owed in it is not in the sums.", esc(b.lacks.map(c => c || '–').join(', '))) + '</span></p>' : '')
       + (b.before.n ? '<p class="rnnote">' + icon('circle-info') + '<span>' + (b.before.n === 1 ? Hx('Say1OlderReservationHasABalanceLeftToo9mec', "1 older {reservation} ({}) has a balance left too: {}.", esc(rnSpan(b.before)), rnWhole(b.before.sum, b.cur)) : Hx('SayOlderReservationsHaveABalanceLeftToo9fkd', "{} older {reservations} ({}) have a balance left too: {}.", n(b.before.n), esc(rnSpan(b.before)), rnWhole(b.before.sum, b.cur))) + ' ' + rnPress('before', Hx('SayShowThem', "Show them"), 'rnlk u') + '</span></p>' : '')
       + b.none.map(x => '<p class="rnnote">' + icon('circle-info') + '<span>' + (x.n === 1 ? Hx('SayNothingIsToComeOf1ReservationByTheSkill1afz', "Nothing is to come of 1 {reservation} ({}), by the {skill} {}.", rnWhole(x.sum, b.cur), rnSkill(x)) : Hx('SayNothingIsToComeOfReservationsByTheSkill7s7p', "Nothing is to come of {} {reservations} ({}), by the {skill} {}.", n(x.n), rnWhole(x.sum, b.cur), rnSkill(x))) + ' ' + rnPress('never', Hx('SayShowThem', "Show them"), 'rnlk u') + '</span></p>').join('')
@@ -74,15 +79,15 @@
     Object.assign(rn, { pick: low(which) === low(rn.pick) ? '' : which, order: '', q: '' }); const find = document.querySelector('[data-rnfind]'); if (find) find.value = ''; rnSelect(false);
     if (rn.view === 'payouts') { rnAddress(); return rnLoad(true); } rn.goes = true; go(rnUrl('payouts', { owed: rn.pick }), true);
   }
-  const rnToList = () => { const box = document.querySelector('.rn > .tabbar2'); if (box) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const rnToList = () => { const box = document.querySelector('.rn > .rnvs'); if (box) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
 
   /* ---------- what is chosen over it ---------- */
-  // Days, a tag and a channel stand in the address. An address that says none of them opens on what this member chose last, which is kept for them (apps/5736774.keeps.js): each by itself, a tag and a channel by its entity; days that
+  // Days, a tag, a channel and a status stand in the address. An address that says none of them opens on what this member chose last, which is kept for them (apps/5736774.keeps.js): each by itself, all but the days by its entity; days that
   // begin and end on a date are for once
-  const RNKEEPS = { days: 'payoutDays', tag: 'payoutTag', by: 'payoutChannel' };
+  const RNKEEPS = { days: 'payoutDays', tag: 'payoutTag', by: 'payoutChannel', status: 'payoutStatus' };
   function rnAsked() {
     const at = new URLSearchParams(location.search), of = k => String(at.get(k) || '').slice(0, 200), day = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''), days = v => (/^(\d{1,4}|all)$/.test(v) ? v : ''), kept = (ME && ME.kept) || {};
-    rn.b = ['days', 'from', 'to', 'tag', 'by'].some(of) ? { days: days(of('days')), from: day(of('from')), to: day(of('to')), tag: of('tag'), by: of('by') } : { days: days(String(kept.payoutDays || '')), from: '', to: '', tag: String(kept.payoutTag || ''), by: String(kept.payoutChannel || '') }; rn.pick = rn.view === 'payouts' ? of('owed') : '';
+    rn.b = ['days', 'from', 'to', 'tag', 'by', 'status'].some(of) ? { days: days(of('days')), from: day(of('from')), to: day(of('to')), tag: of('tag'), by: of('by'), status: of('status') } : { days: days(String(kept.payoutDays || '')), from: '', to: '', tag: String(kept.payoutTag || ''), by: String(kept.payoutChannel || ''), status: String(kept.payoutStatus || '') }; rn.pick = rn.view === 'payouts' ? of('owed') : '';
   }
   const rnAddress = () => { history.replaceState(history.state, '', rnUrl(rn.view, { owed: rn.pick })); render.where = location.pathname + location.search; };
   function rnSet(to) {
@@ -107,5 +112,5 @@
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rnb; if (k) rnSet({ [k]: e.target.value }); });
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const at = k => e.target.closest('[data-rn' + k + ']');
-    if (at('owed')) return rnShow(at('owed').dataset.rnowed); if (at('days')) return rnDays(); if (at('how')) return rnHow(); if (at('by')) return rnSet({ by: at('by').dataset.rnby });
+    if (at('owed')) return rnShow(at('owed').dataset.rnowed); if (at('days')) return rnDays(); if (at('how')) return rnHow(); if (at('by')) return rnSet({ by: at('by').dataset.rnby }); if (at('status')) return rnSet({ status: at('status').dataset.rnstatus });
   });

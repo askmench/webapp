@@ -11,15 +11,17 @@ const { titles } = require('../listorder');
      overdue       so many days after the last one its rule gives (`from`, which a rule on Mench says as well: #CallAPayoutOverdueOnceItsTimeIsUp). Where no rule gives a last day nobody knows, so it is never overdue
 
    What comes to no more than its channel may keep for itself, once anything came, is not missing, and neither is a cent. Of a stay a rule says nothing is to come of (`never`, apps/7930782.match.js), nothing is from the day on that it
-   says: it is none of the three, and not paid either. */
+   says: it is none of the three, and not paid either. Of one that was canceled (`off`) what its PMS says is still paid for it is to come, where a rule names its status (`still`, stillOf), and nothing of any other. */
 const low = s => String(s ?? '').toLowerCase(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; }, group = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (m.has(k)) m.get(k).push(x); else m.set(k, [x]); } return [...m]; };
 
 // the rule that gives a stay the longest, and the day its money is sent
 const termOf = s => s.terms.reduce((a, t) => (!a || t.to > a.to ? t : a), null), begins = (s, t = termOf(s)) => (t ? t.sent : s.a);
+/** whether it was canceled, and nothing is paid for it any more */
+const lost = s => !!s.off && !s.still;
 /** What is still to come of a stay on a day, or null where all of it is there: { s, cents: what of it is due, later: what is not yet, by: the last day of the first of it that is missing, next: that of the first that is not due
     yet, late, age }. `late`: for how many days it is overdue, null where it is not. `age`: how many days ago it began. `from`: from how many days past its last one it is overdue, null where no rule on Mench calls a payout late */
 function weighed(s, today, from = 1) {
-  if (s.off || s.is === 'done') return null; const t = termOf(s), parts = t ? t.parts : 1, asked = k => (k >= parts ? s.due : Math.round(s.due * Math.min(1, k * t.every / s.nights))), now = begins(s, t) > today ? 0 : parts > 1 ? Math.min(parts, Math.floor((today - t.sent) / t.every) + 1) : 1;
+  if (lost(s) || s.is === 'done') return null; const t = termOf(s), parts = t ? t.parts : 1, asked = k => (k >= parts ? s.due : Math.round(s.due * Math.min(1, k * t.every / s.nights))), now = begins(s, t) > today ? 0 : parts > 1 ? Math.min(parts, Math.floor((today - t.sent) / t.every) + 1) : 1;
   const has = Math.max(0, s.paid - s.back, (s.state && s.state.got) || 0), keeps = has && t && s.fee > 0 && s.fee * 100 <= s.due * t.less ? s.fee / s.due : 0, lacks = k => asked(k) * (1 - keeps) - has > 1;
   if (!lacks(parts)) return null;
   let k = 1; while (!lacks(k)) k++;                          // the first of its parts that is not all there
@@ -40,7 +42,7 @@ function columns(from, to, parts) { const step = Math.max(1, Math.ceil((to - fro
      today, days, from, to    the days: from so many back on, or from the first there is ('all'), and whatever is ahead; or from one to another
      since                    nothing that began before this day is looked at
      old                      and nothing that began before this one is counted among the older ones, which began before the days looked at
-     tag, by                  of the listings with one tag alone, and of one channel
+     tag, by, status          of the listings with one tag alone, of one channel, and of one status, each by its name
      tagsOf(stay)             the tags of its listing
      worth(cur)               what one of a currency is worth in US dollars, 0 where nobody knows: sums in several are added up in the one most of it is in
      most                     how many listings are told of each order: `listings` begins with the ones the most is due of, and `many` says which of them have the most stays, by their place in it
@@ -49,11 +51,11 @@ function columns(from, to, parts) { const step = Math.max(1, Math.ceil((to - fro
      overdue                  from how many days past its last one a payout is overdue (stands)
    In the board, `left` is all that is still to come, and `when` how much of it is overdue, due and not due yet; `none` is what is not, by the rule that says so. `n`, `sum`, `late` and the listings are of what is due. `homes` is how many listings something is due of, `of` how many
    had a stay whose money should have been sent by now, and `lacks` the currencies nobody knows the rate of */
-function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old = 0, tag = '', by = '', tagsOf = () => [], worth = () => 0, most = 100, parts = 6, soon = 90, overdue = 1 }) {
+function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old = 0, tag = '', by = '', status = '', tagsOf = () => [], worth = () => 0, most = 100, parts = 6, soon = 90, overdue = 1 }) {
   stays = stays.filter(s => s.a >= since);
   const z = to || Infinity, first = stays.reduce((a, s) => Math.min(a, s.a), today), a = Math.min(z, from || (days === 'all' ? first : today - days + 1)), on = s => s.a >= a && s.a <= z;
-  const tagged = s => !tag || tagsOf(s).some(t => low(t) === low(tag)), booked = s => !by || low(s.name) === low(by), fits = s => tagged(s) && booked(s);
-  const all = stays.map(s => stands(s, today, overdue)).filter(Boolean), open = new Set(all.map(o => o.s)), near = all.filter(o => on(o.s)), its = near.filter(o => fits(o.s)), before = all.filter(o => o.cents && o.s.a < a && o.s.a >= old && fits(o.s)), none = stays.filter(s => on(s) && fits(s) && never(s, today)).map(s => weighed(s, today, overdue)), gone = new Set(none.map(o => o.s)), paid = stays.filter(s => on(s) && fits(s) && !s.off && !open.has(s) && !gone.has(s));
+  const tagged = s => !tag || tagsOf(s).some(t => low(t) === low(tag)), booked = s => !by || low(s.name) === low(by), stood = s => !status || low(s.status) === low(status), fits = s => tagged(s) && booked(s) && stood(s);
+  const all = stays.map(s => stands(s, today, overdue)).filter(Boolean), open = new Set(all.map(o => o.s)), near = all.filter(o => on(o.s)), its = near.filter(o => fits(o.s)), before = all.filter(o => o.cents && o.s.a < a && o.s.a >= old && fits(o.s)), none = stays.filter(s => on(s) && fits(s) && never(s, today)).map(s => weighed(s, today, overdue)), gone = new Set(none.map(o => o.s)), paid = stays.filter(s => on(s) && fits(s) && !lost(s) && !open.has(s) && !gone.has(s));
   const due = its.filter(o => o.cents), ahead = its.filter(o => o.later), late = list => list.filter(o => o.late !== null), cents = o => o.cents, later = o => o.later, left = o => o.cents + o.later;
   // money by its currency, the most of it first; and all of it in one, the currency most of what is still to come is in
   const money = (list, cur, of) => group(list, cur).map(([cur, its]) => ({ cur, cents: sum(its, of) })).sort((x, y) => y.cents * (worth(y.cur) || 1) - x.cents * (worth(x.cur) || 1)), own = (list, of = cents) => money(list, o => o.s.cur, of);
@@ -61,9 +63,9 @@ function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old
 
   const homes = group(due, o => o.s.on).map(([, list]) => ({ h: list[0].s.l.h, t: list[0].s.l.t, n: list.length, late: late(list).length, sum: total(list), own: own(list) })), first$ = (f, g) => [...homes].sort((x, y) => f(y) - f(x) || g(y) - g(x) || titles(x.t, y.t)).slice(0, most);
   const high = first$(x => x.sum, x => x.n), many = first$(x => x.n, x => x.sum), listings = [...new Set([...high, ...many])];
-  // what each tag and each channel would leave, the other as it is. One that is chosen stays to be seen where nothing is left of it
-  const tags = group(near.filter(o => booked(o.s)).flatMap(o => [...new Set(tagsOf(o.s))]), t => t).map(([name, list]) => ({ name, n: list.length })), channels = group(near.filter(o => tagged(o.s)), o => o.s.name).map(([name, list]) => ({ name, n: list.length, sum: total(list, left) }));
-  if (tag && !tags.some(x => low(x.name) === low(tag))) tags.push({ name: tag, n: 0 }); if (by && !channels.some(x => low(x.name) === low(by))) channels.push({ name: by, n: 0, sum: 0 });
+  // what each tag, each channel and each status would leave, the others as they are. One that is chosen stays to be seen where nothing is left of it
+  const tags = group(near.filter(o => booked(o.s) && stood(o.s)).flatMap(o => [...new Set(tagsOf(o.s))]), t => t).map(([name, list]) => ({ name, n: list.length })), each = (of, others, chosen) => { const all = group(near.filter(o => others.every(f => f(o.s))), o => o.s[of]).map(([name, list]) => ({ name, n: list.length, sum: total(list, left) })); return chosen && !all.some(x => low(x.name) === low(chosen)) ? [...all, { name: chosen, n: 0, sum: 0 }] : all; };
+  const channels = each('name', [tagged, stood], by), statuses = each('status', [tagged, booked], status); if (tag && !tags.some(x => low(x.name) === low(tag))) tags.push({ name: tag, n: 0 });
   // by how long ago the stay began, those that are still to begin first; and what is not due yet, by how many days are left until it should be there
   const drawn = (x, list) => ({ ...x, n: list.length, sum: total(list), late: total(late(list)) }), coming = (x, list) => ({ ...x, n: list.length, sum: total(list, later) }), early = due.filter(o => o.age < 0), end = Math.max(0, today - Math.min(z, today));
   const ages = [...(early.length ? [drawn({ ahead: true }, early)] : []), ...(a > today ? [] : columns(end, today - a, parts).map(x => drawn(x, due.filter(o => o.age >= x.from && o.age <= x.to))))];
@@ -71,8 +73,8 @@ function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old
   return { its, before, paid, none, today, on, fits, rate, board: {
     from: a, to: to ? z : 0, cur, left: part(its, left), when: { late: part(late(due), cents), now: part(due.filter(o => o.late === null), cents), later: part(ahead, later) }, paid: { n: paid.length, ahead: paid.filter(s => s.z > today).length }, none: group(none, o => o.s.never.rule).map(([rule, list]) => ({ rule, ...part(list, left) })),
     sum: total(due), own: own(due), n: due.length, late: { n: late(due).length, sum: total(late(due)) }, before: { n: before.length, sum: total(before), from: Math.max(old, first), to: a - 1 }, lacks: [...new Set([...its, ...before].map(o => o.s.cur))].filter(c => !rate(c)),
-    homes: homes.length, of: new Set(stays.filter(s => !s.off && on(s) && fits(s) && begins(s) <= today && !gone.has(s)).map(s => s.on)).size, listings, many: many.map(x => listings.indexOf(x)), ages, soon: next,
-    channels: channels.sort((x, y) => y.sum - x.sum || y.n - x.n), tags: tags.sort((x, y) => titles(x.name, y.name)) } };
+    homes: homes.length, of: new Set(stays.filter(s => !lost(s) && on(s) && fits(s) && begins(s) <= today && !gone.has(s)).map(s => s.on)).size, listings, many: many.map(x => listings.indexOf(x)), ages, soon: next,
+    channels: channels.sort((x, y) => y.sum - x.sum || y.n - x.n), statuses: statuses.sort((x, y) => y.n - x.n || y.sum - x.sum), tags: tags.sort((x, y) => titles(x.name, y.name)) } };
 }
 /** What of it one press shows: 'due', all that is due; 'late', what of it is overdue, and 'now', what is not; 'later', what is not due yet; 'never', what a rule says nothing is to come of; 'before', what is due of the ones that began
     before those days; 'ahead', what is due of a stay that is still to begin; '@Loft', what is due of one listing, or of every unit of a building, and 'late@Loft' or 'later@Loft' what of it is that; '16-30', of the stays that began so many days ago; 'in-16-30', what should be there in so many days, and 'in-91' in that many or
@@ -91,4 +93,4 @@ function some({ its, before, none, today }, which) {
 function course(days, stays, { then, on, rate, overdue = 1 }) {
   return days.map(day => { const list = stays.flatMap(s => { const x = on(s, day) && then(s, day), o = x && stands(x, day, overdue); return o ? [o] : []; }), all = (its, f = o => o.cents) => Math.round(sum(its, o => f(o) * rate(o.s.cur))), due = list.filter(o => o.cents); return { day, n: due.length, sum: all(due), late: all(due.filter(o => o.late !== null)), later: all(list, o => o.later) }; });
 }
-module.exports = { stands, never, owed, columns, overview, some, of, course };
+module.exports = { stands, lost, never, owed, columns, overview, some, of, course };

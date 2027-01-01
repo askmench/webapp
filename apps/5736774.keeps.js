@@ -17,8 +17,8 @@
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages: its number
      phones   @PhonesToTell       a phone or computer that is told while Mench is not open on it (apps/3541686.phone.js)
      canvas   @CanvasLayoutKept   how the blocks of a business model stand for them (@CanvasLayouts). None is as the canvas is drawn
-     payoutDays, payoutTag, payoutChannel   @PayoutDaysKept, @PayoutTagKept, @PayoutChannelKept   what they look at in Payout Monitor: how many days back, 180, or all there are where the link has no number; the listings with one tag;
-                                  and the reservations of one channel. None is what it opens on for everybody
+     payoutDays, payoutTag, payoutChannel, payoutStatus   @PayoutDaysKept, @PayoutTagKept, @PayoutChannelKept, @PayoutStatusKept   what they look at in Payout Monitor: how many days back, 180, or all there are where the link has no number;
+                                  the listings with one tag; the reservations of one channel, and those of one status. None is what it opens on for everybody
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
@@ -64,6 +64,7 @@ const KEEPS = {
   payoutDays: { born: 'PayoutDaysKept', read: rows => (rows.length ? String((rows[0] || {}).num || 'all') : undefined), say: given => (given === 'all' ? [['']] : /^[1-9]\d{0,3}$/.test(String(given ?? '')) ? [['', N(given)]] : []) },
   payoutTag: { born: 'PayoutTagKept', ...ONE },
   payoutChannel: { born: 'PayoutChannelKept', ...ONE },
+  payoutStatus: { born: 'PayoutStatusKept', ...ONE },
   canvas: { born: 'CanvasLayoutKept', read: rows => CANVAS.of((rows[0] || {}).value) || undefined, say: given => (CANVAS.keys().includes(given) ? [[CANVAS[given]]] : []) },
   phone: { born: 'PhoneForCalls', read: rows => (rows[rows.length - 1] || {}).value, say: (given, had, { tidy }) => { const now = tidy(given) || had; return now ? [[now]] : []; } },
   phones: { born: 'PhonesToTell', read: rows => rows.map(r => r.value).join('\n'), say: (given, had) => { const now = phone$.written(given, had || ''); if (now === undefined) throw NOT.device(); return String(now || '').split('\n').filter(Boolean).map(l => [l]); } }
