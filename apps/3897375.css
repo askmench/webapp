@@ -1,5 +1,5 @@
 /* ---------- tasks: the app @tasks ---------- */
-.tadd .err, .tcomform .err { margin: 0; }
+.tcomform .err { margin: 0; }
 .tmain { min-width: 0; container-type: inline-size; }
 .twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
 .twshead > a:hover { text-decoration: underline; }
@@ -10,29 +10,19 @@
 .twstabs a:hover { background: var(--hover); }
 .twstabs a[aria-current] { background: var(--soft); color: var(--ink); font-weight: 700; }
 
-/* adding: a box written like an intent, that grows with its lines; under it what is still to be said (space, people, due) */
-.tadd { display: grid; gap: 6px; padding: 10px 16px 10px; border-bottom: 1px solid var(--line); }
-.taddbox { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; }
-.taddbox > .tnewst { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 4px; color: var(--muted); }
-.taddbox > .tnewst svg, .taddbox > .tnewst i { width: 18px; height: 18px; font-size: 18px; }
-.tin { display: block; width: 100%; min-height: 38px; max-height: 420px; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.4; resize: none; overflow-y: auto; }
-.tin:focus-visible { outline: none; }
-.taddbox:focus-within .tin { box-shadow: 0 2px 0 var(--blue); }
-.taddrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; padding-left: 38px; }
-.taddrow:empty { display: none; }
-.taddws { width: auto; max-width: 220px; padding: 6px 10px; border-radius: 999px; font-size: 14px; }
-.taddin { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+/* over the list: its search. Where there is no room beside the tasks, before it stands the button that opens the lists and the spaces, which says which of them is open */
+.tstog { display: none; }
+
+/* the window of a new task: what is to be done, in a box that grows with its lines; under it what is still to be said, as in the window of a task */
+.tin { display: block; min-height: 62px; max-height: 320px; font-size: 16px; line-height: 1.4; resize: none; overflow-y: auto; }
+.tmeta.taddrow { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
+.taddws { width: auto; max-width: 100%; padding: 6px 10px; font-size: 14px; }
+.taddin { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .taddppl { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .tchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
 .tchip:hover { background: var(--hover); }
-.taddend { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-.taddend .linkish { margin-right: 6px; font-size: 13px; color: var(--muted); }
-.tadddue { margin: 0; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }
-.tadddue.none { color: var(--muted); }
-.tadd .ins { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 999px; color: var(--blue); }
-.tadd .ins:hover { background: var(--hover); }
-.tadd .hint, .tadd .err { margin: 0 0 0 38px; }
-.tadd .err:empty { display: none; }
+.tcell.taddread { white-space: normal; } .tcell.taddread > span { overflow: visible; } .taddread[aria-pressed="false"] { color: var(--muted); }
+.taddnone { justify-self: start; font-size: 13px; color: var(--muted); }
 .trow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 124px 72px 96px 112px 76px 116px; gap: 10px; align-items: center; padding: 0 16px; }
 .tgroup h2 { margin: 0; padding: 16px 16px 6px; font-size: 15px; }
 .tgroup h2 span { margin-left: 4px; font-weight: 400; color: var(--muted); }
@@ -67,8 +57,9 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 .tcell.f-due, .tcell.f-start { white-space: normal; line-height: 1.2; }
 .tcell.late { color: var(--red); font-weight: 500; }
 .tcell.none { color: var(--muted); opacity: 0; }
-.trow:hover .tcell.none, .tcell.none:focus-visible, .tcell.none[aria-expanded="true"], .tcell.none.wide, .tadddue.none { opacity: 1; }
+.trow:hover .tcell.none, .tcell.none:focus-visible, .tcell.none[aria-expanded="true"], .tcell.none.wide { opacity: 1; }
 @media (hover: none) { .tcell.none { opacity: .5; } }
+.tcell.tadddue.none { opacity: 1; }
 .tcell.wide { flex-wrap: wrap; white-space: normal; }
 .tcell.wide small { font-size: 13px; }
 /* a space's own picture: an emoji or a photo, the folder until it has one */
@@ -235,8 +226,6 @@ dd .tterm b { font-weight: 600; }
   .trow .td .tcell.none { display: none; }      /* no date yet: it is set in the task's window */
   .trow .ts { grid-column: 3; grid-row: 1 / span 2; }
   .tstate { padding: 4px 9px 4px 7px; font-size: 12px; }
-  .taddrow { padding-left: 0; }
-  .tadd .hint, .tadd .err { margin-left: 0; }
   .tentry { grid-template-columns: 28px minmax(0, 1fr) auto; } .tentry > .tends { grid-column: 1 / -1; } .ttabs { margin-inline: -16px; padding-inline: 6px; } .ttabs button > :is(svg, i) { display: none; } .tfoot { margin-inline: -16px; padding-inline: 16px; }
 }
 .tdescsec .tdesc { white-space: normal; }
@@ -265,8 +254,6 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow > .tinfo .late { color: var(--red); }
 .tmain .trow > .tinfo .tstate { padding: 3px 9px 3px 7px; font-size: 12px; }
 .tmain .trow > .tinfo > span.show:has(> .tcell) { display: inline-flex; }
-.tadd .ins.priv { color: var(--muted); }
-.tadd .ins.priv:hover { background: var(--hover); color: var(--ink); }
 
 /* The second line of a task in fixed columns: status, due date, each the same width on every row whatever it
    holds, so the columns line up down the list; the space comes last. */
@@ -413,7 +400,6 @@ dd .tterm b { font-weight: 600; }
 .twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .twsplus:hover { background: var(--hover); color: var(--ink); }
 .twsplus .ic { width: 11px; height: 11px; }
-.tstog { display: none; }
 .tsrow { position: relative; display: flex; align-items: center; }
 .tsrow > .tsgo { flex: 1; }
 .tstree .tsrow { gap: 0; min-height: 0; padding: 0 0 0 calc(var(--d, 0) * var(--step)); border-radius: 10px; }
@@ -427,14 +413,15 @@ dd .tterm b { font-weight: 600; }
   .f2 .tslists a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); font-size: 10.5px; line-height: 15px; text-align: center; visibility: visible !important; }
   .f2 > .tside .twshd { margin: 10px 0 8px; border-top: 1px solid var(--line); } .f2 .tstree .tsrow { padding: 0; } .f2 .tsgo > .wsi { translate: calc(var(--d, 0) * var(--step)) 0; scale: calc(1 - var(--d, 0) * .11); }
 }
-/* a narrow window: the lists are a row, and one press opens the tree under it */
+/* a narrow window, such as a phone: the search and the button before it share one line, the lists and the spaces open under that button, and what is over the tasks of a space is its three lists alone */
 @media (max-width: 860px) {
-  .tslists { flex: 1 1 0; display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .tslists a, .tstog { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; } .tstog svg, .tstog i { width: 14px; height: 14px; font-size: 14px; } .tstog > :last-child { width: 10px; height: 10px; font-size: 10px; }
-  .tslists a[aria-current], .tstog[data-on] { background: var(--ink); border-color: var(--ink); color: var(--bg); } .tslists a[aria-current] b { color: inherit; }
-  .twshd { order: -1; margin: 0; gap: 6px; } .twshd h2, .tside:not(.open) .twsplus, .tside:not(.open) > .tsrow { display: none; }
-  .tside.open > .tsrow { flex: 1 1 100%; min-width: 0; } .tside.open .tstog > :last-child { rotate: 180deg; }
-  .tstree .tsrow { min-height: 42px; padding-right: 32px; border-radius: 0; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
+  .tfindrow { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px; } .tfindrow > .tfind { flex: 1 1 0; min-width: 0; margin: 0; }
+  .tstog { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 54%; min-height: 37px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; }
+  .tstog > span:not(.wsi) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .tstog > :is(svg, i) { flex: none; width: 14px; height: 14px; font-size: 14px; }
+  .tstog > :last-child { width: 10px; height: 10px; font-size: 10px; } .tstog[aria-expanded="true"] { background: var(--hover); } .tstog[aria-expanded="true"] > :last-child { rotate: 180deg; }
+  .twshead { padding: 2px 10px 4px; } .twshead > :not(.twstabs) { display: none; }
+  .tslists a { min-height: 42px; } .twshd { margin-top: 8px; }
+  .tstree .tsrow { min-height: 42px; padding-right: 32px; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
 }
 @media (hover: none) and (min-width: 861px) { .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */

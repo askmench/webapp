@@ -40,11 +40,11 @@
   /* What is in play in what is open: in the app in front, in the one it is a tab of, and in the part of it that is open. A skill is in play in every app it references, a loop in what it works on, and a goal in what it names
      (GET /api/skills/of, apps/6287.js). The first line under the head and the tabs says how many there are of each, and how many agents work with the app. A press opens it on all of them, each as Marketplace shows one, with whose
      it is, what it names and a way to change it (skPlay, apps/7704290.page.js). How many is asked as the page begins to load, so that the line is there with it, and again once a minute at the most. A page that lists skills by
-     itself has no such line, nor has one of an entity or of an intent, which shows what references it, and what is shown with nothing around it. */
+     itself has no such line, nor has one of an entity or of an intent, which shows what references it, and what is shown with nothing around it. Nor is it there for whoever was not given the key action that shows it: to them an app is what they do in it. */
   const plays = new Map(), NO_PLAYS = new Set(['home', 'entity', 'intent', 'apps', 'skills', 'loops', 'login', 'logout', 'join']);      // plays: what is open → { of, app, at: when it was asked, got: the answer on its way, its numbers (PLAYED), open: the reader opened the line, rows: what it opened on }
   const PLAYED = r => ({ n: r.n, loops: r.loops, goals: r.goals, agents: r.agents, waits: r.waits });
   function playsIn(name) {
-    if (!ME || NO_PLAYS.has(name) || !appOf(name)) return null;
+    if (!given('MayReadSkillsInPlay') || NO_PLAYS.has(name) || !appOf(name)) return null;
     const app = appOf(name), over = overOf(name), tab = over ? tabsOf(over).find(e => e.key === name) : partsOf(name).find(e => e.key === partAt(name)), of = [...new Set([app, over && appOf(over), tab && '@' + tab.handle])].filter(Boolean).join(','), had = plays.get(of), wrote = nums.mark !== nums.first && (!had || had.mark !== nums.mark);
     if (had && !wrote && Date.now() - had.at < 60000) return had; const it = { n: 0, ...had, of, app, at: Date.now(), mark: nums.mark }; plays.set(of, it);      // (whoever has just done something themselves sees what it came to: a skill they wrote is counted)
     it.got = ask('/api/skills/of?at=' + plainly(of) + (wrote ? '&now=1' : '')).then(r => { if (r && r.ok) Object.assign(it, PLAYED(r)); }); return it;

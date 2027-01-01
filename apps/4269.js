@@ -5,7 +5,7 @@ const mench = require('../interactions'), { picture } = require('./3898679.pictu
 const often = require('../often');
 const together = require('../together');
 const crypto = require('crypto');
-const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey'), { made } = require('../memory');
+const born = require('../born'), pub = require('../publish'), siteKey = require('../sitekey'), { made } = require('../memory'), { UNDER } = require('../listorder'), { INCLUDE, PIN_ENTITY: PIN } = require('../ids');
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', codes: 'SignInCodesAnHour', apart: ['SecondsBetweenSignInCodes', 1000], codesHere: 'SignInCodesFromOneAddress', tries: 'TriesOfASignInCode',
@@ -215,5 +215,12 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     await checkAdmin(id).catch(e => console.error('[admins] member ' + id + ' was not checked: ' + e.message));
     return { ok: true, handle, cookie: [await session.begin(id, site), await session.known(id)] };
   }
-  return { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere };
+  /* The app a site takes somebody to as they sign in, where they were on their way to no page of it: a field of its Website Settings with one choice. The apps to choose from stand under @OpensAfterSignIn, and the site stands
+     under the one it chose, as every choice of a profile does (apps/42145.js). By the handle that app was born with, in lower case; '' where the site chose none. A page is told it with the site (siteSaid, server.js) */
+  const opensOn = site => made('what opens after signing in on ' + Number(site.id), async () => {
+    const field = Number(await born.idOf(q, 'OpensAfterSignIn').catch(() => 0)) || 0, PLACED = [INCLUDE, PIN], apps = field ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: field, entity_type: PLACED, alone: true }, `u.id, ${born.BORN('u')} AS born`, UNDER('l')) : [];
+    const chose = apps.length ? await mench.links(q, { entity_out: Number(site.id), entity_in: apps.map(a => Number(a.id)), entity_type: PLACED, alone: true }, 'l.entity_in AS id') : [], app = apps.find(a => chose.some(r => Number(r.id) === Number(a.id)));
+    return app ? String(app.born).toLowerCase() : '';
+  });
+  return { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere, opensOn };
 };

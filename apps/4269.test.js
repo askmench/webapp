@@ -1,6 +1,6 @@
 // Tests for apps/4269.js: a sign-in code, what a deploy between asking for it and typing it does, and how often one may be asked for. Run: node apps/4269.test.js
 'use strict';
-const assert = require('assert'), crypto = require('crypto'), { writes } = require('../tools/standin');
+const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), path = require('path'), { fits, writes } = require('../tools/standin'), { INCLUDE, PIN_ENTITY } = require('../ids');
 let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.stack); process.exitCode = 1; } };
 const key = crypto.randomBytes(32), EMAIL = 3288, PHONE = 4783, site = { id: 1, name: 'Mench', handle: 'MENCH' }, known = id => ({ headers: { cookie: 'mench_known=' + id } });
 const MEMBERS = [{ id: 7, field: EMAIL, text: 'ana@example.com' }, { id: 8, field: EMAIL, text: 'ben@example.com' }];
@@ -87,5 +87,18 @@ const at = async (work, was = Date.now) => { let more = 0; Date.now = () => was(
     });
   });
   await test('signing out everywhere is asked for twice', async () => { const a = server(); await assert.rejects(() => a.leaveEverywhere(site, { id: 7 }, {})); assert.deepStrictEqual(await a.leaveEverywhere(site, { id: 7 }, { confirmed: true }), { ok: true }); });
+  await test('a site chooses which app opens as somebody signs in, of those that stand under that field; one that chose none, or something else, opens none', async () => {
+    const TASKS = 61, MESSAGES = 62, links = (shown, chose) => [...shown.map(u => ({ type: INCLUDE, entity_in: 60, entity_out: u })), ...chose.map(([s, app, type = INCLUDE]) => ({ type, entity_in: app, entity_out: s }))];
+    const on = (site, all, field = true) => server([], async (sql, args = []) => (/AS live/.test(sql) ? (field && args[0].includes('@opensaftersignin') ? [{ id: '60', born: 'opensaftersignin', live: true }] : []) : all.filter(fits(sql, args, 'l')).map(l => (/AS born/.test(sql) ? { id: String(l.entity_out), born: { [TASKS]: 'Tasks', [MESSAGES]: 'Messages' }[l.entity_out] } : { id: String(l.entity_in) })))).opensOn({ id: site });
+    assert.strictEqual(await on(70, links([TASKS], [[70, TASKS]]), false), '', 'before the field is there, none does');
+    const all = links([TASKS, MESSAGES], [[71, TASKS], [72, MESSAGES, PIN_ENTITY], [73, 63]]); assert.deepStrictEqual(await Promise.all([71, 72, 73, 74].map(s => on(s, all))), ['tasks', 'messages', '', ''], 'by the name it was born with');
+    assert.strictEqual(await on(75, links([MESSAGES], [[75, TASKS]])), '', 'an app taken out of the choices opens no more');
+  });
+  await test('once signed in, the page they were on their way to opens; then the app of the site; then what its agent said; and else their own page. So for somebody new, who begins at First Steps where there is none of these', () => {
+    const page = fs.readFileSync(path.join(__dirname, '4269.page.js'), 'utf8'), part = (from, to) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from))), came = (next, opens, welcomed) => { let to = '';
+      new Function('onward', 'go', 'ME', 'SITE', 'viewOf', 'APP_VIEWS', 'urlOf', 'sessionStorage', 'late', part('  const opensNow = ', '\n') + part('  const arrived = ', '\n') + ' arrived();')(() => next, x => { to = x; }, { handle: 'Ann', welcomed }, { opens }, b => ({ tasks: 'tasks' })[b] || '', { tasks: 1 }, v => '/' + v, { getItem: () => null }, () => {}); return to; };
+    assert.deepStrictEqual([came('/listings', 'tasks', '/messages/@Genie'), came('', 'tasks', '/messages/@Genie'), came('', '', '/messages/@Genie'), came('', 'gone', ''), came('', undefined, '')], ['/listings', '/tasks', '/messages/@Genie', '/@Ann', '/@Ann']);
+    assert.ok(page.includes("if (onward() || opensNow() || (ME && ME.welcomed)) arrived(); else go(urlOf('firststeps'));"));
+  });
   console.log('sign-in: ' + passed + ' tests passed');
 })();

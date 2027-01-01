@@ -1,67 +1,80 @@
-  /* The box that adds a task is written in the way an intent is: the title on the first line, more lines as they come (the
-     box grows with them), @ for the people on it and # for its steps. Under it stands what can be chosen instead of written:
-     the space it goes in, the people it is given to, when it is due and whether it is private.
+  /* ---------- a new task, in a window of its own ----------
+     One press on New (taskNew, page/alike.js) opens it: beside the name of Tasks, and on a day of the calendar for one that is due that day. The list itself holds tasks and nothing to write one in.
+
+     What is to be done is written in the way an intent is: the title on the first line, more lines as they come (the box
+     grows with them), @ for the people on it and # for its steps. Under it stands what can be chosen instead of written:
+     the space it goes in, the people it is given to, when it is due and who reads it.
 
      Who reads it is the lock's to say: a task of a space is kept to that space until the lock is opened, and one in no space is open until it
      is shut, as any intent is (priv: null until it was pressed).
 
      What is chosen stands beside the words and not in them (tk.add), so it is as it was once the task is added, and the next one
-     needs its title and nothing else. It belongs to the list it was chosen in: another list has choices of its own, and words
-     that are still being written take theirs along. What the words say themselves (@DueDate 2026-12-31, +@Ana) counts first. */
-  const addNone = () => ({ who: [], due: '', space: '', priv: null, me: null, repeats: null });
-  const addChose = () => !!(tk.add.who.length || tk.add.due || (tk.add.space && !wsHere()) || tk.add.priv !== null || tk.add.me !== null || tk.add.repeats);
+     needs its title and nothing else. It belongs to the list it was chosen in: another list has choices of its own. Closed with no task
+     added, the window leaves them as they were. What the words say themselves (@DueDate 2026-12-31, +@Ana) counts first. */
+  const addNone = () => ({ who: [], due: '', space: null, priv: null, me: null, repeats: null });      // (space: null until one was chosen, and '' for none)
+  const addChose = () => !!(tk.add.who.length || tk.add.due || tk.add.space !== null || tk.add.priv !== null || tk.add.me !== null || tk.add.repeats);
+  const addNow = () => { const { who, due, space, priv, me, repeats } = tk.add; return { who, due, space, priv, me, repeats }; };
   function addHere() {
     const at = tk.ws.toLowerCase(), a = tk.add; if (a.at === at) return;
-    if (!a.text.trim()) { const { who, due, space, priv, me, repeats } = a; tk.adds.set(a.at, { who, due, space, priv, me, repeats }); Object.assign(a, tk.adds.get(at) || addNone()); }
-    a.at = at;
+    tk.adds.set(a.at, addNow()); Object.assign(a, tk.adds.get(at) || addNone(), { at });
   }
   const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|+]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
   const addField = (text, handle) => { const m = new RegExp('^[ \\t]*@' + rxSafe(handle) + '[ \\t]+(\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{1,2}:\\d{2})?)[ \\t]*$', 'im').exec(text); return m ? m[1].replace('T', ' ') : ''; };
   const addWs = text => wsMine().find(w => saysHandle(text, w.handle)) || null;
-  const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null; return w && (w.member || w.follows) ? w : null; };
-  const addIn = text => addWs(text) || wsHere() || wsBy(tk.add.space);                                   // the space the task being written will be in
+  // the space its list is of, and in the member's own list the one they are in, where they are in one alone
+  const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null, all = w ? [w] : tk.ws ? [] : wsMine(); return all.length === 1 && (all[0].member || all[0].follows) ? all[0] : null; };
+  const addIn = text => addWs(text) || (tk.add.space === null ? wsHere() : wsBy(tk.add.space));           // the space the task being written will be in
   const taskAddPriv = text => tk.add.priv === null ? !!addIn(text) : tk.add.priv;
   // the shortest name of somebody that nobody beside them goes by too: the first, all of it, or their handle
   const shortName = (u, all) => [x => (x.name || x.handle).split(' ')[0], x => x.name || x.handle].map(f => [f(u), all.filter(x => f(x) === f(u)).length]).filter(([, k]) => k < 2).map(([s]) => s)[0] || '@' + u.handle;
+  const taskNewBody = () => '<div class="ta"><textarea class="field tin" id="tadd" name="text" rows="2" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayWhatIsToBeDone', "What is to be done") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
+    + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><dl class="tmeta taddrow" data-taddrow></dl>' + dlgEnd(Tx('SayAddTask', "Add {task}"));
+  // `day`: the one it is due, where it was asked for on a day of the calendar: that task's, and not kept for the next. Over another page than Tasks it is a task of the member's own, and the spaces and the people it offers are asked for first
+  const taskNewOpen = windowOnce(async (day = '') => {
+    if (!ME) return go(loginFor());
+    if (route()[0] !== 'tasks') Object.assign(tk, { ws: '', view: '' });
+    if (!tk.data) { const r = await get('/api/tasks').catch(() => null); if (r && r.spaces && !tk.data) tk.data = r; }
+    addHere(); const was = addNow(); if (day) tk.add.due = day; Object.assign(tk.add, { text: '', row: '', done: false });
+    const d = dialog(Tx('SayNewTask', "New {task}"), pic('tasks', 'square-check'), taskNewBody(), { save: 'newtask', tadd: '' }); dlgApp('tasks');
+    d.addEventListener('close', () => { taskSugClose(); taskPopClose(); if (!tk.add.done) Object.assign(tk.add, was); else if (day && tk.add.due === day) tk.add.due = was.due; }, { once: true });
+    taskAddSync(true);
+  });
   function taskAddSync(force) {
-    const f = document.querySelector('[data-tadd]'), ta = f && f.elements.text, row = f && f.querySelector('[data-taddrow]');
+    const ta = $('tadd'), row = ta && ta.form.querySelector('[data-taddrow]');
     if (!row) return;
     tk.add.text = ta.value;
-    ta.style.height = 'auto'; ta.style.height = Math.min(420, ta.scrollHeight + 2) + 'px';
-    const text = ta.value, named = addWs(text), here = wsHere(), ws = addIn(text), priv = taskAddPriv(text), list = wsMine(), due = addField(text, H('DueDate')) || tk.add.due, chose = addChose();
-    // the people of its space, six of them, after whoever was chosen and is not among those
-    const same = u => x => x.handle.toLowerCase() === u.handle.toLowerCase(), near = (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && !saysHandle(text, u.handle)).slice(0, 6);
+    ta.style.height = 'auto'; ta.style.height = Math.min(320, ta.scrollHeight + 2) + 'px';
+    const text = ta.value, named = addWs(text), ws = addIn(text), priv = taskAddPriv(text), list = wsMine(), due = addField(text, H('DueDate')) || tk.add.due;
+    // the people of its space, twelve of them, after whoever was chosen and is not among those
+    const same = u => x => x.handle.toLowerCase() === u.handle.toLowerCase(), near = (ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && !saysHandle(text, u.handle)).slice(0, 12);
     const folk = [...tk.add.who.filter(u => !near.some(same(u)) && !saysHandle(text, u.handle)), ...near];
     // given to its writer or not: said by a chip, pressed already in their own list and not in a space's, where a task waits for whoever takes it
-    const meOn = taskAddMine(text);
-    // the space is asked for unless the words name one
-    const html = (named ? '' : here ? '<span class="taddin" title="' + esc(W('workspace')) + '">' + wsIcon(here) + '<span>' + esc(here.name) + '</span></span>'
-        : list.length ? '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + esc(W('workspace')) + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '"' + (w === ws ? ' selected' : '') + '>' + '\u00a0\u00a0'.repeat(wsDeep(w, list)) + esc(w.name) + '</option>').join('') + '</select>' : '')
-      + (text.trim() || chose || folk.length ? '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the {task} is given to") + '">'
+    const meOn = taskAddMine(text), lock = !ws ? '' : priv ? Tx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve5p4g', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators} can read it. Press to let everyone read it.", ws.name) : Tx('SayEveryoneCanReadItPressToKeepItTo8jrr', "Everyone can read it. Press to keep it to {}.", ws.name);
+    const rows = [
+      // the space is asked for unless the words name one
+      ...(named ? [[W('workspace'), '<span class="taddin">' + wsIcon(named) + '<span>' + esc(named.name) + '</span></span>']] : list.length ? [[W('workspace'), '<select class="field taddws" data-taddws aria-label="' + esc(W('workspace')) + '"><option value="">' + Hx('SayNone', "None") + '</option>' + list.map(w => '<option value="' + esc(w.handle) + '"' + (w === ws ? ' selected' : '') + '>' + '\u00a0\u00a0'.repeat(wsDeep(w, list)) + esc(w.name) + '</option>').join('') + '</select>']] : []),
+      [Tx('SayGivenTo', "Given to"), '<span class="taddppl" role="group" aria-label="' + Hx('SayWhoTheTaskIsGivenTo', "Who the {task} is given to") + '">'
         + '<button type="button" class="tchip tme" data-taddme aria-pressed="' + meOn + '" title="' + (meOn ? Hx('SayGivenToYouPressToLeaveItForWhoeverTakesIt8j3b', "Given to you. Press to leave it for whoever takes it") : Hx('SayGivenToNobodyYetPressToGiveItToYourself26ps', "Given to nobody yet. Press to give it to yourself")) + '">' + avatar(ME, 'xs') + '<span>' + Hx('SayMe', "Me") + '</span></button>'
-        + folk.map(u => { const on = tk.add.who.some(same(u)); return '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" aria-pressed="' + on + '" title="' + (on ? Hx('SayGivenToPressToTakeThemOff9vmz', "Given to @{}. Press to take them off", esc(u.handle)) : Hx('SayGiveTheTaskTo9jby', "Give the {task} to @{}", esc(u.handle))) + '">' + avatar(u, 'xs') + '<span>' + esc(shortName(u, folk)) + '</span></button>'; }).join('') + '</span>' : '')
-      // when it is due, whether it is private, and the button that adds it come with the first words, or with what was chosen for the
-      // task before: an empty box asks for nothing
-      + (text.trim() || chose ? '<span class="taddend">' + (chose ? '<button type="button" class="linkish" data-taddnone title="' + Hx('SayStartWithNothingChosen', "Start with nothing chosen") + '">' + Hx('SayClear', "Clear") + '</button>' : '') + '<button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span>' + repIcon(tk.add) + '</button>'
-        + privBtn('data-tpriv', priv, !ws ? '' : priv ? Tx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve5p4g', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators} can read it. Press to let everyone read it.", ws.name) : Tx('SayEveryoneCanReadItPressToKeepItTo8jrr', "Everyone can read it. Press to keep it to {}.", ws.name)) + '<button class="btn small" title="' + Hx('SayAddTheTaskCtrlOrAndEnter8dpb', "Add the {task} (Ctrl or ⌘ and Enter)") + '">' + Hx('SayAdd', "Add") + '</button></span>' : '');
+        + folk.map(u => { const on = tk.add.who.some(same(u)); return '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" aria-pressed="' + on + '" title="' + (on ? Hx('SayGivenToPressToTakeThemOff9vmz', "Given to @{}. Press to take them off", esc(u.handle)) : Hx('SayGiveTheTaskTo9jby', "Give the {task} to @{}", esc(u.handle))) + '">' + avatar(u, 'xs') + '<span>' + esc(shortName(u, folk)) + '</span></button>'; }).join('') + '</span>'],
+      [W('DueDate'), '<button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + (due ? esc(dueLabel(due)) : Hx('SaySetADate', "Set a date")) + '</span>' + repIcon(tk.add) + '</button>'],
+      [Tx('SayWhoReadsIt', "Who reads it"), '<button type="button" class="tcell taddread" data-tpriv aria-pressed="' + priv + '" title="' + esc(lock || lockSay(priv)) + '">' + icon(priv ? 'lock' : 'unlock') + '<span>' + (!priv ? Hx('SayEveryone', "Everyone") : ws ? Hx('SayOnlyThePeopleOf8aqy', "Only the people of {}", esc(ws.name)) : Hx('SayOnlyYouAndWhoeverItNames', "Only you and whoever it names")) + '</span></button>']];
+    const html = rows.map(([k, v]) => '<div><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + (addChose() ? '<button type="button" class="linkish taddnone" data-taddnone title="' + Hx('SayStartWithNothingChosen', "Start with nothing chosen") + '">' + Hx('SayClear', "Clear") + '</button>' : '');
     if (force || html !== tk.add.row) {
       row.innerHTML = html; tk.add.row = html;
       if (tk.pop && !tk.pop.tag) { const b = row.querySelector('[data-tfield]'); if (b) { tk.pop.btn = b; b.setAttribute('aria-expanded', 'true'); } }
     }
-    // said under the box too where it is not what is usual there
-    const say = f.querySelector('[data-tprivsay]'); if (say) { say.hidden = priv === !!ws; say.innerHTML = say.hidden ? '' : icon(priv ? 'lock' : 'unlock') + ' ' + (priv ? Hx('SayOnlyYouAdministratorsAndThePeopleYouPutOnItC018q', "Only you, {administrators} and the people you put on it can read this {task}.") : Hx('SayEveryoneCanReadThisTaskNotOnlyThePeopleOf9ibv', "Everyone can read this {task}, not only the people of {}.", esc(ws.name))); }
   }
   // whether the task being written is given to its writer: when its words say so (+@ or _@ and their handle, given.js), or by the chip
   const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
-  const taskAddMine = text => givesMe(text) || (tk.add.me === null ? !tk.ws && tk.view === '' : tk.add.me);
-  // something chosen under the box: drawn, with the caret back in the words
-  function taskAddSet(change) { Object.assign(tk.add, change); taskAddSync(true); const ta = $('tadd'); if (ta) ta.focus({ preventScroll: true }); }
+  const taskAddMine = text => givesMe(text) || (tk.add.me === null ? !tk.ws && tk.view !== 'free' : tk.add.me);
+  // something chosen under the box: drawn, and what was pressed keeps the focus
+  function taskAddSet(change, at = '') { Object.assign(tk.add, change); taskAddSync(true); const el = at && document.querySelector('[data-taddrow] ' + at); if (el) el.focus({ preventScroll: true }); }
   const addPerson = h => { const low = String(h).toLowerCase(), all = tk.data ? [...tk.add.who, ...tk.data.spaces.flatMap(w => w.members || []), ...tk.data.tasks.flatMap(t => t.people)] : tk.add.who; return all.find(u => u.handle.toLowerCase() === low) || null; };
   // what the words of a task that was added said, chosen for the next one as if it had been pressed: who has it, when it is due, its space
   function addKeep(text) {
     const who = [...tk.add.who], ws = addWs(text);
     for (const m of text.matchAll(/(?:^|[^A-Za-z0-9_.])[+|]@([A-Za-z0-9_]+)/g)) { const u = addPerson(m[1]); if (u && u.handle !== ME.handle && !who.some(x => x.handle === u.handle)) who.push(u); }
-    Object.assign(tk.add, { who, due: addField(text, H('DueDate')) || tk.add.due, space: ws && !wsHere() ? ws.handle : tk.add.space, me: givesMe(text) || tk.add.me });
+    Object.assign(tk.add, { who, due: addField(text, H('DueDate')) || tk.add.due, space: ws && ws !== wsHere() ? ws.handle : tk.add.space, me: givesMe(text) || tk.add.me });
   }
   // the day chosen in the calendar, in the place of one the words say ("@DueDate 2026-12-31" on a line of its own)
   function taskAddDue(value) {
@@ -120,7 +133,7 @@
     else if (tsg.open && e.key === 'Escape') { e.preventDefault(); taskSugClose(); }
     else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); }
   });
-  document.addEventListener('change', e => { if (e.target.matches('[data-taddws]')) taskAddSet({ space: e.target.value }); });
+  document.addEventListener('change', e => { if (e.target.matches('[data-taddws]')) taskAddSet({ space: e.target.value }, '[data-taddws]'); });
 
   document.addEventListener('keydown', e => {
     if (tk.pop && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return taskPopClose(true); }
@@ -172,20 +185,20 @@
       if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
       ms.classList.add('on'); ms.title = Tx('SayOpenItsTask', "Open its {task}"); ms.setAttribute('aria-label', ms.title); return taskOver(r.hashtag);
     }
-    const add = e.target.closest('[data-tnew]');      // (from a day of the calendar, one that is due that day)
-    if (add) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } else { tk.focusAdd = add.dataset.tnew || true; go(listHref(tk.ws, '')); } return; }
+    const add = e.target.closest('[data-tnew]');
+    if (add) { e.preventDefault(); return taskNewOpen(add.dataset.tnew); }
     const who = e.target.closest('[data-taddwho]');
-    if (who) { e.preventDefault(); const u = addPerson(who.dataset.taddwho), on = tk.add.who.filter(x => !u || x.handle !== u.handle); return taskAddSet({ who: u && on.length === tk.add.who.length ? [...on, u] : on }); }
+    if (who) { e.preventDefault(); const u = addPerson(who.dataset.taddwho), on = tk.add.who.filter(x => !u || x.handle !== u.handle); return taskAddSet({ who: u && on.length === tk.add.who.length ? [...on, u] : on }, '[data-taddwho="' + CSS.escape(who.dataset.taddwho) + '"]'); }
     if (e.target.closest('[data-taddnone]')) { e.preventDefault(); return taskAddSet(addNone()); }
     const am = e.target.closest('[data-taddme]');
     if (am) { e.preventDefault(); const ta = $('tadd'), on = taskAddMine(ta ? ta.value : '');
       if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*[_|+]@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
-      return taskAddSet({ me: !on }); }
+      return taskAddSet({ me: !on }, '[data-taddme]'); }
     const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]');
     if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
     if (lvb) { e.preventDefault(); return taskLeave(lvb.dataset.tleave); }
     const pv = e.target.closest('[data-tpriv]');
-    if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv(tk.add.text) }); }
+    if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv(tk.add.text) }, '[data-tpriv]'); }
     const nw = e.target.closest('[data-twsnew]');
     if (nw) return newSpace();
     const ed = e.target.closest('[data-tedit]');
@@ -203,25 +216,20 @@
       return taskAfter();
     }
   });
+  // the window's Add: what was chosen is written under its words (whom it is given to with +@: given.js)
+  saves.newtask = async form => {
+    const text = form.elements.text.value.replace(/\s+$/, ''), at = tk.add.space === null ? wsHere() : wsMine().find(w => w.handle === tk.add.space);
+    if (!text.trim()) { form.elements.text.focus(); return Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); }
+    taskSugClose(); taskPopClose();
+    const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
+      due: tk.add.due || undefined, repeats: tk.add.repeats || undefined, space: (at || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
+    if (!r || !r.ok) { $('dlg').dataset.dirty = '1'; return (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); }
+    const title = (text.split('\n').find(l => l.trim()) || '').trim();
+    addKeep(text); Object.assign(tk.add, { repeats: null, done: true }); $('dlg').close();
+    toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title); await render();
+  };
   document.addEventListener('submit', async e => {
     const f = e.target;
-    if (f.matches('[data-tadd]')) {
-      e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), text = f.elements.text.value.replace(/\s+$/, ''), here = wsHere();
-      if (!text.trim()) { msg.textContent = Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); f.elements.text.focus(); return; }
-      if (f.dataset.busy) return;
-      f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
-      // what was chosen is written under its words (whom it is given to with +@: given.js)
-      const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
-        due: tk.add.due || undefined, repeats: tk.add.repeats || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
-      delete f.dataset.busy;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); return; }
-      const title = (text.split('\n').find(l => l.trim()) || '').trim();
-      addKeep(text); tk.add.repeats = null; f.elements.text.value = ''; taskAddSync(true);      // the box is free for the next one at once, before the list is read again
-      tk.focusAdd = true; await render();
-      toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
-      return;
-    }
     // time by hand: a day, and when it began and ended (data-ttimeadd); or both moments of a stretch there is, put right (data-ttimefix), where one that was not touched keeps its seconds
     if (f.matches('[data-ttimeadd], [data-ttimefix]')) {
       e.preventDefault();

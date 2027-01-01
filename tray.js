@@ -56,11 +56,17 @@ module.exports = {
     { handle: 'ReviewColumnsTicked', name: 'Ticked', cover: 'far fa-list-check', under: [['ReviewColumns', 6]], bio: 'What the {guest} ticked beside their scores, which {Airbnb} alone offers: what pleased them, and what did not.' },
     { handle: 'RatingFactsTicked', name: 'Ticked', cover: 'far fa-list-check', under: [['RatingFacts', 6]] },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
+    // the list Tasks opens on (apps/3897375.page.js), the app a site opens as somebody signs in (apps/4269.js), and who is shown the line of skills over an app (apps/6287.js)
+    { handle: 'MyTasks', name: 'My {Tasks}', cover: 'far fa-list-check', named: 'tasks', under: [['tasks', 1]], bio: 'What you have to do: the open {tasks} given to you, by when they are due, and under them what nobody has taken yet in your {spaces}. {Tasks} opens on this list.' },
+    { handle: 'OpensAfterSignIn', name: 'Opens After Signing In', cover: 'far fa-door-open', under: [[ID.DATA_SINGLE], [ID.FORM_SETTINGS], ['WebsiteSettings', 5]], bio: 'The {app} that somebody is taken to as they sign in on {a site}. Whoever was on their way to a page goes on there. Where {a site} chose none, they are taken to what its {agent} says to them, or to their own page. Place another {app} here, and any {site} can choose it.' },
+    { handle: 'MayReadSkillsInPlay', name: 'See What Is in Play', cover: 'far fa-award-simple', under: [['KeyActions', 38]], bio: 'The line over {an app} that says how many {skills}, {loops} and {goals} are in play there and how many {agents} work with it, and opens on them. What they do holds for everybody, whoever sees that line, and {Marketplace} shows each to whoever may read it.' },
     { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
   ],
   /** @type {any[][]} */ links: [
     // a loop or an intent of an agent that names nothing of what it works with (apps/3904955.js)
     ['TestChain', 'TestWhatWorksIsTied', 14],
+    // what a site can open as somebody signs in, and that superhost.management opens Tasks
+    ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210],
     // what is known of whom an agent found is as private as who they are (apps/5699101.who.js)
     ['PrivateValues', 'LeadPlace'], ['PrivateValues', 'LeadLink'], ['PrivateValues', 'LeadNextStep'], ['PrivateValues', 'LeadDetails']
   ],
@@ -82,6 +88,10 @@ module.exports = {
     { intent: 'KeepEverythingInTheMenchTables', by: '', was: 'which fails where the code keeps anything more.', now: 'which fails where the code keeps anything more. It fails too where a list of words is typed in the code, and where two facts are packed into one {link}.' },
     // the filters of every page are in its address now (page/narrow.js)
     { intent: 'WriteAnAddressByItsApp', by: '', was: 'Never put one together by hand, type one, or write `%40`', now: 'What is looked for and chosen on the page stands in the address too: https://mench.com/KeepASearchInTheAddress.\nNever put one together by hand, type one, or write `%40`' },
+    // Tasks opens on My Tasks, a new task has a window, and a site chooses what opens as somebody signs in
+    { intent: 'GiveWorkAndSeeItDone', was: '- To add one, write its title, name who does it, say when it is due and choose its project.', now: '- {Tasks} opens on yours, with what is done and your {spaces} beside it. On a phone one button opens those.\n- To add one, press New {task}. A window opens for its title, its {space}, who does it and when it is due.' },
+    { intent: 'StayInControlOfYourSignIns', was: '- Sign Out ends every session of yours on that site', now: '- {A site} can choose the {app} that opens as you sign in, in its Website Settings. If you were on your way to a page, you go on there.\n- Sign Out ends every session of yours on that site' },
+    { intent: 'SeeTheSkillsInPlay', was: 'Press the line to see them all.', now: 'Press the line to see them all. It shows to {administrators}, and to whoever they let see it in {Superpowers}. Everybody else sees the {app} alone.' },
     // two lines of it were written again at every start while both stood here, each before the same third one: each stands once
     { intent: 'SeeThatEveryReservationIsPaidOut', was: '- A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.\n- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.\n', now: '' },
     { intent: 'SeeThatEveryReservationIsPaidOut', was: '- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.\n- The number beside it is how many payouts are overdue, and Today says the same.', now: '- The window of {a reservation} and that of {a listing} say what is still to come of it, wherever you open them.\n- {A loop} that references @PayoutTasks keeps one {task} for each {channel} whose payouts are overdue: it names them, is brought up to date each time the {loop} runs, and is finished once nothing is overdue any more. Payout Monitor links to those {tasks}, and begins such {a loop} for you.\n- The number beside it is how many payouts are overdue, and Today says the same.' },

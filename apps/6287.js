@@ -192,9 +192,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
       by itself, a rule in the app it works in, a loop in what it works on, and a goal in what it or one of its key results names: { n: how many there are, loops and goals: how many of them are those, waits: how many skills wait for
       this member's yes, agents: how many agents work with it }. Every page that opens asks for that, so it is kept, and handed out as it was while it is counted anew; ?now=1 counts it first, for whoever has just written one.
       With ?list=1 all of it by itself, always as it stands now: `rows`, those of the reader's own spaces first, then what is about the first thing asked for, each with whose it is (`home`); `names`, what these reference that stands
-      in Marketplace, by its handle as `tags` say it; `crew`, the agents, each with what for; and `runs`, the spaces the reader runs, for which a new one may be written */
+      in Marketplace, by its handle as `tags` say it; `crew`, the agents, each with what for; and `runs`, the spaces the reader runs, for which a new one may be written. For
+      whoever has the key action @MayReadSkillsInPlay: for anybody else there is nothing in play */
   async function inPlay(site, me, { at = '', list = '', now = '' }) {
-    const said = String(at || '').split(',').slice(0, 4).filter(h => /^@?[A-Za-z0-9]{1,60}$/.test(h)); if (!me || me.viaKey || !said.length) return { ok: true, n: 0 };
+    const said = String(at || '').split(',').slice(0, 4).filter(h => /^@?[A-Za-z0-9]{1,60}$/.test(h)); if (!may(me, 'MayReadSkillsInPlay') || me.viaKey || !said.length) return { ok: true, n: 0 };
     const byName = said.filter(h => h[0] === '@').map(h => h.slice(1)), ids = [...new Set([...await Promise.all(said.filter(h => h[0] !== '@').map(h => born.typedOf(q, h))), ...(byName.length ? await mench.entities(q, { named: byName }, 'id') : []).map(u => u.id)].map(Number).filter(Boolean))]; if (!ids.length) return { ok: true, n: 0 };
     const key = 'how many skills are in play for ' + me.id + ' in ' + ids.join(' '), read = async () => {
       const us = await mench.entities(q, { id: ids }, 'id, handle'), [r, loops, goals, crew] = await Promise.all([parts.inPlay(me, ids), parts.loops(me, us.map(u => u.handle)), parts.aims ? parts.aims(me, ids) : [], parts.working(...ids)]), all = joined([r.skills.map(asSkill(me)), loops.map(asLoop(me)), goals.map(asGoal(me))]), on = all.filter(inPlace), count = k => on.filter(x => x.does.includes(k)).length || undefined;

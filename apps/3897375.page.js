@@ -3,13 +3,13 @@
      them, and the ones in their spaces) by when they are due, with the spaces to filter by on the left. A task
      opens in a window: its words, its steps (the intents it leads to) to check off, its comments and its history. Its state
      and every check are links on Mench, written by whoever set them (apps/3897375.js). */
-  // TODO's groups: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to Sunday), anything later, and what has no due
+  // The groups of My Tasks: what is overdue, today, tomorrow, the rest of this week to Sunday, next week (Monday to Sunday), anything later, and what has no due
   // date: the entities under @TaskDueGroups (apps/7748583.js). One taken out of that list comes last, so that no task is lost from sight
   const tGroups = () => [...menuChoices('TaskDueGroups'), ...((menuNode('TaskDueGroups') || {}).off || [])].map(e => [e.key, e.name]);
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, focusAdd: false, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: '', priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, left: 0, sum: new Map() } };      // open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before
+  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: null, priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, sum: new Map() } };      // open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before. side: the menu beside the tasks, which is folded into one button on a phone (open: until something in it is pressed)
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on Mench: Finished and
   // Cancelled, in the order they stand in there. Until Mench lists them, those two.
   const doneStates = () => { const s = menuChoices('CompletedTasks').map(e => e.key); return s.length ? s : ['Finished', 'Cancelled']; };
@@ -134,15 +134,6 @@
       + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
       + '</div></li>';
   }
-  // the way in: a box written like an intent, that grows with its lines. What stands under it is drawn by taskAddSync.
-  function taskAdd() {
-    return '<form class="tadd" data-tadd novalidate><div class="taddbox"><span class="tnewst" aria-hidden="true">' + stateIcon('Pending') + '</span>'
-      + '<div class="ta"><textarea class="tin" id="tadd" name="text" rows="1" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayAddATask', "Add {a task}") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
-      + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div></div>'
-      + '<div class="taddrow" data-taddrow></div>'
-      + '<p class="hint tprivsay" data-tprivsay hidden></p>'
-      + '<p class="err" data-msg role="alert"></p></form>';
-  }
   /* The spaces beside the tasks are the tree of Spaces (apps/5734145.page.js): one reading of Mench, one list, one way to
      carry, sort and fold it, so the two cannot differ. What is this app's own is what a line says: it leads to the tasks of its
      space and of every space under it, and its number counts them all */
@@ -163,20 +154,23 @@
   // The page is drawn again whenever Mench moves. The tree on it stays, and only its lines that say something else are drawn,
   // so nothing is lost of what the member is doing in it; the side keeps its place, and what was just opened is brought into sight
   function sideKeep() {
-    const nav = document.querySelector('.tside'), s = tk.side, at = tk.ws + ' ' + tk.view, had = nav && nav.querySelector('.tstree'), row = nav && nav.querySelector('.tslists');
-    if (nav) { s.top = nav.scrollTop; s.left = row.scrollLeft; } if (s.at !== at) s.open = false;
+    const nav = document.querySelector('.tside'), s = tk.side, at = tk.ws + ' ' + tk.view, had = nav && nav.querySelector('.tstree');
+    if (nav) s.top = nav.scrollTop; if (s.at !== at) s.open = false;
     return () => {
       const now = document.querySelector('.tside'), ul = now && now.querySelector('.tstree'); if (!ul) return; if (had && had !== ul) ul.replaceWith(had);
-      spacesDraw(); now.scrollTop = s.top; now.querySelector('.tslists').scrollLeft = s.left;
+      spacesDraw(); now.scrollTop = s.top;
       const on = s.at !== at && now.querySelector('[aria-current]'); s.at = at; if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
   }
-  document.addEventListener('click', e => { const b = e.target.closest('[data-tstog]'); if (!b) return; tk.side.open = !tk.side.open; b.setAttribute('aria-expanded', String(tk.side.open)); b.closest('.tside').classList.toggle('open', tk.side.open); });
+  // Where there is no room beside the tasks, as on a phone, the lists and the spaces are behind one button on the line of the search. It says which of them is open, and a press anywhere else closes them again
+  function sideOpen(on) { tk.side.open = on; const nav = document.querySelector('.tside'), b = document.querySelector('[data-tstog]'); if (nav) nav.classList.toggle('open', on); if (b) b.setAttribute('aria-expanded', String(on)); }
+  document.addEventListener('click', e => { const in$ = e.target.closest('.tside'); if (e.target.closest('[data-tstog]')) sideOpen(!tk.side.open); else if (tk.side.open && (!in$ || e.target.closest('a'))) sideOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !tk.side.open || document.querySelector('dialog[open]')) return; sideOpen(false); const b = document.querySelector('[data-tstog]'); if (b) b.focus(); });
   function tasksHtml(r) {
     const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.space && inside.has(t.space.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
-    // Archived: tasks put away, and every task of a space put away. They leave TODO and DONE for a list of their own,
+    // Archived: tasks put away, and every task of a space put away. They leave My Tasks and DONE for a list of their own,
     // which, like DONE, is offered only once it holds something.
     const wsAway = new Set(r.spaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.space && wsAway.has(t.space.handle.toLowerCase()));
-    // TODO, DONE and Archived hold the tasks given to the reader; a space holds all of its own Archived also holds what
+    // My Tasks, which the app opens on, DONE and Archived hold the tasks given to the reader; a space holds all of its own. Archived also holds what
     // the reader archived, whoever it is given to, so that it can be brought back from there
     const mineOnly = t => ws ? true : !!t.forMe, putAway = t => ws ? true : !!(t.forMe || t.archivedMine);
     const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && putAway(t));
@@ -196,14 +190,12 @@
     const side = '<nav class="tside' + (tk.side.open ? ' open' : '') + '" aria-label="' + esc(W('tasks')) + '">' + fold2Btn('tasks') + '<div class="tslists">'
       // the lists that stand under @tasks on Mench, each where it has anything
       + (lists => menuChoices('tasks').map(e => lists[e.key] || '').join(''))({
-        open: '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + ' title="' + esc(W('PendingTasks')) + '">' + pic('PendingTasks', 'list-check') + '<span>' + esc(W('PendingTasks')) + '</span><b>' + openIn(myLive) + '</b></a>',
+        open: '<a href="' + urlOf('tasks') + '"' + (!ws && !closed && !shelf && !free ? ' aria-current="page"' : '') + ' title="' + esc(W('MyTasks')) + '">' + pic('MyTasks', 'list-check') + '<span>' + esc(W('MyTasks')) + '</span><b>' + openIn(myLive) + '</b></a>',
         free: waiting.length || free ? '<a href="' + esc(listHref('', 'free')) + '"' + (!ws && free ? ' aria-current="page"' : '') + ' title="' + Hx('SayTasksNobodyHasTakenYet', "{Tasks} nobody has taken yet") + '">' + pic('UnassignedTasks', 'hand') + '<span>' + esc(freeName) + '</span><b>' + waiting.length + '</b></a>' : '',
         done: doneIn(myLive) || closed ? '<a href="' + esc(listHref('', 'done')) + '"' + (!ws && closed ? ' aria-current="page"' : '') + ' title="' + esc(W('CompletedTasks')) + '">' + pic('CompletedTasks', 'circle-check') + '<span>' + esc(W('CompletedTasks')) + '</span><b>' + doneIn(myLive) + '</b></a>' : '',
         archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + ' title="' + esc(W('ArchivedTasks')) + '">' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''
       }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
-      // where the lists are a row (a phone), one press opens the tree under them
-      + '<button type="button" class="tstog" data-tstog aria-expanded="' + !!tk.side.open + '"' + (cur ? ' data-on' : '') + '>' + pic('Workspaces', 'building') + '<span>' + esc(W('Workspaces')) + '</span>' + icon('chevron-down') + '</button>'
       + '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNewSpace', "New {space}") + '" aria-label="' + Hx('SayNewSpace', "New {space}") + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
       + '<ul class="wstree tstree" aria-label="' + esc(W('Workspaces')) + '"></ul>'
       + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
@@ -231,7 +223,9 @@
         + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label>'
         + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
     };
-    const finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
+    const at$ = free ? 'UnassignedTasks' : closed ? 'CompletedTasks' : shelf ? 'ArchivedTasks' : 'MyTasks', finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
+    // over the list stands its search and nothing else; on a phone, before it, the button that opens the lists and the spaces (sideOpen)
+    const bar = '<div class="tfindrow"><button type="button" class="tstog" data-tstog aria-expanded="' + !!tk.side.open + '">' + (cur ? wsIcon(cur) : pic(at$, 'list-check')) + '<span>' + esc(cur ? cur.name : W(at$)) + '</span>' + icon('chevron-down') + '</button>' + (shown.length || pool.length || taskFind ? finder : '') + '</div>';
     const latest = (a, b) => String(b.stateAt || '').localeCompare(String(a.stateAt || ''));
     const groups = shelf ? section('arc', W('ArchivedTasks') || Tx('SayArchived', "Archived"), shown.slice().sort(latest)) : closed ? section('back', Tx('SayTakenBack', "Taken back"), shown.filter(t => !taskClosed(t)).sort(latest)) + doneStates().map(st => section(st === 'Finished' ? 'fin' : st === 'Cancelled' ? 'can' : st.toLowerCase(), W(st), shown.filter(t => t.state === st).sort(latest))).join('')
       : tGroups().map(([key, label]) => section(key, label, shown.filter(t => taskGroup(t) === key).sort(byDue))).join('') + section('free', freeName, pool);
@@ -239,8 +233,8 @@
     const none = free ? empty(Tx('SayNothingIsWaiting', "Nothing is waiting"), Tx('SayATaskNobodyHasTakenShowsHereForThePeopleOfIt3ide', "{A task} nobody has taken shows here for the people of its {space}. Whoever assigns it to themselves works on it."))
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
-      : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length || pool.length || taskFind ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length || pool.length ? columns + groups + '<div data-tnone hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
+      : cur ? empty(Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name), Tx('SayPressNewTaskToWriteTheFirst6au7', "Press New {task} to write the first.")) : empty(Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWhatYouHaveToDoShowsHereAsSoonAsATaskIsGiven8gyi', "What you have to do shows here, as soon as {a task} is given to you."));
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + bar + wsHead + now + (shown.length || pool.length ? columns + groups + '<div data-tnone hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   async function tasksView(arg) {
     if (!ME) return signInFirst();
@@ -259,10 +253,8 @@
     ready = () => {
       side(); taskSift(); massSync();
       const d = $('tdlg'), up = !!d && d.open; if (open) { if (!up || low(tk.open) !== low(open)) taskOpen(open); } else if (up) d.close();
-      const ta = $('tadd'); addHere();
-      if (ta) { ta.value = tk.add.text; taskAddSync(true); if (tk.focusAdd) { if (tk.focusAdd !== true) taskAddSet({ due: tk.focusAdd }); ta.focus(); tk.focusAdd = false; } }
     };
     return appHead('tasks', '', taskNew()) + tasksHtml(r);
   }
 
-  views.tasks = tasksView; holds.push(() => !!(tk.menu || tk.pop));      // (with a menu of a task open, the page is not drawn again under it)
+  views.tasks = tasksView; holds.push(() => !!(tk.menu || tk.pop || $('tadd')));      // (with a menu of a task open, or the window of a new one, the page is not drawn again under it)

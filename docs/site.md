@@ -133,7 +133,7 @@ A tree of intents is gone through one at a time, and an app shows it: Slide (`ap
 
 ## The agent that welcomes
 
-A site may choose an agent in its Website Settings (`@AgentThatWelcomes`). Whoever logs in there for the first time finds a message of it in Messages, and is taken to it (`apps/7694826.greet.js`; "The agent that welcomes on a site" in `apps/7694826.md`).
+A site may choose an agent in its Website Settings (`@AgentThatWelcomes`). Whoever logs in there for the first time finds a message of it in Messages, and is taken to it, unless the site chose an app that opens after signing in (`apps/4269.md`): then it waits there, counted beside Messages (`apps/7694826.greet.js`; "The agent that welcomes on a site" in `apps/7694826.md`).
 
 ## Asking first
 

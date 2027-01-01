@@ -1,4 +1,4 @@
-// A task's title given anew by a loop, the calendar that sets a date, and the box that adds a task, which keeps what was chosen.
+// A task's title given anew by a loop, the calendar that sets a date, and the window that adds a task, which keeps what was chosen.
 // Run: node apps/3897375.title.test.js
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -44,9 +44,9 @@ test('a calendar shows six weeks from a Monday, the days of the months beside it
 
 const add = read('3897375.page.add.js');
 function box(over = {}) {
-  const tk = { ws: '', view: '', adds: new Map(), add: { text: '', at: '', who: [], due: '', space: '', priv: null, me: null }, data: { spaces: [{ handle: 'Cleaners', member: true, members: [{ handle: 'Ana', name: 'Ana Lopez', cover: '' }, { handle: 'Shervin', name: 'Shervin', cover: '' }] }, { handle: 'Garden', member: true, members: [] }], tasks: [] }, ...over };
-  const code = part(alike, '  const rxSafe = ', '\n') + '\n' + part(add, '  const addNone = ', '  function taskAddSync(') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
-  return { tk, ...new Function('tk', 'ME', 'H', 'wsMine', 'wsBy', code + ' return { addKeep, addHere, addChose, addNone, taskAddPriv, shortName };')(tk, { handle: 'Shervin' }, h => h, () => tk.data.spaces, h => tk.data.spaces.find(w => w.handle.toLowerCase() === String(h).toLowerCase()) || null) };
+  const tk = { ws: '', view: '', adds: new Map(), add: { text: '', at: '', who: [], due: '', space: null, priv: null, me: null }, data: { spaces: [{ handle: 'Cleaners', member: true, members: [{ handle: 'Ana', name: 'Ana Lopez', cover: '' }, { handle: 'Shervin', name: 'Shervin', cover: '' }] }, { handle: 'Garden', member: true, members: [] }], tasks: [] }, ...over };
+  const code = part(alike, '  const rxSafe = ', '\n') + '\n' + part(add, '  const addNone = ', '  const taskNewBody = ') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
+  return { tk, ...new Function('tk', 'ME', 'H', 'wsMine', 'wsBy', code + ' return { addKeep, addHere, addChose, addNone, addIn, taskAddPriv, taskAddMine, shortName };')(tk, { handle: 'Shervin' }, h => h, () => tk.data.spaces, h => tk.data.spaces.find(w => w.handle.toLowerCase() === String(h).toLowerCase()) || null) };
 }
 test('what was chosen for a task stands for the next one, and so does what its words said', () => {
   const a = box(); Object.assign(a.tk.add, { who: [{ handle: 'Ana' }], due: '2026-12-31', priv: true }); a.addKeep('Clean the balcony');
@@ -54,12 +54,12 @@ test('what was chosen for a task stands for the next one, and so does what its w
   const b = box(); b.addKeep('Order soap\n+@ana\n+@Shervin\n+@Nobody\n@DueDate 2026-12-30 16:30\n@Garden');
   assert.deepStrictEqual([b.tk.add.who.map(u => u.name), b.tk.add.due, b.tk.add.space, b.tk.add.me], [['Ana Lopez'], '2026-12-30 16:30', 'Garden', true], 'whoever is not there is not kept');
   const d = box(); d.addKeep('Order soap\n_@ana'); assert.deepStrictEqual(d.tk.add.who, [], 'its administrator is not who has it');
-  const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the box is as bare as before');
+  const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the next one begins as bare as this one');
 });
 test('a task of a space is kept to that space until its lock is opened, and one in no space is open until its lock is shut', () => {
   const a = box(), reads = (text = '') => a.taskAddPriv(text) ? 'kept' : 'open';
   assert.deepStrictEqual([reads('Buy milk'), reads('Order soap\n@Garden'), reads('Ask @Garden for soap')], ['open', 'kept', 'kept']);
-  a.tk.add.space = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'chosen under the box'); a.tk.add.space = ''; a.tk.ws = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'written in the list of the space');
+  a.tk.add.space = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'chosen under the box'); a.tk.add.space = null; a.tk.ws = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'written in the list of the space');
   a.tk.add.priv = false; assert.deepStrictEqual([reads('Buy milk'), a.addChose()], ['open', true]); a.tk.ws = ''; a.tk.add.priv = true; assert.strictEqual(reads('Buy milk'), 'kept');
   assert.ok(/private: taskAddPriv\(text\) \}/.test(add));
 });
@@ -73,11 +73,29 @@ test('two people with one first name are told apart', () => {
   const { shortName } = box(), ana = { handle: 'Ana', name: 'Ana Lopez' }, ana2 = { handle: 'Ana2', name: 'Ana Silva' }, bob = { handle: 'Bob', name: 'Bob' }, bob2 = { handle: 'BobB', name: 'Bob' }, all = [ana, ana2, bob, bob2, { handle: 'Cal', name: 'Cal Reid' }];
   assert.deepStrictEqual(all.map(u => shortName(u, all)), ['Ana Lopez', 'Ana Silva', '@Bob', '@BobB', 'Cal']);
 });
-test('a choice belongs to the list it was made in; words being written take theirs along', () => {
+test('a choice belongs to the list it was made in', () => {
   const a = box(), go = ws => { a.tk.ws = ws; a.addHere(); return a.tk.add.who.length; }; a.tk.add.who = [{ handle: 'Ana' }];
-  assert.deepStrictEqual([go('Cleaners'), go('Garden'), go('')], [0, 0, 1]); a.tk.add.text = 'Half a ti'; assert.strictEqual(go('Cleaners'), 1);
+  assert.deepStrictEqual([go('Cleaners'), go('Garden'), go('')], [0, 0, 1]);
+});
+test('a new task goes in the space whose list is open, or the one its writer is in alone, until they choose another or none', () => {
+  const a = box(), into = (text = 'Buy milk') => (a.addIn(text) || { handle: 'none' }).handle; assert.strictEqual(into(), 'none', 'somebody in two of them chooses');
+  a.tk.ws = 'Garden'; assert.deepStrictEqual([into(), into('Buy milk\n@Cleaners')], ['Garden', 'Cleaners'], 'its words count first'); a.tk.add.space = ''; assert.strictEqual(into(), 'none'); a.tk.add.space = 'Cleaners'; assert.strictEqual(into(), 'Cleaners');
+  Object.assign(a.tk, { ws: '', add: { ...a.tk.add, space: null } }); a.tk.data.spaces.pop(); assert.strictEqual(into(), 'Cleaners'); a.tk.add.space = ''; assert.strictEqual(into(), 'none');
+});
+test('a new task is given to its writer in every list of their own, and in one of a space or of what waits it is left to whoever takes it', () => {
+  const a = box(), at = (ws, view) => { Object.assign(a.tk, { ws, view }); return a.taskAddMine('Buy milk'); }; assert.deepStrictEqual([at('', ''), at('', 'done'), at('', 'free'), at('Cleaners', '')], [true, true, false, false]);
+  a.tk.add.me = true; assert.strictEqual(at('Cleaners', ''), true); a.tk.add.me = false; assert.strictEqual(at('', ''), false);
+});
+test('a press on New opens the window, which begins with nothing written; closed with no task added, it leaves what was chosen before as it was', async () => {
+  const at = part(add, '  const taskNewOpen = ', '  function taskAddSync('), d = { on: {}, addEventListener(what, fn) { this.on[what] = fn; } }, seen = [];
+  const a = box(), o = new Function('tk', 'ME', 'windowOnce', 'go', 'loginFor', 'route', 'get', 'dialog', 'Tx', 'pic', 'taskNewBody', 'dlgApp', 'taskSugClose', 'taskPopClose', 'taskAddSync', part(add, '  const addNone = ', '  const saysHandle = ') + at + ' return taskNewOpen;');
+  const open = o(a.tk, { handle: 'Shervin' }, fn => fn, () => seen.push('go'), () => '', () => ['tasks'], async () => null, (...x) => { seen.push(x[3].save); return d; }, (h, t) => t, () => '', () => '', () => {}, () => {}, () => {}, () => {});
+  Object.assign(a.tk.add, { text: 'left over', who: [{ handle: 'Ana' }] }); await open('2027-01-02'); assert.deepStrictEqual([seen, a.tk.add.text, a.tk.add.due, a.tk.add.who.length], [['newtask'], '', '2027-01-02', 1], 'due on the day of the calendar it was asked for on');
+  Object.assign(a.tk.add, { who: [], space: 'Garden', priv: false }); d.on.close(); assert.deepStrictEqual([a.tk.add.who.length, a.tk.add.space, a.tk.add.priv, a.tk.add.due], [1, null, null, '']);
+  await open('2027-01-02'); Object.assign(a.tk.add, { space: 'Garden', done: true }); d.on.close(); assert.deepStrictEqual([a.tk.add.space, a.tk.add.due], ['Garden', ''], 'one that was added keeps them for the next, but for the day of the calendar');
+  for (const f of [tasks, edit]) assert.ok(!/data-tadd\b|id="tadd"/.test(f), 'the list itself has no box'); assert.ok(/data-tnew\]'\);\s+if \(add\) \{ e\.preventDefault\(\); return taskNewOpen\(add\.dataset\.tnew\); \}/.test(add));
 });
 test('what is chosen is sent with the words, and is not a line written into them', () => {
-  assert.ok(/text: \[text, \.\.\.tk\.add\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: tk\.add\.due \|\| undefined, repeats: tk\.add\.repeats \|\| undefined, space: \(here \|\|/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
+  assert.ok(/text: \[text, \.\.\.tk\.add\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: tk\.add\.due \|\| undefined, repeats: tk\.add\.repeats \|\| undefined, space: \(at \|\| \{\}\)\.handle \|\| ''/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
 });
-Promise.all(waits).then(() => console.log(process.exitCode ? 'a task\'s title, its calendar and the box that adds one: some tests failed' : 'a task\'s title, its calendar and the box that adds one: ' + passed + ' tests passed'));
+Promise.all(waits).then(() => console.log(process.exitCode ? 'a task\'s title, its calendar and the window that adds one: some tests failed' : 'a task\'s title, its calendar and the window that adds one: ' + passed + ' tests passed'));

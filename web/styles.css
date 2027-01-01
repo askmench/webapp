@@ -933,7 +933,7 @@ a.lg:hover { text-decoration: underline; }
 .appender_31777 { color: var(--pink); }
 .appender_13550 { color: var(--green); }
 .appender_4486 { color: var(--amber); }
-/* the spaces down the left, the list beside them; on a narrower screen the spaces become a row of chips */
+/* the spaces down the left, the list beside them; on a narrower screen they open under a button over it */
 .tasks { display: grid; grid-template-columns: var(--in-tasks) minmax(0, 1fr); align-items: start; }
 .write .ins.priv { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border-radius: 999px; color: var(--blue); }
 .ins.priv[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
@@ -2339,9 +2339,10 @@ a.tsgo:hover { background: var(--hover); }
   .f2 .tsgo > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); font-size: 10.5px; line-height: 15px; text-align: center; visibility: visible !important; }
   .f2 .tstree { --step: 4px; }
 }
+/* where there is no room beside the tasks, it opens under the button that says which list is open, and lies over them */
 @media (max-width: 860px) {
-  .tside { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; height: auto; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; } .tside > .f2btn { display: none; } .tside:not(.open) > .tstree { display: none; }
-  .tside.open > .tstree { flex: 1 1 100%; min-width: 0; } .tside.open > .tstree { margin-top: 10px; --step: 18px; }
+  .tside { display: none; } .tside > .f2btn { display: none; } .tstree { --step: 18px; }
+  .tside.open { display: block; position: absolute; z-index: 6; top: 52px; left: 14px; right: 14px; max-width: 420px; height: auto; max-height: min(66dvh, 540px); padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
 }
 .wcnt { flex: none; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .wcnt svg, .wcnt i { width: 9px; height: 9px; font-size: 9px; }
