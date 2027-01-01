@@ -76,13 +76,13 @@ const outer = s => String(s || '').replace(/⁠/g, '');     // as it came: the j
 const oneLine = (s, most) => whole(s).replace(/\s+/g, ' ').trim().slice(0, most || MOST.title).trim();
 // One message as an intent: its first line the title, the limit right under it and before any block of code can open (a
 // reference inside code is no reference, and an intent whose limit was not read would be open to everyone), then the rest.
-// `refs`: the entities it references besides, each on a line of its own. `named`: the title where its own first line cannot be
+// `refs`: the entities it references besides, each on a line of its own, and `lines` what else stands there. `named`: the title where its own first line cannot be
 // one (a message that opens with a block of code); such a title ends in the joiner, which is how wordsOf knows it is not the message's.
-function messageText(me, text, { refs = [], named = '' } = {}) {
+function messageText(me, text, { refs = [], lines = [], named = '' } = {}) {
   let body = inert(text).replace(/^\n+|\s+$/g, '');
   if (body.length > MOST.intent) body = flat(text).replace(/^\n+|\s+$/g, '');
   const cut = body.indexOf('\n'), first = cut < 0 ? body : body.slice(0, cut), rest = cut < 0 ? '' : body.slice(cut + 1);
-  const wires = [';@' + N(me), ...refs.map(id => '@' + N(id))].join('\n');
+  const wires = [';@' + N(me), ...refs.map(id => '@' + N(id)), ...lines].join('\n');
   if (first.trim() && !/^\s*(```|~~~)/.test(first)) return first + '\n' + wires + (rest.trim() ? '\n' + rest : '');
   return (inert(oneLine(named, 80)).replace(/^[\s`~]+/, '') || '-') + WJ + '\n' + wires + '\n\n' + body;
 }
@@ -113,6 +113,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
+  const asks = require('./7663199.asked')({ q, pub, write, messageText, most: () => MOST.piece });      // what they asked for in the chats that build Mench
   // Of these intents, the ones the member may read. An AI model writes for many: what it answered somebody else in private, under
   // an intent of this member's or named by its number, is not theirs to take along
   const open = async (rows, me) => { const { bodies } = await reads(rows, me); return rows.filter(r => typeof bodies.get(String(r.id)) === 'string'); };
@@ -158,12 +159,12 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   // The page: the services (connected first), what the member brought in, and what the harness keeps for them.
   async function state(site, me) {
     mayUse(me);
-    const k = await known(), list = await importsOf(me), counts = await holds(me, list.map(x => x.id)), ps = await providers(me);
+    const k = await known(), list = await importsOf(me), counts = await holds(me, list.map(x => x.id)), ps = await providers(me), asked = await asks.came(me, list.map(x => x.id));
     const total = { chat: 0, messages: 0, doc: 0, memory: 0, instructions: 0 };
     const imports = list.map(x => { const c = counts.get(x.id) || {}, n = v => (c[v] ? c[v].roots : 0), p = v => (c[v] ? c[v].intents : 0);
       total.chat += n('chat'); total.messages += p('chat'); total.doc += n('doc'); total.memory += p('memory'); total.instructions += p('instructions');
-      return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), files: x.files.map(f => ({ url: pathOf(f.url), bytes: f.bytes })) }; });
-    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total, about: await abouts(me), words: { of: theirs.wordsOf('gemini'), asked: theirs.wordsOf('asked'), other: theirs.wordsOf('other') },      // what a line of Google's activity begins with, for the reader in the browser
+      return { id: String(x.id), handle: x.handle, provider: x.provider, at: x.at, chats: n('chat'), messages: p('chat'), docs: n('doc'), memory: p('memory'), instructions: p('instructions'), asked: asked.get(x.id) || 0, files: x.files.map(f => ({ url: pathOf(f.url), bytes: f.bytes })) }; });
+    return { ok: true, ready: !!k.imports, providers: ps.map(p => ({ key: p.key, reads: p.reads, connected: p.connected, app: p.app ? { handle: p.app.handle, name: p.app.name, cover: p.app.cover } : null })), imports, total, about: await abouts(me), asks: await asks.offered(me), words: { of: theirs.wordsOf('gemini'), asked: theirs.wordsOf('asked'), other: theirs.wordsOf('other') },      // what a line of Google's activity begins with, for the reader in the browser
       limits: { day: await capOf(me), left: await leftToday(me), turns: MOST.turns, piece: MOST.piece, body: MOST.body, items: MOST.items, ids: MOST.ids } };
   }
   // what a line may be about, beside its member: the spaces they are in
@@ -244,6 +245,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   async function have(site, me, body) {
     mayUse(me);
     const p = await provider(me, body && body.provider); if (!p) throw new Say(Sx('SayThatIsNotAServiceMyDataKnows51fn', "That is not a service {My Data} knows"));
+    if (body.asked) return { ok: true, asked: await asks.held(me), left: await leftToday(me) };
     if (body.lines) { const K = await keys(), mine = await mineIds(me), all = []; for (const kind of LISTS) all.push(...(await listsOf(q, me, mine, K, p.key, kind)).lists); return { ok: true, lines: [...await linesOf(q, all)], left: await leftToday(me) }; }
     const kind = KINDS[body.kind] ? body.kind : 'chat', ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, MOST.ids).map(x => String(x).slice(0, 300)), K = await keys(), mine = await mineIds(me);
     const by = new Map(ids.map(id => [blindOf(K, me, p.key, kind, id), id])), out = {};
@@ -318,7 +320,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const out = []; let interactions = 0, intents = 0;
     for (const it of (Array.isArray(body.items) ? body.items : []).slice(0, MOST.items)) {
       if (!it || typeof it !== 'object') continue;
-      try { const r = await one(site, me, c, it); out.push(r); interactions += r.interactions || 0; intents += r.intents || 0; c.left -= r.intents || 0; }
+      try { const r = it.kind === 'asked' ? await asks.bring(site, me, imp.id, it.messages, c.left) : await one(site, me, c, it); out.push(r); interactions += r.interactions || 0; intents += r.intents || 0; c.left -= r.intents || 0; }
       catch (e) { if (!(e instanceof Say)) throw e; out.push({ id: String(it.id || '').slice(0, 300), error: e.message, full: c.left <= 0 || undefined }); }
     }
     if (interactions) { moved(); log('[mydata] member ' + me.id + ' brought in ' + intents + ' intents in ' + interactions + ' interactions from ' + imp.provider); }
