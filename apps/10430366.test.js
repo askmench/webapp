@@ -46,7 +46,7 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
   const names = new Map([[ME, 'Shervin'], [BO, 'Bo'], [CY, 'Cy'], [STRANGER, 'Stranger'], [TURNOVER, 'Turnover'], [APP, 'PayoutMonitor'], [MENCH, 'MENCH']]);
   const q = async (sql, args) => { if (/FROM mench\.active_entities/.test(sql)) return [...names].map(([id, h]) => ({ id, handle: h, name: h })).filter(fits(sql, args)); const got = links.filter(fits(sql, args)); return /JOIN mench\.active_intents p/.test(sql) ? got.map(l => ({ version: l.intent_in, ...intents.find(p => p.id === l.intent_in) })) : got; };
   spaces.stub([{ id: CLUB, handle: 'Club', name: 'The Club', people: { [BO]: 'admin', [CY]: 'member' } }, { id: YARD, handle: 'Yard', name: 'The Yard', up: CLUB, people: {} }], { admins: [ME] });
-  const rules = Rules({ q, LIMITS: [ONLY], ours: async () => [ME], tells: async (them, ids) => new Set(ids.filter(id => them.open ? ![3, 4].includes(id) : true)), born: { idsOf: async () => ({ rulesthatareskills: RULES, mench: MENCH }) }, pub: { lookup: async () => new Map(), named: x => x } });
+  const rules = Rules({ q, ours: async () => [ME], tells: async (them, ids) => new Set(ids.filter(id => them.open ? ![3, 4].includes(id) : true)), born: { idsOf: async () => ({ rulesthatareskills: RULES, mench: MENCH }) }, pub: { lookup: async () => new Map(), named: x => x } });
   const tags = async o => (await rules.of(o)).map(r => r.tag);
   await test('an answer is told them from above: of Mench, of the agent, of the project, then the asker\'s own; a stranger\'s never', async () => {
     assert.deepStrictEqual(await tags({ me: { id: CY }, them: { who: [CY] }, agent: { id: TURNOVER, by: [ME] }, of: [CLUB, CY] }), ['PlainWords', 'NoMoney', 'NoPets', 'Farsi']);
@@ -54,6 +54,10 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
     assert.deepStrictEqual(await tags({ me: null, them: { open: true }, of: [TURNOVER] }), ['PlainWords', 'NoMoney'], 'and what anybody may be told of the agent');
   });
   await test('one that not everybody who reads the answer may read is left out, but the asker\'s own', async () => { assert.deepStrictEqual(await tags({ me: { id: CY }, them: { open: true }, of: [CLUB, CY] }), ['PlainWords', 'Farsi']); });
+  await test('one that says where it does not hold is told everywhere else', async () => {
+    intents.push({ id: 8, hashtag: 'Breakfast', body: body('Always offer breakfast', '@' + RULES, '@' + MENCH, ',@' + CLUB), creator: ME }); links.push({ id: 107, type: MENTION, entity_in: RULES, intent_in: 8 }, { id: 202, type: 43514, entity_in: CLUB, intent_in: 8 });
+    try { assert.deepStrictEqual([await tags({ me: { id: BO }, them: { who: [BO] }, of: [BO] }), await tags({ me: { id: BO }, them: { who: [BO] }, of: [CLUB, BO] })], [['PlainWords', 'Breakfast'], ['PlainWords', 'NoPets']]); } finally { intents.pop(); links.splice(-2); }
+  });
   await test('a model is told them numbered, each with what stands below its first line, and nothing where there are none', async () => {
     assert.strictEqual(Rules.told(await rules.of({ me: { id: BO }, them: { who: [BO] }, of: [BO] })), 'Always:\n1. Write in plain words: No jargon.'); assert.strictEqual(Rules.told([]), '');
   });

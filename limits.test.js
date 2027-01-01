@@ -21,13 +21,20 @@ let n = 0; const test = async (name, f) => { try { await f(); n++; } catch (e) {
   });
   await test('they are asked of Mench in one question', async () => {
     const asked = [], q = async (sql, args) => { asked.push([sql, args]); return SAID; }; assert.deepStrictEqual(await limits.look(q), { closes: 8, out: 4, all: 4 });
-    assert.strictEqual(asked.length, 1); assert.match(asked[0][0], /FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.entity_type = 4230 AND l\.entity_out IS NOT NULL AND l\.intent_in IS NULL AND l\.intent_out IS NULL/); assert.deepStrictEqual(asked[0][1], [[ID.ENTITY_FILTERS, ID.INTENT_FILTERS, ID.EXCLUSIONS]]);
+    assert.strictEqual(asked.length, 1); assert.match(asked[0][0], /FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.entity_type = 4230 AND l\.entity_out IS NOT NULL AND l\.intent_in IS NULL AND l\.intent_out IS NULL/); assert.deepStrictEqual(asked[0][1], [[ID.ENTITY_FILTERS, ID.INTENT_FILTERS, ID.EXCLUSIONS, ID.INTENT_FORMS]]);
+    assert.deepStrictEqual(limits.viewed(), [ID.SEEN_INTENT, ID.WENT, ID.CHOOSE, ID.SKIP, ID.START], 'what means that somebody viewed an intent, where Mench says nothing of it');
+    await limits.look(async () => [...SAID, ...on(ID.INTENT_FORMS, ID.WENT, 77)]); assert.deepStrictEqual([limits.viewed(), sorted(LIMITS)], [[ID.SEEN_INTENT, ID.WENT, 77], sorted(EIGHT)], 'and where it does'); await limits.look(q); assert.strictEqual(limits.viewed().length, 5);
+  });
+  await test('whom an intent is for, and whom it leaves out', async () => {
+    const rows = [[1, ID.INCLUDES_ANY, 5], [1, ID.INCLUDES_ALL, 6], [1, ID.EXCLUDES_ANY, 7], [2, ID.EXCLUDES_ALL, 8]].map(([intent_in, type, entity_in]) => ({ intent_in: String(intent_in), type: String(type), entity_in: String(entity_in) })), asked = [], q = async (sql, args) => { asked.push([sql.includes(`'{${[ID.INCLUDES_ANY, ID.INCLUDES_ALL, ID.EXCLUDES_ANY, ID.EXCLUDES_ALL]}}'`), args]); return rows; };
+    const { kept, not } = await limits.whom(q, [1, 2, 3]); assert.deepStrictEqual([[...kept], [...not]], [[[1, [5, 6]]], [[1, [7]], [2, [8]]]]); assert.deepStrictEqual(asked, [[true, [[1, 2, 3]]]]);
+    assert.deepStrictEqual((await limits.whom(async () => assert.fail('nothing is asked of none'), [])).kept.size, 0); assert.deepStrictEqual(limits.lets(), [ID.INCLUDES_ANY, ID.INCLUDES_ALL]);
   });
   await test('the lock on the page has a sentence for each thing a type can do', () => {
     const src = fs.readFileSync(path.join(__dirname, 'page/intents.js'), 'utf8'), say = src.slice(src.indexOf('const say = {'), src.indexOf("return say[(LEGEND.limits")); assert.deepStrictEqual([...say.matchAll(/(?:[{,]\s*)(?:'([a-z ]+)'|([a-z]+)): Tx\(/g)].map(m => m[1] || m[2]).sort(), EIGHT.map(limits.does).sort());
   });
   await test('who may read is asked of what a type does, and of no type by its number', () => {
-    const src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), at = src.indexOf('const LEFT_OUT ='), rule = src.slice(at, src.indexOf('const READABLE =', at)); assert.ok(rule.length > 500 && !/ID\.|NAMED/.test(rule), 'LEFT_OUT and GRANTED');
+    const src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), at = src.indexOf('const LEFT_OUT ='), rule = src.slice(at, src.indexOf('const READABLE =', at)); assert.ok(rule.length > 500 && !/ID\.|NAMED/.test(rule), 'LEFT_OUT, NOT_YET and GRANTED');
     const sql = fs.readFileSync(path.join(__dirname, 'db/schema.sql'), 'utf8'); assert.strictEqual(sql.split(`(${[ID.ENTITY_FILTERS, ID.INTENT_FILTERS, ID.EXCLUSIONS].join(', ')})`).length, 3, 'the lists the database keeps');
   });
   const url = process.env.MENCH_TEST_PG; if (url) await test('what a type does is not said otherwise while a link of it stands, whoever says it, but by what the code lays', async () => {

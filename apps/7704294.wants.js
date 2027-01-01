@@ -17,7 +17,7 @@
    that says nothing for this home is named as missing, and then no answer goes by itself. What stands in double braces in a saved reply, such as {{checkin_time}}, is a
    fact by another name: #KnowWhichFactAPlaceholderStandsFor says which. */
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory');
+const mench = require('../interactions'), { made } = require('../memory'), limits = require('../limits');
 const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
 const { parse } = require('./7704290'), { rank } = require('./7723776.context');
@@ -57,7 +57,7 @@ function filled(words, { facts, names, holds = () => null }) {
 }
 
 /* ---------- Mench ---------- */
-module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () => [], log = () => {} }) => {
+module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = () => {} }) => {
   const Say = pub.Say;
   const ids = () => made('the entities of what guests want', async () => { const at = await born.idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
   // What guests want, for a space (null: what is everybody's alone), as the tree
@@ -65,9 +65,8 @@ module.exports = ({ q, pub, born, skills, limits = [], byWhom, tells = async () 
     const K = await ids(); if (!K.wants) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.wants, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id');
     if (!rows.length) return [];
-    const at = [...new Map(rows.map(r => [N(r.id), r])).values()], kept = new Map();
-    for (const l of await mench.links(q, { intent_in: at.map(r => N(r.id)), entity_type: limits, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) kept.set(N(l.intent_in), [...(kept.get(N(l.intent_in)) || []), N(l.entity_in)]);
-    const all = new Set((await byWhom()).map(N)), holds = r => { const k = kept.get(N(r.id)); return !k ? all.has(N(r.creator)) : !!p && k.every(id => id === N(p.id)) && p.runners.has(N(r.creator)); };
+    const at = [...new Map(rows.map(r => [N(r.id), r])).values()], { kept, not } = await limits.whom(q, at.map(r => N(r.id)));
+    const all = new Set((await byWhom()).map(N)), holds = r => { const k = kept.get(N(r.id)); return p && (not.get(N(r.id)) || []).includes(N(p.id)) ? false : !k ? all.has(N(r.creator)) : !!p && k.every(id => id === N(p.id)) && p.runners.has(N(r.creator)); };
     const mine = at.filter(holds), names = await pub.lookup(q, mine.map(r => r.body), []), id = mine.map(r => N(r.id));
     // which leads to which, by who may write one (a reading leads to the want it found, and says nothing of the tree), and which replies to which. What leads to one and is none itself orders the top
     const to = id.length ? (await mench.links(q, { entity_type: NEXT, intent_out: id, entity_creator: [...all, ...(p ? [...p.runners].map(N) : [])], entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', 'l.num NULLS LAST, l.id')).map(l => ({ up: N(l.intent_in), id: N(l.intent_out) })) : [];

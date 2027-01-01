@@ -367,11 +367,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.entity_in)))];
     const folk = new Set((await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: [...ids, N(intent.creator)], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     // a space it is in, that this member opens or follows (read as it was held before Mench was locked: spaces.js)
-    const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens, runs } = spaces.stand(p, me.id), priv = refs.some(r => LIMITS.includes(N(r.type)));
+    const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens, runs } = spaces.stand(p, me.id), lets = letsIn.lets(), priv = refs.some(r => lets.includes(N(r.type)));      // (private: it says whom it is for. One that only leaves somebody out is as open as any)
     const [near] = theirs.some(id => opens.has(id)) ? [1] : theirs.length ? await mench.links(run, { entity_type: FOLLOW, entity_out: me.id, entity_in: theirs, alone: true }, '1', '', 1) : [];
     const who = givenTo(named, folk), mine = N(intent.creator) === me.id;
     const s = { who, forMe: who.includes(me.id), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), circle: mine || ids.includes(me.id) || !!near, priv, kept: !folk.has(N(intent.creator)),
-      space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv || LIMITS.includes(N(r.type)))) };
+      space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv ? ASSIGN().includes(N(r.type)) : lets.includes(N(r.type)))) };
     return { ...s, may: rightsOf(s, me) };
   }
 
@@ -409,10 +409,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const st = states.get(String(r.id) + ':' + String(r.id)), stp = steps.get(String(r.id)) || { list: [], tasks: new Set(), shut: new Set() };
       // its steps: how many are done (a status DONE lists), of all of them
       const stepStates = stp.list.map(s => stepState(states, r.id, s, stp.tasks.has(s))), counted = stepStates.length, done = stepStates.filter(isClosed).length;
-      const priv = own.some(x => LIMITS.includes(N(x.type))), near = named.some(x => theirsOf(known.get(N(x.entity_in))));
+      const lets = letsIn.lets(), priv = own.some(x => lets.includes(N(x.type))), near = named.some(x => theirsOf(known.get(N(x.entity_in))));
       const admins = named.filter(given.runs).map(x => N(x.entity_in));      // its administrators, who do with it what its writer does
       const stand = { who, forMe: who.includes(me.id), mine: creator === me.id, admin: admins.includes(me.id), circle: creator === me.id || named.some(x => N(x.entity_in) === me.id) || near, priv, kept: !people.has(creator),
-        leads: named.some(x => (known.get(N(x.entity_in)) || {}).runs && (!priv || LIMITS.includes(N(x.type)))) }, can = rightsOf(stand, me);
+        leads: named.some(x => (known.get(N(x.entity_in)) || {}).runs && (!priv || lets.includes(N(x.type)))) }, can = rightsOf(stand, me);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + time.seconds(x), 0),
@@ -428,11 +428,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   /* The open tasks of these spaces that nobody has, as the list shows them: those that start or are due from one day to another ('2026-12-30'), or this one alone (`only`). One kept from the people of its space is left out,
-     and so is what a space that was put away holds. For whoever tells those people of them (3897375.free.js) */
+     one that leaves somebody out or waits for something to be viewed first, which somebody gives by hand, and what a space that was put away holds. For whoever tells those people of them (3897375.free.js) */
   async function free(places, { from = '', to = '', only = 0 } = {}) {
     const k = await ids(), p = spaces.held(), known = new Map(places.map(id => p.byId.get(N(id))).filter(t => t && !t.archived).map(t => [t.id, { id: t.id, handle: t.handle, name: t.name, cover: t.cover }])); if (!k || !known.size) return [];
-    const has = (a, by) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND ${by})`, limit = a => `${a}.entity_type = ANY('{${LIMITS.map(N).join(',')}}'::bigint[])`;
-    const rows = await mench.intents(q, { ...(only ? { id: N(only) } : {}), if: `${has('t', 't.entity_in = :todo')} AND ${has('s', 's.entity_in = ANY(:places::bigint[]) AND s.entity_type = ANY(:puts::bigint[])')} AND (NOT ${has('x', limit('x'))} OR ${has('y', limit('y') + ' AND y.entity_in = ANY(:places::bigint[])')})${only ? '' : ` AND ${has('d', 'd.entity_in = ANY(:days::bigint[]) AND left(d.value, 10) BETWEEN :from AND :to')}`}`,
+    const has = (a, by) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND ${by})`, limit = (a, of = letsIn.lets()) => `${a}.entity_type = ANY('{${of.map(N).join(',')}}'::bigint[])`, others = LIMITS.filter(t => !letsIn.lets().includes(t));
+    const rows = await mench.intents(q, { ...(only ? { id: N(only) } : {}), if: `${has('t', 't.entity_in = :todo')} AND ${has('s', 's.entity_in = ANY(:places::bigint[]) AND s.entity_type = ANY(:puts::bigint[])')} AND (NOT ${has('x', limit('x'))} OR ${has('y', limit('y') + ' AND y.entity_in = ANY(:places::bigint[])')}) AND NOT EXISTS (SELECT 1 FROM mench.active_links z WHERE z.intent_in = p.id AND z.entity_out IS NULL AND ${limit('z', others)})${only ? '' : ` AND ${has('d', 'd.entity_in = ANY(:days::bigint[]) AND left(d.value, 10) BETWEEN :from AND :to')}`}`,
       given: { todo: k.todo, places: [...known.keys()], puts: ASSIGN(), days: [k.due, k.start].filter(Boolean), from, to } }, CARD + ', true AS open, true AS granted', 'p.id');
     return (await describe(rows, { id: 0 }, k, known)).filter(t => t.unassigned && !t.done && !t.archived && t.space);
   }

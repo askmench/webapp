@@ -425,7 +425,7 @@
     // a reply to a limited intent: its readers are the first choice, ticked while the reply carries them (composer.js, whoLines)
     const kept = whoKeeps(w), lim = w.others.length > 0 && !kept, free = !lim && !kept, pub = whoPub(w);
     // each as its entry on Mench says it, in the order of @NewWho's followers: its name, its cover, and its description when the pointer rests on it
-    const line = e => e.k === 'newnoteasanswered' ? (draft.keep ? whoOne('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, draft.keep.names.join(', ')) : '')
+    const line = e => e.k === 'newnoteasanswered' ? (draft.keep ? whoOne('keep', coverIcon(e.cover, 'comment'), e.name, e.about, kept, keepNames()) : '')
       : e.k === 'newnotepublic' ? whoOne('public', coverIcon(e.cover, 'globe'), e.name, e.about, free && !w.mine && !w.ps.length && !w.pub.length)
       : e === turn && list.length ? whoRow('role="menuitem" class="wopen' + (pub.length ? ' on' : '') + '" data-whopage="wforspace" aria-haspopup="true" aria-controls="wforspace"', coverIcon(e.cover, 'users'), e.name, e.about, pub.length > 0, whoFor(w), wmore())
       : e.k === 'newnotejustme' ? whoOne('me', coverIcon(e.cover, 'lock'), e.name, e.about, free && w.mine && !w.ps.length)

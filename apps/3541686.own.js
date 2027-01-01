@@ -22,7 +22,7 @@
 const mench = require('../interactions');
 const { INCLUDES_ANY, MENTION, SEEN_INTENT, LISTED_INTENT } = require('../ids');
 const Sx = require('../say');
-const together = require('../together'), { made } = require('../memory'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), { CHOICE, ANSWERS } = require('../readers');
+const together = require('../together'), { made } = require('../memory'), spaces = require('../spaces'), born = require('../born'), given = require('../given'), limits = require('../limits'), { CHOICE, ANSWERS } = require('../readers');
 const marksOf = require('./3541686.marks'), { bare, stands, UNMARKED } = marksOf;
 const ROWS = require('../numbers')({ ai: 'AnswersOfAnAIAtOnce', direct: 'DirectMessagesAtOnce', shown: 'CharactersOfAMessageInTheList', about: 'CharactersOfWhatAnAgentIsFor', people: 'MembersInAChat' });
 const N = Number, AT = a => `${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`;
@@ -209,11 +209,12 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     if (!who.length) return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_type: INCLUDES_ANY, 'p.entity_creator': me.id, if: `${AT('l')} AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = p.id AND o.entity_type = ANY(:limits::bigint[]) AND o.id <> l.id)`, given: { limits: LIMITS } }, 'p.id')).map(r => N(r.id));      // to oneself: what is limited to its writer alone
     return (await q(`${m.sql} SELECT id FROM msgs WHERE who = $4::bigint[]`, [...m.args, all])).map(r => N(r.id));
   }
-  /** Who can read each of these intents: { open: true }, or { who: [the names it is limited to, without the member's own], in: [the spaces], runs: [the spaces only whoever runs them reads it in], more: other limits stand on it too } */
+  /** Who can read each of these intents: { open: true }, or { who: [the names it is limited to, without the member's own], in: [the spaces], runs: [the spaces only whoever runs them reads it in], more: its other
+      limits, [{ does, name }] by what each does (limits.js), free: none of them says whom it is for } */
   async function locksOf(me, list) {
-    if (!list.length) return new Map(); const p = spacesOf.held(), rows = await mench.links(q, { with: { 'u?': 'entity_in' }, intent_in: list, entity_type: LIMITS }, `l.intent_in, l.entity_type AS type, l.entity_in, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id'), out = new Map(list.map(id => [N(id), { open: true }]));
+    if (!list.length) return new Map(); const p = spacesOf.held(), rows = await mench.links(q, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: list, entity_type: LIMITS }, `l.intent_in, l.entity_type AS type, l.entity_in, coalesce(nullif(u.name, ''), u.handle, '#' || p.hashtag) AS name`, 'l.id'), some = new Set(rows.filter(r => limits.lets().includes(N(r.type))).map(r => N(r.intent_in))), out = new Map(list.map(id => [N(id), { open: true }]));
     const few = new Set(p.own.length && rows.some(r => p.byId.has(N(r.entity_in))) ? (await mench.links(q, { intent_in: list, entity_in: p.own, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
-    for (const r of rows) { const id = N(r.intent_in); let x = out.get(id); if (x.open) out.set(id, x = { who: [], in: [] }); const to = !p.byId.has(N(r.entity_in)) ? x.who : few.has(id) ? x.runs || (x.runs = []) : x.in; if (N(r.type) === INCLUDES_ANY && r.entity_in) { if (N(r.entity_in) !== me.id && !to.includes(r.name)) to.push(r.name); } else x.more = true; }
+    for (const r of rows) { const id = N(r.intent_in); let x = out.get(id); if (x.open) out.set(id, x = { who: [], in: [], ...(some.has(id) ? {} : { free: true }) }); const to = !p.byId.has(N(r.entity_in)) ? x.who : few.has(id) ? x.runs || (x.runs = []) : x.in; if (N(r.type) === INCLUDES_ANY && r.entity_in) { if (N(r.entity_in) !== me.id && !to.includes(r.name)) to.push(r.name); } else (x.more || (x.more = [])).push({ does: limits.does(r.type), name: r.name }); }
     return out;
   }
   /* Who looked at each of these items, and when: its own view where it is an intent (page/inview.js), or the first time whoever is in the conversation read as far as it. `also`: who

@@ -37,9 +37,12 @@
   const whoPub = w => w.others.length || w.ps.length || w.mine ? [] : w.pub;      // the spaces it is for, while everyone can read it
   const whoMarks = w => whoList(w.others.map(x => x.name && x.mark.startsWith(';@') ? x.name : x.mark + (x.type ? ' (' + x.type + ')' : '')));
   const whoNames = w => [...w.ps.map(x => x.name || x.handle), ...w.others.map(x => x.name || x.mark.slice(2))];
-  const whoWord = w => w.others.length ? (w.others.every(x => x.mark.startsWith(';@')) ? whoNames(w).join(', ') : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ') : w.mine ? W('NewNoteJustMe')
+  const keepList = () => draft.keep ? draft.keep.lines.map((l, i) => ({ mark: markOfLine(l), name: draft.keep.names[i] })) : [], keepNames = () => { const k = keepList(); return k.every(whoAny) ? k.map(x => x.name).join(', ') : readersSay(k); };      // the readers of the intent a reply answers
+  const whoMine = w => w.mine && !w.ps.length && !whoLets(w.others);      // for its writer alone, whatever else it says
+  const whoWord = w => whoMine(w) ? W('NewNoteJustMe') : w.others.length ? (w.others.every(whoAny) ? whoNames(w).join(', ') : !w.ps.length && w.others.every(whoNot) ? Tx('SayEveryoneBut90p6', "Everyone but {}", whoOr(whoNames(w))) : Tx('SayLimited', "Limited")) : w.ps.length ? whoNames(w).join(', ')
     : W('NewNotePublic') + (w.pub.length ? ' · ' + w.pub.map(x => x.name || x.handle).join(', ') : '');
-  const whoSays = w => w.others.length ? Tx('SayWhoCanReadThisIntentYouAdministratorsAndWhoe3hgo', "Who can read this {intent}: you, {administrators} and whoever {} names", whoMarks({ others: [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others] }))
+  const whoLimits = w => { const list = [...w.ps.map(x => ({ mark: ';@' + x.handle, name: x.name })), ...w.others], lets = list.filter(x => whoLets([x])); return readersSay(list, lets.length ? Tx('SayYouAdministratorsAnd98mm', "you, {administrators} and {}", readersSay(lets)) : ''); };
+  const whoSays = w => w.others.length && !whoMine(w) ? Tx('SayWhoCanReadThisIntent95hx', "Who can read this {intent}: {}", whoLimits(w))
     : w.ps.length ? (reachOf(w) ? reachSay(w.ps, reachOf(w)) : Tx('SayWhoCanReadThisIntentTheMembersOf4h13', "Who can read this {intent}: the {members} of {}", whoList(whoNames(w)))) : w.mine ? Tx('SayWhoCanReadThisIntentOnlyYouAndAdministrators5mcn', "Who can read this {intent}: only you and {administrators}")
     : w.pub.length ? Tx('SayWhoCanReadThisIntentEveryoneItBelongsTo4849', "Who can read this {intent}: everyone. It belongs to {}", whoList(w.pub.map(x => x.name || x.handle))) : Tx('SayWhoCanReadThisIntentEveryone2u48', "Who can read this {intent}: everyone");
   // a reply that says the readers of the intent it answers, each of them and nobody else: the server counted them (readers.js, count)
@@ -77,7 +80,7 @@
       if (to !== draft.who) { draft.who = to; whoKeep(to); return to ? whoDue() : undefined; }
     }
     draft.who = ''; if (draft.reply) draft.kept = true;
-    if (lockSeen.some(x => limitIn(ta.value, x.mark)) || limitIn(ta.value, privLine())) return;      // it says who reads it already
+    if (lockSeen.some(x => whoLets([x]) && limitIn(ta.value, x.mark)) || limitIn(ta.value, privLine())) return;      // it says whom it is for already
     const add = lines.filter(l => !lineIs(ta.value, l) && !limitIn(ta.value, markOfLine(l))); if (!add.length) return;
     const a = ta.selectionStart, b = ta.selectionEnd;
     ta.value = ta.value + '\n' + add.join('\n'); ta.setSelectionRange(a, b);      // under the words, the caret where it was
@@ -97,7 +100,7 @@
     return on;
   }
   // A reply to a limited intent is made public only once its writer has said so: true when they have
-  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), Tx('SayTheIntentItAnswersCanBeReadByOnlyEveryoneWil6rtu', "The {intent} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names))));
+  const replyOpen = async () => draft.pub || !draft.reply || !draft.keep || (draft.pub = await sure(Tx('SayMakeYourReplyPublic2o8f', "Make your {reply} public?"), Tx('SayMakeItPublic', "Make it public"), keepList().every(whoAny) ? Tx('SayTheIntentItAnswersCanBeReadByOnlyEveryoneWil6rtu', "The {intent} it answers can be read by {} only. Everyone will be able to read your {reply}.", whoList(draft.keep.names)) : Tx('SayTheIntentItAnswersCanBeReadByEveryoneWillBeA47me', "The {intent} it answers can be read by {}. Everyone will be able to read your {reply}.", readersSay(keepList()))));
   // One chosen in the button's menu: 'public', 'me', spaces by their handles ('@Handle', '@Handle @Other !'), spaces a public intent is for ('+@Handle +@Other'), or 'keep', the
   // readers of the intent a reply answers. `stay`: chosen by a box of the menu, which stays open, so the caret is left where it is
   async function whoPick(to, stay) {

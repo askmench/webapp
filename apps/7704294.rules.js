@@ -6,7 +6,7 @@
    Every reading is told them all (#KeepTheRulesThatBeatEverySkill), and so is the assistant of a phone number. Where what a guest asks comes under one, the reading leads to that rule and a person answers:
    nothing goes by itself (apps/7704294.js, sends). */
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory');
+const mench = require('../interactions'), { made } = require('../memory'), limits = require('../limits');
 const { MENTION } = require('../ids'), { parse } = require('./7704290');
 const skill = require('../skills').reads({ KeepTheRulesThatBeatEverySkill: { lists: { rules: 'number, says' } } });      // what a model is told, as Mench has it
 const N = Number, BORN = 'GenieRules';
@@ -14,16 +14,15 @@ const N = Number, BORN = 'GenieRules';
 // the rules as a model is told them, numbered in their order; '' where there are none
 const told = rules => (rules.length ? skill('KeepTheRulesThatBeatEverySkill', { rules: rules.map((r, i) => ({ number: i + 1, says: r.says })) }) : '');
 
-module.exports = ({ q, pub, born, limits = [], byWhom }) => {
+module.exports = ({ q, pub, born, byWhom }) => {
   const at = () => made('the entity of the rules of Genie', async () => N((await born.idsOf(q, [BORN]))[BORN.toLowerCase()]) || 0);
   const refs = async more => { const K = await at(); return K ? mench.links(q, { with: { p: 'intent_in' }, entity_in: K, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''`, ...more }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'p.id') : []; };
   const words = async rows => { const names = await pub.lookup(q, rows.map(r => r.body), []); return rows.map(r => ({ id: N(r.id), tag: r.hashtag, says: parse(pub.named(r.body, names)).name })).filter(r => r.says); };
   // the rules that hold in a space (null: those of every space alone), in the order they were written: [{ id, tag, says, own: it is this space's }]
   async function of(p = null) {
     const rows = [...new Map((await refs()).map(r => [N(r.id), r])).values()]; if (!rows.length) return [];
-    const kept = new Map(), all = new Set((await byWhom()).map(N));
-    for (const l of await mench.links(q, { intent_in: rows.map(r => N(r.id)), entity_type: limits, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) kept.set(N(l.intent_in), [...(kept.get(N(l.intent_in)) || []), N(l.entity_in)]);
-    const own = r => !!p && kept.has(N(r.id)) && kept.get(N(r.id)).every(id => id === N(p.id)) && p.runners.has(N(r.creator)), holds = r => (kept.has(N(r.id)) ? own(r) : all.has(N(r.creator)));
+    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), all = new Set((await byWhom()).map(N));
+    const own = r => !!p && kept.has(N(r.id)) && kept.get(N(r.id)).every(id => id === N(p.id)) && p.runners.has(N(r.creator)), holds = r => (kept.has(N(r.id)) ? own(r) : all.has(N(r.creator))) && !(p && (not.get(N(r.id)) || []).includes(N(p.id)));
     const mine = rows.filter(holds), its = new Set(mine.filter(own).map(r => N(r.id)));
     return (await words(mine)).map(r => (its.has(r.id) ? { ...r, own: true } : r));
   }

@@ -12,7 +12,7 @@
 
    An answer is told them above everything else it is told, those from above first (apps/7723776.context.js), and only what everybody who reads the answer may read, but for the asker's own. One that is long, or many, is cut at what Mench says (MOST). */
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces');
+const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits');
 const { MENTION, INCLUDE } = require('../ids'), { parse } = require('./7704290'), { UNDER } = require('../listorder');
 const skill = require('../skills').reads({ KeepTheRulesThatAlwaysHold: { lists: { rules: 'number, says' } } });      // what a model is told, as Mench has it
 const MOST = require('../numbers')({ rules: 'RulesToldOfAnAnswer', each: 'CharactersToldOfARule' });
@@ -26,7 +26,7 @@ const ALONE = /^[ \t]*@(\d+)[ \t\r]*$/gm, aloneIn = body => [...new Set([...Stri
             opens: Map (each project the asker opens → a Set of who runs it), ours: Set (who runs Mench), isSpace(id) } */
 function holds(r, at) {
   const named = r.about.filter(id => id !== at.home), projects = [...new Set([...named, ...r.kept])].filter(id => at.isSpace(id)), rest = named.filter(id => !at.isSpace(id) && id !== at.me), its = rest.some(id => at.agents.has(id));
-  if (rest.length && !its && !rest.some(id => at.of.has(id))) return -1;
+  if ((rest.length && !its && !rest.some(id => at.of.has(id))) || (r.not || []).some(id => at.asked.has(id) || at.of.has(id))) return -1;
   const open = !r.kept.length && !projects.length; if (open && at.ours.has(r.creator) && (r.about.includes(at.home) || (rest.length && !its))) return 0;
   if (its && !projects.length && at.by.has(r.creator)) return 1;
   for (const p of projects) { const runs = at.opens.get(p); if (runs && runs.has(r.creator) && (at.asked.has(p) || at.of.has(p) || (rest.length > 0 && !at.asked.size))) return 2; }
@@ -38,13 +38,13 @@ const told = rules => (rules.length ? skill('KeepTheRulesThatAlwaysHold', { rule
 // a rule in one piece: its first line, and under it what more it says
 const saysOf = text => { const x = parse(text), more = [x.when, x.how].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), t = x.name + (more ? (/[.!?:]$/.test(x.name) ? ' ' : ': ') + more : ''); return t.length > MOST.each ? t.slice(0, MOST.each).replace(/\s+\S*$/, '') + ' …' : t; };
 
-module.exports = ({ q, pub, born, LIMITS = [], ours = async () => [], tells = async () => new Set(), taken = async () => [] }) => {      // ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
+module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [] }) => {      // ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
   const at$ = () => made('the entity of the rules', async () => { const ids = await born.idsOf(q, [BORN, HOME]); return { rules: N(ids[BORN.toLowerCase()]) || 0, home: N(ids[HOME.toLowerCase()]) || 0 }; });
   // the intents that reference one of these by itself, on a line of its own, in the order they were written: [{ id, version, tag, creator, says, name, more, about, kept, kind }]
   async function of$(kinds) {
     const rows = [...new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: kinds, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id')).map(r => [N(r.id), r])).values()].filter(r => aloneIn(r.body).some(id => kinds.includes(id)));
-    const kept = new Map(), names = rows.length ? await pub.lookup(q, rows.map(r => r.body), []) : null; if (rows.length) for (const l of await mench.links(q, { intent_in: rows.map(r => N(r.id)), entity_type: LIMITS, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) kept.set(N(l.intent_in), [...(kept.get(N(l.intent_in)) || []), N(l.entity_in)]);
-    return rows.map(r => { const text = pub.named(r.body, names), x = parse(text), alone = aloneIn(r.body); return { id: N(r.id), version: N(r.version), tag: r.hashtag, creator: N(r.creator), says: saysOf(text), name: x.name, more: x.when || x.how, about: alone.filter(id => !kinds.includes(id)), kept: kept.get(N(r.id)) || [], kind: alone.find(id => kinds.includes(id)) }; }).filter(r => r.says);
+    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), names = rows.length ? await pub.lookup(q, rows.map(r => r.body), []) : null;
+    return rows.map(r => { const text = pub.named(r.body, names), x = parse(text), alone = aloneIn(r.body); return { id: N(r.id), version: N(r.version), tag: r.hashtag, creator: N(r.creator), says: saysOf(text), name: x.name, more: x.when || x.how, about: alone.filter(id => !kinds.includes(id)), kept: kept.get(N(r.id)) || [], not: not.get(N(r.id)), kind: alone.find(id => kinds.includes(id)) }; }).filter(r => r.says);
   }
   /** Every rule there is for an AI model, in the order they were written */
   const all = () => made('every rule an AI model keeps to', async () => { const { rules } = await at$(); return rules ? of$([rules]) : []; }, { of: rows => rows.map(r => r.id) });

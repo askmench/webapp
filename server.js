@@ -159,24 +159,29 @@ const limits = require('./limits'), { LIMITS } = limits;      // the types of li
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on Mench first wherever it expects
 // many intents, a third of a second to show thirty of them.
 const OPEN = `NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY($L) OFFSET 0)`;
-// Who may open an intent behind a limit, besides its author and whoever may open them all: whoever runs it, whom it names with _@ (Admin Entity), whatever else it says; a member its work is given to or whom it names with
-// ;@ (that is what a direct or a group message is, and an AI's answer to a limited intent names whoever asked), a member placed under
-// an entity it names with ;@ (Includes Any), and a member placed under every entity it names with :@ (Includes All). "Placed under" is
-// an Include link from the group to the member, which only the group's own side writes, never a member's press. `who` is a member's
-// id, or a value of the question by its name or its number (':me', '$4').
-// An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it. Who is in which, and
-// what that opens, is spaces.js. No intent names a visitor, so nothing is asked for one.
-// Whom an intent leaves out it opens to in no way, unless they run it, whatever else lets them in: a member it names with ,@ (Excludes Any) or who is in an entity it names so, and one who
-// is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (active_links_left_out): so which leave this member out is asked once for a question.
+// Who may open an intent behind a limit, besides its author and whoever may open them all: the one rule, as limits.js says it in words. "In" an entity is whoever is placed under it, by an Include link that only the
+// group's own side writes, never a member's press, and that entity itself. An entity an intent is kept to may be a space, and then the intent also opens to the spaces above and under it: who is in which, and what that
+// opens, is spaces.js. `who` is a member's id, or a value of the question by its name or its number (':me', '$4'). No limit lets a visitor in, so nothing is asked for one.
+// Whom it keeps out (LEFT_OUT), and who has not yet viewed what comes first, or has viewed what ends it (NOT_YET), are each asked once for a question: few intents say either, and those have an index of their own
+// (active_links_left_out, active_links_viewed). What is quickest to say of a row is asked first. `ever`: whether it is for them at all, whatever they have viewed.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, isRef } = require('./listed');      // what a link says without a type of its own
-const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
+const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it unless it leaves them out
 const ONE = /** @type {const} */ ({ by: 'entity', out: false, all: false }), EACH = /** @type {const} */ ({ by: 'entity', out: false, all: true });      // what lets in who is in one of the entities it names, and what asks for all of them
 const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = all => `SELECT gx.intent_in FROM mench.active_links gx WHERE ${limits.is('gx.entity_type', { by: 'entity', out: true, all })} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
   return `ARRAY(${of(false)} AND ${at} UNION ALL ${of(true)} GROUP BY gx.intent_in, gx.entity_type HAVING bool_and(${at}))`; };
-const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
-  return `EXISTS (SELECT 1 FROM mench.active_links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.entity_type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
-    (${limits.is('gr.entity_type', ONE, [given.WORK])} AND gr.entity_in = ${w}) OR (${limits.is('gr.entity_type', ONE)} AND ${spaces.READS('gr.entity_in', alias, w, id)})
-    OR (${limits.is('gr.entity_type', EACH)} AND NOT EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${alias}.id AND ga.entity_type = gr.entity_type AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
+const NOT_YET = w => { const its = (out, all) => limits.is('gy.type', { by: 'intent', out, all });
+  return `ARRAY(SELECT gy.intent FROM (SELECT gl.intent_in AS intent, gl.entity_type AS type, EXISTS (SELECT 1 FROM mench.active_links gv WHERE gv.entity_in = ${w} AND gv.intent_in = gl.intent_out AND gv.entity_type IN (${limits.viewed()})) AS has
+    FROM mench.active_links gl WHERE ${limits.is('gl.entity_type', { by: 'intent' })} AND gl.intent_in IS NOT NULL AND gl.intent_out IS NOT NULL AND gl.entity_in IS NULL AND gl.entity_out IS NULL OFFSET 0) gy
+    GROUP BY gy.intent, gy.type HAVING (${its(false, false)} AND NOT bool_or(gy.has)) OR (${its(false, true)} AND NOT bool_and(gy.has)) OR (${its(true, false)} AND bool_or(gy.has)) OR (${its(true, true)} AND bool_and(gy.has)))`; };
+const KEPT_OUT = (alias, w, id = Number(w)) => `(${alias}.id = ANY(${LEFT_OUT(w, id)}) OR ${alias}.id = ANY(${NOT_YET(w)}))`;      // whoever it is for, not this one; or not now
+const GRANTED = (alias, who, id = Number(who), ever = false) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
+  const its = a => `${a}.intent_in = ${alias}.id AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`;
+  return `EXISTS (SELECT 1 FROM mench.active_links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND ((gr.entity_type = ${given.RUNS} AND gr.entity_in = ${w} AND gr.intent_out IS NULL) OR ((
+    (gr.entity_type = ${given.WORK} AND gr.entity_in = ${w} AND gr.intent_out IS NULL) OR ((
+      (${limits.is('gr.entity_type', ONE)} AND gr.intent_out IS NULL AND (gr.entity_in = ${w} OR ${spaces.READS('gr.entity_in', alias, w, id)}))
+      OR (${limits.is('gr.entity_type', EACH)} AND gr.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links ga WHERE ${its('ga')} AND ga.entity_type = gr.entity_type AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))
+      OR ((${limits.is('gr.entity_type', { by: 'entity', out: true })} OR ${limits.is('gr.entity_type', { by: 'intent' })}) AND NOT EXISTS (SELECT 1 FROM mench.active_links gf WHERE ${its('gf')} AND gf.entity_in IS NOT NULL AND ${limits.is('gf.entity_type', { by: 'entity', out: false })}))
+    )${ever ? '' : ` AND ${alias}.id <> ALL(${NOT_YET(w)})`})) AND ${alias}.id <> ALL(${LEFT_OUT(w, id)}))) OFFSET 0)`; };
 /** Whether a reader may read an intent, as SQL over its row `a`: it is open, it is theirs, or it opens to them. A list asks this, and never whether they may open any (readFor, below) */
 const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$L', `'{${LIMITS}}'::bigint[]`)}${me && me.id ? ` OR ${a}.entity_creator = ${Number(me.id)} OR ${GRANTED(a, me.id)}` : ''})`;
 
@@ -304,13 +309,14 @@ async function aiList() {
 // that lead back together cost no more than any others (following every path instead grows twice over at each such fork).
 const REACH = `WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ANY (ARRAY[$2]::bigint[]) AND l.intent_out IS NOT NULL JOIN mench.active_intents p ON p.id = t.id AND (chr(10) || p.body || chr(10)) ~ (chr(10) || '[[:blank:]]*#' || l.intent_out || '[[:blank:]]*' || chr(10))) SELECT count(*) AS n FROM t`;
 // Everything the writing window's menus hold that the legend does not, in one light read: the marks of the @ and # menus
-// (read from the type tree, where /api/stats counted all of Mench to give them), every form's settings, and what each
+// (read from the type tree, where /api/stats counted all of Mench to give them, but for those their entry of the menu leaves out: listed.js), every form's settings, and what each
 // entry of every menu is, as its information button says it: the forms, the AI apps, their versions, the AI commands, the
 // marks and the settings. Read again when Mench moves; the page keeps it, and reads it at its start.
 const tipOf = bio => { const b = String(bio || '').trim(); return b.length > 280 ? b.slice(0, 279).trimEnd() + '…' : b; };      // as a glance says it
 const writeMenu = () => made('the menus of the writing window', async () => {
   const t = await pub.types(q), fs = await formSettings(), L = (await legend()).lists || {};
-  const kinds = t.kinds.filter(k => k.key === 'mentions' || k.key === 'ideas').map(k => ({ key: k.key, types: k.types.filter(x => x.prefix !== null).map(x => ({ mark: x.prefix + x.sign, name: x.name, handle: x.handle })) }));
+  const [toEntity, toIntent] = await Promise.all(['NewNoteToSource', 'NewNoteToNote'].map(h => born.idOf(q, h).then(Number, () => 0))), at = { mentions: toEntity, ideas: toIntent }, out = await entities.blocked(q, [toEntity, toIntent]);
+  const kinds = t.kinds.filter(k => at[k.key] !== undefined).map(k => ({ key: k.key, types: k.types.filter(x => x.prefix !== null && !out.get(at[k.key]).has(x.id)).map(x => ({ mark: x.prefix + x.sign, name: x.name, handle: x.handle })) }));
   const handles = new Set(), add = h => { if (h) handles.add(String(h).toLowerCase()); };
   for (const k of kinds) for (const x of k.types) add(x.handle);
   for (const list of Object.values(fs.forms || {})) for (const x of list) add(x.handle);
@@ -1775,7 +1781,7 @@ const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DE
   pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere, opensOn: opensAfter } = signInWith({});
 const commandRules = require('./apps/7661794');      // AI commands: what an intent references beside its AI to say how it is answered
-const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers: () => rights.who('MayOpenLimitedIntents'), opens: me => rights.asks(me, 'MayOpenLimitedIntents') });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
+const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT, realPeople, openers: () => rights.who('MayOpenLimitedIntents'), opens: me => rights.asks(me, 'MayOpenLimitedIntents') });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
 pub.editWith({ within: readers.within });                     // and who reads what is written inside an intent: the choices of a question, and the intent a new #hashtag starts
 const inside = require('./apps/7766231')({ q, pub, legend, idsOf: born.idsOf, T, LIMITS, OPEN, CARD, present, readFor, kinds: () => kindReader(), reader: readerNow });      // which of the intents an intent leads on to show with it, and how open
 const keeps = require('./apps/5736774.keeps')({ q, pool, idsOf: born.idsOf, tidy: v => siteKey.phone(v) || '', own: id => contactOf(id, PHONE), Say: pub.Say, Refuse: pub.Refuse });      // what a member keeps for themselves, on every device
@@ -2102,12 +2108,12 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 // The rules an answer keeps to whatever else it is told (apps/10430366.js)
 // what a person or a project took on of what others share (apps/7704290.taken.js)
 const taken = require('./apps/7704290.taken')({ q, born, ours: () => byWhom() });
-const rules = require('./apps/10430366')({ q, pub, born, LIMITS, taken: who => taken.of(who), ours: () => byWhom(), tells: (them, ids) => readers.tells(them, ids) });
+const rules = require('./apps/10430366')({ q, pub, born, taken: who => taken.of(who), ours: () => byWhom(), tells: (them, ids) => readers.tells(them, ids) });
 const context = require('./apps/7723776.context')({ q, pub, taken: who => taken.of(who), idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), broughtIn: async () => { await privateFields(); return BROUGHT_IN; }, titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
   plans: async (id, at) => [...(spaces.held().byId.has(Number(id)) ? await canvas.told(id, at.tells) : []), ...await goals.told(id, at)], rules,
   seen: FILE_SEEN, hidden: me => social.hidden(me), privates: () => listedPrivate(), quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, aside: () => updates.LINE.all(), log: line => console.log('[context] ' + line) });
 // What guides an AI model where an entity is concerned: its goals, rules, skills and loops, for its page and for that of an agent (apps/7723776.guides.js)
-const guides = require('./apps/7723776.guides')({ q, pub, born, LIMITS, taken: who => taken.of(who), bodies: (rows, me) => bodiesFor(rows, me), goals: me => goals.read(me) });
+const guides = require('./apps/7723776.guides')({ q, pub, born, taken: who => taken.of(who), bodies: (rows, me) => bodiesFor(rows, me), goals: me => goals.read(me) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (apps/7880057.js)
 const things = require('./apps/7880057')({ q, quiet: (alias, me) => quietEntities(alias, '', me && { id: me.id }) + webPages.NOT_A_THING(alias), page: webPages.INNER, imported: h => IMPORTED.test(h), parts: ids => context.parts(ids), files: async ids => new Set((await filesAmong(ids)).keys()), freeHandle });
 // The emails about AI models: what a member spends came near the most they set (AI Settings, @AISpendAlerts), from the site they asked on, and an answer
@@ -2525,7 +2531,7 @@ const forms = require('./apps/6016312.trees')({ q, born, said: saidApps, byWhom,
 const skills = require('./apps/7704290')({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen: (rows, me) => mayOpen(rows, me), LIMITS, byWhom, models: ids => ai.modelsAmong(ids), askable: async ids => [...await ai.modelsAmong(ids), ...(await ai.apps()).filter(a => !a.command && ids.includes(Number(a.id)))].map(a => a.handle), agents: ids => ai.agents.among(ids), bareOf: async body => require('./apps/7723776.conversation').own(body, { quiet: await ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS }), over: () => menuTabs(), wants: p => genie.wants.tree(p), facts: () => genie.wants.names(), tell: (id, what) => Promise.resolve(phone.tell(id, what)).catch(() => {}), decided: () => engine.again(), page: () => partPath('Skill', 'PendingSkills', 'status'), log: m => console.log(m) });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
-const genie = require('./apps/7704294')({ laws: genieLaw, q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const genie = require('./apps/7704294')({ laws: genieLaw, q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Today: one day of the homes Genie is on for, from what the apps above and beside it keep
 const todayApp = require('./apps/7970729')({ portfolio, cleanings: taskMapper, inbox, genie, fixes: { app: 'fix', open: me => saidApps.open(me, 'fix') }, payouts: reconcile, stays: { hours: async (me, who) => { const out = await upsells.hours(me); for (const [id, at] of await guestStay.arrivals(who)) out.set(id, { ...out.get(id), in: at }); return out; }, asks: me => upsells.count(me) }, people: { due: (me, most) => leads.due(me, most) } });      // (what a guest said themselves stands before what was agreed)
 // Home File: everything that is known of a home, and what is not
@@ -2700,7 +2706,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
-  LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
+  LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs
 // Settings that became Mench values:
@@ -2911,13 +2917,6 @@ async function start() {
     for (const ms of [0, 120000]) setTimeout(() => asApp('People', () => leads.settle(HOME)).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
-    // an intent that only says who must not read it, or what has to be viewed first, has been open to its writer alone. It says so itself from here on, and so it stays (once: this goes with the next change of who may read an intent)
-    await asApp('Post', async () => {
-      const lets = limits.of({ by: 'entity', out: false }), all = (await mench.links(q, { with: { p: 'intent_in' }, entity_type: LIMITS.filter(t => !lets.includes(t)), entity_out: mench.NONE }, 'DISTINCT p.id, p.entity_creator AS who')).filter(x => x.who);
-      const said = new Set((all.length ? await mench.links(q, { intent_in: all.map(x => x.id), entity_type: lets, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in AS id') : []).map(x => String(x.id))), rest = all.filter(x => !said.has(String(x.id))), by = Number(await born.idOf(q, tray.by));
-      for (let i = 0; i < rest.length; i += 25) await together(pool, run => mench.writeAll(run, HOME.id, by, rest.slice(i, i + 25).map(x => ({ type: NAMED, entity_in: Number(x.who), intent_in: Number(x.id) }))));
-      if (rest.length) { beat.at = 0; console.log('[limits] ' + rest.length + ' intents that only said who must not read them say that their writer does'); }
-    }).catch(failed('limits', 'who reads what only says who must not was not said: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the intents Mench is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(async done => { if (done.written.length || done.led) { await ruled(); beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
@@ -3590,7 +3589,7 @@ async function writeIntent(site, me, body, how = {}) {
   // and a program that changes an intent keeps it to its readers where its words leave them out
   const kept = body.public === true ? [] : !edit ? await readers.due(body.text, me) : me.viaKey ? (await readers.still(edit, body.text)).map(line => ({ line, stop: true })) : [];
   const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
-  if (kept.some(x => !x.stop)) done.kept = kept.filter(x => !x.stop).map(x => x.name);
+  const whom = kept.filter(x => limits.lets().includes(x.type)).map(x => x.name); if (whom.length) done.kept = whom;      // (whom it is for, and not whom it leaves out)
   beat.at = 0;
   // what follows (apps/7931624.js): an AI model or agent it names answers it. The reader does not wait for the answer
   const { AskTheAIItNames: asks } = await sets.after(edit ? 'WhenAnIntentIsChanged' : 'WhenAnIntentIsWritten', { site, me, done, sure: body.sure === true && !me.viaKey });

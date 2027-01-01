@@ -156,7 +156,11 @@ module.exports = {
     [ID.DATA_MULTI, 'PMSReviewLiked'], [ID.FORM_SETTINGS, 'PMSReviewLiked'], [ID.DATA_MULTI, 'PMSReviewDisliked'], [ID.FORM_SETTINGS, 'PMSReviewDisliked']
   ],
   /** @type {any[][]} */ named: [],
-  /** @type {any[][]} */ blocked: [],
+  /** @type {any[][]} */ blocked: [
+    // the plus menu of New offers the marks there is a use for. What does no more than a plain name, and what a press writes by itself, is read as ever where it is typed, and not offered
+    ['NewNoteToSource', 3484644], ['NewNoteToSource', 3464720], ['NewNoteToSource', 41949], ['NewNoteToSource', 26600], ['NewNoteToSource', 10573], ['NewNoteToSource', 26599],
+    ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
+  ],
   /** @type {any[][]} */ apart: [
     [ID.SETTINGS, ID.NAME_MAX]
   ],
@@ -171,6 +175,13 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { MessageBegun: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what a limit says alone (limits.js)
+    { handle: ID.INTENT_FILTERS, was: 'An intent that has one of these is closed as one with a filter of the other kind is, and having viewed the other opens it to nobody yet.', now: 'These say when, as @' + ID.ENTITY_FILTERS + ' say who, and where {an intent} has both, both have to fit. With these alone it opens to every {member} who has viewed, or has not viewed yet, what they name.' },
+    { handle: ID.ENTITY_FILTERS, was: 'and whom its links let in. Place a type here', now: 'and whom its links let in. Where they say only whom it is not for, those are all the other {members}. Place a type here' },
+    { handle: ID.EXCLUDES_ANY, was: 'and so can whoever it names with _@.', now: 'and so can whoever it names with _@. Alone, it opens {an intent} to every other {member}.' },
+    { handle: ID.EXCLUDES_ALL, was: 'and so can whoever it names with _@.', now: 'and so can whoever it names with _@. Alone, it opens {an intent} to every other {member}.' },
+    { intent: 'LimitAnIntentToAGroup', was: 'nobody who read all of them', now: 'nobody who read all of them\nThe first four say who, the last four say when. Where you use both, both have to fit. {An intent} that says only who must not read it, or only when, opens to every other {member}, and to nobody who is not signed in, who may be the very person you leave out.' },
+    { intent: 'KnowWhoOpensALimitedIntent', was: 'and the members of a group it names. Nobody else', now: 'and the {members} of a group it names. Where it says only who must not read it, that is every other {member}. Nobody else' },
     // whoever holds a superpower for one thing may take the key actions it stands under; a left menu of one's own, and the big button under it, are two of those (rights.js, apps/3904759.js)
     { handle: 'LeftMenu', was: 'Members pin apps, intents and entities over the one they have, and sort them all.', now: '{Members} who were given it, as {Superpowers} says, pin {apps}, {intents} and {entities} over the one they have, and sort them all.' },
     { handle: 'LeftMenuEditor', was: 'The window that changes a left menu, opened by any member from the cog at the foot of the menu:', now: 'The window that changes {a left menu}, opened from the cog at the foot of the menu by {members} who were given it, as {Superpowers} says:' },
@@ -201,8 +212,6 @@ module.exports = {
     // ...and it is said to whoever connects one, and to whoever could allow it
     { intent: 'ConnectAServiceAndSetItsLimits', was: 'an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.', now: 'an {AI model} of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.' },
     { intent: 'SetOnceHowAIWorksForYou', was: 'Each is off until you turn it on, and says what it costs.', now: 'Each is off until you turn it on, and says what it costs. One of them builds new {apps} for {members} who have no {AI model} of their own, on your key.' },
-    // a name ends where its word ends, and stays one in bold (engine/mench.js)
-    { intent: 'WriteAnIntentInPlainText', was: 'and three backticks above and below what is to stay as it is', now: 'and three backticks above and below what is to stay as it is\n- A name stays a name in all of these: `**@Ann**` names Ann, in bold. It ends where its word ends, so `@Zoë` is not `@Zo`.' },
     // a loop's agent reads through the connections it works with, and whom it finds comes in by itself (apps/5699954.js, apps/5699101.found.js)
     { intent: 'KnowEveryGuestAndOwner', was: 'It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.', now: 'It answers with {an AI model} of yours: once, every morning or every week. What it works through, such as your mailbox, it reads each time by itself, and it changes nothing there. Whom it finds comes into {Leads} by itself where you say so, and you are told how many. Otherwise only you see them, and one press brings in the ones you keep.' },
     { intent: 'HaveWorkRepeatItself', was: "with its writer's own keys and connections.", now: "with its writer's own keys and connections. {An agent} it asks reads through the {connections} it works with, as when you ask it yourself, and changes nothing there." },

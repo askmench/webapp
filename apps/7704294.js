@@ -166,10 +166,10 @@ const sends = (r, auto) => { if (!auto || !r.reply || r.person || r.rule) return
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, limits: LIMITS = [], wants = null, laws = null, rules = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, wants = null, laws = null, rules = null, log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
-  wants = wants || Wants({ q, pub, born, skills, limits: LIMITS, byWhom, log, tells: () => portfolio.genieTells() });
-  rules = rules || Rules({ q, pub, born, limits: LIMITS, byWhom });
+  wants = wants || Wants({ q, pub, born, skills, byWhom, log, tells: () => portfolio.genieTells() });
+  rules = rules || Rules({ q, pub, born, byWhom });
   const read = often(Infinity, { now });                        // readings an hour for one member: a flood of messages does not run a key dry
   // the entities this app writes by, found by the handles they were born with, with the handle each has today
   const entities = () => made('the entities of Genie AI', async () => {

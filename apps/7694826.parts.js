@@ -15,7 +15,7 @@
 
    A part that its writer changed after somebody put their own in its place is `newer`: whoever did sees both, and keeps theirs or takes the new one. That they keep theirs is said by the number of the link between the two, the version
    they saw (keep). */
-const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), together = require('../together');
+const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits'), together = require('../together');
 const Sx = require('../say');
 const { kindIn } = require('./7723776.guides'), { FOLLOW, BLOCK, MENTION, WARNING } = require('../ids');
 const N = Number, MOST = require('../numbers')({ far: 'AgentsOneIsBegunFrom' }), NONE = Object.freeze({ project: 0, off: new Set(), swaps: new Map(), more: [], aside: new Set(), from: [], by: new Set() });
@@ -23,9 +23,8 @@ const N = Number, MOST = require('../numbers')({ far: 'AgentsOneIsBegunFrom' }),
 /* q, pool        the database
    among(ids)     which of these entities are agents: a Set;  speaks(id): whose words are its own: [ids]
    kinds()        what makes an intent a goal, a rule, a skill or a loop (apps/7723776.guides.js)
-   own(ids)       the intents each of these agents goes by, by whoever speaks for it: Map(id → [ids])
-   LIMITS         the types of link that keep an intent to some */
-module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), LIMITS = [], Say, Refuse }) => {
+   own(ids)       the intents each of these agents goes by, by whoever speaks for it: Map(id → [ids]) */
+module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), Say, Refuse }) => {
   const isOf = id => '@' + N(id);      // a Block that leaves a part out of an agent names it
   // the version of a part that was seen by whoever put theirs in its place: the number of the link, where they said that they keep theirs; else theirs was written after it (a number below the part's own is the place of the line among others)
   const seenOf = (l, version) => (N(l.num) >= N(l.intent_out) ? N(l.num) : version);
@@ -48,10 +47,10 @@ module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), 
   async function making(agent, me) {
     const p = await spaces.now(), how = spaces.stand(p, N(me.id)), open = [...new Set([...how.opens, ...how.runs])], line = [N(agent.id), ...await from(agent.id)], k = await kinds(), all = Object.values(k).flat(), writers = [...new Set([N(me.id), ...open.flatMap(id => [...spaces.runners(p, id)])])];
     const found = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: line, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': writers, if: `coalesce(l.value, '') = '' AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:all::bigint[]) AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL OFFSET 0)`, given: { all } }, 'DISTINCT p.id, p.version, p.body, p.entity_creator AS creator', 'p.id')).map(r => ({ id: N(r.id), version: N(r.version), creator: N(r.creator), kind: (kindIn(r.body, k) || {}).kind })).filter(r => r.kind);
-    const ids = found.map(r => r.id), [limits, against, off, follows] = await Promise.all([ids.length ? mench.links(q, { intent_in: ids, entity_type: LIMITS, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in') : [],
+    const ids = found.map(r => r.id), [{ kept }, against, off, follows] = await Promise.all([limits.whom(q, ids),
       ids.length ? mench.links(q, { entity_type: WARNING, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.intent_in, l.intent_out, l.num', 'l.id') : [],
-      mench.links(q, { entity_type: BLOCK, entity_in: [N(me.id), ...open], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE, value: line.map(isOf) }, 'l.id, l.entity_in, l.intent_out', 'l.id'), taken(agent.id)]), kept = new Map();
-    for (const l of limits) kept.set(N(l.intent_in), [...(kept.get(N(l.intent_in)) || []), N(l.entity_in)]); const place = new Map(against.map(l => [N(l.intent_in), l])), mine = new Set([N(me.id), ...open]);
+      mench.links(q, { entity_type: BLOCK, entity_in: [N(me.id), ...open], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE, value: line.map(isOf) }, 'l.id, l.entity_in, l.intent_out', 'l.id'), taken(agent.id)]);
+    const place = new Map(against.map(l => [N(l.intent_in), l])), mine = new Set([N(me.id), ...open]);
     // whose each is: a project's, where whoever runs it wrote it and kept it to that; else its writer's own
     const rows = found.map(r => { const in$ = (kept.get(r.id) || []).filter(id => p.byId.has(id)), s = in$.find(id => how.opens.has(id) && spaces.runners(p, id).has(r.creator)), l = place.get(r.id); return { id: r.id, version: r.version, kind: r.kind, at: s || (r.creator === N(me.id) ? N(me.id) : 0), part: l ? N(l.intent_out) : 0, seen: l ? seenOf(l, r.version) : 0, link: l ? N(l.id) : 0 }; }).filter(r => r.at);
     return { rows, off: off.map(l => ({ id: N(l.intent_out), at: N(l.entity_in), link: N(l.id) })), follows: follows.filter(x => mine.has(x.who)) };

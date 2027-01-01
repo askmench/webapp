@@ -10,6 +10,9 @@
                                    it: +@ would give them the reply as work, and _@ would make them its admins
      who wrote it                  named ;@ where the limits leave them out: a reply has to reach whom it answers. A person
                                    alone, since an AI model and a connection read nothing
+     an intent for everybody but   ;@ would keep the reply to whom it names, so nobody is named in a reply to an intent that
+     some, or from some time on    says only whom it is not for, or when (limits.js). Where its own limits leave its writer out,
+                                   the reply is kept to the two who speak
      how far it goes in a space     an intent kept to a space reaches the spaces under it too, but for a task, a skill and what
                                    payroll writes (spaces.js). A reply to one of those is none of them, so it says it:
                                    @OnlyThisSpace, or @OnlyWhoRunsTheSpace. So does what is written in the group of a space, which who
@@ -48,16 +51,18 @@ const said = v => (v ? ' ' + String(v).replace(/\s+/g, ' ').trim().slice(0, 400)
      mark     a type's id → the mark that writes it, as Mench has it
      me       { id, handle }: who writes the reply
      writer   { handle, name } of the intent, only where its limits leave them out
+     apart    they do so whoever the reply names: it is kept to the two who speak
    Each { line, name, id: the entity it names, type: how }. Nothing for an intent with no limit. Where one of its limits cannot be written again (its mark is gone
    from Mench, or what it named is), the others alone could open the reply to more people than the intent: then it is kept
    to the two who speak. */
-function linesOf(rows, { limits, mark, me, writer = null }) {
+const whomIt = rows => rows.some(r => doing.lets().includes(N(r.type)));      // whether it says whom it is for
+function linesOf(rows, { limits, mark, me, writer = null, apart = false }) {
   if (!rows.some(r => limits.includes(N(r.type)))) return [];
-  const out = new Map(), read = mark(NAMED), put = (line, name, id, type = NAMED) => { if (!out.has(line.toLowerCase())) out.set(line.toLowerCase(), { line, name, id: N(id) || 0, type: N(type) }); };
-  let whole = !!read && read.endsWith('@');
+  const says = whomIt(rows), out = new Map(), read = mark(NAMED), put = (line, name, id, type = NAMED) => { if (!out.has(line.toLowerCase())) out.set(line.toLowerCase(), { line, name, id: N(id) || 0, type: N(type) }); };
+  let whole = !apart && !!read && read.endsWith('@');
   for (const r of rows) {
     const work = !limits.includes(N(r.type)), m = work ? read : mark(N(r.type)), to = r.handle || r.hashtag;
-    if (work && N(r.entity_in) === N(me.id)) continue;           // whoever writes the reply reads it as its writer
+    if (work && (!says || N(r.entity_in) === N(me.id))) continue;      // whoever writes the reply reads it as its writer
     if (m && to && m.endsWith(r.handle ? '@' : '#')) put(m + to + said(work ? '' : r.value), r.handle ? r.name || r.handle : '#' + r.hashtag, r.entity_in, work ? NAMED : r.type);
     else if (!work) whole = false;
   }
@@ -68,27 +73,28 @@ function linesOf(rows, { limits, mark, me, writer = null }) {
 
 const markOf = t => id => { const x = t.byId.get(N(id)); return x && x.prefix !== null && x.prefix !== undefined ? x.prefix + x.sign : ''; };      // the mark a type of link is written with
 const MAY = require('./numbers')({ asked: 'ReadersAskedOneByOne' });
-module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = async me => may(me, 'MayOpenLimitedIntents') }) => {
+module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', realPeople, openers, opens = async me => may(me, 'MayOpenLimitedIntents') }) => {
   /** The lines a reply of this member's to this intent starts with. @param intent { id, creator } an intent they may read */
   async function of(intent, me, run = q) {
     const mark = markOf(await pub.types(run));
     const rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intent.id, entity_type: [...LIMITS, ...given.TYPES()], entity_out: mench.NONE, if: 'num_nonnulls(l.entity_in, l.intent_out) = 1' }, 'l.entity_type AS type, l.value, l.entity_in, u.handle, u.name, p.hashtag', listOrder.LEADS('l'));
     if (!rows.some(r => LIMITS.includes(N(r.type)))) return [];
-    let writer = null;
+    let writer = null, apart = false;
     if (N(intent.creator) !== N(me.id)) {
-      const [w] = await mench.intents(run, { with: { u: 'entity_creator' }, id: intent.id }, `u.id, u.handle, u.name, ${GRANTED('p', N(intent.creator))} AS reads`);
-      if (w && !w.reads && (await realPeople([N(w.id)])).human.has(N(w.id))) writer = w;
+      const [w] = await mench.intents(run, { with: { u: 'entity_creator' }, id: intent.id }, `u.id, u.handle, u.name, ${GRANTED('p', N(intent.creator))} AS reads, ${KEPT_OUT('p', N(intent.creator))} AS out`);
+      if (w && !w.reads && (await realPeople([N(w.id)])).human.has(N(w.id))) { writer = w; apart = w.out === true; }
     }
     const stop = await spaces.stops(run, intent.id);
-    return [...linesOf(rows, { limits: LIMITS, mark, me, writer }), ...(stop ? [{ line: stop, name: '', stop: true }] : [])];
+    return [...linesOf(rows, { limits: LIMITS, mark, me, writer, apart }), ...(stop ? [{ line: stop, name: '', stop: true }] : [])];
   }
   const LINE = r => ({ type: r.as.id, value: r.value, entity_in: r.sign === '@' ? r.node.id : null, handle: r.sign === '@' ? r.node.handle : null, name: r.node.name, hashtag: r.sign === '#' ? r.node.hashtag : null });
   /** The lines of an intent that is written inside another, from what the words of that other reference (publish.js, parse): the
       limits it has, whom its work is given to, and how far it goes. `author` wrote the other intent, where that is not `me`. */
   async function within(refs, me, author, run) {
     const rows = refs.filter(r => r.as && !r.creates && r.node).map(LINE), t = await pub.types(run), kept = rows.filter(r => LIMITS.includes(N(r.type)) || given.TYPES().includes(N(r.type)));
-    const [writer] = N(author) !== N(me.id) ? await mench.entities(run, { id: author }, 'handle, name') : [];
-    const lines = linesOf(kept, { limits: LIMITS, mark: markOf(t), me, writer: writer || null }).map(x => x.line), stop = lines.length ? spaces.stopOf(rows) : '';
+    const [writer] = N(author) !== N(me.id) ? await mench.entities(run, { id: author }, 'handle, name') : [], says = whomIt(kept);
+    const lines = linesOf(kept, { limits: LIMITS, mark: markOf(t), me, writer: (says && writer) || null }).map(x => x.line), stop = lines.length ? spaces.stopOf(rows) : '';
+    const runs = markOf(t)(given.RUNS); if (lines.length && writer && !says && runs.endsWith('@')) lines.push(runs + writer.handle);      // (;@ would keep it to them: they run it, as they do the intent it is in)
     return stop ? [...lines, stop] : lines;
   }
   /** The limits an intent has and this text leaves out: what a program that changes it did not say, what the window that changes it is given with its words (api.source), and that the intent goes no
@@ -103,11 +109,11 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   /** The intents a deletion opened: their words name a reader who is gone, and the link that kept them closed was taken back with that reader. A deletion leaves such a link standing
       (apps/31912.js), so there is none since. Every limit ever written is looked through, so it is asked once a night (apps/7880109.js). Their hashtags, the newest first */
   const opened = async (run = q) => (await mench.interactions(run, { with: { p: 'intent_in' }, entity_type: LIMITS, if: `((c.entity_in IS NOT NULL AND c.entity_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.entity_in) AND p.body ~ ('@' || c.entity_in || '(?![0-9])')) OR (c.intent_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_intents o WHERE o.id = c.intent_out) AND p.body ~ ('#' || c.intent_out || '(?![0-9])'))) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id DESC', 500)).map(r => r.hashtag);
-  /** What this text of a member's still has to say of who reads it, as it is published: nothing where it names its readers
+  /** What this text of a member's still has to say of who reads it, as it is published: nothing where it says whom it is for
       (but that it goes no further than its space, where the intent it answers does not), where it answers no intent, and where
       the intents it answers are open. An intent they may not open tells them nothing here. */
   async function due(text, me, run = q) {
-    const parsed = await pub.parse(run, String(text || '')), says = pub.isLimited(parsed), p = spaces.held(), at = r => (r.sign === '@' && r.node ? N(r.node.id) : 0);
+    const parsed = await pub.parse(run, String(text || '')), says = parsed.refs.some(r => r.as && r.node && doing.lets().includes(N(r.as.id))), p = spaces.held(), at = r => (r.sign === '@' && r.node ? N(r.node.id) : 0);      // (one that only says who must not read it is kept to the readers of the intent besides)
     if (says && !(parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !spaces.farOf(parsed.refs.map(at)))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
@@ -150,8 +156,8 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
   /** Everybody who reads an answer. `ask`: { id }, the intent that asks; { by, limits, work, about }, one still being written (its
       writer, its limits as limitsOf says them, whom its work is given to, and the entities it references, or `stop`, how far it goes); or
       { only: [members] }. `also`: who else reads it, whoever's key pays for it. Gives { open: true } where anybody may read it,
-      else { who: [members], limits, stop, far: too many }.
-      Somebody more than those who may read it does no harm: less is told. */
+      else { who: [members], limits, stop, far: too many, as all members but some are }.
+      Somebody more than those who may read it does no harm: less is told. So is whoever has not viewed yet what comes first, and will read it once they have. */
   async function everyone(ask, run = q) {
     const also = (ask.also || []).map(N);
     if (ask.only) return { who: [...new Set([...ask.only.map(N), ...also])].filter(Boolean), limits: '', stop: 0, far: false };
@@ -172,7 +178,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     const may = [...new Set([...[...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people].filter(w => !left(w)), ...runs.map(N)])], { human } = await realPeople([...may, N(by)]);
     // whoever wrote the intent that asks is one of them where they are a person: an AI model reads nothing, so what is told for a check of its answer is what the member it answered may read
     const who = [...new Set([...(ask.id && !human.has(N(by)) ? [] : [N(by)]), ...also, ...may.filter(id => human.has(id))])].filter(Boolean);
-    return { who, limits, stop, far: who.length > MAY.asked, beyond: who.filter(w => [by, ...also, ...work, ...runs].map(N).includes(w)) };      // (beyond: who reads it by name, whatever its limits say of a group)
+    return { who, limits, stop, far: !each.some(x => doing.lets().includes(x[0])) || who.length > MAY.asked, beyond: who.filter(w => [by, ...also, ...work, ...runs].map(N).includes(w)) };      // (beyond: who reads it by name, whatever its limits say of a group)
   }
   /** Which of these intents all of them may read: a Set of ids. `them.spaces`, for an app outside Mench that a member connected
       (apps/7694841.js): of the intents that are not open, only those kept to these spaces or to spaces under them, and none that is

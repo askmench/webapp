@@ -13,7 +13,7 @@ const { onLists, wasPut, firstId } = require('../listed');      // an intent on 
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
-module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
+module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, steps = async () => new Map(), goals = async () => [] }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
@@ -68,22 +68,22 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     const told = core('AnswerALoopWithTrueNumbers', { numbers: rows ? rows.map(r => ({ name: r.name, now: n(r.now), before: n(r.before), growth: mail.pct(r.growth) })) : [], email, loops: l ? l.handle : 'Loops' });
     return { told, rows, email };
   }
-  // Whom a loop's email goes to: the members its intent is limited to (:@ every one of these, ;@ any of these), its writer
-  // among them, and the writer alone when it has no limit. The writer must have authority over each entity the limit names:
+  // Whom a loop's email goes to: the members its intent is for (:@ every one of these, ;@ any of these), its writer
+  // among them, and the writer alone when it says nobody it is for. The writer must have authority over each entity it names so:
   // a space they run, a list they made, themselves, or any for an administrator. One they have none over stops the email, and the run says
-  // which. A limit of another kind is not followed yet: the writer alone is written to.
+  // which. Whom it leaves out, and who has not viewed yet what comes first, is not written to: the loop is not open to them (limits.js).
   // (following an entity is no authority: any member can follow most entities)
   async function loopAudience(me, intent) {
-    const named = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intent, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: LIMITS }, 'l.entity_type AS type, u.id, u.handle, u.entity_creator AS creator');
-    if (!named.length) return { ids: [me.id], names: [] };
-    const lets = limits.of({ by: 'entity', out: false }); if (named.some(n => !lets.includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
+    const named = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intent, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: limits.lets() }, 'l.entity_type AS type, u.id, u.handle, u.entity_creator AS creator');
+    if (!named.length) return { ids: [me.id], names: [], other: (await mench.links(q, { intent_in: intent, entity_type: LIMITS, entity_out: mench.NONE }, '1', '', 1)).length > 0 };
     const p = await spaces.now(), may = await reach.mayWrite(me), refused = named.filter(n => !may(n)).map(n => n.handle);
     if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
     const only = p.kept.length > 0 && (await mench.links(q, { intent_in: intent, entity_in: p.kept, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
     const ids = new Set([me.id]); let all = null;
     for (const n of named) { const who = await reach.standsFor(n.id, only); if (limits.does(n.type) === 'entity') for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
     for (const id of all || []) ids.add(id);
-    return { ids: [...ids], names: named.map(n => n.handle) };
+    const open = []; for (const id of ids) if (id === me.id || (await mench.intents(q, { id: intent, if: READABLE({ id }) }, '1')).length) open.push(id);
+    return { ids: open, names: named.map(n => n.handle) };
   }
   // The email itself: what the agents answered in this run (the intents written since `tip` in reply to the loop's intent), sent
   // to each member of the audience who keeps an email address, has not turned notifications off and has not muted or blocked
@@ -116,7 +116,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     const out = { did: sent ? [(of => sent === 1 ? Sx('SayEmailed1Member5st5', "emailed 1 {member}{}: {}", of, n.subject.slice(0, 80)) : Sx('SayEmailedMembers7nss', "emailed {} {members}{}: {}", sent, of, n.subject.slice(0, 80)))(who.names.length ? Sx('SayOf8utm', " of {}", who.names.map(h => '@' + h).join(', ')) : '')] : [], undone: [] };
     if (!sent) out.undone.push(Sx('SayNoEmailWasSentNoneOfItsMembersKeepsAnAddress9mt9', "no email was sent: none of its {} {members} keeps an address with {notifications} on", who.ids.length));
     if (failed) out.undone.push(failed === 1 ? Sx('Say1EmailCouldNotBeSent3vp3', "1 email could not be sent") : Sx('SayEmailsCouldNotBeSent7wja', "{} emails could not be sent", failed));
-    if (who.other) out.undone.push(Sx('SayItsLimitIsOfAKindAnEmailDoesNotFollowYetSoOn2j98', "its limit is of a kind an email does not follow yet, so only its writer was written to"));
+    if (who.other) out.undone.push(Sx('SayItSaysWhoItIsNotForAndNobodyItIsForSoOnlyIts1ndq', "it says who it is not for and nobody it is for, so only its writer was written to"));
     if (who.ids.length > LOOPS.emails) out.undone.push(Sx('SayMembersBeyondTheFirstWereNotWrittenTo85qu', "{} {members} beyond the first {} were not written to", who.ids.length - LOOPS.emails, LOOPS.emails));
     return out;
   }

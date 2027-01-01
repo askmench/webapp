@@ -2,7 +2,7 @@
 // Everything the page of an intent shows: its words, the intents inside it, where it leads next, and each kind of link it has.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), { narrowed } = require('./31916'), listOrder = require('../listorder'), pub = require('../publish');
+const born = require('../born'), conversation = require('./7723776.conversation'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), limits = require('../limits'), { narrowed } = require('./31916'), listOrder = require('../listorder'), pub = require('../publish');
 
 module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, COUNTS_ONLY, EVERY_LIST, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE, LEGEND, LIMITS, NOISE, OPEN, REACH, T,
   TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named, present, q, quiet,
@@ -24,7 +24,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
       const app = await hadAddress(tag); if (app) return { movedApp: app };
       const now = await formerly('#', tag); return now ? { moved: now } : null;
     }
-    if (!p.open && !p.granted && Number(p.creator) !== mine && !all) return { locked: true, hashtag: p.hashtag };
+    if (!p.open && !p.granted && Number(p.creator) !== mine && !all) { const w = mine ? await limits.when(q, p.id, mine, GRANTED('p', mine, mine, true)) : { first: [], past: [] }; return { locked: true, hashtag: p.hashtag, ...(w.first.length || w.past.length ? w : {}) }; }      // (and what opens it to them, where it is for them and not yet)
     const every$ = tab === EVERY_LIST, lone = alone && !!tab, quick = tab === COUNTS_ONLY || every$ || lone;           // a glance: only the entries of its menu and their counts. Or every list it could show, for whoever chooses among them. Or one list by itself, as its line searches it
     const [card] = quick ? [null] : await present([p], { embeds: tab === INSIDE_LINES ? 'lines' : tab === INSIDE_ALL ? 'all' : 'page' });
     if (tab === INSIDE_LINES || tab === INSIDE_ALL) return { card };      // the intent alone, to be opened where it stands: what it leads on to as lines (?inside=lines), or open (?inside=all)
@@ -155,7 +155,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
     const [tf] = await mench.links(q, { entity_type: social.TYPE.follow, intent_out: p.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE, given: { mine } }, 'count(*) AS n, coalesce(bool_or(entity_in = :mine), false) AS mine');
     const keeps = me && !p.open ? await readers.of(p, me).catch(() => []) : null;      // who a reply written here is read by, and how many people that is
     return { ...card, follow: { count: Number(tf.n), on: !!tf.mine }, above, aboveMore: more || undefined, checks: me && card.answered ? await ai.checksOf(me, p.id).catch(e => { console.error('[ai] the checks of an answer were not read: ' + quiet(e)); return undefined; }) : undefined,
-      ais: Number(p.creator) === mine || card.answered ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, agree: agreed, story: told, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, customizes: me && !paging ? await pageMenu.mayOf('intent', me, p) || undefined : undefined, limited: !p.open, readers: keeps ? keeps.filter(x => !x.stop).map(x => x.name) : undefined, reads: keeps && await readers.count(keeps, me).catch(() => 0) || undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
+      ais: Number(p.creator) === mine || card.answered ? await ai.standingAt(me, p.id).catch(e => { console.error('[ai] what stands at an intent was not read: ' + quiet(e)); return undefined; }) : undefined, translations, translators, tongues, flow, ranking, agree: agreed, story: told, drive: driveAt, agreement: agreementAt, menu: tabs, list, every, mine: Number(p.creator) === mine, customizes: me && !paging ? await pageMenu.mayOf('intent', me, p) || undefined : undefined, limited: !p.open, readers: keeps ? keeps.filter(x => !x.stop).map(x => ({ mark: x.line.split(' ')[0], name: x.name })) : undefined, reads: keeps && await readers.count(keeps, me).catch(() => 0) || undefined, nexts: shown.map(n => ({ hashtag: n.hashtag, title: n.title })), closedNexts: nexts.length - open.length, previous: prev[0] ? prev[0].hashtag : null,
       input: marks.includes(T.single) ? 'single' : marks.includes(T.multi) ? 'multi' : marks.includes(T.text) ? 'text' : null,
       start: marks.includes(T.startEntity), invoice: marks.includes(INVOICE) || undefined, tree: Number(size.n) };
   }

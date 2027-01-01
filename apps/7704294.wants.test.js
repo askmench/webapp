@@ -35,7 +35,7 @@ function world() {
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => l.id === Number(c.replaces)), 1); if (c.type !== 44395) links.push({ id: ++next, creator: c.by, ...c }); return next; }); if (wrote) return wrote;
     if (/^SELECT p\.id, p\.version, p\.hashtag, p\.body, p\.entity_creator AS creator FROM/.test(sql)) return [...intents.values()];
-    if (/^SELECT intent_in, entity_in FROM/.test(sql)) return links.filter(l => l.type === ONLY);
+    if (/^SELECT intent_in, entity_in, entity_type AS type FROM/.test(sql)) return links.filter(l => l.type === ONLY);
     if (/^SELECT l\.intent_in, l\.intent_out FROM/.test(sql)) return links.filter(l => l.type === NEXT && args.some(a => Array.isArray(a) && a.includes(l.intent_out)) && args.some(a => Array.isArray(a) && a.includes(l.creator)));
     if (/^SELECT l\.intent_out, l\.intent_in FROM/.test(sql)) return links.filter(l => l.type === REPLY && args.some(a => Array.isArray(a) && a.includes(l.intent_in)) && args.some(a => Array.isArray(a) && a.includes(l.intent_out)));
     if (/^SELECT l\.intent_in, l\.intent_out, l\.entity_type AS type FROM/.test(sql)) return links.filter(l => (l.type === REPLY || l.type === LISTED) && args[0].includes(l.intent_in));
@@ -50,7 +50,7 @@ function world() {
   const p = { id: 500, handle: 'Superhost', name: 'Superhost', runs: true, runners: new Set([1]), conns: new Set([10]), listings: [{ id: 5, pid: 0 }] };
   const list = [{ id: 80, version: 80, hashtag: 'Late', name: 'Late check-out', when: '', how: 'Until 1 pm. Laundry is @LaundryPrice, bags from @BagsFrom.', scope: EVERY, listings: [] }, { id: 81, version: 81, hashtag: 'Towels', name: 'Towels', when: '', how: 'Leave the towels.', scope: EVERY, listings: [] }];
   const pub = { Say, lookup: async () => null, named: body => body.replace(/@21\b/g, '@GuestWants').replace(/@500\b/g, '@Superhost') };
-  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list }, limits: [ONLY], byWhom: async () => [2738] });
+  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list }, byWhom: async () => [2738] });
   return { w, p, list, links };
 }
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.stack); assert.match(e.message, re); return; } assert.fail('it went through'); };

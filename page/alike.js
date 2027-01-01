@@ -151,6 +151,19 @@
   const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
+  /* Who reads what carries these limits, in the words that go on from "read by": [{ mark: ';@Crew', name: 'Crew' }], each by what Mench says its mark does (limits.js). `it`: what stands there for whom it
+     is for. whoLets: whether they say whom it is for, and not only whom it is not for, or when. whoAny, whoNot: that one names whom it is for, or is not for, on its own */
+  const WHO_DOES = ['entity', 'intent'].flatMap(by => ['', ' all', ' out', ' out all'].map(how => by + how));      // for whom, any of them or all; not for whom; once they have read one, or all; until they have
+  const whoDoes = x => x.does || (LEGEND.limits || {})[String(x.mark).slice(0, 2)] || '', whoAny = x => whoDoes(x) === WHO_DOES[0], whoNot = x => whoDoes(x) === WHO_DOES[2], whoLets = list => list.some(x => whoAny(x) || whoDoes(x) === WHO_DOES[1]);
+  const whoOr = xs => xs.length < 2 ? xs[0] || '' : Tx('SayOr6hra', "{} or {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);
+  function readersSay(list, it = '') {
+    const [any, every, not, none, once, both, until, past] = WHO_DOES.map(does => list.filter(x => whoDoes(x) === does).map(x => x.name || String(x.mark).slice(1)));
+    const all = xs => xs.length < 2 ? xs : [Tx('SayWhoeverIsInAllOf6rrf', "whoever is in all of {}", whoList(xs))]; let says = it || whoList([...any, ...all(every)]) || Tx('SayEveryMember4wk9', "every {member}");
+    if (not.length + none.length) says = Tx('SayButNot37cu', "{}, but not {}", says, whoOr([...not, ...all(none)]));
+    for (const xs of [whoOr(once), whoList(both)]) if (xs) says = Tx('SayOnceTheyHaveRead0d6q', "{}, once they have read {}", says, xs);
+    for (const xs of [whoOr(until), whoList(past)]) if (xs) says = Tx('SayUntilTheyHaveRead3sr8', "{}, until they have read {}", says, xs);
+    return says;
+  }
   /* Who can open an intent kept to these spaces, counted (GET /api/spaces?reads=1 gives it for each space, /api/spaces/reach for several):
      placed in one of them (`in`), in a space above, in a space under, signed up on its site, or administering the whole one. The number is of everyone who can
      read the intent, so it can be higher than the one Spaces shows. The line that says who they are stands out where most of them
