@@ -15,7 +15,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - To connect an AI model, the window leads you to the page where its maker gives you a key. Once saved, a key or a password is shown to nobody.
 - For Gmail, a calendar or a folder at Google, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at Google.
 - Set a kind such as tasks or saved replies to None, and what the connection brought in of it can be deleted there, for good and with every word in it. Nothing changes at the service.
-- Removing a connection takes its keys away. What it brought in stays.
+- Removing a connection takes its keys away. What it brought in stays, unless you say that it goes too: its listings, reservations, guests and messages then leave Mench in the background. What another connection brought in as well, and what you and others wrote yourselves, stays.
 
 #ConnectAServiceAndSetItsLimits @Connectors
 
