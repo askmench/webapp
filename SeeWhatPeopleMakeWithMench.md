@@ -2,7 +2,7 @@
 
 The same few parts make very different things.
 
-[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4) An animated video showing symbols connected by glowing yellow lines against a dark blue starry background.
 
 #SeeWhatPeopleMakeWithMench @ManyWaysOn
 

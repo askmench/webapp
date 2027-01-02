@@ -15,6 +15,6 @@ Where plain words are not enough, write Markdown, and it shows:
 - `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is. Where the word chart follows the first three, a table between them is drawn with a bar for each of its numbers
 - A name stays a name in all of these: `**@Ann**` names Ann, in bold. It ends where its word ends, so `@Zoë` is not `@Zo`.
 
-[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4) A dark text document box appearing on a dark background, with text typing out and lines connecting to various symbols on the right.
 
 #WriteAnIntentInPlainText @PlainTextBecomesLinks @New

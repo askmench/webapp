@@ -8,7 +8,7 @@ Tick the chapters you want. Or read all of it as one page: https://mench.com/doc
 
 The same few parts make very different things.
 
-[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4) An animated video showing symbols connected by glowing yellow lines against a dark blue starry background.
 
 #SeeWhatPeopleMakeWithMench @ManyWaysOn
 
@@ -383,7 +383,7 @@ Whatever is on its way, and whatever waits for your word, stands in one list, @A
 An AI model is only as good as what it is told, and most apps keep what you told them for one model. On Mench your context is your own intents and entities, told to every model you connect in the same way. Change models, or ask several, without starting again.
 What a model is told follows what your intent references: an entity brings what is known of it, and an intent brings every intent it leads to. Nothing else is told, nothing is spent on choosing, and every answer says what it was told.
 
-[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4) A central white circle with a symbol, connected by lines to multiple yellow squares with symbols and a blue circle with text at the bottom.
 
 #TellEveryAIModelTheSameContext @WhatAnAIModelIsTold @ContextManagement
 
@@ -572,7 +572,7 @@ Much is decided in a message, in an answer of an AI model or in passing, and nob
 
 The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
-[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4)
+[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4) An animated video showing glowing windows connected by light beams to a central circle with symbols.
 
 #MakeMenchYourOwn @ManySitesOneMench
 
@@ -935,7 +935,7 @@ A list is a part of one that is there already, and shows nobody more than that o
 
 An intent is plain text with two signs, so whoever can write text can write Mench: a person, a program or an AI agent.
 
-[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4) A central yellow and white split circle with symbols, connected by lines to rectangular document labels on a dark background.
 
 #BuildOnMench @DoorsForPrograms
 

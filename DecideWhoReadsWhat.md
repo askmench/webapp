@@ -2,7 +2,7 @@
 
 An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. Limit an intent later, and what AI models answered to it is limited with it. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
-[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
+[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4) A yellow square with a hashtag symbol inside, surrounded by a dashed circular boundary and multiple floating symbols on a dark background.
 
 #DecideWhoReadsWhat @WhoMayReadIt
 

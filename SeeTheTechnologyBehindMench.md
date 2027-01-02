@@ -3,7 +3,7 @@
 Mench is a protocol: a few plain rules for writing down who says what about what, which every person, every program and every AI model can follow.
 What do you want to see of it? Tick as many as you like.
 
-[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4) A dark text document box appearing on a dark background, with text typing out and lines connecting to various symbols on the right.
 
 #SeeTheTechnologyBehindMench @PlainTextBecomesLinks @MultipleChoice
 
@@ -56,7 +56,7 @@ What was changed or taken back is history. The three cache tables hold only what
 The database changes them in the same moment as it writes the interaction, so they are never behind. They are copies: all three can be made again from the interactions, and every night they are compared with them.
 What every page asks for is held in the server's memory as well, until an interaction touches it.
 
-[@WhyAPageIsFast](https://s3foundation.s3.us-west-2.amazonaws.com/m/d7b7afe6800923c8a674b747c8f1708ab0bca60bf7d9fbe6b8c0c098f1c8085e.mp4)
+[@WhyAPageIsFast](https://s3foundation.s3.us-west-2.amazonaws.com/m/d7b7afe6800923c8a674b747c8f1708ab0bca60bf7d9fbe6b8c0c098f1c8085e.mp4) A software interface diagram with a main window connected to three smaller panels, with several greyed-out bars below on a dark background.
 
 #KeepWhatIsActiveCloseAtHand @WhyAPageIsFast
 
@@ -81,7 +81,7 @@ A link joins two things. With intents and entities there are four directions, an
 - **Said One by One** (@SaidOneByOne): Lists in which what is said of one entity may be several things, each true by itself, such as the addresses an app is asked at. Each is a link of its own: add a second one beside the first. Several typed at once are taken one by one: what the link that places a list here says is the mark between two of them, a comma, or ↵ where each has a line of its own. Where it says nothing, a blank or a comma parts them.
 - **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
 
-[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4)
+[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4) Four horizontal rows of connected symbols representing follows, views, mentions, and ideas, with glowing particles moving along the connecting lines on a dark background.
 
 #JoinThemWithLinks @FourKindsOfLink
 
@@ -132,7 +132,7 @@ A name is only a label. Mench keeps every reference by number, so when an entity
 
 An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. Limit an intent later, and what AI models answered to it is limited with it. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
-[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
+[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4) A yellow square with a hashtag symbol inside, surrounded by a dashed circular boundary and multiple floating symbols on a dark background.
 
 #DecideWhoReadsWhat @WhoMayReadIt
 
@@ -188,7 +188,7 @@ You change what you wrote, and an entity you made. Where somebody else may chang
 
 Whatever a person can read and write here, a program can too. It goes by the same rules, and may do no more than the member it acts for.
 
-[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4) A central yellow and white split circle with symbols, connected by lines to rectangular document labels on a dark background.
 
 #ConnectProgramsAndAIAgents @DoorsForPrograms
 
@@ -227,7 +227,7 @@ The steps for each agent are in the replies to this intent, and on Context Serve
 
 Mench is open source. Nobody has to ask to read it, to change it or to run it.
 
-[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4)
+[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4) An animated video showing branching tree diagrams with symbols against a dark blue background.
 
 #RunMenchYourself @AMenchOfYourOwn
 

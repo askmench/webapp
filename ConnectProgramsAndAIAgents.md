@@ -2,7 +2,7 @@
 
 Whatever a person can read and write here, a program can too. It goes by the same rules, and may do no more than the member it acts for.
 
-[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4) A central yellow and white split circle with symbols, connected by lines to rectangular document labels on a dark background.
 
 #ConnectProgramsAndAIAgents @DoorsForPrograms
 

@@ -3,7 +3,7 @@
 An AI model is only as good as what it is told, and most apps keep what you told them for one model. On Mench your context is your own intents and entities, told to every model you connect in the same way. Change models, or ask several, without starting again.
 What a model is told follows what your intent references: an entity brings what is known of it, and an intent brings every intent it leads to. Nothing else is told, nothing is spent on choosing, and every answer says what it was told.
 
-[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4) A central white circle with a symbol, connected by lines to multiple yellow squares with symbols and a blue circle with text at the bottom.
 
 #TellEveryAIModelTheSameContext @WhatAnAIModelIsTold @ContextManagement
 

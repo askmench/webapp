@@ -2,7 +2,7 @@
 
 The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
-[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4)
+[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4) An animated video showing glowing windows connected by light beams to a central circle with symbols.
 
 #MakeMenchYourOwn @ManySitesOneMench
 

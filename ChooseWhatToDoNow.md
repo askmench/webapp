@@ -2,7 +2,7 @@
 
 Tick as many as you like. Only what you pick comes next.
 
-[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4) An animated video showing symbols connected by glowing yellow lines against a dark blue starry background.
 
 #ChooseWhatToDoNow @ManyWaysOn @MultipleChoice
 
@@ -67,7 +67,7 @@ Where plain words are not enough, write Markdown, and it shows:
 - `| a | table |` with a line of dashes under its first row, and three backticks above and below what is to stay as it is. Where the word chart follows the first three, a table between them is drawn with a bar for each of its numbers
 - A name stays a name in all of these: `**@Ann**` names Ann, in bold. It ends where its word ends, so `@Zoë` is not `@Zo`.
 
-[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4) A dark text document box appearing on a dark background, with text typing out and lines connecting to various symbols on the right.
 
 #WriteAnIntentInPlainText @PlainTextBecomesLinks @New
 
@@ -144,7 +144,7 @@ You connect each with a key from its maker. Connecting one is for members who we
 
 It is shown your intent, the conversation above it, its photos and videos, every intent yours leads to, and what is known of each entity it references: what that is, and the intents about it, what people wrote before what AI models answered. Last it is told what links say those intents have to do with, such as the message that first said what a review complains of, or what a task came of. What gives way to another is left out, and that other is told in its place. What another AI model answered to the same intent is not shown, unless you ask for a review or a consensus. An intent kept to a few is shown only where everybody who will read the answer may read that intent; anywhere else the model is told its name alone. It may refer only to what it was shown. Its answer opens to whoever can read your intent, and to whoever pays for it, with a key they share with a project of yours or gave to the agent that answers.
 
-[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4) A central white circle with a symbol, connected by lines to multiple yellow squares with symbols and a blue circle with text at the bottom.
 
 #KnowWhatAnAIModelIsShown @WhatAnAIModelIsTold @Context
 
@@ -208,7 +208,7 @@ Reference @Loops with a time, and the intent runs again by itself. The time is f
 Mench is a protocol: a few plain rules for writing down who says what about what, which every person, every program and every AI model can follow.
 What do you want to see of it? Tick as many as you like.
 
-[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4)
+[@PlainTextBecomesLinks](https://s3foundation.s3.us-west-2.amazonaws.com/m/3f71938c52ad9c51480c18ca44f3c906cb93b176559ef3f94218fc89ab35d818.mp4) A dark text document box appearing on a dark background, with text typing out and lines connecting to various symbols on the right.
 
 #SeeTheTechnologyBehindMench @PlainTextBecomesLinks @MultipleChoice
 
@@ -261,7 +261,7 @@ What was changed or taken back is history. The three cache tables hold only what
 The database changes them in the same moment as it writes the interaction, so they are never behind. They are copies: all three can be made again from the interactions, and every night they are compared with them.
 What every page asks for is held in the server's memory as well, until an interaction touches it.
 
-[@WhyAPageIsFast](https://s3foundation.s3.us-west-2.amazonaws.com/m/d7b7afe6800923c8a674b747c8f1708ab0bca60bf7d9fbe6b8c0c098f1c8085e.mp4)
+[@WhyAPageIsFast](https://s3foundation.s3.us-west-2.amazonaws.com/m/d7b7afe6800923c8a674b747c8f1708ab0bca60bf7d9fbe6b8c0c098f1c8085e.mp4) A software interface diagram with a main window connected to three smaller panels, with several greyed-out bars below on a dark background.
 
 #KeepWhatIsActiveCloseAtHand @WhyAPageIsFast
 
@@ -286,7 +286,7 @@ A link joins two things. With intents and entities there are four directions, an
 - **Said One by One** (@SaidOneByOne): Lists in which what is said of one entity may be several things, each true by itself, such as the addresses an app is asked at. Each is a link of its own: add a second one beside the first. Several typed at once are taken one by one: what the link that places a list here says is the mark between two of them, a comma, or ↵ where each has a line of its own. Where it says nothing, a blank or a comma parts them.
 - **Says of Two** (@SaysOfTwo): The fields and lists whose number names a second entity: the channel a listing does not qualify for, the project a person is paid in. Where an entity is merged into another, what they say of it follows.
 
-[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4)
+[@FourKindsOfLink](https://s3foundation.s3.us-west-2.amazonaws.com/m/6a21237a1f2dcbc3bd8bcd9f1c0e21de88c79ced64ee18f14b74af956816e14a.mp4) Four horizontal rows of connected symbols representing follows, views, mentions, and ideas, with glowing particles moving along the connecting lines on a dark background.
 
 #JoinThemWithLinks @FourKindsOfLink
 
@@ -337,7 +337,7 @@ A name is only a label. Mench keeps every reference by number, so when an entity
 
 An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. Limit an intent later, and what AI models answered to it is limited with it. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
-[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
+[@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4) A yellow square with a hashtag symbol inside, surrounded by a dashed circular boundary and multiple floating symbols on a dark background.
 
 #DecideWhoReadsWhat @WhoMayReadIt
 
@@ -393,7 +393,7 @@ You change what you wrote, and an entity you made. Where somebody else may chang
 
 Whatever a person can read and write here, a program can too. It goes by the same rules, and may do no more than the member it acts for.
 
-[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4) A central yellow and white split circle with symbols, connected by lines to rectangular document labels on a dark background.
 
 #ConnectProgramsAndAIAgents @DoorsForPrograms
 
@@ -432,7 +432,7 @@ The steps for each agent are in the replies to this intent, and on Context Serve
 
 Mench is open source. Nobody has to ask to read it, to change it or to run it.
 
-[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4)
+[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4) An animated video showing branching tree diagrams with symbols against a dark blue background.
 
 #RunMenchYourself @AMenchOfYourOwn
 
@@ -460,7 +460,7 @@ Tick the chapters you want. Or read all of it as one page: https://mench.com/doc
 
 The same few parts make very different things.
 
-[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4) An animated video showing symbols connected by glowing yellow lines against a dark blue starry background.
 
 #SeeWhatPeopleMakeWithMench @ManyWaysOn
 
@@ -835,7 +835,7 @@ Whatever is on its way, and whatever waits for your word, stands in one list, @A
 An AI model is only as good as what it is told, and most apps keep what you told them for one model. On Mench your context is your own intents and entities, told to every model you connect in the same way. Change models, or ask several, without starting again.
 What a model is told follows what your intent references: an entity brings what is known of it, and an intent brings every intent it leads to. Nothing else is told, nothing is spent on choosing, and every answer says what it was told.
 
-[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4)
+[@WhatAnAIModelIsTold](https://s3foundation.s3.us-west-2.amazonaws.com/m/418e7cd7b2a275fcaeb1b2403c13328ed4e6e0c7658809dc446f1030ac57f612.mp4) A central white circle with a symbol, connected by lines to multiple yellow squares with symbols and a blue circle with text at the bottom.
 
 #TellEveryAIModelTheSameContext @WhatAnAIModelIsTold @ContextManagement
 
@@ -1024,7 +1024,7 @@ Much is decided in a message, in an answer of an AI model or in passing, and nob
 
 The apps you open, the services Mench connects to, the agents you ask, what it knows how to do and what it does by itself stand in Marketplace: to open, to read, to edit and to add to.
 
-[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4)
+[@ManySitesOneMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b580bbd79fcf4a3220bb7c52b4c2cacee4ad94f2901206e53db7524808b2eec.mp4) An animated video showing glowing windows connected by light beams to a central circle with symbols.
 
 #MakeMenchYourOwn @ManySitesOneMench
 
@@ -1387,7 +1387,7 @@ A list is a part of one that is there already, and shows nobody more than that o
 
 An intent is plain text with two signs, so whoever can write text can write Mench: a person, a program or an AI agent.
 
-[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4)
+[@DoorsForPrograms](https://s3foundation.s3.us-west-2.amazonaws.com/m/6bce6bd44ff5be26619ea444773ed0a9e1774af03d0fa4e4a46064a827bdfaef.mp4) A central yellow and white split circle with symbols, connected by lines to rectangular document labels on a dark background.
 
 #BuildOnMench @DoorsForPrograms
 

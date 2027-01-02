@@ -2,7 +2,7 @@
 
 Mench is open source. Nobody has to ask to read it, to change it or to run it.
 
-[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4)
+[@AMenchOfYourOwn](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7d12da491869c693f4e2539c73e7521cb41dd2da731337378b0c8f63044ce9.mp4) An animated video showing branching tree diagrams with symbols against a dark blue background.
 
 #RunMenchYourself @AMenchOfYourOwn
 
