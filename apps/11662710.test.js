@@ -9,13 +9,13 @@ spaces.stub([{ id: COMPANY, handle: 'Company', name: 'Company', people: { 1: 'ad
 zones.now = async () => ({ site: 'America/Vancouver' });
 
 /* `off`: what is said already, [{ who, by, from, to } or { …, week }]; `tasks`: what Tasks lists; `mapped`: what the spaces have on the days a cleaning is given for */
-function world({ off = [], tasks = [], mapped = [] } = {}) {
+function world({ off = [], tasks = [], mapped = [], unopened = async () => new Map(), running = async () => [] } = {}) {
   const people = [OWNER, ANN, BEA, CAM, ZOE], fields = [[40, 'DaysOff'], [41, 'FirstDayOff'], [42, 'LastDayOff'], [43, 'RepeatsOnDaysOfTheWeek'], [44, 'EstimatedMinutes']].map(([id, handle]) => ({ id, handle })), entities = [...people, ...fields], links = [], intents = [], out = { wrote: [], removed: [], links };
   const say = ({ who, by = who, from, to, week }) => { const id = 9000 + intents.length; intents.push({ id, hashtag: 'Off' + id, creator: by }); for (const [e, value] of [[40], [who], ...(week !== undefined ? [[43, String(week)]] : [[41, from], [42, to]])]) links.push({ id: links.length + 1, type: MENTION, intent_in: id, entity_in: e, value: value === undefined ? null : value, hashtag: 'Off' + id, creator: by }); return id; }; off.forEach(say);
   for (const t of [...tasks, ...mapped]) if (t.min) links.push({ id: links.length + 1, type: MENTION, intent_in: t.id, entity_in: 44, value: String(t.min) });
   const q = async (sql, a = []) => { if (/FROM mench\.active_entities/.test(sql)) return entities.filter(u => (Array.isArray(a[0]) ? a[0].map(x => String(x).toLowerCase()).some(x => x === String(u.id) || x === u.handle.toLowerCase()) : u.handle.toLowerCase() === String(a[0]).toLowerCase() || u.id === Number(a[0]))).map(u => ({ ...u, name: u.handle, cover: u.id === 2 ? '@Image1' : '' }));
     if (/FROM mench\.active_links/.test(sql)) { const rows = links.filter(fits(sql, a)); return /JOIN mench\.active_intents/.test(sql) ? rows.map(l => ({ id: l.intent_in, hashtag: l.hashtag, creator: l.creator })) : rows; } throw new Error('a query the stand-in does not know: ' + sql.slice(0, 120)); };
-  out.app = make({ q, pub: { Say, Refuse }, tasks: { list: async () => ({ tasks: tasks.map(x => ({ ...x })) }), mapped: async (me, how) => { out.asked = how; return { tasks: mapped }; } }, accounts: async ids => new Set(ids.map(Number).filter(id => people.some(u => u.id === id))), idsOf: async () => K, now: () => Date.parse(TODAY + 'T20:00:00Z'),
+  out.app = make({ q, pub: { Say, Refuse }, tasks: { list: async () => ({ tasks: tasks.map(x => ({ ...x })) }), mapped: async (me, how) => { out.asked = how; return { tasks: mapped }; } }, accounts: async ids => new Set(ids.map(Number).filter(id => people.some(u => u.id === id))), idsOf: async () => K, now: () => Date.parse(TODAY + 'T20:00:00Z'), unopened, running,
     publish: async (site, me, text) => { out.wrote.push({ by: me.id, text }); return { hashtag: 'New' }; }, remove: async (site, me, id, tag) => { out.removed.push([me.id, id, tag]); } }); return out;
 }
 const T = (id, who, due, min, more = {}) => ({ id, hashtag: 'T' + id, title: 'Task ' + id, due, start: '', state: 'Pending', people: who.map(h => ({ handle: h, name: h })), unassigned: !who.length || undefined, space: { handle: 'East', name: 'East' }, min, ...more });
@@ -38,6 +38,10 @@ const T = (id, who, due, min, more = {}) => ({ id, hashtag: 'T' + id, title: 'Ta
     assert.deepStrictEqual([r.free.open, r.free.days[2], r.tasks.map(t => t.h)], [1, { n: 1, min: 120 }, ['T1', 'T3', 'T2', 'T5']], 'and a line for what nobody has'); assert.strictEqual(r.tasks[0].late, true);
   });
   await test('whoever runs none sees their own line, and a stranger is asked to sign in', async () => {
+    // whose clock runs is said with the task it runs on, where the reader may read that task; and how many of their open tasks somebody did not open, where the reader may know who opened a task
+    { const asked = [], leads = TASKS.map(t => ({ ...t, leads: t.id !== 2 || undefined })), r = await world({ tasks: leads, unopened: async (me, its) => { asked.push([me.id, [...its].sort((a, b) => a - b)]); return new Map([[1, ['Ann']], [2, ['Ann']], [3, ['Bea', 'Cam']], [6, ['Ann']]]); }, running: async ids => [{ who: 2, task: 3, start: '2027-01-04T18:00:00.000Z' }, { who: 3, task: 999, start: '2027-01-04T19:00:00.000Z' }].filter(x => ids.includes(x.who)) }).app.page(SITE, OWNER), by = h => r.people.find(u => u.h === h);
+      assert.deepStrictEqual([by('Ann').now, by('Bea').now, by('Cam').now], [{ h: leads[2].hashtag, t: leads[2].title, since: '2027-01-04T18:00:00.000Z' }, undefined, undefined], 'nothing of a task the reader is not told of');
+      assert.deepStrictEqual([by('Ann').unseen, by('Bea').unseen, by('Cam').unseen, asked], [1, 1, undefined, [[1, [1, 3, 4, 7]]]], 'only of open tasks that say to their reader who opened them, and of whoever has each'); }
     const r = await world({ tasks: TASKS }).app.page(SITE, BEA); assert.deepStrictEqual([r.people.map(u => u.h), r.runs, r.free, r.people[0].may], [['Bea'], undefined, undefined, true]); assert.deepStrictEqual(await world().app.page(SITE, null), { signin: true });
   });
   await test('everybody says when they are off, and whoever runs a space they are in says it for them; they and that space alone read it', async () => {

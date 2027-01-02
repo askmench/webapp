@@ -37,6 +37,7 @@ async function whole(url) {
     const openings = Openings({ q, idsOf: born.idsOf }), ann = { id: H.Ann }, when = x => ({ ...x, seen: x.seen && x.seen.map(s => [s.handle, new Date(s.at).toISOString().slice(11, 16)]) });
     is(when(await openings.one(ann, H.Loft, ['Bo', 'Cy', 'Di'])), { seen: [['Bo', '13:30']], unseen: ['Cy'] }, 'when they last did, and nothing of whoever asks. Who only passed it did not open it, and is not said to have missed it');
     is(when(await openings.one(ann, H.Old, ['Cy'])), { seen: undefined, unseen: undefined }, 'nothing is said of one that was given before');
+    is([...await openings.unseen(ann, [H.Loft, H.Old])], [[H.Loft, ['Cy']]], 'of several at once, as Workload counts them: the same as in the window of each');
     const row = (h, more) => ({ id: H[h], leads: true, mine: true, people: [{ handle: 'Bo' }, { handle: 'Cy' }], ...more }), list = async rows => (await openings.told(ann, rows)).map(t => when(t).seen);
     is(await list([row('Loft'), row('Loft', { leads: undefined }), row('Loft', { mine: undefined }), row('Loft', { done: true }), row('Loft', { people: [{ handle: 'Cy' }, { handle: 'Di' }] }), row('Old')]), [[['Bo', '13:30']], undefined, [['Bo', '13:30']], undefined, undefined, undefined], 'in a list to whoever runs its project, whoever wrote it, of what is still to be done and whom it is given to');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }

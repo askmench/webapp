@@ -13,6 +13,7 @@
 .wlwho b { display: block; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .wlwho small { display: block; color: var(--muted); font-size: 13px; }
 .wlwho small b { display: inline; font-size: inherit; }
+.wlwho .wlnow { overflow: hidden; color: var(--green); text-overflow: ellipsis; white-space: nowrap; }      /* whose clock runs at this moment, and on what */
 .wlnone { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 1px dashed var(--muted); border-radius: 50%; color: var(--muted); }
 .wllate { color: var(--red); }
 .wlday { position: relative; display: grid; align-content: center; justify-items: center; min-height: 48px; min-width: 0; padding: 4px 2px 8px; border: 1px solid transparent; border-radius: 10px; background: var(--soft); color: inherit; font: inherit; cursor: pointer; overflow: hidden; }

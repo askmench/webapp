@@ -34,12 +34,19 @@ module.exports = (/** @type {{ q: any, idsOf: (run: any, handles: string[]) => P
     const saw = all.get(N(task)) || [], seen = saw.filter(x => x.at), unseen = waits(links.map((/** @type {any} */ r) => ({ handle: r.handle, link: N(r.link) })), saw, N(at.openedby) || 0);
     return { seen: seen.length ? seen : undefined, unseen: unseen.length ? unseen : undefined };
   }
+  /** Of several tasks, who of those each is given to has not opened it yet, by what the window of a task goes by: { task → [handles] }, and nothing of a task where nobody waits @param {any} me @param {number[]} tasks @returns {Promise<Map<number, string[]>>} */
+  async function unseen(me, tasks) {
+    const out = new Map(); if (!tasks.length) return out;
+    const [all, at, links] = await Promise.all([of(me, tasks), idsOf(q, ['OpenedBy']), mench.links(q, { with: { u: 'entity_in' }, intent_in: tasks, entity_type: WORK, entity_out: mench.NONE, intent_out: mench.NONE, entity_in: { not: me.id } }, 'l.intent_in AS task, u.handle, l.id AS link')]);
+    for (const t of tasks.map(N)) { const its = waits(links.filter((/** @type {any} */ r) => N(r.task) === t).map((/** @type {any} */ r) => ({ handle: r.handle, link: N(r.link) })), all.get(t) || [], N(at.openedby) || 0); if (its.length) out.set(t, its); }
+    return out;
+  }
   /** The tasks of a list, each with whom of those it is given to has opened it (`seen`: [{ handle, at }]), where its reader may know and it is still to be done @template T @param {any} me @param {T[]} tasks @returns {Promise<T[]>} */
   async function told(me, tasks) {
     const open = /** @type {any[]} */ (tasks).filter(t => reads(t) && !t.done && !t.archived && t.people.length), all = await of(me, open.map(t => N(t.id)));
     for (const t of open) { const its = (all.get(N(t.id)) || []).filter(x => x.at && t.people.some((/** @type {any} */ u) => u.handle === x.handle)).map(({ handle, at }) => ({ handle, at })); if (its.length) t.seen = its; }
     return tasks;
   }
-  return { of, one, told };
+  return { of, one, told, unseen };
 };
 Object.assign(module.exports, { waits, reads });

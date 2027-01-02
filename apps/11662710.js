@@ -4,6 +4,8 @@
 
      who       the people of the spaces the member runs, and the member. Whoever runs none sees their own line
      what      the tasks the member may read, as Tasks lists them: the open ones, those that are late (#CallATaskLateOnceItsDayIsOver), and for each of seven days how many are due and how many minutes they should take (@EstimatedMinutes)
+     at work   whose clock runs at this moment, and on which task (apps/3898243.js): said of a task its reader may read, as its window says it
+     unopened  how many of the open tasks somebody has they did not open yet, where the reader may know who opened a task (apps/3897375.opened.js): nothing of the reader's own
      days off  an intent about somebody, one for each stretch of days or for each day of the week. It references @DaysOff and the person, and says @FirstDayOff and @LastDayOff, or @RepeatsOnDaysOfTheWeek with the number of the
                day (0 is Sunday). The person and the people of their spaces read it, and nobody else: when somebody is away is no news for strangers. It counts where the person wrote it, or whoever runs a space they are in
 
@@ -13,7 +15,7 @@
    run at once (@WhenDaysOffChange, apps/3904406.starts.js) */
 const mench = require('../interactions'), spaces = require('../spaces'), zones = require('../zones'), warns = require('./7949897');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { made } = require('../memory'), { MENTION } = require('../ids');
+const { made } = require('../memory'), { MENTION } = require('../ids'), time = require('./3898243'), Openings = require('./3897375.opened');
 const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, WEEK = 7, low = h => String(h || '').replace(/^[@#]/, '').toLowerCase(), FIELDS = { off: 'DaysOff', from: 'FirstDayOff', to: 'LastDayOff', each: 'RepeatsOnDaysOfTheWeek', takes: 'EstimatedMinutes', place: 'InPlaceOf' };
 const MAY = require('../numbers')({ hours: 'HoursOfWorkADay', days: 'DaysOffAtOnce', each: 'TimesOffOfAPerson' });
 const plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), weekday = day => new Date(day + 'T12:00:00Z').getUTCDay(), apart = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
@@ -32,7 +34,9 @@ function onDuty({ named, off, has = [], beside = [], load = () => [0, 0] }) {
 }
 
 /* tasks.list, tasks.mapped;  publish(site, me, text)  an intent written;  remove(site, me, id, tag)  one taken back (apps/31912.js);  accounts(ids)  which of these have an account, as a Set;  idsOf  the ids of entities by the handles they were born with */
-module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.now, log = () => {}, unopened = null, running = null }) => {
+  unopened = unopened || ((me, its) => Openings({ q, idsOf }).unseen(me, its));      // { task → the handles of those who have it and did not open it }
+  running = running || (async ids => time.of(q, N((await idsOf(q, ['TimeTracked'])).timetracked) || 0, { who: ids, running: true }));      // the stretches of these people that have no end yet
   const { Say, Refuse } = pub, at = async () => { const k = await idsOf(q, Object.values(FIELDS)); return Object.fromEntries(Object.entries(FIELDS).map(([key, h]) => [key, N(k[low(h)]) || 0])); };
   const runs = (p, me, who) => { const { runs: all } = spaces.stand(p, N(me)); return [...p.byId.values()].some(t => t.people.has(N(who)) && all.has(t.id)); };
   const named = ids => mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`);
@@ -82,10 +86,12 @@ module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.
     if (!me) return { signin: true }; await warns.look(); const got = await tasks.list(site, me); if (!got.tasks) return got;
     const p = await spaces.now(), { opens, runs: all$ } = spaces.stand(p, me.id), mine = [...all$].filter(id => opens.has(id) && p.byId.get(id) && !p.byId.get(id).archived), today = zones.dayIn((await zones.now(q)).site, now()), first = validDay(from) ? from : today, days = Array.from({ length: WEEK }, (_, i) => plus(first, i));
     const who = (await named([...new Set([me.id, ...await accounts(mine.flatMap(id => [...p.byId.get(id).people.keys()]))])])).map(u => ({ id: N(u.id), h: u.handle, t: u.name, cover: u.cover })), open = got.tasks.filter(t => !t.done && !t.archived), min = await minutesOf(open.map(t => t.id)), times = await standing();
+    const told = open.filter(t => Openings.reads(t) && t.people.length), [waits, clocks] = await Promise.all([unopened(me, told.map(t => N(t.id))).catch(() => new Map()), running(who.map(u => u.id)).catch(() => [])]), byId = new Map(got.tasks.map(t => [N(t.id), t]));
+    const notYet = u => told.filter(t => (waits.get(N(t.id)) || []).some(h => low(h) === low(u.h)) && t.people.some(x => low(x.handle) === low(u.h))).length || undefined, onNow = u => { const c = clocks.filter(x => x.who === u.id).pop(), t = c && byId.get(N(c.task)); return t ? { h: t.hashtag, t: t.title, since: c.start } : undefined; };
     const late = warns.of('tasks'), dayOf = t => String(t.due || '').slice(0, 10), isLate = t => !!t.due && late.says({ past: apart(dayOf(t), today) }).includes('late'), sum = list => list.reduce((n, t) => n + (min.get(t.id) || 0), 0);
     const line = its => { const on = days.map(d => its.filter(t => dayOf(t) === d && !isLate(t))); return { late: its.filter(isLate).length, open: its.length, none: its.filter(t => !t.due).length, minutes: sum(on.flat()), days: on.map(list => ({ n: list.length, min: sum(list) })) }; };
     const people = who.map(u => { const l = line(open.filter(t => t.people.some(x => low(x.handle) === low(u.h)))), own = times.filter(x => x.who === u.id);
-      return { h: u.h, t: u.t, cover: u.cover, me: u.id === me.id || undefined, may: u.id === me.id || runs(p, me.id, u.id) || undefined, ...l, days: l.days.map((d, i) => ({ ...d, off: own.some(x => holds(x, days[i])) || undefined })), off: own.filter(x => x.week !== undefined || x.to >= today).map(x => ({ tag: x.tag, from: x.from, to: x.to, week: x.week, mine: x.by === me.id || undefined })) }; });
+      return { h: u.h, t: u.t, cover: u.cover, me: u.id === me.id || undefined, may: u.id === me.id || runs(p, me.id, u.id) || undefined, now: onNow(u), unseen: notYet(u), ...l, days: l.days.map((d, i) => ({ ...d, off: own.some(x => holds(x, days[i])) || undefined })), off: own.filter(x => x.week !== undefined || x.to >= today).map(x => ({ tag: x.tag, from: x.from, to: x.to, week: x.week, mine: x.by === me.id || undefined })) }; });
     people.sort((a, b) => b.late - a.late || b.minutes - a.minutes || b.open - a.open || a.t.localeCompare(b.t));
     const nobody = mine.length ? open.filter(t => t.unassigned && t.space) : [], shown = [...open.filter(t => t.people.length), ...nobody].filter(t => isLate(t) || days.includes(dayOf(t)));
     return { ok: true, today, days, most: MAY.hours * 60, people, free: nobody.length ? line(nobody) : undefined, runs: mine.length > 0 || undefined,
