@@ -23,15 +23,17 @@ import androidx.compose.ui.unit.sp
 
 private fun face(w: World, t: Talk) = t.with.firstOrNull()?.let { w.entities[it] }
 
-/** the chats of the team, and beside them what guests write, for whoever answers guests: a page of the site (Pages.kt) */
-@Composable fun Messages(w: World) {
-    if (w.held.guests < 0) return Team(w)
-    var guests by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(w.held.key("tasks") !in w.held.menu) }; val waits = listOf(w.talks.count { it.unread }, w.held.guests)
+/** the chats of the team, and beside them what guests write, for whoever answers guests, and what is asked of AI models: pages of the site (Pages.kt) */
+@Composable fun Messages(w: World) { val own = w.held.key("messages"); val also = w.held.also[own].orEmpty(); if (also.isEmpty()) return Team(w)
+    // (where the app has no Tasks, guests are what it is there for, and it opens on them)
+    var on by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (w.held.key("tasks") !in w.held.menu && also[0]["at"].text() == own.toString()) own.toString() else "") }; val at = also.firstOrNull { it["at"].text() == on }?.get("at").text()
     Column(Modifier.fillMaxSize()) {
-        TabRowOf { listOf(said("team"), said("someguests")).forEachIndexed { i, name -> TabOf(name, waits[i], guests == (i == 1), if (i == 1) "guests" else "team") { guests = i == 1 } } }
-        Box(Modifier.weight(1f)) { if (guests) SitePage(w, w.held.key("messages").toString(), true) else Team(w) }
+        TabRowOf { TabOf(said("team"), w.talks.count { it.unread }, at.isEmpty(), "team") { on = "" }; Beside(also, at) { on = it } }
+        Box(Modifier.weight(1f)) { if (at.isEmpty()) Team(w) else key(at) { SitePage(w, today(at), true) } }
     }
 }
+/** the pages of the site that stand beside what this phone draws of an app itself, each a tab */
+@Composable fun Beside(also: List<Obj>, on: String, take: (String) -> Unit) = also.forEach { a -> val at = a["at"].text(); TabOf(a["name"].text(), a["n"].long().toInt(), on == at, "also ${a["name"].text()}") { take(at) } }
 @Composable private fun Team(w: World) {
     val all = remember(w) { w.talks.map { it to w.messages(it).lastOrNull() }.filter { it.second != null }.sortedByDescending { it.second!!.time } }
     Box(Modifier.fillMaxSize()) {

@@ -72,7 +72,7 @@ class WalkTest {
         settled("it opens as any other") { Phone.world!!.tasks.any { it.title == "Buy light bulbs" && it.id > 0 } }; press("task Buy light bulbs"); wait("begin"); out()
 
         // what guests write: who waits, what Genie AI wrote for an answer, and the answer that goes out. The next is read and answered without a signal
-        press("menu Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("guests"); wait("row Ida Brandt"); seen("guests"); press("row Ida Brandt"); wait("write"); settled("what was written for it stands in the box") { on("write").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith("Yes, you can leave") == true }; seen("guest")
+        press("menu Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("also Guests"); wait("row Ida Brandt"); seen("guests"); press("row Ida Brandt"); wait("write"); settled("what was written for it stands in the box") { on("write").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith("Yes, you can leave") == true }; seen("guest")
         on("write").performTextReplacement("Yes, from 11. See you soon!"); on("say").performClick(); settled("the answer is on the site") { did().any { d -> d["value"] == "Yes, from 11. See you soon!" && d["links"].list().any { it.obj()["intent_out"].long() == 3484971L } } }; settled("it stands in the conversation", 30000) { rule.onAllNodesWithText("Yes, from 11. See you soon!").fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("Not sent yet").fetchSemanticsNodes().isEmpty() }; seen("guest-answered"); press("settle")
         settled("whoever is done with is out of the list", 30000) { rule.onAllNodesWithTag("row Ida Brandt").fetchSemanticsNodes().isEmpty() }; ask("/trial/down?is=1"); press("row Tom Okafor"); wait("write"); on("write").performTextInput("It is ready"); on("say").performClick(); settled("it waits here") { rule.onAllNodesWithText("Not sent yet").fetchSemanticsNodes().isNotEmpty() }; seen("guest-no-signal"); ask("/trial/down?is=0")
         settled("the answer went out", 90000) { Phone.waiting().isEmpty() && did().any { it["value"] == "It is ready" } }; out()
@@ -84,6 +84,57 @@ class WalkTest {
         // more apps than the bar has room for
         ask("/trial/menu?n=7"); sync(); press("menu More"); wait("app Reservations"); seen("more"); press("app Reservations"); press("row Ida Brandt"); wait("does Write to the guest"); seen("a-reservation"); press("does Write to the guest"); wait("write"); seen("the-guest-of-a-stay"); out()
         press("to more"); press("app Today"); wait("row Guests waiting for an answer"); seen("today"); press("you"); wait("signout"); on("signout").performScrollTo().performClick(); press("sure"); wait("contact"); assertTrue(Phone.store.pages().isEmpty())
+    }
+
+    private fun tap(tag: String, ms: Long = 20000) { wait(tag, ms); find(tag); on(tag).performClick(); rule.waitForIdle() }
+    private fun links(d: Obj) = d["links"].list().map { it.obj() }
+    private fun there(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun enters() { wait("contact"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("482100"); on("go").performClick() }
+
+    /** What stands beside Tasks and Messages: a task that asks for a yes or a no, the homes of the day in their order, Genie, a report made from its task, what waits for a yes or a no, an app that is said on Mench, and the look of a company */
+    @Test fun whatElseThereIs() {
+        shots = 100; ask("/trial/anew"); enters(); wait("task What shall we buy for LOFT-5?", 30000); seen("tasks-and-more"); val k = Phone.world!!.held::key
+
+        // a yes and a no, said without a signal: both hold at once, and go out by themselves
+        press("task What shall we buy for LOFT-5?"); wait("waits for you"); seen("yes-or-no"); assertTrue(rule.onAllNodesWithTag("check A lamp for the hall").fetchSemanticsNodes().isEmpty()); ask("/trial/down?is=1"); tap("yes A toaster with four slots"); tap("no A second kettle")
+        settled("both are said") { listOf("yes A toaster with four slots", "no A second kettle").all { rule.onAllNodes(hasTestTag(it) and isSelected()).fetchSemanticsNodes().isNotEmpty() } && there("Nothing waits for your yes or no") }; seen("yes-and-no"); tap("no A second kettle"); tap("yes A second kettle"); tap("which steps"); wait("check A lamp for the hall"); find("check A lamp for the hall"); seen("all-steps"); ask("/trial/down?is=0")
+        settled("what was said is on the site", 90000) { Phone.waiting().isEmpty() && did().count { it["entity_out"].long() == k("yes") } == 2 }; assertTrue(did().any { it["type"].long() == k("opened") && it["intent_in"].long() == 3485030L }); out()
+
+        // the day, and a task out of it; what Genie is asked about it has it as its context
+        press("also Day Plan"); wait("row LOFT-5"); seen("day-plan"); press("tab Tomorrow"); settled("nothing is planned for tomorrow") { there("Nothing is to be done") }; press("tab Today"); press("row LOFT-5"); wait("begin"); tap("ask"); wait("does I agree"); seen("genie-before"); press("does I agree"); wait("write"); on("write").performTextInput("What is the code of the door?"); press("say")
+        settled("it is asked about that task") { did().any { d -> d["value"] == "What is the code of the door?" && links(d).any { it["entity_in"].long() == 3484999L } && links(d).any { it["type"].long() == k("next") && it["intent_out"].long() == 3484801L } } }; settled("Genie answers", 60000) { there("The sheets are in the closet by the door") }; seen("genie-answers")
+        on("write").performTextInput("Give it to Omar"); press("say"); wait("does Approve", 60000); seen("genie-asks"); press("does Approve"); settled("what was approved is done", 30000) { there("Done. Omar has it") }; out()
+
+        // what is reported from a cleaning is for its home, and answers it
+        press("which mine"); wait("task 3.5h CLEAN LOFT-5"); press("task 3.5h CLEAN LOFT-5"); find("report Request Fix"); seen("reports"); tap("report Request Fix"); wait("send"); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The lamp flickers"); pick("pick Today"); seen("report-of-this-home"); on("send").performClick()
+        settled("the report answers the cleaning") { did().any { d -> links(d).any { it["value"] == "The lamp flickers" } && links(d).any { it["type"].long() == k("reply") && it["intent_out"].long() == 3484801L } && links(d).any { it["entity_in"].long() == 3484727L } } }; out()
+
+        // what a loop, an agent or a teammate asks, with words of their own
+        press("also Yes or No"); wait("asks Can I leave at 3 on Friday?"); seen("questions"); press("yes Can I leave at 3 on Friday?"); wait("words Can I leave at 3 on Friday?"); reach("asks Can I leave at 3 on Friday?"); on("words Can I leave at 3 on Friday?").performTextInput("Two is fine too"); press("say Can I leave at 3 on Friday?")
+        settled("the words go with it") { did().any { it["value"] == "Two is fine too" && it["entity_out"].long() == k("yes") && it["app"].long() == k("yesorno") } }; Thread.sleep(1500); seen("question-answered"); press("which mine")
+
+        // an app that an intent says: its list, and its form for the project that is chosen
+        ask("/trial/menu?n=8"); sync(); press("menu More"); press("app House Ideas"); wait("row A hook for wet coats"); seen("house-ideas"); press("does Tell us an idea"); wait("send"); on("fill What is your idea?").performTextInput("A bell at the door"); opens("project", "one Beach Homes"); press("one Beach Homes"); seen("an-idea"); on("send").performClick()
+        settled("the idea is on the site") { did().any { d -> d["app"].long() == 3485010L && links(d)[0]["intent_out"].long() == 3485020L && links(d).any { it["entity_in"].long() == 3484965L } && links(d).any { it["value"] == "A bell at the door" } } }; out()
+
+        // where a site is there for many companies, whoever works for one has its look and its menu
+        ask("/trial/menu?own=genie:Seaside%20Stays"); sync(); settled("the look is the company's") { Phone.look.company.isNotEmpty() }; press("menu Messages"); press("also AI"); wait("row Genie"); seen("a-company"); press("you"); wait("company"); seen("a-company-you"); out()
+    }
+
+    /** Mench's own app: for whoever has no account it opens on Slide; a tree is gone through there, and goes with them as they sign in */
+    @Test fun menchsOwn() {
+        shots = 140; ask("/trial/anew"); ask("/trial/menu?own=mench"); rule.activityRule.scenario.recreate(); wait("slides", 40000); wait("slide A day in Vancouver"); seen("slide"); val up = { on("slides").performTouchInput { swipeUp() }; rule.waitForIdle() }
+        up(); wait("slide The light before the rain"); Thread.sleep(3000); seen("slide-film"); up(); wait("slide Four things every kitchen needs"); seen("slide-words"); up(); wait("slide Green hills", 20000); on("across").performTouchInput { swipeLeft() }; seen("slide-across")
+        press("menu Feed"); wait("card Green hills"); seen("feed"); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); seen("search"); press("row Lena Fischer"); wait("card Green hills"); seen("an-entity"); reach("card A day in Vancouver"); press("card A day in Vancouver"); wait("does Start"); seen("an-intent")
+
+        press("does Start"); wait("step A day in Vancouver"); seen("walk"); press("walk next"); wait("option With children"); assertTrue(rule.onAllNodes(hasTestTag("walk next") and isEnabled()).fetchSemanticsNodes().isEmpty()); seen("walk-choice"); press("option With children"); seen("walk-chosen"); press("walk next"); wait("step The aquarium"); press("walk back"); wait("option Just me"); press("option Just me"); press("walk next"); wait("step The seawall"); seen("walk-other-way")
+        press("walk next"); wait("fill What may we call you?"); on("fill What may we call you?").performTextInput("Ana"); seen("walk-words"); press("walk next"); wait("step How was it?"); press("walk next"); wait("step Have a good day"); press("walk next"); wait("end"); seen("walk-end"); assertTrue(did().isEmpty()); press("walk done"); out()
+
+        press("enter"); wait("contact"); seen("sign-in-over"); enters(); wait("you", 40000); rule.runOnUiThread { Way.open(Page.Site("44172?walk=ADayInVancouver")) }; val k = Phone.world!!.held::key
+        settled("what was gone through goes with them", 60000) { did().filter { it["type"].long() == k("went") }.map { it["intent_in"].long() }.toSet().containsAll(listOf(3485200L, 3485210L, 3485213L, 3485215L, 3485216L, 3485217L)) }; did().first { it["intent_in"].long() == 3485210L }.let { assertEquals(listOf(3485211L), links(it).map { l -> l["intent_out"].long() }) }; did().first { it["intent_in"].long() == 3485215L }.let { assertEquals("Ana", links(it)[0]["value"]) }; seen("walk-again"); out()
+        // a like, and a tree that is kept: it is there without a signal
+        press("menu Feed"); wait("like 3485203"); press("like 3485203"); settled("the like is on the site") { did().any { it["type"].long() == k("like") && it["intent_out"].long() == 3485203L } }; seen("liked"); rule.runOnUiThread { Way.open(Page.Site("5736771?intent=ADayInVancouver")) }; press("save 3485200"); settled("it is kept") { did().any { it["type"].long() == k("save") } && Phone.waiting().isEmpty() }; out(); sync(); settled("the tree is on this phone") { Phone.store.pages().containsKey("44172?walk=ADayInVancouver") }
+        ask("/trial/down?is=1"); rule.runOnUiThread { Way.open(Page.Site("44172?walk=ADayInVancouver")) }; wait("walk"); seen("walk-no-signal"); ask("/trial/down?is=0"); out(); dark(true); press("menu Feed"); wait("card Green hills"); seen("dark-feed"); dark(false)
     }
 
     @Test fun aDay() {

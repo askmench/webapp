@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -41,18 +42,19 @@ import java.time.ZoneId
 @Composable fun Tasks(w: World) {
     val now = LocalDateTime.now(); val today = now.toLocalDate(); var which by remember { mutableStateOf("mine") }
     val open = w.tasks.filter { !it.closed }; val mine = open.filter { it.mine }; val free = open.filter { it.free }; val others = open.filter { !it.mine && !it.free }
-    val kinds = listOfNotNull("mine" to mine, if (free.isNotEmpty()) "free" to free else null, if (others.isNotEmpty()) "all" to open else null); val shown = (kinds.firstOrNull { it.first == which } ?: kinds[0]).second
+    val also = w.held.also[w.held.key("tasks")].orEmpty(); val kinds = listOfNotNull("mine" to mine, if (free.isNotEmpty()) "free" to free else null, if (others.isNotEmpty()) "all" to open else null); val shown = (kinds.firstOrNull { it.first == which } ?: kinds[0]).second
     val late = shown.filter { w.late(it, now) }; val rest = shown.filter { it !in late }.groupBy { t -> t.at?.day?.let { if (it < today) today else it } }.toSortedMap(compareBy(nullsLast<LocalDate>()) { it })
     val done = w.tasks.filter { it.closed && it.mine }
-    Box(Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize().testTag("tasks"), contentPadding = PaddingValues(bottom = 96.dp)) {
-        if (kinds.size > 1) item { TabRowOf { kinds.forEach { (k, of) -> TabOf(called(w, k), of.size, which == k, "which $k") { which = k } } } }
+    val beside = also.firstOrNull { it["at"].text() == which }?.get("at").text(); Column(Modifier.fillMaxSize()) {
+    if (kinds.size + also.size > 1) TabRowOf { kinds.forEach { (k, of) -> TabOf(called(w, k), of.size, shown === of && beside.isEmpty(), "which $k") { which = k } }; Beside(also, beside) { which = it } }
+    if (beside.isNotEmpty()) Box(Modifier.weight(1f)) { key(beside) { SitePage(w, today(beside), true) } } else Box(Modifier.weight(1f)) { LazyColumn(Modifier.fillMaxSize().testTag("tasks"), contentPadding = PaddingValues(bottom = 96.dp)) {
         if (late.isNotEmpty()) { item { Head(said("overdue"), color = ink("red")) }; items(late, { it.id }) { TaskRow(w, it, true) } }
         rest.forEach { (day, of) -> item { Head(day?.let { Say.day(it, today) } ?: said("noday")) }; items(of, { it.id }) { TaskRow(w, it, false) } }
         if (shown.isEmpty()) item { Nothing(said("nothing")) }
         if (which == "mine" && done.isNotEmpty()) { item { Head(said("done")) }; items(done, { it.id }) { TaskRow(w, it, false) } }
     }
         if (Phone.has("newtask")) FloatingActionButton({ Way.open(Page.NewTask) }, Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("new task").semantics { contentDescription = Phone.say("newtask") }, containerColor = ink("ink"), contentColor = ink("bg"), shape = CircleShape) { Icon("far fa-plus", 22.sp) }
-    }
+    } }
 }
 @Composable private fun TaskRow(w: World, t: Task, late: Boolean) = Row(Modifier.fillMaxWidth().then(if (t.id < 0) Modifier else Modifier.pressed { Way.open(Page.Todo(t.id)) }).padding(horizontal = 16.dp, vertical = 10.dp).testTag("task " + t.title), verticalAlignment = Alignment.CenterVertically) {
     Cover(t.home ?: t.project, 44.dp)
@@ -113,10 +115,13 @@ import java.time.ZoneId
     DatePickerDialog(close, { TextButton({ take(s.selectedDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, 86400000L)) }) }, Modifier.testTag("set")) { Text(said("use"), color = ink("blue")) } }, dismissButton = { TextButton({ take(null) }) { Text(said("none"), color = ink("ink")) } }) { DatePicker(s) } }
 
 /* ---------- one task ---------- */
+/** which tasks were opened here, and when: one that is opened again within half an hour was looked at once */
+private val looked = HashMap<Long, Long>()
 @Composable fun TaskPage(w: World, id: Long) {
     val t = w.task(id); val p = w.intents[id]; if (t == null || p == null) { LaunchedEffect(id) { Way.back() }; return }
     val k = w.held::key; val can = "state" in (w.may[id] ?: emptySet()); val steps = remember(w, id) { w.steps(id) }
     fun stand(to: String, step: Long = id, within: Long = id) = Phone.did(Did(0, "", k("tasks"), k("listed"), entityOut = k(to), intentIn = step, intentOut = within))
+    LaunchedEffect(id) { val now = System.currentTimeMillis(); if (id > 0 && k("opened") > 0 && now - (looked[id] ?: 0) > 1800000) { looked[id] = now; Phone.did(Did(0, "", k("tasks"), k("opened"), entityIn = w.held.me, intentIn = id)) } }
     fun give(back: Boolean) = Phone.did(Did(0, "", k("tasks"), k("given"), entityIn = w.held.me, intentIn = id, takesBack = back))
     Column(Modifier.fillMaxSize().imePadding()) {
         Top(t.home?.name ?: t.project?.name ?: ""); Waits(w)
@@ -134,9 +139,14 @@ import java.time.ZoneId
                 val about = w.words(p); if (about.isNotEmpty()) { var whole by remember { mutableStateOf(false) }; val long = about.length > 260 || about.count { it == '\n' } > 6
                     Words(about, Modifier.padding(top = 16.dp), short = long && !whole); if (long) Text(said(if (whole) "less" else "more"), Modifier.pressed { whole = !whole }.padding(vertical = 8.dp).testTag("more"), color = ink("blue"), fontWeight = FontWeight.SemiBold) }
                 if (w.files(p).isNotEmpty()) Shown(w, p, Modifier.padding(top = 12.dp))
+                // (the agent of the site is asked about a task from here, and has it as its context)
+                w.held.agent.takeIf { it["at"].text().isNotEmpty() && p.hashtag.isNotEmpty() }?.let { g -> Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(ink("soft")).pressed { Way.open(Page.Site(g["at"].text() + "&about=%23" + p.hashtag)) }.padding(horizontal = 12.dp, vertical = 9.dp).testTag("ask"), verticalAlignment = Alignment.CenterVertically) {
+                    Cover(Entity(0, 0, "", g["name"].text(), g["cover"].text(), "", emptyList()), 26.dp); Text(said("ask", g["name"].text()), Modifier.padding(start = 10.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) } }
             }
-            if (steps.isNotEmpty()) { Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(said("steps"), Modifier.padding(end = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold); Bar(t.done, t.all, Modifier.weight(1f)) }
-                steps.forEach { s -> key("s", s.within, s.id) { StepRow(w, s, steps, can) { stand(if (w.closed(w.state(s, steps))) "pending" else "finished", s.id, if (s.task) s.id else s.within) } } } }
+            if (steps.isNotEmpty()) Steps(w, t, steps, can) { s, to -> stand(to, s.id, if (s.task) s.id else s.within) }
+            // what is reported of its home from here answers this task
+            val forms = if (can && t.home != null) w.held.reports else emptyList()
+            if (forms.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp), Arrangement.spacedBy(10.dp)) { forms.forEach { app -> OutlinedButton({ val form = w.held.forms[app].orEmpty().firstOrNull(); Way.open(if (form != null) Page.Form(app, form, id) else Page.Site("$app?home=" + t.home!!.handle)) }, Modifier.heightIn(min = 46.dp).testTag("report ${w.name(app)}"), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { val c = w.entities[app]?.cover ?: ""; if (c.contains("fa-")) { Icon(c, 15.sp, ink("ink")); Spacer(Modifier.width(8.dp)) }; Text(w.name(app), color = ink("ink"), fontSize = 16.sp) } } }
             Text(said("updates"), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             w.answers[id]?.forEach { a -> key("u", a.id) { Said(w, a) } }
             Write(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { text, photos -> Phone.did(Did(0, "", k("tasks"), k("intent"), value = text, links = listOf(Link(0, k("reply"), intentOut = id)), photos = photos)) }
@@ -152,7 +162,19 @@ import java.time.ZoneId
         }
     }
 }
-@Composable private fun StepRow(w: World, s: Step, all: List<Step>, can: Boolean, turn: () -> Unit) {
+/** The steps of a task. One that asks for a yes or a no of each of them opens on those that wait, with what they stand under; what is answered stays in its place, so that it can be changed */
+@Composable private fun Steps(w: World, t: Task, steps: List<Step>, can: Boolean, stand: (Step, String) -> Unit) {
+    val asks = can && w.asks(t.id); val waits = if (asks) steps.filter { w.waits(it, steps) } else emptyList(); val first = remember(t.id) { waits.map { it.within to it.id }.toSet() }; var all by remember(t.id) { mutableStateOf(waits.isEmpty()) }
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(said("steps"), Modifier.padding(end = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold); Bar(t.done, t.all, Modifier.weight(1f)) }
+    if (asks) { Text(if (waits.isEmpty()) said("nonewaits") else if (waits.size == 1) said("onewaits") else said("waitforyou", waits.size), Modifier.padding(horizontal = 16.dp).testTag("waits for you"), ink(if (waits.isEmpty()) "muted" else "ink"), 16.sp, fontWeight = FontWeight.SemiBold)
+        if (first.isNotEmpty() && first.size < steps.size) Text(said(if (all) "onlythese" else "showall"), Modifier.pressed { all = !all }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("which steps"), ink("blue"), 15.sp, fontWeight = FontWeight.SemiBold) }
+    val shown = if (all) steps else { val on = steps.indices.filter { i -> (steps[i].within to steps[i].id) in first || steps[i] in waits }; val with = on.toMutableSet(); for (i in on) { var d = steps[i].depth; for (j in i - 1 downTo 0) if (steps[j].depth < d) { with.add(j); d = steps[j].depth } }; steps.filterIndexed { i, _ -> i in with } }
+    shown.forEach { s -> key("s", s.within, s.id) { StepRow(w, s, steps, can, asks) { stand(s, if (w.closed(w.state(s, steps))) "pending" else "finished") } } }
+}
+/** a yes and a no: the one that was said is filled, and a press on it takes it back */
+@Composable fun YesNo(w: World, said: Long, tag: String, modifier: Modifier = Modifier, say: (Long, Boolean) -> Unit) = Row(modifier, Arrangement.spacedBy(10.dp)) { for (what in listOf("yes", "no")) { val k = w.held.key(what); val on = said == k; val color = ink(if (what == "yes") "green" else "red")
+    OutlinedButton({ say(k, on) }, Modifier.widthIn(min = 92.dp).heightIn(min = 44.dp).testTag("$what $tag").semantics { selected = on }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.outlinedButtonColors(if (on) color else androidx.compose.ui.graphics.Color.Transparent), border = androidx.compose.foundation.BorderStroke(1.dp, if (on) color else ink("line"))) { Text(said(what), color = if (on) androidx.compose.ui.graphics.Color.White else ink("ink"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) } } }
+@Composable private fun StepRow(w: World, s: Step, all: List<Step>, can: Boolean, asks: Boolean, turn: () -> Unit) {
     val p = w.intents[s.id] ?: return; val a = remember(w, s.id) { if (s.task) null else w.ask(s.id) }; val state = w.state(s, all); val done = w.closed(state); val title = w.title(p); val about = w.words(p)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp + 22.dp * (s.depth - 1), end = 16.dp, top = if (s.group) 14.dp else 5.dp, bottom = 5.dp)) {
         // what asks something is checked off by its answer, and what stands over others with the last of them
@@ -161,6 +183,7 @@ import java.time.ZoneId
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(title, press.fillMaxWidth(), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = if (s.group) FontWeight.Bold else FontWeight.Normal, color = ink(if (done) "muted" else "ink"))
             if (about.isNotEmpty()) Words(about, Modifier.padding(top = 2.dp), ink("muted"), 14.sp); if (w.files(p).isNotEmpty()) Shown(w, p, Modifier.padding(top = 8.dp))
+            if (asks && w.open(s, all)) YesNo(w, w.told(s), title, Modifier.padding(top = 8.dp, bottom = 6.dp)) { what, back -> Phone.did(Did(0, "", w.held.key("tasks"), w.held.key("listed"), entityOut = what, intentIn = s.id, intentOut = if (s.task) s.id else s.within, takesBack = back)) }
             if (a != null) Asked(w, s, a, title, can)
         }
     }

@@ -20,8 +20,11 @@ class Site(context: Context, val address: String) {
     private fun open(path: String, method: String) = (URL(address + path).openConnection() as HttpURLConnection).apply {
         requestMethod = method; connectTimeout = 15000; readTimeout = 40000; useCaches = false
         setRequestProperty("accept-encoding", "gzip"); setRequestProperty("user-agent", "Mench for Android")
-        kept.all.entries.joinToString("; ") { it.key + "=" + it.value }.takeIf { it.isNotEmpty() }?.let { setRequestProperty("cookie", it) }
+        cookie().takeIf { it.isNotEmpty() }?.let { setRequestProperty("cookie", it) }
     }
+    private fun cookie() = kept.all.entries.joinToString("; ") { it.key + "=" + it.value }
+    /** what the player of this phone asks the site for a film with: it opens for whoever may see it */
+    fun asks(): Map<String, String> = cookie().let { if (it.isEmpty()) emptyMap() else mapOf("cookie" to it) }
     private fun HttpURLConnection.cookies() = headerFields.filterKeys { it.equals("set-cookie", true) }.values.flatten().forEach { line ->
         val (name, value) = line.substringBefore(';').split('=', limit = 2).let { it[0].trim() to it.getOrElse(1) { "" } }
         if (name.startsWith("mench_")) kept.edit().apply { if (value.isEmpty() || line.contains("max-age=0", true)) remove(name) else putString(name, value) }.commit()

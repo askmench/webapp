@@ -45,14 +45,14 @@ object Phone {
     fun start(context: Context, address: String = BuildConfig.SITE) {
         if (began && site.address == address) return
         this.context = context.applicationContext; store = Store(this.context); site = Site(this.context, address); began = true
-        fun own(name: String) = try { this.context.assets.open(name).use { it.readBytes().decodeToString() } } catch (e: IOException) { "" }
-        // what the app was made with, until the site has said it anew
-        dress(own("site.json"), own("words.json")); dress(store.said("site"), store.said("words"))
+        bare(); dress(store.said("site"), store.said("words"))
         signed = site.signedIn; at = store.said("at").toLongOrNull() ?: 0L; last = store.did().lastOrNull()?.at?.let { Instant.parse(it).toEpochMilli() } ?: 0L
         scope.launch { again() }
     }
     /** what the site is called and wears, its words, and what it has open for whoever has no account, for the page where somebody signs in */
     private suspend fun greet() { try { val r = withContext(Dispatchers.IO) { site.get("/api/phone/site") }; if (r["site"] != null) { val s = Json.write(r["site"]); val w = Json.write(r["words"]); store.say("site", s); store.say("words", w); dress(s, w) }; signal = true } catch (e: IOException) { signal = false } catch (e: Refused) { } }
+    /** what the app was made with, until the site has said it anew */
+    private fun bare() { val own = { name: String -> try { context.assets.open(name).use { it.readBytes().decodeToString() } } catch (e: IOException) { "" } }; dress(own("site.json"), own("words.json")) }
     private fun dress(site: String, words: String) {
         if (words.isNotEmpty()) this.words = Json.read(words).obj().mapValues { it.value.text() }
         if (site.isNotEmpty()) { val s = Json.read(site).obj(); called = s["name"].text(); look = Look.of(s) }
@@ -156,5 +156,5 @@ object Phone {
     fun has(word: String) = word in words
     fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
     /** nothing of Mench stays on this phone once nobody is signed in */
-    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; Pages.clear(); world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
+    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; Pages.clear(); world = null; at = 0; signed = false; bare(); Reminders.clear(context); Widget.draw(context); scope.launch { greet() } }
 }

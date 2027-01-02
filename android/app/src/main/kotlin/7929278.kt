@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 @Composable fun Operations(w: World) {
     val web = LocalUriHandler.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-        for (app in listOf("fix", "supplies", "expenses")) { val roots = w.held.forms[app] ?: continue; val u = w.entities[w.held.key(app)]
+        for (app in listOf("fix", "supplies", "expenses").map(w.held::key)) { val roots = w.held.forms[app] ?: continue; val u = w.entities[app]
             roots.forEach { root -> val own = if (roots.size > 1) w.intents[root]?.let(w::title) else null; App(u, own ?: u?.name ?: "", u?.bio ?: "") { Way.open(Page.Form(app, root)) } } }
         // (what the site has no page of for a phone opens on the site itself)
         for (app in listOf("inventory", "payroll")) w.entities[w.held.key(app)]?.let { u -> val made = u.id in w.held.pages; App(u, u.name, if (made) u.bio else said("website")) { if (made) Way.open(Page.Site(u.id.toString())) else web.openUri(Phone.site.address + "/" + u.handle.lowercase()) } }
@@ -32,22 +32,27 @@ import androidx.compose.ui.unit.sp
     Cover(u, 52.dp); Column(Modifier.weight(1f).padding(start = 14.dp)) { Text(name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); if (about.isNotEmpty()) Quiet(about, lines = 2) }; Icon("far fa-chevron-right", 14.sp, ink("muted"))
 }
 
-@Composable fun FormPage(w: World, app: String, root: Long) {
-    val form = remember(root) { w.form(root) }; var given by remember { mutableStateOf(emptyMap<Long, Given>()) }; var lacks by remember { mutableStateOf<Field?>(null) }; var pick by remember { mutableStateOf<Field?>(null) }; val k = w.held::key
+/** A form that is a tree of intents. `task`: the one it was opened from, whose home it is about unless another is chosen; what is sent answers it */
+@Composable fun FormPage(w: World, app: Long, root: Long, task: Long = 0) {
+    val form = remember(root) { w.form(root) }; val home = w.task(task)?.home?.id; var given by remember { mutableStateOf(form.filter { f -> f.kind == Kind.PICK && home != null && w.choices(f).any { it.id == home } }.take(1).associate { it.id to Given(picked = listOfNotNull(home)) }) }; var lacks by remember { mutableStateOf<Field?>(null) }; var pick by remember { mutableStateOf<Field?>(null) }; val k = w.held::key
+    // (where it picks no home, it is for one of their projects, or for none where that is allowed)
+    val (spaces, open) = w.held.goes[app] ?: (emptyList<Long>() to false); val projects = spaces.mapNotNull { w.entities[it] }; var project by remember { mutableStateOf(projects.firstOrNull()) }; var choose by remember { mutableStateOf(false) }
     fun set(f: Field, g: Given) { given = given + (f.id to g); if (lacks?.id == f.id) lacks = null }
     Column(Modifier.fillMaxSize().imePadding()) {
-        Top(w.name(k(app))); Waits(w)
+        Top(w.name(app)); Waits(w)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).testTag("form"), Arrangement.spacedBy(18.dp)) {
             form.forEach { f -> if (f.kind != Kind.INTRO || f.words.isNotEmpty()) FieldRow(w, f, given[f.id] ?: Given(), { set(f, it) }) { pick = f } }
+            if (projects.size > 1 || (open && projects.isNotEmpty())) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { Text(said("project"), fontSize = 18.sp, fontWeight = FontWeight.Bold); Picked(project, said("none"), "project") { choose = true } }
         }
         Rule(); Column(Modifier.navigationBarsPadding().padding(12.dp)) {
             lacks?.let { Text(said("needed", it.title), Modifier.padding(bottom = 8.dp).testTag("no"), color = ink("red")) }
             Main(said("send"), Modifier.fillMaxWidth().testTag("send")) {
-                lacks = w.lacks(form, given); if (lacks == null) { Phone.did(Did(0, "", k(app), k("intent"), links = w.links(form, given), photos = given.values.flatMap { it.photos })); Way.back() }
+                lacks = w.lacks(form, given); if (lacks == null) { Phone.did(Did(0, "", app, k("intent"), links = w.links(form, given, project?.id ?: 0) + (if (task > 0) listOf(Link(0, k("reply"), intentOut = task)) else emptyList()), photos = given.values.flatMap { it.photos })); Way.back() }
             }
         }
     }
     pick?.let { f -> PickOne(w.choices(f), { pick = null }) { u -> set(f, Given(picked = listOfNotNull(u?.id))); pick = null } }
+    if (choose) PickOne(projects, { choose = false }, if (open) said("none") else "") { project = it; choose = false }
 }
 @Composable private fun FieldRow(w: World, f: Field, g: Given, set: (Given) -> Unit, pick: () -> Unit) {
     val number = f.kind == Kind.NUMBER && f.under.isNotEmpty()

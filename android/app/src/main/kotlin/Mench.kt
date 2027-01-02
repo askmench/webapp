@@ -68,15 +68,21 @@ class Held(val raw: Obj) {
     val site = raw["site"].obj()
     val lists: Map<Long, List<Long>> = by("lists") { it.longs() }
     val may: Map<Long, Set<String>> = by("may") { it.text().split(' ').filter(String::isNotEmpty).toSet() }
-    val forms: Map<String, List<Long>> = raw["forms"].obj().mapValues { it.value.longs() }
+    /** the first intents of the forms of each app that has any, and of an app whose form picks no home, the projects what is filled in can be for, and whether it can be for none */
+    val forms: Map<Long, List<Long>> = by("forms") { it.longs() }
+    val goes: Map<Long, Pair<List<Long>, Boolean>> = by("goes") { v -> val o = v.obj(); o["spaces"].longs() to (o["open"] == true) }
     /** the project whose runners read what the member and somebody else write to each other */
     val beside: Map<Long, Long> = by("beside") { it.long() }
     /** who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked */
     val ahead: Map<Long, Ahead> = by("ahead") { v -> val o = v.obj(); Ahead(o["in"].text(), o["out"].text(), o["guests"].long().toInt(), o["sleeps"].long().toInt()) }
-    /** the apps that are pages made on the site (Pages.kt), those that are read ahead, each with a mark of how it stands, and how many guests wait for an answer: below 0 for whoever reads no guest */
+    /** the apps that are pages made on the site (Pages.kt), those that are read ahead, each with a mark of how it stands, and the pages that stand beside what this phone draws of an app itself: { name, at, n: how many wait there } */
     val pages: Set<Long> = raw["pages"].longs().toSet()
     val holds: Map<String, String> = raw["holds"].list().associate { it.list().getOrNull(0).text() to it.list().getOrNull(1).text() }
-    val guests: Int = if (raw["guests"] == null) -1 else raw["guests"].long().toInt()
+    val also: Map<Long, List<Obj>> = by("also") { v -> v.list().map { it.obj() } }
+    /** what can be reported from a task that is about a home, each the number of an app: one with a form, or one whose page is opened on that home */
+    val reports: List<Long> = raw["reports"].longs()
+    /** whom something can be asked about from where it stands: { name, cover, at }, or nothing where nobody answers this member */
+    val agent: Obj = raw["agent"].obj()
     val talks: List<Talk> = raw["talks"].list().map { val t = it.obj(); Talk(t["with"].longs(), t["kind"] == "project", t["ids"].longs(), t["unread"] == true) }
 }
 
@@ -126,9 +132,13 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
 
     init {
         val all = HashMap(base); val can = HashMap(held.may); var said = held.talks
-        fun stands(task: Long, step: Long, state: Long, d: Did) = all[task]?.let { t -> all[task] = t.copy(links = t.links.filterNot { it.type == k("listed") && it.intentIn == step } + Link(-d.key, k("listed"), held.me, state, step, task, time = d.at)) }
+        fun stands(task: Long, step: Long, state: Long, d: Did) = all[task]?.let { t -> all[task] = t.copy(links = t.links.filterNot { it.type == k("listed") && it.intentIn == step && (!yesno(it) || (it.entityOut == k("no") && state != k("cancelled"))) } + Link(-d.key, k("listed"), held.me, state, step, task, time = d.at)) }
+        // (a yes, or a no: a no sets the step aside, and a yes, or the no taken back, has it open again)
+        fun says(task: Long, step: Long, what: Long, d: Did) = all[task]?.let { t ->
+            val rest = t.links.filterNot { it.type == k("listed") && it.intentIn == step && yesno(it) }; all[task] = t.copy(links = if (d.takesBack) rest else rest + Link(-d.key, k("listed"), held.me, what, step, task, time = d.at))
+            val now = rest.lastOrNull { it.type == k("listed") && it.intentIn == step }?.entityOut; val to = if (what == k("no") && !d.takesBack) k("cancelled") else if (now == k("cancelled")) k("pending") else 0; if (to != 0L && to != now) stands(task, step, to, d) }
         for (d in did) when (d.type) {
-            k("listed") -> stands(d.intentOut, d.intentIn, d.entityOut, d)
+            k("listed") -> if (d.entityOut == k("yes") || d.entityOut == k("no")) says(d.intentOut, d.intentIn, d.entityOut, d) else stands(d.intentOut, d.intentIn, d.entityOut, d)
             works -> all[d.intentIn]?.let { t ->
                 val others = t.links.filterNot { it.type == works && it.entityIn == held.me }
                 all[t.id] = t.copy(links = if (d.takesBack) others else others + Link(-d.key, works, held.me, intentIn = t.id, time = d.at))
@@ -176,6 +186,16 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
     private fun kids(p: Intent) = p.links.filter { it.type == k("next") && it.intentOut != 0L }.mapNotNull { intents[it.intentOut] }
 
     /* ---------- tasks ---------- */
+    private fun yesno(l: Link) = l.entityOut == k("yes") || l.entityOut == k("no")
+    /** whether a task asks for a yes or a no of each of its steps */
+    fun asks(task: Long) = intents[task]?.let { marks(it, "yesorno") } == true
+    /** what was said to one of them: the number of the yes, or of the no, and 0 where nothing was */
+    fun told(s: Step): Long = intents[if (s.task) s.id else s.within]?.links?.lastOrNull { it.type == k("listed") && it.intentIn == s.id && yesno(it) }?.entityOut ?: 0
+    /** whether one of them is somebody's to answer: one that stands over no other. A yes or a no can be changed for as long as nobody began with it */
+    fun open(s: Step, all: List<Step>): Boolean { val i = all.indexOf(s); return (i + 1 >= all.size || all[i + 1].depth <= s.depth) && (state(s, all) == k("pending") || told(s) == k("no")) }
+    fun waits(s: Step, all: List<Step>) = told(s) == 0L && open(s, all)
+    /** what was pressed here on an intent and is not sent yet: a like, or that it is kept. null where nothing was */
+    fun pressed(of: Long, what: String): Boolean? = did.lastOrNull { it.type == k(what) && maxOf(it.intentIn, it.intentOut) == of }?.let { !it.takesBack }
     fun closed(state: Long) = state == k("finished") || state == k("cancelled")
     private fun isTask(p: Intent) = marks(p, "todo") && !marks(p, "perstart")
     private fun asksToPick(p: Intent) = marks(p, "single") || marks(p, "multi")
@@ -194,7 +214,7 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
         }
         intents[task]?.let { walk(task, it, 1, hashSetOf(task)) }; return out
     }
-    private fun stands(task: Long, step: Long): Long = intents[task]?.links?.lastOrNull { it.type == k("listed") && it.intentIn == step }?.entityOut ?: k("pending")
+    private fun stands(task: Long, step: Long): Long = intents[task]?.links?.lastOrNull { it.type == k("listed") && it.intentIn == step && !yesno(it) }?.entityOut ?: k("pending")
     /** where a step stands: a task among them by itself, one that stands over others once all of them are done */
     fun state(s: Step, all: List<Step>): Long {
         if (s.task) return stands(s.id, s.id)
@@ -271,8 +291,8 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
         val g = given[f.id] ?: Given(); val inside = form.filter { f.id in it.under }
         f.need && if (f.kind == Kind.WORDS || (f.kind == Kind.COUNTS && inside.isNotEmpty())) inside.none { given[it.id]?.none == false } && g.none else f.need && g.none
     }
-    /** a filled in form, as the links of the intent it becomes */
-    fun links(form: List<Field>, given: Map<Long, Given>): List<Link> = form.flatMap { f ->
+    /** a filled in form, as the links of the intent it becomes: the first names the form, and `project` is the one it is for, where it picks no home that says so */
+    fun links(form: List<Field>, given: Map<Long, Given>, project: Long = 0): List<Link> = listOfNotNull(form.firstOrNull()?.let { Link(0, k("next"), intentOut = it.id) }, if (project > 0) Link(0, k("mention"), entityIn = project) else null) + form.flatMap { f ->
         val g = given[f.id] ?: return@flatMap emptyList(); val next = k("next"); val mention = k("mention")
         when (f.kind) {
             Kind.PICK, Kind.PICKS -> g.picked.map { Link(0, mention, entityIn = it) }
@@ -317,7 +337,46 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
     }
 }
 
+/* ---------- a tree that is gone through ---------- */
+/** One intent of a tree, as the site tells it (apps/44172.onphone.js): what lies behind it (a photo, or a film), what it asks, and where it leads. `quiet`: it says nothing that a press on it has not said already; `web`: only the site can do it yet */
+data class Stop(val tag: String, val id: Long, val title: String, val text: String, val shows: List<Pair<String, Boolean>>, val next: List<String>, val pick: String, val options: List<Option>, val tags: List<String>, val asks: List<String>, val need: Boolean, val web: Boolean, val quiet: Boolean)
+/** What somebody answered there. `done`: they went through it before */
+data class Reply(val picks: List<String> = emptyList(), val values: Map<String, String> = emptyMap(), val photos: List<String> = emptyList(), val sent: Boolean = false, val done: Boolean = false)
+/** A tree, and the way through it, by the rules of the site (apps/44328.page.js): a choice leads to what was picked, what else there is waits its turn, and each intent is met once */
+class Tree(walk: Obj) {
+    data class At(val tag: String, val waits: List<String>, val passed: Boolean = false)
+    val root = walk["root"].text(); val id = walk["id"].long()
+    val stops: Map<String, Stop> = walk["steps"].obj().mapValues { (tag, v) -> val o = v.obj(); val all = o["options"].list().map { it.list() }
+        Stop(tag, o["id"].long(), o["title"].text(), o["text"].text(), o["shows"].list().map { it.list().getOrNull(0).text() to (it.list().getOrNull(1).long() == 1L) }, o["next"].list().map { it.text() }, o["pick"].text(),
+            all.mapIndexed { i, x -> Option(i + 1L, x.getOrNull(1).text(), x.getOrNull(2).text(), false, false, false) }, all.map { it.getOrNull(0).text() }, o["asks"].list().map { it.text() }, o["need"] == true, o["web"] == true, o["quiet"] == true) }
+    /** what the site knows of an earlier walk */
+    val before: Map<String, Reply> = walk["done"].obj().mapValues { (tag, v) -> val o = v.obj(); val one = o["value"].text(); Reply(o["picks"].list().map { it.text() }, o["values"].obj().mapValues { it.value.text() }.ifEmpty { if (one.isEmpty()) emptyMap() else mapOf((stops[tag]?.asks?.firstOrNull { it != "file" } ?: "text") to one) }, sent = o["file"].text().isNotEmpty(), done = true) }
+    val begin get() = listOf(At(root, emptyList()))
+    /** the way one step further: what is passed without a word on it stands in it too. null where it is at its end */
+    fun after(path: List<At>, said: Map<String, Reply>): List<At>? {
+        var way = path; while (true) {
+            val at = way.last(); val p = stops[at.tag] ?: return null; val met = way.map { it.tag }.toSet(); val kids = if (p.options.isEmpty()) p.next else p.next.filter { it in said[at.tag]?.picks.orEmpty() }
+            val line = (kids + at.waits).filter { it in stops && it !in met }.distinct(); if (line.isEmpty()) return null
+            val picked = way.any { x -> line[0] in said[x.tag]?.picks.orEmpty() }; way = way + At(line[0], line.drop(1), picked && stops[line[0]]?.quiet == true); if (!way.last().passed) return way
+        }
+    }
+    /** what has to be given before the way goes on from here: "pick", "file" or "answer", "web" where only the site can, and "" where nothing has to */
+    fun lacks(tag: String, said: Map<String, Reply>): String {
+        val p = stops[tag] ?: return ""; if (p.web) return "web"; val r = said[tag] ?: Reply(); val parts = (if (p.options.isEmpty()) emptyList() else listOf("pick" to r.picks.isNotEmpty())) + p.asks.map { it to if (it == "file") r.photos.isNotEmpty() || r.sent else !r.values[it].isNullOrBlank() }
+        val open = parts.firstOrNull { !it.second }?.first ?: return ""; val must = p.need || (p.pick == "single" && open == "pick") || (parts.size > 1 && parts.any { it.second }); return if (!must) "" else if (open == "pick" || open == "file") open else "answer"
+    }
+    /** how many steps are still to come, as far as the answers say */
+    fun left(path: List<At>, said: Map<String, Reply>): Int { var way = path; var n = 0; while (n < 400) { way = after(way, said) ?: break; n++ }; return n }
+    /** where somebody goes on: the first step they have not gone through, or the beginning where there is none */
+    fun reach(said: Map<String, Reply>): List<At> { var way = begin; while (said[way.last().tag]?.done == true) way = after(way, said) ?: return begin; return way }
+    /** a step that was gone through, as the links it is on Mench */
+    fun links(tag: String, r: Reply, k: (String) -> Long): List<Link> { val p = stops[tag] ?: return emptyList()
+        return p.tags.filter { it in r.picks }.mapNotNull { t -> stops[t]?.let { Link(0, k("next"), intentOut = it.id) } } + p.asks.filter { it != "file" && !r.values[it].isNullOrBlank() }.map { Link(0, k("mention"), entityIn = k(it), value = r.values[it]?.trim()) } }
+}
+
 /* ---------- the pages of the site ---------- */
+/** an address with the day it is on this phone in it, where it asks for that */
+fun today(at: String): String = at.replace("{today}", LocalDate.now().toString())
 /** what somebody filled in on a page, as the site takes it: a name with a dot is one inside the other, so "values.name" is { values: { name } } */
 fun filled(with: Obj, given: Map<String, Any?>): Obj {
     val out = LinkedHashMap(with); for ((name, v) in given) { val at = name.indexOf('.'); if (at < 0) out[name] = v else out[name.substring(0, at)] = out[name.substring(0, at)].obj() + (name.substring(at + 1) to v) }; return out

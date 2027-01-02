@@ -53,10 +53,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors) */
-data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap(), val policy: String = "", val doors: List<Obj> = emptyList(), val joins: Boolean = false) {
+data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap(), val policy: String = "", val doors: List<Obj> = emptyList(), val joins: Boolean = false,
+    /** the apps that need no account, and the company whose look this is, by its handle, where the site is there for many */
+    val open: List<Entity> = emptyList(), val company: String = "") {
     fun of(name: String, dark: Boolean): Color = colors[name]?.let { if (dark) it.second else it.first } ?: when (name) { "bg", "paper" -> if (dark) Color(0xFF101214) else Color.White; "line", "soft", "hover" -> if (dark) Color(0xFF24272B) else Color(0xFFF0F1F3); else -> if (dark) Color.White else Color.Black }
     companion object {
-        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap(), site["policy"].text(), site["doors"].list().map { it.obj() }, site["joins"] == true)
+        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap(), site["policy"].text(), site["doors"].list().map { it.obj() }, site["joins"] == true, site["open"].list().map { val o = it.obj(); Entity(o["id"].long(), 0, "", o["name"].text(), o["cover"].text(), "", emptyList()) }, site["company"].text())
         fun hex(s: String): Color? { val h = s.removePrefix("#").let { if (it.length == 3) it.map { c -> "$c$c" }.joinToString("") else it }; return h.toLongOrNull(16)?.takeIf { h.length == 6 }?.let { Color(0xFF000000 or it) } }
     }
 }
@@ -82,6 +84,8 @@ object Pictures {
     private val sent = java.util.concurrent.ConcurrentHashMap<String, String>()      // a photo of this phone, and where the site keeps it since: a page that shows it by its file goes on showing it
     fun keep(url: String, file: File) { file.copyTo(fileOf(url), true); sent[file.path] = url }
     fun clear() { held.evictAll(); folder.deleteRecursively() }
+    /** one that is wanted where there is no signal: it is fetched and not shown */
+    suspend fun fetch(url: String) { withContext(Dispatchers.IO) { val f = fileOf(url); if (!f.exists()) try { Phone.site.picture(url, f) } catch (e: Exception) { } } }
     suspend fun load(url: String, wide: Int): Bitmap? = read(url, wide) ?: sent[url]?.let { read(it, wide) }
     private suspend fun read(url: String, wide: Int): Bitmap? = held.get("$url $wide") ?: withContext(Dispatchers.IO) {
         try {

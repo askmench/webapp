@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -53,15 +54,20 @@ import kotlinx.coroutines.launch
 /** A page over the menu */
 sealed interface Page {
     data class Todo(val task: Long) : Page
-    data class Form(val app: String, val root: Long) : Page
+    /** `task`: the one it was opened from: it is filled in for its home, and answers it */
+    data class Form(val app: Long, val root: Long, val task: Long = 0) : Page
     data class Chat(val with: List<Long>) : Page
     data class Shots(val most: Int, val had: List<String>, val done: (List<String>) -> Unit) : Page
     data class Photo(val url: String) : Page
+    data class Shown(val url: String) : Page
     data class Site(val at: String) : Page
     data object NewTask : Page
     data object NewChat : Page
     data object You : Page
+    data object Enter : Page
 }
+/** whether what it shows fills the screen on black: a photo, a film, the camera, and what Slide shows */
+private fun black(p: Page) = p is Page.Shots || p is Page.Photo || p is Page.Shown || (p is Page.Site && full(p.at))
 /** Where somebody is: the app of the menu, and what was opened over it */
 object Way {
     /** what stands for the apps of the menu that the bar at the bottom has no room for */
@@ -92,17 +98,34 @@ class Main : ComponentActivity() {
 @Composable fun App(address: String, followed: () -> Unit) {
     val owner = LocalLifecycleOwner.current; LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { Phone.listen() } }
     val w = Phone.world
+    LaunchedEffect(Phone.signed) { if (Phone.signed) Way.pages.remove(Page.Enter) }
     LaunchedEffect(address, w) { if (address.isNotEmpty() && w != null) { if (address.startsWith("task:")) Way.open(Page.Todo(address.drop(5).toLong())) else Way.follow(address, w); followed() } }
     when {
-        // (what the site has open for whoever has no account lies over it)
-        !Phone.signed && w == null -> { SignIn(); BackHandler(Way.pages.isNotEmpty()) { Way.back() }; for (p in Way.pages) if (p is Page.Site) key(p) { Surface(Modifier.fillMaxSize(), color = ink("bg")) { SitePage(null, p.at) } } }
+        // (what the site has open for whoever has no account lies over it, or is what the app opens on)
+        !Phone.signed && w == null -> { if (Phone.look.open.isEmpty()) SignIn() else Around(Phone.look.open); BackHandler(Way.pages.isNotEmpty()) { Way.back() }; Bright(Way.pages.lastOrNull()?.let(::black) ?: (Phone.look.open.isNotEmpty() && full(Way.app.toString())))
+            for (p in Way.pages) key(p) { Surface(Modifier.fillMaxSize(), color = if (black(p)) Color.Black else ink("bg")) { when (p) { is Page.Site -> SitePage(null, p.at); is Page.Photo -> PhotoPage(p.url); is Page.Shown -> FilmPage(p.url); Page.Enter -> SignIn(true); else -> Unit } } } }
         w == null -> Whole { Progress(); Spacer(Modifier.height(16.dp)); Text(said(if (Phone.signal) "getting" else "nosignal"), color = ink("muted")) }
         Phone.old -> Whole { Text(said("tooold", w.held.number("shows", 3)), textAlign = TextAlign.Center, fontSize = 17.sp); Spacer(Modifier.height(20.dp)); Main(said("retry")) { Phone.scope.launch { Phone.sync() } } }
         else -> Frame(w)
     }
 }
-@Composable fun Progress() = CircularProgressIndicator(Modifier.size(32.dp), color = ink("ink"), strokeWidth = 3.dp)
+@Composable fun Progress() = CircularProgressIndicator(Modifier.size(32.dp), color = LocalContentColor.current, strokeWidth = 3.dp)
 @Composable private fun Whole(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally, content)
+
+/** on a black page the hour and the battery are white */
+@Composable private fun Bright(black: Boolean) { val view = LocalView.current; val night = isSystemInDarkTheme(); LaunchedEffect(black, night) { (view.context as? android.app.Activity)?.let { WindowCompat.getInsetsController(it.window, view).isAppearanceLightStatusBars = !black && !night } } }
+/** the bar at the bottom: the apps that have a place in it, and how many wait in each */
+@Composable private fun Bar(bar: List<Entity>, on: Long, n: (Long) -> Int, take: (Long) -> Unit) { Rule(); NavigationBar(containerColor = ink("bg"), tonalElevation = 0.dp) { bar.forEach { u -> val more = u.id == Way.MORE; val waits = n(u.id)
+    NavigationBarItem(on == u.id, { take(u.id) }, { BadgedBox({ if (waits > 0) Badge(containerColor = ink("red"), contentColor = Color.White) { Text(waits.toString()) } }) { if (more) Icon("fas fa-ellipsis", 22.sp) else Worn(u) } }, Modifier.testTag("menu " + if (more) "More" else u.name), label = { Text(u.name, fontSize = 12.sp, maxLines = 1) },
+        colors = NavigationBarItemDefaults.colors(selectedIconColor = ink("ink"), selectedTextColor = ink("ink"), indicatorColor = ink("hover"), unselectedIconColor = ink("muted"), unselectedTextColor = ink("muted"))) } } }
+/** The apps that need no account, for whoever has not signed in */
+@Composable private fun Around(open: List<Entity>) { if (open.none { it.id == Way.app }) Way.app = open[0].id; val at = Way.app.toString(); val whole = full(at)
+    val types = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().imePadding()) { Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.statusBarsPadding())) {
+        if (!whole) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(open.first { it.id == Way.app }.name, Modifier.weight(1f).padding(vertical = 10.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold); TextButton({ Way.open(Page.Enter) }, Modifier.testTag("enter")) { Text(said("signin"), color = ink("blue"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) } }
+        key(at) { SitePage(null, at, true) } }
+        if (whole) Button({ Way.open(Page.Enter) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp).testTag("enter"), colors = ButtonDefaults.buttonColors(Color.Black.copy(alpha = 0.45f), Color.White)) { Text(said("signin"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) } }
+        if (open.size > 1 && !types) Bar(open.take(5), Way.app, { 0 }) { Way.app = it } } }
 
 @Composable private fun Frame(w: World) {
     // (the parts that are made for phones, by the number of the app on Mench, and the apps the site makes pages of. What the bar has no room for stands behind its last place)
@@ -111,26 +134,28 @@ class Main : ComponentActivity() {
     Asks()
     // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
     val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
-    // (on a black page, such as a photo, the hour and the battery are white)
-    val view = LocalView.current; val night = isSystemInDarkTheme(); val black = Way.pages.lastOrNull().let { it is Page.Shots || it is Page.Photo }; LaunchedEffect(black, night) { (view.context as? android.app.Activity)?.let { WindowCompat.getInsetsController(it.window, view).isAppearanceLightStatusBars = !black && !night } }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // (what Slide shows fills the screen down to the bar)
+    val whole = Way.app !in made && Way.app != Way.MORE && full(Way.app.toString()); Bright(Way.pages.lastOrNull()?.let(::black) ?: whole)
+    // (while somebody types, the keyboard has the room of the bar)
+    val types = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Box(Modifier.weight(1f)) { if (whole) { SitePage(w, Way.app.toString(), true); IconButton({ Way.open(Page.You) }, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 4.dp).testTag("you").semantics { contentDescription = Phone.say("you") }) { Cover(w.entities[w.held.me], 34.dp, true) }
+            if (Way.app !in bar) IconButton({ Way.app = Way.MORE }, Modifier.statusBarsPadding().testTag("to more").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp, Color.White) } }
+        else Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (Way.app !in bar) IconButton({ Way.app = Way.MORE }, Modifier.testTag("to more").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) }
+                // (on a site that is there for many companies, whoever works for one sees whose app it is)
+                if (Phone.look.company.isNotEmpty() && Phone.look.logo.isNotEmpty()) { Cover(Entity(0, 0, "", Phone.look.name, Phone.look.logo, "", emptyList()), 32.dp); Spacer(Modifier.width(10.dp)) }
                 Text(called(Way.app), Modifier.weight(1f).padding(vertical = 10.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 IconButton({ Way.open(Page.You) }, Modifier.testTag("you").semantics { contentDescription = Phone.say("you") }) { Cover(w.entities[w.held.me], 34.dp, true) }
             }
             Waits(w); Box(Modifier.weight(1f)) { when (Way.app) { made[0] -> Tasks(w); made[1] -> Operations(w); made[2] -> Messages(w); Way.MORE -> MoreApps(w, menu.drop(4)); else -> SitePage(w, Way.app.toString(), true) } }
         } }
-        if (menu.size > 1) { Rule(); NavigationBar(containerColor = ink("bg"), tonalElevation = 0.dp) { bar.forEach { id ->
-            val u = w.entities[id]; val n = when (id) { made[2] -> w.talks.count { it.unread } + maxOf(0, w.held.guests); else -> 0 }
-            NavigationBarItem(Way.app == id || (id == Way.MORE && Way.app !in bar), { Way.app = id }, { BadgedBox({ if (n > 0) Badge(containerColor = ink("red"), contentColor = Color.White) { Text(n.toString()) } }) { if (id == Way.MORE) Icon("fas fa-ellipsis", 22.sp) else Worn(u) } }, Modifier.testTag("menu " + (u?.name ?: "More")), label = { Text(called(id), fontSize = 12.sp, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(selectedIconColor = ink("ink"), selectedTextColor = ink("ink"), indicatorColor = ink("hover"), unselectedIconColor = ink("muted"), unselectedTextColor = ink("muted")))
-        } } }
+        if (menu.size > 1 && !types) Bar(bar.map { id -> w.entities[id]?.copy(id = id) ?: Entity(id, 0, "", if (id == Way.MORE) Phone.say("more") else "", "", "", emptyList()) }, if (Way.app in bar) Way.app else Way.MORE, { id -> w.held.also[id].orEmpty().sumOf { it["n"].long().toInt() } + if (id == made[2]) w.talks.count { it.unread } else 0 }) { Way.app = it }
     }
     BackHandler(Way.app !in bar && Way.pages.isEmpty()) { Way.app = Way.MORE }; BackHandler(Way.pages.isNotEmpty()) { Way.back() }
-    for (p in Way.pages) key(p) { Surface(Modifier.fillMaxSize(), color = if (p is Page.Shots || p is Page.Photo) Color.Black else ink("bg")) { when (p) {
-        is Page.Todo -> TaskPage(w, p.task); is Page.Form -> FormPage(w, p.app, p.root); is Page.Chat -> ChatPage(w, p.with); is Page.Shots -> Camera(p.most, p.had, p.done); is Page.Photo -> PhotoPage(p.url); is Page.Site -> SitePage(w, p.at); Page.NewTask -> NewTask(w); Page.NewChat -> NewChat(w); Page.You -> You(w)
+    for (p in Way.pages) key(p) { Surface(Modifier.fillMaxSize(), color = if (black(p)) Color.Black else ink("bg")) { when (p) {
+        is Page.Todo -> TaskPage(w, p.task); is Page.Form -> FormPage(w, p.app, p.root, p.task); is Page.Chat -> ChatPage(w, p.with); is Page.Shots -> Camera(p.most, p.had, p.done); is Page.Photo -> PhotoPage(p.url); is Page.Shown -> FilmPage(p.url); is Page.Site -> SitePage(w, p.at); Page.NewTask -> NewTask(w); Page.NewChat -> NewChat(w); Page.You -> You(w); Page.Enter -> Unit
     } } }
 }
 /** what an app wears in the bar: an icon as it is, an emoji in the same size */
@@ -141,7 +166,7 @@ class Main : ComponentActivity() {
 /** what waits here, and since when there is no signal */
 @Composable fun Waits(w: World) {
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
-    val n = w.did.size; var long by remember { mutableStateOf(false) }; LaunchedEffect(n > 0) { long = false; if (n > 0) { delay(8000); long = true } }
+    val n = w.did.count { it.type != w.held.key("opened") }; var long by remember { mutableStateOf(false) }; LaunchedEffect(n > 0) { long = false; if (n > 0) { delay(8000); long = true } }
     Phone.refused.lastOrNull()?.let { d -> Text(said("notsent", d.trouble), Modifier.fillMaxWidth().background(ink("red")).pressed { Way.open(Page.You) }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("refused"), Color.White, 14.sp) }; if (Phone.signal && !(n > 0 && long)) return
     Text(listOfNotNull(if (Phone.signal) null else said("offline", Say.ago(Instant.ofEpochMilli(Phone.at).toString())), if (n > 0) said("waiting", n) else null).joinToString(". "), Modifier.fillMaxWidth().background(ink("soft")).padding(horizontal = 16.dp, vertical = 8.dp).testTag("waits"), fontSize = 14.sp)
 }
@@ -152,13 +177,17 @@ class Main : ComponentActivity() {
 }
 /** a phone lets an app tell of something only where it is asked: once, as the first tasks are there */
 @Composable private fun Asks() { if (Build.VERSION.SDK_INT < 33) return; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; LaunchedEffect(Unit) { ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
+@Composable private fun FilmPage(url: String) = Box(Modifier.fillMaxSize()) { Film(url, true, Modifier.fillMaxSize()); IconButton({ Way.back() }, Modifier.statusBarsPadding().padding(4.dp).testTag("film close").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-xmark", 24.sp, Color.White) }
+    LaunchedEffect(Unit) { heard = true } }
 @Composable fun PhotoPage(url: String) = Box(Modifier.fillMaxSize().pressed { Way.back() }) { Picture(url, Modifier.fillMaxSize().background(Color.Black), 2000, ContentScale.Fit) }
 
 /* ---------- who it is ---------- */
-@Composable private fun SignIn() {
+/** `over`: it was opened over the apps that need no account, and the way back leads to them */
+@Composable private fun SignIn(over: Boolean = false) {
     var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     fun next() { if (busy || (if (pass.isNotEmpty()) name else if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; Phone.scope.launch {
         if (pass.isNotEmpty()) no = Phone.join(name.trim(), pass) else if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket) { p, called -> pass = p; name = called }; busy = false } }
+    if (over) IconButton({ Way.back() }, Modifier.statusBarsPadding().padding(4.dp).testTag("back").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
         val logo = Phone.look.logo; val as_ = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)); if (logo.startsWith("http") || logo.startsWith("/")) Picture(logo, as_, 400) else Image(painterResource(R.drawable.logo), null, as_)
@@ -180,9 +209,10 @@ class Main : ComponentActivity() {
 @Composable private fun Policy() { val web = LocalUriHandler.current; val at = Phone.look.policy; if (at.isNotEmpty()) TextButton({ web.openUri(Phone.site.address + "/" + at) }, Modifier.padding(top = 10.dp)) { Text(said("privacy"), color = ink("muted"), fontSize = 15.sp) } }
 @Composable private fun You(w: World) {
     var erase by remember { mutableStateOf<Pair<String, String>?>(null) }; val scope = rememberCoroutineScope(); fun erasing(press: String = "") { scope.launch { erase = Phone.erasing(press) } }
-    val web = LocalUriHandler.current; var sure by remember { mutableStateOf(false) }; val waits = remember(w) { Phone.waiting() }; val me = w.entities[w.held.me]
+    val web = LocalUriHandler.current; var sure by remember { mutableStateOf(false) }; val waits = remember(w) { Phone.waiting().filter { it.type != w.held.key("opened") } }; val me = w.entities[w.held.me]
     Column(Modifier.fillMaxSize()) { Top(said("you")); Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Cover(me, 60.dp, true); Column(Modifier.padding(start = 14.dp)) { Text(me?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold); Quiet("@" + (me?.handle ?: "")) } }
+        if (Phone.look.company.isNotEmpty()) Row(Modifier.testTag("company"), verticalAlignment = Alignment.CenterVertically) { Cover(Entity(0, 0, "", Phone.look.name, Phone.look.logo, "", emptyList()), 40.dp); Text(Phone.look.name, Modifier.padding(start = 12.dp), fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
         if (waits.isNotEmpty()) { Text(said("waiting", waits.size), Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold); waits.forEach { d -> Boxed {
             Text(called(w, d), fontWeight = FontWeight.SemiBold); Quiet(Say.ago(d.at)); if (d.trouble.isNotEmpty()) { Text(said("notsent", d.trouble), Modifier.padding(top = 6.dp), color = ink("red")); Row { TextButton({ Phone.retry(d) }) { Text(said("retry"), color = ink("blue")) }; TextButton({ Phone.dismiss(d) }, Modifier.testTag("dismiss")) { Text(said("dismiss"), color = ink("red")) } } }
         } } }

@@ -67,8 +67,9 @@ class Store(context: Context) : SQLiteOpenHelper(context, "mench.db", null, 2) {
     /** a page as it was shown last, by its address. `how`: how it stood, where the site said so as it asked for it to be read ahead. Of very many the ones that were not opened for longest go */
     fun page(at: String): Obj? = readableDatabase.rawQuery("SELECT page FROM pages WHERE at = ?", arrayOf(at)).use { c -> if (c.moveToNext()) Json.read(c.getString(0)).obj() else null }
     fun pages(): Map<String, String> = rows("SELECT at, how FROM pages") { it.text(0) to it.text(1) }.toMap()
-    fun page(at: String, page: Obj, how: String) = change { db ->
-        db.insertWithOnConflict("pages", null, ContentValues().apply { put("at", at); put("how", how); put("time", System.currentTimeMillis()); put("page", Json.write(page)) }, SQLiteDatabase.CONFLICT_REPLACE)
+    fun page(at: String, page: Obj, how: String?) = change { db ->
+        val row = ContentValues().apply { put("at", at); if (how != null) put("how", how); put("time", System.currentTimeMillis()); put("page", Json.write(page)) }      // (no `how`: what it is read ahead by stays as it was)
+        if (how == null) db.update("pages", row, "at = ?", arrayOf(at)) else db.insertWithOnConflict("pages", null, row, SQLiteDatabase.CONFLICT_REPLACE)
         db.execSQL("DELETE FROM pages WHERE at NOT IN (SELECT at FROM pages ORDER BY time DESC LIMIT 300)")
     }
 
