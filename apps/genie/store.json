@@ -1,18 +1,8 @@
 {
  "says": {
   "storename": "Talk To Genie",
-  "storesubtitle": "Answer every guest, with AI",
-  "storesummary": "Every guest in one place. Genie gets the answer ready, and you send it.",
-  "storekeywords": "vacation rental,short term rental,host,property manager,messages,inbox,cleaning,tasks,booking",
-  "storecategory": "Business"
+  "storesubtitle": "Answer every guest, with AI"
  },
- "news": [
-  {
-   "version": "1.0",
-   "words": "The first version."
-  }
- ],
- "text": "One assistant for every place your guests write, and for everything your rentals run on. Talk To Genie is for companies and hosts who rent homes for short stays.\n\nEvery guest in one place\n• What guests write to you, wherever they booked, is one list on your phone\n• Genie reads each message and gets the answer ready from what it knows of your homes, your bookings and your rules\n• You read it, change what you like, and send it\n\nAsk Genie\n• Ask about a home, a booking or a task right from its page: the code of the door, who comes next, what is still to be done\n• What Genie would like to change waits for your yes\n\nThe work behind it\n• Tasks for your team, each with its home, its steps and its photos\n• Every booking on a page of its own\n• Today: who arrives, who leaves, and what needs you\n\nYour people see your company's own name, logo and colors once they sign in.\n\nYou can make an account in the app. Genie is an AI assistant and can be wrong: read what it writes before you send it.\n\nTalk To Genie is built on Mench, an open network where you see who did what, and when. More about it: https://mench.com/about",
  "pictures": [
   "Every guest, in one list",
   "The answer is ready. You send it",

@@ -1,18 +1,8 @@
 {
  "says": {
   "storename": "Mench",
-  "storesubtitle": "People and AI build together",
-  "storesummary": "An open network for ideas that matter: people create, AI helps, people decide.",
-  "storekeywords": "ideas,social network,open source,guides,learn,community,knowledge,decentralized,protocol",
-  "storecategory": "Social Networking"
+  "storesubtitle": "People and AI build together"
  },
- "news": [
-  {
-   "version": "1.0",
-   "words": "The first version."
-  }
- ],
- "text": "Mench is an open network for ideas that matter. People create, AI models help, and a person always has the last word.\n\nSlide\n• Ideas, photos and films that fill the screen, one after another. Swipe up for the next one\n\nGo through it\n• Many ideas lead on: answer a question, choose your way, and go step by step through what fits you\n• Where you are is kept, with an account or without one\n\nFind it, and keep it\n• Search everyone and everything on Mench\n• Save what you want to come back to. What you can go through step by step is then on your phone without a signal too\n• Your calendar, and messages with the people you know\n\nYou decide\n• Follow whoever you want to hear from. Block and report with one press\n• You see who wrote what, and when, and every change is kept\n• You can ask to be erased from within the app\n\nNobody needs an account to look around. Mench is open source. More about it: https://mench.com/about",
  "pictures": [
   "Ideas that fill the screen",
   "Choose your way through",

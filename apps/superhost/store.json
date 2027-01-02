@@ -1,18 +1,8 @@
 {
  "says": {
   "storename": "Superhost Management",
-  "storesubtitle": "Your homes, guests and tasks",
-  "storesummary": "The day of everyone who looks after homes: tasks, guests, reports and reviews.",
-  "storekeywords": "cleaning,turnover,checklist,vacation rental,short term rental,property manager,inspection,photos",
-  "storecategory": "Business"
+  "storesubtitle": "Your homes, guests and tasks"
  },
- "news": [
-  {
-   "version": "1.0",
-   "words": "The first version."
-  }
- ],
- "text": "This is the app of everyone who looks after homes with Superhost Management: whoever cleans them, checks them, mends what is broken or answers the guests.\n\nYour day\n• Your tasks by when they are due, each with its address and its hours\n• Day Plan: which home comes first, which one is next, and how far it is\n• A reminder before a task begins\n\nEach home\n• A cleaning goes step by step, with the photos it asks for\n• You see how many guests come next, so that beds and towels are ready for as many\n• What is broken, what runs low and what you paid for is reported from the task itself\n\nWithout a signal\n• Your tasks are on your phone, and you go on working where there is no signal. What you did is sent by itself once there is one\n\nYour team and your guests\n• Write to your team, and answer guests from the same place\n• Read what guests say about each home\n• See what you are paid for each task\n\nNo account yet? Ask to join the team, or see what homes like yours earned in the last year.\n\nThe app shows what the company keeps on Mench, an open network where you see who did what, and when. More about it: https://mench.com/about",
  "pictures": [
   "Your day, in its order",
   "Every step, with the photos it asks for",
