@@ -1658,7 +1658,7 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 
 What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it and pays it, and so do members who were given it, as Superpowers says. Nobody else who works there does. It is a tab of Financials.
 
-- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
+- The fee is what your package takes of what the stays of a listing earned, for the part of the month Genie was on. Nobody chooses a package: with a PMS of your own and Genie on for enough listings you are a large operator, and a small one otherwise. The page says which you are that month and why, and what each package takes. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
 - Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
 - Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.
