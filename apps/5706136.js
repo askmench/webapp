@@ -18,6 +18,7 @@
      await note(run, site, by, { list, who, intent, app, value, says: { model, … } })      written, with all that is said of it; gives its link
      await drop(run, site, by, [links])            taken back, with all that is said of them
      SAID, await given(q)                          what is said of one, as columns of a question beside `l`, and the numbers they name: a whole question is mench.links(q, { …, given: { …, ...await given(q) } }, 'l.value, ' + SAID)
+     saidOf('model', 'asks')                       only these of them: each is looked up by itself, row by row
      MODEL                                         the model alone
      read(row)                                     of such a row: { model, asks, why, took: { input, output, cost } or null, masked, limited } */
 const mench = require('../interactions'), born = require('../born'), { WHY } = require('./5705434'), { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
@@ -28,7 +29,7 @@ const has = (/** @type {any} */ v) => v !== undefined && v !== null && v !== '' 
 const given = async q => { const at = await born.idsOf(q, Object.values(BESIDE)); return Object.fromEntries(Object.entries(BESIDE).map(([k, h]) => ['said_' + k, N(at[h.toLowerCase()]) || 0])); };
 const col = (/** @type {string} */ k) => `CASE WHEN l.intent_out IS NULL THEN (SELECT coalesce(b.value, '') FROM mench.active_links b WHERE b.entity_in = :said_${k} AND b.num = l.id AND b.entity_type = ${INCLUDE} AND b.entity_out = l.entity_out LIMIT 1)
     ELSE (SELECT coalesce(b.value, '') FROM mench.active_links b WHERE b.intent_out = l.intent_out AND b.entity_type = ${LISTED} AND b.entity_out = :said_${k} AND b.num = l.id LIMIT 1) END`;
-const SAID = Object.keys(BESIDE).map(k => col(k) + ' AS ' + k).join(', '), MODEL = col('model');
+const saidOf = (/** @type {string[]} */ ...keys) => keys.map(k => col(k) + ' AS ' + k).join(', '), SAID = saidOf(...Object.keys(BESIDE)), MODEL = col('model');
 /** for somebody, on a list: at an intent, or said of them @param {any} who @param {any} intent */
 const ends = (who, intent) => (/** @type {number} */ list) => (intent ? { type: LISTED, entity_in: N(who), entity_out: list, intent_out: N(intent) } : { type: INCLUDE, entity_in: list, entity_out: N(who) });
 /** @param {Mench.Query} run @param {any} who @param {any} intent @param {number} link @param {Record<string, any>} says */
@@ -55,4 +56,4 @@ const whySays = kind => WHY.say(WHY.keys().includes(kind) ? kind : 'error');
 /** @param {any} r */
 const read = r => ({ model: r.model || '', asks: N(r.asks) || 0, why: WHY.of(r.value), took: r.input === undefined || r.input === null ? null : { input: N(r.input) || 0, output: N(r.output) || 0, cost: has(r.cost) ? N(r.cost) : null }, masked: r.masked || '', limited: r.limited !== undefined && r.limited !== null });
 
-module.exports = { BESIDE, given, SAID, MODEL, note, drop, read, modelSays, tookSays, whySays };
+module.exports = { BESIDE, given, SAID, saidOf, MODEL, note, drop, read, modelSays, tookSays, whySays };

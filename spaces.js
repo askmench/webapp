@@ -241,12 +241,17 @@ const nearest = (p, id, among) => { for (let t = p.byId.get(N(id)); t; t = p.byI
    left, and whoever was one of its administrators, or of a space above it, at the time: a payroll or an instruction that an
    administrator wrote is the space's, and stands after they have left; one they write or change after leaving is not. An interaction's
    id says when it was written. Answers (who, interaction) → true or false; ask it of an intent's `version`, so that a change counts as of its own day. */
-async function ran(id) {
-  const p = await now(), t = p.byId.get(N(id)); if (!t) return () => false;
-  const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b FROM mench.interactions c
+const ran = async id => (await ranEach([id])).get(N(id)) || (() => false);
+// the same of several spaces, in one question: Map(space → as above), each of these that is one
+async function ranEach(ids) {
+  const p = await now(), all = [...new Set(ids.map(N))].map(id => p.byId.get(id)).filter(Boolean), out = new Map(); if (!all.length) return out;
+  const line = new Map(all.map(t => [t.id, new Set([t.id, ...(t.closed ? [] : above$(p, t.id))])]));
+  const spans = await has.q(`SELECT c.entity_in AS at, c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b FROM mench.interactions c
     WHERE c.entity_in = ANY($1::bigint[]) AND c.entity_type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.entity_type = ${BLOCK} OR (s.entity_type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
-  return (who, interaction) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(interaction) && (!x.b || N(x.b) > N(interaction)));
+    UNION ALL SELECT m.id, m.by, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = m.id AND s.entity_out = m.by AND (s.entity_type = ${BLOCK} OR (s.entity_type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')}) FROM unnest($2::bigint[], $3::bigint[]) AS m(id, by)`, [[...new Set([...line.values()].flatMap(x => [...x]))], all.map(t => t.id), all.map(t => t.creator)]);
+  for (const t of all) { const today = runners(p, t.id), its = spans.filter(x => (N(x.a) ? line.get(t.id).has(N(x.at)) : N(x.at) === t.id));      // (a: 0 for whoever made it, which counts for that space and for none under it)
+    out.set(t.id, (who, interaction) => today.has(N(who)) || its.some(x => N(x.who) === N(who) && N(x.a) < N(interaction) && (!x.b || N(x.b) > N(interaction)))); }
+  return out;
 }
 /* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */
 async function told(me) {
@@ -314,4 +319,4 @@ async function standsFor(id, only = false) {
   return new Set([N(id), ...(await mench.links(has.q, { entity_type: IN, entity_in: id, entity_out: mench.SOME, alone: true, if: IS_IN('l') }, 'l.entity_out')).map(r => N(r.entity_out))]);
 }
 
-module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, untold, UNTOLD, find, runners, heads, nearest, ran, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, IS_IN, READS, WITHIN, among, ready, known, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };
+module.exports = { IN, ROLE, get DEEPEST() { return GOES.deep; }, asSpace, BORN, KEEPS, use, now, of, stand, untold, UNTOLD, find, runners, heads, nearest, ran, ranEach, told, under, above, height, level, everyone, over, placed, readers, signedUp, standsFor, groups, common, beside, mates, order: order$, IS_IN, READS, WITHIN, among, ready, known, stops, stopOf, farOf, farAt, OPENS, held: () => held, stub };

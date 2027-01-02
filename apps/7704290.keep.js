@@ -19,6 +19,7 @@
    (@NotWorthKeeping). What a loop or an AI agent wrote there in somebody's name is not theirs. Fixed rules say which, so it takes no AI. */
 const mench = require('../interactions'), spaces = require('../spaces'), { REPLY, NEXT, MENTION, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
 const Sx = require('../say');
+const memory = require('../memory');
 const { begins } = require('./3897375.said'), { leads, quiet } = require('./3541686.remember');
 const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', words: 'CharactersInHowASkillAnswers', things: 'EntitiesToldOfAnIntent', offers: 'UpdatesOfferedAsSkills', lately: ['DaysAnUpdateIsOfferedAsASkill', 86400000] });
 const N = Number, BORN = { skill: 'Skill', idea: 'ProposedSkill', shut: 'NotForGuests', from: 'SkillKeptFrom', passed: 'NotWorthKeeping', todo: 'todo', app: 'tasks' };
@@ -145,7 +146,7 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
   /** What people wrote of late under the tasks of homes, in the projects whose skills this member decides on, that may be worth keeping: [{ hashtag, words, by, time, home, task: { hashtag, title } }], the newest first @param {any} me */
   async function worth(me) {
     if (!me || me.viaKey) return []; const K = await ids(), rows = K.from && K.passed && K.todo && K.app ? await all(me) : [], of = new Map(rows.flatMap(x => x.all.map(y => [N(y.id), x.t]))), p = await spaces.now(), how = await spaces.of(me), mine = []; if (!of.size) return [];
-    for (const x of how.opens) if (!p.byId.get(x).archived && decides(me, await place(me, x))) mine.push(x); if (!mine.length) return [];
+    for (const x of how.opens) if (!p.byId.get(x).archived && decides(me, { id: x, runs: how.runs.has(x), opens: true })) mine.push(x); if (!mine.length) return [];
     const [since] = await mench.interactions(q, { time: { over: new Date(Date.now() - MOST.lately) } }, 'id', 'time', 1); if (!since) return [];
     const t = await brings(), is = (a, at) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = ${at} AND ${a}.entity_in = :todo AND ${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL)`, on = (list, at, col) => `NOT EXISTS (SELECT 1 FROM mench.active_links n WHERE n.${col} = ${at} AND n.entity_out = :${list} AND n.entity_type = ${LISTED})`;
     const found = await mench.links(q, { with: { p: 'intent_in', c: 'p.id', u: 'p.entity_creator', p2: 'intent_out' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, id: { from: N(since.id) }, 'p.body': mench.SOME, 'c.entity_app': K.app, given: { todo: K.todo, from: K.from, passed: K.passed, homes: [...of.keys()], mine, types: [...t.about, ...t.kept] },
@@ -158,6 +159,9 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
     for (const r of theirs) { const words = tells(plain(read, r.id)); if (words && out.length < MOST.offers) out.push({ hashtag: r.hashtag, words, by: { handle: r.handle, name: r.name, cover: r.cover }, time: r.time, home: home.get(N(r.task)), task: { hashtag: r.at, title: plain(tasks, r.task).split('\n')[0].trim() || '#' + r.at } }); }
     return out;
   }
-  return { keep, told, worth, at };
+  /** How many of these there are (At Work, apps/7887041.js): handed out as it was while it is counted anew, and what they keep or pass over themselves counts at once @param {any} me */
+  const OFFERS = 'skills offered: ', offered = (/** @type {any} */ me) => memory.made(OFFERS + me.id, async () => (await worth(me)).length, { of: [me.id], behind: true });
+  const heard = async (/** @type {any} */ site, /** @type {any} */ me, /** @type {any} */ w) => { try { return await keep(site, me, w); } finally { if (me) memory.forget(OFFERS + me.id); } };
+  return { keep: heard, told, worth, offered, at };
 };
 Object.assign(module.exports, { written, tells, guestSaid, shown });

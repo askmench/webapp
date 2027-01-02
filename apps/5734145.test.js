@@ -282,6 +282,8 @@ async function whole(url) {
     // what somebody wrote while they ran a space is the space's after they left; what they write afterwards is not
     await act('ada', { do: 'add', space: 'USA', member: 'cy', role: 'admin' }); const before = await add(who.cy.id, IN, { in: L.active, out: who.cy.id }); await act('ada', { do: 'remove', space: 'USA', member: 'cy', confirmed: true }); const after = await add(who.cy.id, IN, { in: L.active, out: who.cy.id });
     const ran = await spaces.ran(spaces.find(await spaces.now(), 'USA').id); is([ran(who.cy.id, before), ran(who.cy.id, after), ran(who.di.id, before), ran(who.ada.id, after)], [true, false, false, true]);
+    // the same of every space at once, in one question
+    const p$ = await spaces.now(), each = await spaces.ranEach([...p$.byId.keys(), 999999999]); is(each.size, p$.byId.size); for (const id of p$.byId.keys()) { const one = await spaces.ran(id); for (const w of Object.values(who)) for (const at of [1, before, after]) assert.strictEqual(each.get(id)(w.id, at), one(w.id, at)); }
     // an entity made a space
     const old = await entity('OldCrew', who.di.id); await add(who.di.id, IN, { in: old, out: who.cy.id });
     const asks = await act('di', { do: 'adopt', entity: '@OldCrew' }); is([asks.ok, /already holds 1/.test(asks.ask)], [false, true]); await no('cy', { do: 'adopt', entity: 'OldCrew' }, Refuse); await no('di', { do: 'adopt', entity: 'cy' }, /A member is not made a space/);

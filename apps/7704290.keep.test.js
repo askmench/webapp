@@ -86,6 +86,9 @@ async function whole(url) {
     is([await press('Eve', vac, { no: true }), await offers('Eve')], [{ ok: true }, []]); await press('Ann', gate); is(await offers('Ann'), []);
     // taken away by whoever kept it: nobody is told it any more
     is([await press('Bo', hot, { forget: true }), gone], [{ ok: true }, [one.hashtag]]); again(); is([(await keep.told(me('Bo'), [{ hashtag: hot.hashtag }]))[0].skill, (await keep.at(me('Bo'), [H.Harbour])).its.some(s => s.tag === one.hashtag)], [undefined, false]);
+    // the two numbers At Work shows of these are kept in the server's memory, and counted anew behind whoever asks: what they say themselves counts at once
+    memory.use(memory({ q })); const eve = me('Eve'), both = async () => [await skills.waiting(eve), await keep.offered(eve)], [w0, o0] = await both(), soap = await inTasks('Bo', 'The soap is under the sink of the kitchen'); await inTasks('Bo', 'The filter of the hood is washed every month'); const pair = [await press('Bo', await update('Bo', 'The bins go out on Monday evening')), await press('Bo', await update('Bo', 'The stairs are washed on Fridays'))];
+    is(await both(), [w0, o0], 'as it was, until Mench says that something was written'); await press('Eve', soap, { no: true }); is(await both(), [w0, o0 + 1]); const first = (await skills.list(eve)).skills.find(x => x.tag === pair[0].hashtag); await skills.decide(site, eve, { skill: first.tag, space: 'Cleaners', version: first.version, yes: false }); is(await both(), [w0 + 1, o0 + 1]); is([await skills.waiting(me('Bo')), await keep.offered(me('Bo'))], [0, 0]);
     is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), []);
-  } finally { pub.limitWith(null); spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+  } finally { memory.use(null); pub.limitWith(null); spaces.use({}); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

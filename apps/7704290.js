@@ -67,7 +67,7 @@
 const mench = require('../interactions');
 const { may, within, inside, byThen, among, holds, refused, no } = require('../rights'), WRITES = 'MayWriteSkills';
 const APPROVES = 'MayApproveSkills';      // the key action of whoever says yes to a skill beside those who run its space (rights.js)
-const { made } = require('../memory');
+const { made, forget } = require('../memory');
 const together = require('../together'), oneByOne = require('../onebyone');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const spaces = require('../spaces'), limits = require('../limits');                    // who ran a space when a skill was written, and whom an intent is for
@@ -181,13 +181,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const out = [], read = (await spacesApp.mine(me)).filter(p => p.connections.length)
       .map(p => ({ p, conns: [...new Set(p.connections.flatMap(c => [c.id, ...(c.kin || [])]).map(N))] }));
     // the properties of each that Genie is on for, asked side by side: null while the listings are read (it is offered meanwhile)
-    const held = await Promise.all(read.map(x => soon(portfolio.genieChoices(me, x.conns).catch(() => null)))), ran = await Promise.all(read.map(x => spaces.ran(x.p.id))), then = await Promise.all(read.map(x => byThen(APPROVES, x.p.id)));
+    const held = await Promise.all(read.map(x => soon(portfolio.genieChoices(me, x.conns).catch(() => null)))), ran = await spaces.ranEach(read.map(x => x.p.id)), then = await Promise.all(read.map(x => byThen(APPROVES, x.p.id)));
     read.forEach(({ p, conns }, i) => {
       const has = held[i];
       if (has && !(has.rows || []).length) return;                               // a space whose connections bring no property Genie is on for (MENCH's: AWS, PayPal)
       // who runs it, by a space above it too, and the site's administrators (spaces.js)
       const people = new Set(p.members.map(m => N(m.id))), runners = new Set(p.runners);
-      out.push({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, opens: !!p.opens, runners, wrote: (who, at) => ran[i](who, at) || then[i](who, at), people, conns: new Set(conns), known: !!has, listings: has ? has.rows || [] : null,
+      out.push({ id: p.id, handle: p.handle, name: p.name, cover: p.cover, runs: !!p.runs, opens: !!p.opens, runners, wrote: (who, at) => (ran.has(N(p.id)) && ran.get(N(p.id))(who, at)) || then[i](who, at), people, conns: new Set(conns), known: !!has, listings: has ? has.rows || [] : null,
         list: p.connections.map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app || '' })) });
     });
     out.sort((a, b) => (b.known ? 1 : 0) - (a.known ? 1 : 0));      // the ones known to hold such a property first: the page opens on the first
@@ -222,12 +222,14 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   }
 
   /** A project as `inForce` and `decides` ask of it, whether or not its connections bring in a home: the people who clean keep what they learn in one of their own (7704290.keep.js) @param {any} me @param {any} id */
-  async function placeAt(me, id) {
-    const p = await spaces.now(), t = p.byId.get(N(id)), how = spaces.stand(p, N(me.id)), [ran, then] = await Promise.all([spaces.ran(t.id), byThen(APPROVES, t.id)]);
-    return { id: t.id, handle: t.handle, name: t.name, cover: t.cover || '', runs: how.runs.has(t.id), opens: how.opens.has(t.id), runners: new Set(spaces.runners(p, t.id)), wrote: (who, at) => ran(who, at) || then(who, at), people: new Set([...t.people.keys(), ...spaces.over(p, t.id).keys()]), conns: new Set(), known: true, listings: [], list: [], bare: true };
+  const placeAt = async (me, id) => (await placesAt(me, [id]))[0];
+  // the same of several, asked at once: those of these that are projects
+  async function placesAt(me, ids) {
+    const p = await spaces.now(), how = spaces.stand(p, N(me.id)), its = [...new Set(ids.map(N))].map(id => p.byId.get(id)).filter(Boolean), [ran, then] = await Promise.all([spaces.ranEach(its.map(t => t.id)), Promise.all(its.map(t => byThen(APPROVES, t.id)))]);
+    return its.map((t, i) => ({ id: t.id, handle: t.handle, name: t.name, cover: t.cover || '', runs: how.runs.has(t.id), opens: how.opens.has(t.id), runners: new Set(spaces.runners(p, t.id)), wrote: (who, at) => ran.get(t.id)(who, at) || then[i](who, at), people: new Set([...t.people.keys(), ...spaces.over(p, t.id).keys()]), conns: new Set(), known: true, listings: [], list: [], bare: true }));
   }
   // ...and of the projects these skills name, those of this member that are none of the ones at hand
-  async function besides(me, at, every) { const p = await spaces.now(), { opens } = spaces.stand(p, N(me.id)); return Promise.all([...new Set(every.flatMap(s => s.spaces))].filter(id => opens.has(id) && !at.some(x => x.id === id)).map(id => placeAt(me, id))); }
+  async function besides(me, at, every) { const p = await spaces.now(), { opens } = spaces.stand(p, N(me.id)); return placesAt(me, every.flatMap(s => s.spaces).filter(id => opens.has(id) && !at.some(x => x.id === id))); }
   // does this member say yes or no to the skills of this place: whoever runs it, and whoever was given that and is in it
   const decides = (me, p) => (p.core || p.app || p.self ? !!p.runs : within(me, APPROVES, p));
 
@@ -478,9 +480,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return ids.length ? list(me, 60, ids) : { spaces: [], skills: [] };      // (it waits for no listing: which ones a skill names is not said here)
   }
 
-  /** How many skills wait for this member's yes (At Work, apps/7887041.js) @param {any} me */
-  const waiting = async me => ((await list(me, 60)).skills || []).filter(s => (s.waits || []).some(w => w.yours && !w.no)).length;
+  /** How many skills wait for this member's yes (At Work, apps/7887041.js). Every skill they read is read for it: it is handed out as it was while it is counted anew, and what they say of one themselves counts at once (`heard`) @param {any} me */
+  const WAIT = 'how many skills wait for the yes of ', waiting = me => made(WAIT + me.id, async () => ((await list(me, 60)).skills || []).filter(s => (s.waits || []).some(w => w.yours && !w.no)).length, { of: [me.id], behind: true });
+  const heard = work => async (site, me, body) => { try { return await work(site, me, body); } finally { if (me) forget(WAIT + me.id); } };
 
-  return { list, waiting, add, decide, take, takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
+  return { list, waiting, add: heard(add), decide: heard(decide), take: heard(take), takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });
