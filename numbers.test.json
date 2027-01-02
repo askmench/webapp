@@ -1123,6 +1123,8 @@
   "EarningsAMonthOnGenieHome": 20000,
   "DaysAnInvoiceIsFollowed": 400,
   "DaysOfSendingCounted": 30,
+  "DaysADescriptionIsReadBesideItsProgram": 7,
+  "DaysAWholeProgramIsReadBesideItsDescription": 14,
   "PercentOfMemoryThatIsALot": 90,
   "MillisecondsAServerMayBeHeld": 5000,
   "MillisecondsAServerMayBeHeldOnAverage": 250,

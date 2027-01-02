@@ -152,7 +152,7 @@ const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how 
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce', again: 'TimesASyncIsTakenUpAgain' });
 const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] }), MAIL = require('../numbers')({ back: ['DaysOfEmailReadBack', 86400000] });
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, keeps = async () => '', limits = [] }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, madeUp = async id => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, keeps = async () => '', limits = [] }) => {
   const { Say, Refuse } = pub;
   const begins = often(Infinity, { now });                   // sign-ins begun an hour by one member: each may ask an app's maker for a place among its applications
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -2262,6 +2262,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     create: async (text, options) => { const made = errands && await errands.as((site, me) => errands.create(site, me, { private: true, text }, { options })); return (made && made.hashtag) || ''; },
     publish: async (text, was) => { const [u] = await mench.entities(q, { id: (await ids()).pmsimporter }, 'handle'), [old] = was ? await mench.intents(q, { named: was, entity_creator: N(home) }, 'id') : [], r = await pub.publish(pool, q, { site: { id: N(home) }, me: { id: N(home), admin: true }, text: text + '\n\n@' + u.handle, language: 'en', trusted: true, ...(old ? { edit: N(old.id) } : {}) }); moved(); return r.hashtag; } });
   const builds = Builds({ ...building, finish: app => finishAll(app), tell: async x => { if (tell && tell.built) await tell.built(x); }, changed: () => { moved(); }, claim: claims, log, now });
+  /* ---------- the description of an app, read beside its program once a day (apps/3900164.beside.js) ---------- */
+  const readsBeside = require('./3900164.beside')({ q, write: work => write(work), model: () => engine.ids(), said, now, log, program: b => adapters.find(a => a.born.toLowerCase() === String(b || '').toLowerCase()) || null, conns: which => connsTo(which), client: conn => clientFor(conn.id),
+    held: async conn => heldOf(await ids(), conn), creds: conn => credsOf(conn), asked: async conn => (await hostsSaid(q, await ids(), conn)).map(l => l.value), around: async conn => { const at = await ids(); return { since: await backOf(at, conn), holding: holdingOf(at, conn) }; }, stopped: async conn => !!trouble.says(conn) || await madeUp(conn.creator) || await madeUp(conn.maker) });      // (a connection of the demo is made up: its keys are nobody's, and its app is asked nothing)
   // A connection in the home site's space may be the one every site uses, for its email, files or texts. Which one that is stands in apps/3900164.siteuses.js, so this file only
   // tells whoever listens (server.js) that one was placed in that space, or taken out: answered with what every site could use it for and does not yet, which its member is then
   // asked. Never in the way of the sharing itself. Told neither (`on` left out), it answers whether every site uses this one now.
@@ -2857,6 +2860,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return n;
   }
   // The preview as far as it has come, for the member who owns the connection.
+  /** GET /api/pms/beside?connection=: how the description of its app stands beside its program, kind by kind, for whoever made the connection. beside: null where it has none beside a program */
+  async function standsBeside(site, me, handle) {
+    const { conn } = await mine(me, handle), b = await readsBeside.shown(conn); if (!b) return { ok: true, connection: conn.handle, beside: null };
+    const E = await engine.ids(), who = await entitiesSaid([...b.kinds.flatMap(k => [E.kind.get(k.born), ...(k.parts || [])]), ...b.lacks.map(k => E.kind.get(k))]), said = id => (who.get(N(id)) || { handle: '', name: '' });
+    return { ok: true, connection: conn.handle, beside: { ...b, kinds: b.kinds.map(k => ({ ...k, ...said(E.kind.get(k.born)), ...(k.parts ? { parts: k.parts.map(id => said(id)) } : {}) })), lacks: b.lacks.map(k => said(E.kind.get(k))) } };
+  }
   async function report(site, me, handle) {
     const { conn } = await mine(me, handle), r = runs.get(conn.id);
     if (!r) return { ok: true, connection: conn.handle, run: null, kinds: [] };
@@ -2998,7 +3007,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
     customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, readBy, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, pricesChanged, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
-    mine, phonesOf, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, accountOf: id => accountOf({ id: N(id) }), keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null, wentBack: () => engine.wentBack() };
+    mine, phonesOf, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, accountOf: id => accountOf({ id: N(id) }), keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null, wentBack: () => engine.wentBack(), beside: o => readsBeside.turn(o), standsBeside };
 };
 module.exports.coverage = coverage;
 Object.assign(module.exports, { merged, marksIn, reported, unasked });
