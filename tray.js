@@ -187,6 +187,9 @@ module.exports = {
     { handle: 'SkillsACopyTakesAlong', name: 'Whose {Skills} a Copy Takes Along', cover: 'far fa-box-open', under: [['fork', 3]], bio: 'Whoever starts {a Mench} of their own with one of our {sites} gets what can be done in every {app} that stands here, or in an industry or a group that does. Of all other {apps} it has the name and the picture, and no {skills}.' },
   ],
   /** @type {any[][]} */ links: [
+    // the currency, the language and the time zone of a space are three of its settings (apps/5734145.js): each was taken out of them as the menu entry of its name was, which had been merged into it by then
+    ['TeamDefaults', 'ProjectCurrency', 2, null, null, 12774422], ['TeamDefaults', 'ProjectLanguage', 3, null, null, 12774422], ['TeamDefaults', 'SpaceTimeZone', 4, null, null, 12774422],
+    // (the end of those links)
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
     ['PhoneApps', 'DayPlan', 4],
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
