@@ -50,7 +50,9 @@ function readRules(text) {
 function applied(value, how) {
   const s = String(value ?? ''), m = NUMBER.exec(s); if (how[0].text !== undefined) return how[0].text; if (!m && how[0].op !== '=') return s; let v = m ? num(m[0]) : 0;
   for (const h of how) { const by = N(h.by), part = h.percent ? Math.abs(v) * by / 100 : by; v = h.op === '+' ? v + part : h.op === '-' ? v - part : h.op === 'x' ? v * by : h.op === '~' ? Math.round(v / by) * by : by; }
-  const to = Math.round((v + Number.EPSILON) * 100) / 100; return m ? s.slice(0, m.index) + (m[0].includes(',') ? to.toLocaleString('en-US') : String(to)) + s.slice(m.index + m[0].length) : String(to);
+  // (as many decimals as it had, two at the most where it had none: 87.50 and 5 more are 92.50)
+  const of = (/** @type {any} */ x) => (String(x).split('.')[1] || '').length, had = m ? of(m[0]) : 0, to = N((v + Number.EPSILON).toFixed(Math.max(2, had))), at = Number.isInteger(to) ? 0 : Math.max(had, of(to)), says = to.toLocaleString('en-US', { useGrouping: !!m && m[0].includes(','), minimumFractionDigits: at, maximumFractionDigits: at });
+  return m ? s.slice(0, m.index) + says + s.slice(m.index + m[0].length) : says;
 }
 /** What these rules make of these values: the ones that come out otherwise, each with what it becomes. Pure @template {Row} T @param {ReturnType<typeof readRules>} rules @param {T[]} rows @returns {(T & { to: string })[]} */
 const worked = (rules, rows) => rows.flatMap(x => { const r = rules.find(r => r.which(x)), to = r ? applied(x.value, r.how) : x.value; return to === x.value ? [] : [{ ...x, to }]; });
