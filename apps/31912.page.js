@@ -21,6 +21,7 @@
       + dpHtml(ed.profile, c.open)
       + dlgEnd(W('ApplyChanges'), false, pic('ApplyChanges', 'check')),
       { save: 'entity', id: u.id, link: l ? l.id : '', was: u.handle });
+    win.querySelector('form').had = { from: u.v, was: { handle: u.handle, name: u.name, cover: u.cover, bio: u.bio } };      // what they begin from: what somebody else changes meanwhile is not written over
     { const at = c.open ? win.querySelector('[data-dpwant]') : null; if (at) setTimeout(() => at.scrollIntoView({ block: 'start' }), 60); }      // opened for one profile (AI Usage opens the AI Harness): it is brought into view
     win.querySelectorAll('.dp[open] .dpta, .dps > .dpf .dpta').forEach(dpGrow);      // the boxes of words already open take the height of what they hold
     return win;
@@ -35,7 +36,8 @@
   saves.entity = async (form, d, btn) => {
     const changed = dpRead(form);
     const body = { handle: d.get('handle'), name: d.get('name'), cover: d.get('cover'), bio: d.get('bio'), ...(form.dataset.link ? { link: { id: form.dataset.link, type: d.get('ltype'), value: d.get('lvalue'), num: d.get('lnum') } } : {}), ...(changed ? { profile: changed } : {}) };
-    const send = b => post('/api/manage/entity/' + form.dataset.id, b); let r = await send(body);
+    const send = b => post('/api/manage/entity/' + form.dataset.id, { ...form.had, ...b }); let r = await send(body);
+    while (r.newer) { const says = await newerAsk(r.newer, { names: { handle: W('entityhandle'), name: W('username'), cover: W('entitycover'), bio: W('EntityBio') } }); if (!says) { btn.disabled = false; return; } Object.assign(body, says); r = await send(body); }
     if (!r.ok && r.ask && changed) {                         // answers were given up: named, and asked once more before they are taken off Mench
       if (!(await sure(r.ask.join(' · '), W('Unlink')))) { btn.disabled = false; return; }
       r = await send({ ...body, profile: { ...changed, sure: true } });

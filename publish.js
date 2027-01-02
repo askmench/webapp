@@ -21,6 +21,7 @@ const MOST = require('./numbers')({ text: 'CharactersInAnIntent', refs: 'Referen
 const KIND = { follows: FOLLOWS, views: VIEWS, mentions: MENTIONS, ideas: IDEAS };   // the four kinds of link: each is an entity that lists its types
 class Say extends Error {}                                  // something to tell the member, not a fault: answered as 400, or as the `status` it carries
 class Refuse extends Say {}                                 // what is not theirs to do: answered as 403 (server.js)
+class Moved extends Say {}                                  // an intent that stands in another interaction by now than the one its change began from (`begins`): whoever asked puts the two together and asks again (merge.js)
 // A hashtag somebody already holds: said to the member like any refusal, and marked, so that code which can choose another
 // hashtag (an AI's answer does) knows to, whatever words Mench gives the refusal today.
 const taken = say => Object.assign(new Say(say), { taken: true });
@@ -309,7 +310,7 @@ async function wroteBefore(run, by, text) {
   const words = Mench.canonical(parsed, s => s.node.id), [p] = await mench.intents(run, { with: { c: 'id' }, entity_creator: by, 'c.time': { over: new Date(Date.now() - LATELY) }, if: `(p.body = :words OR starts_with(p.body, :words || E'\n'))`, given: { words } }, 'p.id, p.hashtag', 'p.id DESC', 1);
   return p ? { id: Number(p.id), hashtag: p.hashtag, interactions: 0, limited: isLimited(parsed) || undefined, created: [], again: true } : null;
 }
-async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
+async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, begins, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text); const line = only ? { makes: {}, adds: false, ...only, entities: Array.isArray(only) ? only : only.entities || [], intents: [...(only.intents || [])] } : null;
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
@@ -373,6 +374,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
       [current] = await mench.intents(run, { id: edit }, 'id, version, hashtag, entity_creator AS creator');
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) { const says = Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"); throw new Say(editRules.takes ? shut(me, await editRules.takes(run, current), 0, says) : says); }
+      if (begins && Number(current.version) !== Number(begins)) throw new Moved(Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now"));
     }
     const before = current ? await linksOf(run, Number(current.id), t) : [], theirs = l => !line || line.entities.includes(Number(l.entity_in)) || (!!l.intent_out && line.intents.includes(Number(l.intent_out)));      // (theirs: whether an edit may touch this link)
     if (line) asWords(parsed, before, theirs, line.makes);
@@ -434,8 +436,8 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
 }
 // An intent, written in one transaction.
 // `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, apps/3467924.js). `closed`: it is for a few alone, and is not written where its words limit it to nobody (writeOne)
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only, closed }) {
-  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined, closed: closed === true }))
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only, begins, closed }) {
+  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined, begins: edit ? begins : undefined, closed: closed === true }))
     .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
   if (edit && editRules.changed) editRules.changed(Number(edit));
   return out;
@@ -491,4 +493,4 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, publishTogether, writeOne, appNamed, suggest, languages, tongue, ahead, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, Moved, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, publishTogether, writeOne, appNamed, suggest, languages, tongue, ahead, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

@@ -111,10 +111,18 @@
     const it = isTask(tagNow(tag)), only = whole ? undefined : c, t = tk.own && it(tk.own.r) ? laid('task', structuredClone(tk.own.r), tk.own.at, only) : tk.base && laid('tasks', { tasks: tk.base.r.tasks.filter(it), spaces: [] }, tk.base.at, only).tasks.find(it);
     return (t || taskOf(tag)).people.map(u => u.handle);
   }
-  function taskEdit({ task: tag, ...s }, more) {
-    const who = s.on ? s.on.handle : s.off;
-    return taskDo(tag, who ? 'people/' + low(who) : Object.keys(s)[0], s, { to: '/api/tasks/edit', joins: true, body: (c, whole) => ({ task: tagNow(tag), ...(who || s.folk ? { people: peopleThen(tag, c, whole) } : s) }), yes: tasksTold, ...more }).done;
+  function taskEdit({ task: tag, ...s }, { was, ...more } = {}) {
+    const who = s.on ? s.on.handle : s.off, part = who ? 'people/' + low(who) : Object.keys(s)[0], had = more.quiet ? undefined : was || tkWas(tag, part, () => Object.fromEntries(['due', 'start'].filter(f => s[f] !== undefined).map(f => [f, (taskOf(tag) || {})[f] || ''])));
+    return taskDo(tag, part, s, { to: '/api/tasks/edit', joins: true, was: had, body: (c, whole) => { const people = who || s.folk ? peopleThen(tag, c, whole) : null;
+      return { task: tagNow(tag), ...(people ? { people, was: { people: s.folk ? (taskOf(tag).people || []).map(u => u.handle) : people.filter(h => low(h) !== low(who)).concat(s.off ? [who] : []) } } : { ...s, was: had }) }; }, yes: tasksTold, no: taskNewer((says, theirs) => taskEdit({ task: tag, ...s }, { ...more, was: theirs })), ...more }).done;
   }
+  /* What the page showed of a field before it was changed here goes with the change (`was`): what somebody else set meanwhile, in that very second or while this device was asleep, is not written over without a word. They are shown the two, and theirs
+     stands unless they want it as they said. Of many that are changed at once nobody is asked. Of a change that takes the place of one the server was not told yet it is what stood before that one */
+  const tkWas = (tag, part, now) => { const c = undone.find(x => x.part === part && !x.left && x.on[0] === 'task/' + low(tag)); return c && c.was ? c.was : now(); };
+  const taskNewer = again => r => {
+    if (!r || !r.newer) return false; const day = d => (d ? dueLabel(d) : Tx('SayNoDay6dnz', "no day")), says = (x, side) => (x.field === 'state' ? (menuPairs('TaskStatus').find(([k]) => k === x[side]) || ['', x[side]])[1] : day(x[side]));
+    newerAsk(r.newer, { says, set: true }).then(w => { if (w && w.stands === 'mine') again(w, { [r.newer.apart[0].field]: r.newer.apart[0].theirs }); }); taskAfter(); return true;
+  };
   // One that nobody has taken by its reader; or one given to them, left
   function taskGive(tag, what) {
     toast(what === 'take' ? Tx('SayItIsYoursNow', "It is yours now") : Tx('SayYouLeftThisTask', "You left this {task}"));
@@ -134,9 +142,10 @@
     if (ran) { if (!(await taskBusy({ hashtag: ran.hashtag, since: ran.tracked.mine }))) return false; over = true; }
     const well = k => { if (more.quiet) return; if (!k) ribbons(); toast(!k ? Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished')) : k === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), k)); };
     if (done && !waits) well(left); else if (waits && !more.quiet) stateNot({}, { open: left, hashtag: t.hashtag });
-    const c = taskDo(tag, 'state', waits ? {} : { state, over }, { to: '/api/tasks/state', on: ran ? ['task/' + low(ran.hashtag)] : [], body: () => ({ task: tagNow(tag), state, ...(over ? { switch: true } : {}) }), no: r => (waits && !!r) || stateNot({ task: tag, state }, r), yes: r => {
+    const { was: had = more.quiet ? undefined : tkWas(tag, 'state', () => (t ? { state: t.state } : undefined)), ...how } = more, asks = taskNewer((says, theirs) => taskSet({ task: tag, state, over }, { ...more, was: theirs }));
+    const c = taskDo(tag, 'state', waits ? {} : { state, over }, { to: '/api/tasks/state', was: had, on: ran ? ['task/' + low(ran.hashtag)] : [], body: () => ({ task: tagNow(tag), state, was: had, ...(over ? { switch: true } : {}) }), no: r => asks(r) || (waits && !!r) || stateNot({ task: tag, state }, r), yes: r => {
       if (r.next) toast(done ? Tx('SayWellDoneItComesAgain6ktd', "Well done! It comes again: {}", repNext(r)) : Tx('SayItComesAgain5c7h', "It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one")); else if (r.opened && !more.quiet) openedSays(r.opened);
-      if (waits) { well(r.left); taskAfter(); } else tasksTold(); }, ...more });
+      if (waits) { well(r.left); taskAfter(); } else tasksTold(); }, ...how });
     return more.quiet ? c.done : true;
   }
   // the server knew more than the page: a clock on another task, or steps that are still open, which are shown

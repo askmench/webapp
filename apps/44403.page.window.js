@@ -319,7 +319,7 @@
       if (!(draft.edit && draft.tag.toLowerCase() === o.edit.toLowerCase())) {
         const s = await get('/api/source/' + encodeURIComponent(o.edit)).catch(() => null);
         if (!s) return toast(Tx('SayCannotBeChangedHereOnlyItsAuthorCanChangeAnI8pk9', "#{} cannot be changed here: only its author can change {an intent}", o.edit));
-        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text };      // was: the words as they stood, so an unchanged edit is not read again
+        draft = { text: s.text, hashtag: s.hashtag, edit: s.id, tag: s.hashtag, was: s.text, from: s.v };      // was: the words as they stood, so an unchanged edit is not read again, and `from` the interaction they stood in: what somebody else changes meanwhile is not written over (page/newer.js)
       }
       // opened to add one line to an intent: the line is put at
       // its end unless the intent has it already, and nothing is written until its writer presses Publish

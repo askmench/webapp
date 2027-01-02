@@ -870,6 +870,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       const stand = await standing(run, me, task);
       if (!stand.may.state && sure !== true) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
+      if (node === task && body.was && say === undefined) { const had = (await statesOf(run, [task.id], k)).get(String(task.id) + ':' + String(task.id)), no = await setSince(run, me, 'state', had ? had.state : 'Pending', body.was.state, want, { intent_in: task.id, intent_out: task.id, entity_type: LISTED, entity_out: k.stateIds }); if (no) return no; }
       // finished after its steps: each of them Finished, or Cancelled and so out of the way. Early for whoever was given that, and where the rules let everybody (3897375.rules.js). far: how many are open and done
       const far = async () => { const own = (await stepsOf(run, [task.id], me, k, true)).get(String(task.id)), all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null, open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))); return { unseen: open.filter(id => own.shut.has(id)).length, is: { open: open.length, done: own.list.length - open.length } }; };
       let early = 0; if (node === task && want === 'Finished') {
@@ -1145,6 +1146,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   const asHandles = list => [...new Set((Array.isArray(list) ? list : String(list || '').split(/[\s,]+/)).map(handleOf).filter(Boolean).map(h => h.toLowerCase()))].slice(0, 30);
 
+  /* What somebody else set since this member looked (`was`, what their page showed them), where it is neither that nor what they want as well: nothing is written, and they are shown the two and choose (page/newer.js). null where there is nothing to
+     ask, as where they changed it themselves, on another device say */
+  async function setSince(run, me, field, now, was, want, of) {
+    if (was === undefined || [was, want].some(v => String(v || '') === String(now || ''))) return null;
+    const [l] = await mench.links(run, { with: { u: 'entity_creator', c: 'id' }, ...of }, `l.id, u.id AS by, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, c.time`, 'l.id DESC', 1); if (!l || N(l.by) === me.id) return null;
+    return { ok: false, error: Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now"), newer: { v: N(l.id), by: { id: N(l.by), handle: l.handle, name: l.name }, own: false, at: new Date(l.time).toISOString(), apart: [{ field, theirs: String(now || ''), mine: String(want || '') }] } };
+  }
+
   // One or more fields of a task changed with a press, from the list or from its window (body: task, and any of
   // title, space, due, start, addStep; people is who it is given to: see assign). A task is an intent and its fields are
   // lines of it, so the change is a change of those lines, exactly as if they had been retyped: `title` its first line,
@@ -1154,7 +1163,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function edit(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
-    const k = await ready(), intent = await taskFor(me, k, body.task);
+    const k = await ready(), intent = await taskFor(me, k, body.task), was = body.was && typeof body.was === 'object' ? body.was : {};      // was: what their page showed of what they change
     let interactions = 0;
     if (['start', 'due', 'repeats', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, intent);
@@ -1178,6 +1187,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         const before = beforeId ? lineOf(beforeId) : -1, after = lineOf(afterId) >= 0 ? lineOf(afterId) : lineOf(k.todo);
         lines.splice(before >= 0 ? before : after >= 0 ? after + 1 : lines.length, 0, '@' + h + ' ' + value);
       };
+      for (const f of ['start', 'due']) if (body[f] !== undefined) { const at = lineOf(k[f]), no = await setSince(q, me, f, at < 0 ? '' : refOf(lines[at]).rest, was[f], dayOf(body[f], f), { intent_in: intent.id, entity_in: k[f], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }); if (no) return no; }
       if (body.start !== undefined) setField(k.start, dayOf(body.start, 'start'), k.todo, k.due);
       if (body.due !== undefined) setField(k.due, dayOf(body.due, 'due'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
       if (body.repeats !== undefined) { const put = await repeats.put(lines, body.repeats, handles.get(k.due) || '', refOf); if (!put) throw new Say(Sx('SayChooseHowOftenItRepeats', "Choose how often it repeats")); lines = put; }
@@ -1209,7 +1219,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         await after('WhenATaskIsChanged', { site, me, done });      // an AI model its new title names answers it, as one named by editing the intent does
       }
     }
-    if (body.people !== undefined) interactions += (await assign(site, me, { task: intent.hashtag, people: body.people })).interactions;
+    if (body.people !== undefined) interactions += (await assign(site, me, { task: intent.hashtag, people: body.people, were: was.people })).interactions;
     return { ok: true, hashtag: intent.hashtag, interactions };
   }
 
@@ -1232,7 +1242,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // an assigned task is taken by nobody else: whoever has it hands it on, or leaves it, first
       if (body.take && stand.who.length && !stand.forMe && !stand.leads) throw await notYours(run, stand, Sx('SayLeaveIt10z2', "leave it"));
       if (body.leave && !stand.forMe) throw new Say(Sx('SayThisTaskIsNotGivenToYou', "This {task} is not given to you"));
-      const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : asHandles(body.people);
+      const says = body.people && asHandles(body.people), had = body.people && Array.isArray(body.were) ? asHandles(body.were) : null;      // (were: whom their page showed. Whoever somebody else put on it since stays, and whoever was taken off is not put back)
+      const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : had ? [...nowH.filter(h => says.includes(h) || !had.includes(h)), ...says.filter(h => !had.includes(h) && !nowH.includes(h))] : says || asHandles(body.people);
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: intent.hashtag, interactions: 0, people: now.map(u => u.handle) };
       const self = !stand.who.length && asked.length === 1 && asked[0] === mine && stand.may.pick;
       if (!stand.may.give && !self && !body.leave) throw stand.who.length ? new Refuse(stand.space ? shut(me, 'MayAssignTasks', stand.there, Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsWho78ob', "Only whoever wrote this {task}, its {administrators}, whoever runs its {space} and {members} who were given that change who it is given to")) : Sx('SayOnlyWhoeverWroteThisTaskChangesWhoItIsGivenT7w2h', "Only whoever wrote this {task} changes who it is given to"))

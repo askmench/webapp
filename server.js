@@ -6,6 +6,7 @@ const mench = require('./interactions');
 const often = require('./often'), once = require('./once');
 const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_KIND, HUMANS, NOTIFY, UNTIL_BACK, LISTED_INTENT: LISTED } = ID;
 const together = require('./together');
+const { onTop } = require('./merge');               // two changes of one thing that began from the same words
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -1209,15 +1210,18 @@ const api = {
         FROM mench.interactions n LEFT JOIN mench.interactions v ON v.id = n.replaces WHERE n.id > $1) n`, [all.upto]);
     return { interactions: Number(all.interactions) + Number(since), entities: Number(all.entities) + Number(entities), intents: Number(all.intents) + Number(intents), links: Number(all.links), last };
   },
-  // What its author typed, with names: the text to edit.
-  async source(site, tag, me) {
+  // What its author typed, with names: the text to edit, and the interaction it stands in, which whoever changes it says they began from (writeIntent)
+  // `at`: as they were at that moment, or in that interaction: what somebody who began to change it then began from (apps/44403.page.drafts.js)
+  async source(site, tag, me, at = '') {
     if (!me) return null;
-    const [p] = await mench.intents(q, { named: tag }, 'id, hashtag, body, entity_creator AS creator');
+    const [p] = await mench.intents(q, { named: tag }, 'id, version, hashtag, body, entity_creator AS creator');
     if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.runs(me, p)))) return null;      // its author, whoever may change any, whoever it names as its admin (_@), or (a task) whoever runs its space
+    const when = /^\d{1,18}$/.test(String(at || '')) ? { id: { upto: Number(at) } } : Date.parse(String(at || '')) ? { 'c.time': { upto: new Date(at) } } : null, [then] = when ? await mench.interactions(q, { intent_in: p.id, entity_type: ID.INTENT, entity_in: mench.NONE, intent_out: mench.NONE, ...when }, 'c.id, c.value', 'c.id DESC', 1) : [];
+    if (then && then.value) Object.assign(p, { version: then.id, body: String(then.value).slice(String(then.value).indexOf('\n') + 1) });
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: whoever may change any intent changes no limited one that is not theirs
     const limits = await readers.still(p.id, text);                                // who may read it, where a link alone says so: it stands in what is changed, so that saving it opens nothing
-    return { id: Number(p.id), hashtag: p.hashtag, text: [named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, ''), ...limits].join('\n') };
+    return { id: Number(p.id), v: Number(p.version), hashtag: p.hashtag, text: [named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, ''), ...limits].join('\n') };
   },
   // The same text for whoever may read the intent. Not an answer to any request: the task engine asks, after it has settled
   // what this member may change of a task (their own line on one nobody has taken, when one given to them is due).
@@ -3856,7 +3860,7 @@ const READS = new Map(Object.entries({
     // (find: what is looked for in the list that is asked for; alone: that list and nothing beside it; first: the link that stands first in it, which was added just now; soon: without the numbers that
     // take long to count, which numbers asks for by themselves)
     intent: (site, me, arg, rest, req) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'), listAsked(arg, req)),
-    entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
+    entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me, arg('at')),
     // (what stands under an entity, as Slide goes through it; what to begin after what was gone through; what there is to go through at all)
     slide: (site, me, arg, rest) => rest.length ? slides.open(site, me, rest.join('/'), some(arg, 'from', 'at')) : arg('of') ? slides.others(site, me, arg('of')) : slides.home(site),
     linkmap: (site, me, arg) => linkMap.around(site, me, String(arg('of') || '').slice(0, 90), String(arg('list') || '').slice(0, 80)),
@@ -4018,7 +4022,16 @@ async function writeAsGuest(site, who, text) {
   const done = await pub.publish(pool, q, { site, me: who, text, trusted: true }); beat.at = 0;
   await sets.after('WhenAnIntentIsWritten', { site, me: who, done, sure: false }); return { ok: true, ...done };
 }
+// Whoever changes one says which interaction they began from (`from`), and its words (`was`) and its hashtag (`tag`) then. What somebody else changed of it since stands beside what they change; where both changed the same lines nothing is written before they say which stands (merge.js, page/newer.js)
 async function writeIntent(site, me, body, how = {}) {
+  const edit = editOf(body), words = x => ({ text: pub.clean(String(x || '')) }), low = x => String(x || '').replace(/^#/, '').toLowerCase(); if (!edit || !body.from) return writeWords(site, me, body, how);
+  for (let n = 0; ; n++) {
+    let is = null; const on = await onTop(q, me, edit, { ...body, was: words(body.was) }, async () => { const [p] = await mench.intents(q, { id: edit }, 'hashtag'); is = p ? await api.source(site, p.hashtag, me) : null; return is && { v: is.v, ...words(is.text) }; }, words(body.text));
+    if (on.newer) return { ok: false, error: Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now"), newer: on.newer };
+    try { return await writeWords(site, me, { ...body, begins: on.v, ...on.texts, ...(is && low(body.hashtag) === low(body.tag) ? { hashtag: is.hashtag } : {}) }, how); } catch (e) { if (!(e instanceof pub.Moved) || n > 4) throw e; }      // (changed once more in that very moment)
+  }
+}
+async function writeWords(site, me, body, how = {}) {
   const one = !!how.only && !how.only.adds;                  // a value changed on a line it has: nothing new is named by it (apps/4592.js)
   const edit = editOf(body), no = one ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!how.only && !mayIntent(me.id)) throw tooMany();
@@ -4034,7 +4047,7 @@ async function writeIntent(site, me, body, how = {}) {
   // (saysWho: whoever wrote it was asked who reads it: what a project decided, apps/7880042.js)
   const kept = body.public === true || how.saysWho === true ? [] : me.viaKey ? await readers.held(body.text, me, edit) : !edit ? await readers.due(body.text, me) : [];
   if (!kept) throw tell(403, Sx('SayThisIntentIsOpenToEveryoneSoItsNewWordsWould3spg', "This {intent} is open to everyone, so its new words would be out at once. Send \"public\": true to change it"));
-  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
+  const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first, begins: body.begins });
   const whom = kept.filter(x => limits.lets().includes(x.type)).map(x => x.name); if (whom.length) done.kept = whom;      // (whom it is for, and not whom it leaves out)
   beat.at = 0;
   if (body.goes) await goingBy.keep(site, me, done.id, body.goes);      // (before an AI model is asked: what it is to be told nothing of)

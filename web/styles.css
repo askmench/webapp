@@ -773,6 +773,9 @@ dialog.sheet .also { display: flex; align-items: flex-start; gap: 10px; margin-t
 dialog.sheet .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 dialog.sheet .btn { min-height: 46px; justify-content: center; }
 dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: var(--red); }
+/* what two people wrote at once, each in its words, and which of the two stands (page/newer.js) */
+.nwall { display: grid; gap: 14px; max-height: 46vh; margin-top: 14px; overflow-y: auto; } .nwplace { display: grid; gap: 8px; } .nwside { padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.nwside small { display: block; color: var(--muted); font-size: 12.5px; } .nwside p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; } .nwside i { color: var(--muted); } dialog.newer .nwon { width: 100%; margin-top: 10px; }
 @keyframes sheetup { from { transform: translateY(30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.sheet { animation: none; } }
 .hsay { display: block; font-size: 13px; font-weight: 600; min-height: 0; }

@@ -289,6 +289,24 @@ Nothing is edited in place. A change is a new version that replaces the one befo
 - **A rename changes one thing.** The window writes the entity and nothing else: whatever references it shows the new name ("A rename is one interaction too", above). Where a name comes from another one, a Follow whose value is `@NamedAfter` says so: New Entity follows Entities. An AI model that is told of the one hears of the other, and renaming the one leaves the other as it is.
 - **Pictures.** An emoji or icon classes for everyone; the https address of an image for administrators.
 
+## Two who change the same thing at once
+
+Every version stays, so nothing was ever lost where two people changed one thing at the same time. But the one who saved last had their words stand alone, and the other's change was gone from the page without a word to anybody. So whoever changes something says what they began from, and the server puts the two changes together (`merge.js`, `page/newer.js`).
+
+| What is changed | says what its writer began from | and the server |
+|---|---|---|
+| The words of an intent, `POST /api/intents` | `from` (the interaction they stood in, `v` of `/api/source/<Hashtag>`), `was` (the words) and `tag` (the hashtag) | puts both together line by line (`writeIntent`, `server.js`) |
+| An entity, `POST /api/manage/entity/<id>` | `from` (`v` of what the editor opens with) and `was` (handle, name, picture, words) | goes by each of the four by itself, and by the lines of its words (`saveEntity`, `apps/31912.js`) |
+| A day or the status of a task, `POST /api/tasks/edit` and `/state` | `was` (`due`, `start`, `state`: what the page showed) | compares it with what stands (`setSince`, `apps/3897375.js`) |
+| Who has a task, `/edit` and `/assign` | `was.people`, `were` (whom the page showed) | puts people on it and takes them off one by one, so nobody somebody else put on it meanwhile is taken off by it, and nothing is asked |
+
+- **Both changes stand** where they are of different lines, or of different fields. Lines that both added at one place stand one after the other. Nobody is asked anything.
+- **Where both changed the same** nothing is written. The answer is `{ ok: false, newer }`: the interaction that stands now (`v`), whose it is and since when, and each place with `theirs` and `mine`. The page shows them in a sheet (`newerAsk`), and sends the change again with `seen: v` and `stands: 'mine'` or `'theirs'`. That is a yes to those words alone: where it was changed once more since, they are asked again. Or they go on writing, and nothing of theirs is gone.
+- **Nothing slips in between.** An intent is written on top of the interaction the two were put together from (`begins`, `writeOne` in `publish.js`), which is looked at under the one writer lock. Where another stands by then, both are put together once more.
+- **Who says nothing of what they began from** writes as before: an app that acts for a member, and several tasks changed at once. What a member changed themselves in another window is put together in the same way, and only a day or a status of theirs is not asked about.
+- **A draft** of a change that waited (What was begun, `apps/44403.md`) goes on from the words it was begun on: `/api/source/<Hashtag>?at=<moment>` gives them as they were then.
+- **Texts of more than `@LinesOfTwoChangesPutTogether` lines** are not put together: the two are shown whole.
+
 ## The value on a link
 
 A link carries a value only when an entity is on it.

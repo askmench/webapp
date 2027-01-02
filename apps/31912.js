@@ -15,7 +15,7 @@
 // where they are changed (the Intent Editor).
 'use strict';
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
-const together = require('../together');
+const together = require('../together'), { onTop } = require('../merge');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const engine = require('../skills');                           // which intents the site works by: those are changed, never removed
 
@@ -134,7 +134,8 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
     if (!u) return null;
     const any = may(me, CHANGE), own = me.id === N(u.id) || (!any && await edits(me, u));
     if (!own && !any) throw new Refuse(refused());
-    const out = { entity: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: may(me, CHANGE) }, link: null };
+    const [at] = await mench.entities(q, { id: u.id }, 'version');      // (v: the interaction it stands in, which whoever changes it says they began from)
+    const out = { entity: { id: N(u.id), v: at ? N(at.version) : 0, handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: may(me, CHANGE) }, link: null };
     // its dynamic profile: the fields Mench asks of the members of the entities it is placed under (apps/42145.js), whose values are private to it
     if (profiles && await personal(me, u)) out.profile = profiles.shown(await profiles.of(q, me, u, site, await part(me, u)));
     if (/^\d{1,18}$/.test(String(linkId || ''))) {
@@ -277,6 +278,9 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
       const any = may(me, CHANGE), own = me.id === N(u.id) || (!any && await edits(me, u));
       if (!own && !any) throw new Refuse(refused());      // (what was asked last is what is missing: rights.js, lacks)
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
+      // what somebody else changed of it since this member began (`from`, and what it said then, `was`) stands beside what they change. Where both changed the same, they are shown the two and say which stands (merge.js, page/newer.js)
+      const on = await onTop(run, me, N(u.id), body, () => was, { handle: typed.handle, name: typed.name, cover: typed.cover, bio: typed.bio }); if (on.newer) return { ok: false, error: Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now"), newer: on.newer };
+      Object.assign(typed, on.texts);
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(may(me, CHANGE) ? Sx('SayAPictureIsAnEmojiAnIconSuchAsFarFaUserAPhoto0zbd', "A picture is an emoji, an icon such as \"far fa-user\", a photo you send, or the https address of an image") : Sx('SayAPictureIsAnEmojiOrAnIconSuchAsFarFaUser39zs', "A picture is an emoji or an icon such as \"far fa-user\""));
       if (typed.handle !== was.handle) {
         if (typed.handle.toLowerCase() !== was.handle.toLowerCase() && (await mench.entities(run, { named: typed.handle, id: { not: u.id } }, '1')).length) throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle));

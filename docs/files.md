@@ -16,6 +16,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 - `together.js` one change on Mench, all of it or none, under the writer lock: `await together(pool, async run => { … })`. Whatever writes
   is written with it, and no file takes the lock by hand.
 - `publish.js` writing an intent: what a member typed becomes one interaction for the intent and one for each reference.
+- `merge.js` two changes of one text that began from the same words, put together line by line: whoever saves says which interaction they began from, and is asked only where both changed the same lines (`page/newer.js`).
 - `theirwords.js` what the words of other services mean here (a listing is live, out of credit, write to me no more): a skill on Mench (`#KnowWhatOtherServicesMean`).
   A service that says much in words of its own has a skill to itself (`of`), such as `#KnowWhatGuestyMeans`, and so has a thing told by its name (`#TellWhatAModelIsForByItsName`):
   a line may stand for an entity there, such as which channel, which rating, which list. A test reads them from `theirwords.test.json`.
