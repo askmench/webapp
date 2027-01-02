@@ -19,6 +19,11 @@ test('a kind that comes as often within a day as the number says is named, and n
   t += HOUR / 2; e.heard('[ratings] no key for member 3'); assert.deepStrictEqual(e.again(), [{ kind: '[ratings] no key for member …', times: 3 }]);
   t += 23.4 * HOUR; assert.deepStrictEqual(e.again(), [], 'the first of them was more than a day ago');
 });
+test('an error is of the entity whose file says it, and of nobody where none of this code does', () => {
+  const at = (...files) => ['Error', ...files.map(f => '    at f (' + require('path').join(__dirname, '..', f) + ':3:4)')].join('\n'), whose = f => ({ 'apps/7887041.js': '7887041', 'memory.js': '4341' })[f];
+  assert.deepStrictEqual([errors.saidBy(at('apps/3904955.errors.js', 'apps/7887041.js', 'server.js'), whose), errors.saidBy(at('memory.js'), whose), errors.saidBy('Error\n    at console.error (' + require('path').join(__dirname, '..', 'server.js') + ':24:1)\n    at node:internal/timers:5:6', whose), errors.saidBy(undefined, whose)], [7887041, 4341, 0, 0]);
+  assert.strictEqual(errors.saidBy(new Error().stack), 3904955, 'by the number in the name of the file');
+});
 test('the kinds that came last are the ones that are held', () => {
   const e = errors(), word = i => 'abcdefghij'[i % 10] + 'abcdefghij'[Math.floor(i / 10) % 10] + 'abcdefghij'[Math.floor(i / 100) % 10];
   for (let k = 0; k < 3; k++) e.heard('early'); for (let i = 0; i < 400; i++) e.heard('kind ' + word(i)); assert.deepStrictEqual(e.again(), []);
@@ -38,6 +43,8 @@ if (process.env.MENCH_TEST_PG) test('each time one comes stands on Mench, until 
     const next = errors({ log: x => said.push(x) }); assert.strictEqual(await next.keep(at), 4); assert.deepStrictEqual(next.again(), [{ kind: '[ratings] no key for member …', times: 3 }], 'the server after it knows');
     // two servers at once write no more of a kind than the number says
     const both = [errors({ log: x => said.push(x) }), errors({ log: x => said.push(x) })]; for (const x of both) await x.keep(at); for (const x of both) { x.heard('[pms] x'); x.heard('[pms] x'); } await settled(7); await new Promise(r => setTimeout(r, 80)); assert.strictEqual((await rows()).filter(v => v === '[pms] x').length, 3);
+    // where a loop repairs them they stand with it, with whose they are, and what stood there is known at a start
+    const its = [], third = errors({ log: x => said.push(x) }), before = (await rows()).length; assert.strictEqual(await third.keep({ ...at, loop: { there: async () => [{ kind: '[loop] z', time: new Date() }, { kind: '[loop] z', time: new Date() }], put: async (kind, of) => its.push([kind, of > 0]) > 0 } }), before + 2); third.heard('[loop] z'); await new Promise(r => setTimeout(r, 60)); assert.deepStrictEqual([its, (await rows()).length, third.again().some(x => x.kind === '[loop] z')], [[['[loop] z', true]], before, true]);
     assert.deepStrictEqual(said, []); await q('ALTER TABLE mench.active_links RENAME TO elsewhere'); next.heard('[db] y'); await new Promise(r => setTimeout(r, 80)); assert.ok(said.length === 1 && /was not written/.test(said[0]), 'one that cannot be written is a line of the log, and no error of its own');
   } finally { await pool.end(); }
 });

@@ -35,6 +35,11 @@ test('one that somebody finished while its case still fails stays finished until
   assert.deepStrictEqual(await w.look(['TestA', 'TestB']), []);
   w.t += HOUR; w.since = w.t - 300000; assert.deepStrictEqual(await w.look(['TestA', 'TestB']), [['T100', 'Pending']]);
 });
+test('where a loop repairs what goes wrong, a case is no task before it gave it up, and the one that is there stays as it is', async () => {
+  const w = world(), q = { up: false }; const make = require('./3904955.tasks'); let asked = []; w.f = make({ q: async () => [], app: async () => APP, who: async () => ['Ana'], tasks: { states: async () => new Map(), create: async (site, me, body) => { w.did.push(body.text.split('\n')[0]); return { hashtag: 'T1' }; } }, now: () => w.t, gaveUp: async h => { asked.push(h); return q.up; } });
+  assert.deepStrictEqual(await w.look(['TestA']), []); assert.deepStrictEqual(asked, ['TestA']); q.up = true; assert.strictEqual((await w.look(['TestA'])).length, 1);
+  q.up = false; asked = []; assert.strictEqual((await w.look(Array.from({ length: 11 }, (_, i) => 'Test' + 'ABCDEFGHIJK'[i]))).length, 1, 'many at once are somebody\'s to look at, and at once'); assert.deepStrictEqual(asked, []);
+});
 test('many at once are one trouble, and one task', async () => {
   const w = world(), many = Array.from({ length: 11 }, (_, i) => 'Test' + 'ABCDEFGHIJK'[i]), did = await w.look(many);
   assert.strictEqual(did.length, 1); assert.ok(did[0][1].includes('Name of TestK') && did[0][1].includes('@TestCases TestCases')); assert.deepStrictEqual(await w.look(many), []);

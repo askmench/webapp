@@ -28,8 +28,8 @@
     const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
   });
   // how a run stands, by the name of the entity its view names (@LoopViewKinds); what was found is said by its own words
-  const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : v.state === 'trouble' || v.state === 'part' ? menuSay('LoopViewKinds', v.state) : '';
-  const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + esc(v.said) : esc(v.said);
+  const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : ['trouble', 'part', 'error'].includes(v.state) ? menuSay('LoopViewKinds', v.state) : '';
+  const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + (v.of ? '<a class="u" href="/@' + esc(v.of.handle) + '">' + esc(v.of.name) + '</a>: ' : '') + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(loopStands(v) || menuSay('LoopViewKinds', v.state) || menuSay('LoopViewKinds', '')) + '"></span>'
     + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
     + (v.itself ? '<a class="lvby" href="/@' + esc(v.by.handle) + '" data-glance="@' + esc(v.by.handle) + '" title="' + esc(Tx('SayRunBecauseThisHappened', "Run because this happened")) + '">' + coverIcon(v.by.cover, 'bolt') + '<span>' + esc(v.by.name) + '</span></a>'
@@ -37,7 +37,7 @@
       : '<span class="lvby" title="' + esc(Tx('SayRunWhenItsTimeCame', "Run when its time came")) + '">' + pic('Loops', 'redo') + '<span>' + esc(loopsNow.app ? loopsNow.app.name : W('Loops')) + '</span></span>')
     + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
   const loopViewsHTML = (l, only, list, more, count) => {
-    const num = { '': count.all, said: count.all - count.none, found: count.found, ...(count.part ? { part: count.part } : {}), trouble: count.trouble, none: count.none };
+    const num = { '': count.all, said: count.all - count.none, found: count.found, ...(count.part ? { part: count.part } : {}), trouble: count.trouble, none: count.none, ...(count.error ? { error: count.error } : {}) };
     return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + (l.ours ? Hx('SayKeptOnMench3lnf', "Kept on {Mench}") : Hx('SayRuns', "Runs")) + '</span><b>' + n(count.all) + '</b>'
         + (l.ours ? '<small class="dim">' + (l.every > 0 ? Hx('SayAFailureTheTurnThatWorksAgainARunByHand7xwx', "A failure, the turn that works again, a run by hand") : Hx('SayEachStartOfAServer', "Each start of a server")) + '</small>' : count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
       + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(W('LoopViewKinds')) + '">' + menuPairs('LoopViewKinds').filter(([k]) => k in num).map(([k, name]) => '<button type="button" data-lvonly="' + k + '" aria-pressed="' + (k === only) + '"' + (k && !num[k] ? ' disabled' : '') + '>' + name + '<i>' + n(num[k]) + '</i></button>').join('') + '</p>' : '')

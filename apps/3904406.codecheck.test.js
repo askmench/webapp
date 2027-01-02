@@ -1,9 +1,9 @@
 // node apps/3904406.codecheck.test.js: what a run of a loop that references @CodeCheck does with the code
 'use strict';
 const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), path = require('path'), test = require('node:test');
-const check = require('./3904406.codecheck'), github = require('./3303'), Said = require('./3900164.said'), pub = require('../publish');
+const check = require('./3904406.codecheck'), make = require('./3904406.coding'), github = require('./3303'), Said = require('./3900164.said'), pub = require('../publish');
 require('../skills').stub();
-const { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards } = check;
+const { codeOf, answerOf } = check, { cut, sum, wrongIn, apply, mayChange, guards } = make;
 
 const hex = n => String(n).padStart(40, '0'), NOW = Date.parse('2026-12-25T22:00:00Z');
 // A stand-in for GitHub: one repository, what each commit and each branch of it holds, and everything it was sent
@@ -54,10 +54,10 @@ function setUp(files, answers, { may = 'write', read = [], line = '', live = fal
     aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { id: 33, name: 'Claude X 2' } }; }
   };
   const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12 };
-  const it = check({ q, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
-    documents: { read: async () => null, markdown: () => '' }, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])) }, now: () => NOW,
-    asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
-  return { gh, asked, wrote, gone, puts, run: () => it.loopRun(site, me, loop), waiting: it.waiting, settle: (sha = '') => it.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
+  const base = { q, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])) }, now: () => NOW }, coding = make({ ...base, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
+    documents: { read: async () => null, markdown: () => '' }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) });
+  const it = check({ ...base, coding, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
+  return { gh, asked, wrote, gone, puts, run: () => it.loopRun(site, me, loop), waiting: coding.waiting, settle: (sha = '') => coding.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
 }
 const nothing = { says: '', changes: [], found: [], asks: [] };
 const FILES = () => ({ 'a.js': "'use strict';\nconst STATES = ['open', 'done'];\nmodule.exports = STATES;\n", 'b.js': 'module.exports = 1;\n',
@@ -95,7 +95,7 @@ test('an answer is read with or without a fence, and one that says no changes at
 });
 
 test('a model changes the file it read and the tray by passages, and writes only a new test', () => {
-  const files = new Map([['a.js'], ['a.test.js'], ['tray.js']]), may = c => mayChange(c, 'a.js', files);
+  const files = new Map([['a.js'], ['a.test.js'], ['tray.js']]), may = c => mayChange(c, ['a.js'], files);
   assert.ok(may({ path: 'a.js', find: '1', replace: '2' }));
   assert.ok(may({ path: 'tray.js', find: '1', replace: '2' }));
   assert.ok(may({ path: 'c.test.js', content: 'x' }));

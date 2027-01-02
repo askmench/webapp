@@ -16,8 +16,8 @@ const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', days: 'DaysALoopIsJudgedBy', fine: ['DaysBeforeALoopAsksIfItIsFine', 86400000], told: 'CharactersFoundByAnAction' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', past = async () => new Map(), day = null, asks }) => {
-  const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents, asks });
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', past = async () => new Map(), day = null, asks, failing }) => {
+  const coding = require('./3904406.coding')({ q, pool, ai, acts, pms, documents }), codeCheck = require('./3904406.codecheck')({ q, coding, asks }), repairs = require('./3904406.repair')({ q, coding, asks, home: () => HOME.id, can, failing, stopping: () => !!stopping.at });      // how a loop changes the code, the one that checks it, and the one that repairs errors
   // when one ends by itself (apps/3904406.ends.js)
   const ends = require('./3904406.ends')({ q, born, under: steps, goals, past, Say: pub.Say, spent: intent => ai.paidFor(intent),
     titles: async ids => { const rows = await mench.intents(q, { id: ids }, 'id, hashtag, body'), names = await lookup(rows.map(r => String(r.body || '').split('\n')[0])); return new Map(rows.map(r => [Number(r.id), { tag: r.hashtag, title: parse(named(String(r.body || '').split('\n')[0], names)).name }])); } });
@@ -251,22 +251,23 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     ['PaceReading', (site, me) => pace.loopRun(site, me), () => Sx('SayTheMarketWasNotReadItDidNotWorkThisTime11fu', "the market was not read: it did not work this time")],      // how booked the market of each home is, asked of its pricing tool (apps/7930787.js)
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
     ['LawCheck', async (site, me) => (lawCheck ? lawCheck.run(site, me) : { found: [], trouble: [] }), () => Sx('SayTheOfficialTextsOfTheLawWereNotLookedAtItDid5u5a', "the official texts of the law were not looked at: it did not work this time")],      // the pages the rules of Genie Law stand on (apps/9347229.check.js)
-    ['LawSecondLook', async (site, me, loop) => (lawSecond ? lawSecond.run(site, me, loop, await codeCheck.modelsOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayTheRulesOfTheLawWereNotReadItDidNotWorkThisT4bga', "the rules of the law were not read: it did not work this time"), true],      // the same rules beside those pages, read by an AI model (apps/9347229.second.js)
-    ['WhatBelongsTogether', async (site, me, loop) => (ties ? ties.run(site, me, loop, await codeCheck.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNothingWasTiedTogetherItDidNotWorkThisTime28bv', "nothing was tied together: it did not work this time"), true],      // links that say what one thing has to do with another (apps/3904406.ties.js)
-    ['WhichOneHolds', async (site, me, loop) => (clashes ? clashes.run(site, me, loop, await codeCheck.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNothingWasComparedItDidNotWorkThisTime7d8n', "nothing was compared: it did not work this time"), true],      // two that cannot both hold, and the question which one does (apps/3904406.holds.js)
-    ['WhatItShows', async (site, me, loop) => (photoLines ? photoLines.run(site, me, loop, await codeCheck.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNoPhotoWasDescribedItDidNotWorkThisTime1nwy', "no photo was described: it did not work this time"), true],      // a line that says what a photo or a video shows (apps/3904406.shows.js)
+    ['LawSecondLook', async (site, me, loop) => (lawSecond ? lawSecond.run(site, me, loop, await coding.modelsOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayTheRulesOfTheLawWereNotReadItDidNotWorkThisT4bga', "the rules of the law were not read: it did not work this time"), true],      // the same rules beside those pages, read by an AI model (apps/9347229.second.js)
+    ['WhatBelongsTogether', async (site, me, loop) => (ties ? ties.run(site, me, loop, await coding.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNothingWasTiedTogetherItDidNotWorkThisTime28bv', "nothing was tied together: it did not work this time"), true],      // links that say what one thing has to do with another (apps/3904406.ties.js)
+    ['WhichOneHolds', async (site, me, loop) => (clashes ? clashes.run(site, me, loop, await coding.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNothingWasComparedItDidNotWorkThisTime7d8n', "nothing was compared: it did not work this time"), true],      // two that cannot both hold, and the question which one does (apps/3904406.holds.js)
+    ['WhatItShows', async (site, me, loop) => (photoLines ? photoLines.run(site, me, loop, await coding.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayNoPhotoWasDescribedItDidNotWorkThisTime1nwy', "no photo was described: it did not work this time"), true],      // a line that says what a photo or a video shows (apps/3904406.shows.js)
     ['YourDay', async (site, me, loop, refs, minute, before) => (theDay ? theDay.loopRun(site, me, loop, before * 60000) : { found: [], trouble: [] }), () => Sx('SayYourDayWasNotSentItDidNotWorkThisTime9g85', "your day was not sent: it did not work this time")],      // one email to its writer, with what waits for them and what is new to them (apps/3904406.day.js)
+    ['ErrorRepair', (site, me, loop, refs, minute) => repairs.loopRun(site, me, loop, minute * 60000), () => Sx('SayNoErrorWasMendedItDidNotWorkThisTime3d9w', "no error was mended: it did not work this time"), true],      // what goes wrong on the site, mended by an AI model (apps/3904406.repair.js)
     ['CodeCheck', (site, me, loop, refs, minute) => codeCheck.loopRun(site, me, loop, minute * 60000), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time"), true]      // parts of the code read by an AI model, its changes in a pull request that waits, or goes live by itself (apps/3904406.codecheck.js, codeDue)
   ];
-  // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.codecheck.js, settle). As the writer of its loop. Nothing more of a
+  // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.coding.js, settle). As the writer of its loop. Nothing more of a
   // loop that is paused goes live, and what went live is still looked after
   async function codeDue() {
-    const all = await codeCheck.waiting(), paused = await loopPaused(all.map(w => w.intent)), did = [];
+    const all = await coding.waiting(), paused = await loopPaused(all.map(w => w.intent)), did = [];
     for (const w of all) if (w.sha || !paused.has(w.intent)) {
       const loop = (await loopNamed(w.by)).find(l => l.intent === w.intent && !l.why); if (!loop) continue;
       const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain'), by = Number(await born.idOf(q, 'Loops').catch(() => 0));
       await inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
-        const o = await codeCheck.settle(site, me, loop, w); if (!o) return;
+        const o = await coding.settle(site, me, loop, w); if (!o) return;
         const all = [...o.found, ...o.trouble].join('; '), value = all.length > 1500 ? all.slice(0, 1499) + '…' : all; did.push('#' + loop.hashtag + ': ' + value);
         await viewOf(site, by || me.id, me, loop, Math.floor(Date.now() / 60000), { state: !o.trouble.length ? 'found' : o.found.length ? 'part' : 'trouble', value });
       });
@@ -386,7 +387,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   };
   const soon = async (site, me, loop, work, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null; const r = await followed(site, me, loop, work, ids); return r.found.length ? r : null; };
   const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, whole: WHOLE.includes(e.born), works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
-  const happenedIds = async () => [...new Set([...(await happens().catch(() => [])), ...(await canHappen().catch(() => new Map())).values()].map(e => Number(e.id)))];
+  const happenedIds = async () => [...new Set([...[...(await happens().catch(() => [])), ...(await canHappen().catch(() => new Map())).values()].map(e => Number(e.id)), Number(await born.idOf(q, 'TestCases').catch(() => 0))].filter(Boolean))];      // (and Mench Tests, which writes what goes wrong: apps/3904406.repair.js)
   // what a loop that references these starts by, as a page names it
   const startsBy = (events, refs, named = []) => [...events.filter(e => e.works.some(w => refs.includes(Number(w.id)))), ...named].filter((e, i, all) => all.findIndex(x => Number(x.id) === Number(e.id)) === i).map(e => ({ handle: e.handle, name: e.name || e.handle, cover: e.cover || '' }));
   const starts = require('./3904406.starts')({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, ready: () => !!state.ready, stopping: () => !!stopping.at,
@@ -475,26 +476,27 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOPS.wait + 600000 ? { ...v, state: 'trouble', said: Sx('SayItWasCutShortAndNeverSaidHowItEnded0odf', "{}: it was cut short and never said how it ended", v.said) } : v; };
   async function loopViews(intent, { limit = LOOPS.page, before = 0, only = '' } = {}) {
     const states = await runStates(), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!states.lists.length) return { views: [], more: false };
-    const says = ['found', 'part', 'trouble', 'said'].includes(only), deep = only ? 1500 : limit + 1, args = [intent, states.lists, deep];      // a view that found something or met trouble says so: a blank one is neither
+    const says = ['found', 'part', 'trouble', 'error', 'said'].includes(only), deep = only ? 1500 : limit + 1, args = [intent, states.lists, deep];      // a view that found something or met trouble says so: a blank one is neither
     if (before) args.push(before);
-    const rows = await q(`SELECT l.id, l.value, l.entity_out, l.entity_creator AS creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_entities u ON u.id = l.entity_creator
+    const rows = await q(`SELECT l.id, l.value, l.entity_in, l.entity_out, l.entity_creator AS creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_entities u ON u.id = l.entity_creator
       WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')}${before ? ' AND l.id < $4' : ''}${says ? ` AND (coalesce(l.value, '') <> '' OR l.entity_out <> ${states.run})` : ''} ORDER BY l.id DESC LIMIT $3`, args);
     // the oldest runs were all written as the loop's writer: one by hand said so in its words. Since then who wrote it is who
     // started it
     const [since] = app ? await mench.links(q, { entity_type: LISTED, entity_out: states.lists, entity_creator: app }, 'min(l.id) AS id') : [], from = since && since.id ? Number(since.id) : Infinity, happened = new Set(await happenedIds());
     const all = rows.map(r => { const v = loopRead(r, states), itself = happened.has(Number(r.creator)), hand = !itself && (v.hand || (Number(r.creator) !== app && Number(r.id) > from));
-      return { id: String(r.id), at: r.time, said: v.said, state: v.state, cut: v.cut, hand, itself: itself || undefined, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
+      return { id: String(r.id), at: r.time, said: v.said, state: v.state, cut: v.cut, hand, itself: itself || undefined, of: v.state === 'error' ? Number(r.entity_in) || undefined : undefined, by: { handle: r.handle, name: r.name || r.handle, cover: r.cover } }; });
     const fit = only === 'said' ? all.filter(v => v.state !== 'none') : only ? all.filter(v => v.state === only) : all;      // said: every view with something to say (the ones a history opens on)
-    return { views: fit.slice(0, limit), more: fit.length > limit || (!!only && rows.length === deep) };
+    const views = fit.slice(0, limit), ofs = [...new Set(views.map(v => v.of).filter(Boolean))], whose = new Map((ofs.length ? await mench.entities(q, { id: ofs }, 'id, handle, name') : []).map(u => [Number(u.id), { handle: u.handle, name: u.name || u.handle }]));      // (of an error, the entity whose code said it)
+    return { views: views.map(v => ({ ...v, of: whose.get(v.of) })), more: fit.length > limit || (!!only && rows.length === deep) };
   }
   // how many views a loop has, and how many of each kind
   async function loopCount(intent) {
-    const states = await runStates(); if (!states.lists.length) return { all: 0, found: 0, part: 0, trouble: 0, open: 0, none: 0 };
+    const states = await runStates(); if (!states.lists.length) return { all: 0, found: 0, part: 0, trouble: 0, error: 0, open: 0, none: 0 };
     const [n] = await mench.links(q, { intent_out: intent, entity_type: LISTED, entity_out: states.lists }, 'count(*) AS n');
     const said = await mench.links(q, { with: { c: 'id' }, intent_out: intent, entity_type: LISTED, entity_out: states.lists, if: `(coalesce(l.value, '') <> '' OR l.entity_out <> :run)`, given: { run: states.run } }, 'l.value, l.entity_out, c.time', 'l.id DESC', 5000);
-    const t = { found: 0, part: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
+    const t = { found: 0, part: 0, trouble: 0, error: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
     const last = said.find(r => ['found', 'part'].includes(loopRead(r, states).state));
-    return { all: Number(n.n), found: t.found, part: t.part, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.part - t.trouble - t.open, lastFound: last ? last.time : null };
+    return { all: Number(n.n), found: t.found, part: t.part, trouble: t.trouble, error: t.error, open: t.open, none: Number(n.n) - t.found - t.part - t.trouble - t.error - t.open, lastFound: last ? last.time : null };
   }
   /** How each of these loops did in the last days (@DaysALoopIsJudgedBy), for its line in the list and its page: Map(intent → { days, runs, did, part, not, none, cost: US dollars }) @param {number[]} intents */
   async function loopsLately(intents) {
@@ -596,7 +598,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
   async function loopViewsOf(me, hashtag, only, before) {
     const loop = await oursAt(me, hashtag) || await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours") };
-    const kind = ['found', 'part', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
+    const kind = ['found', 'part', 'trouble', 'none', 'error', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
     return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.intent, { only: kind, before: from })), count: await loopCount(loop.intent) };
   }
   async function loopNow(me, body) {
@@ -666,5 +668,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, happening, canHappen, loopOfDay };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, repairs, happening, canHappen, loopOfDay };
 };

@@ -14,6 +14,7 @@
 //   @LoopViewsFound     it added or changed what the words say
 //   @LoopViewsPart      it did that, and could not do a part of its work, which the words say too: it asks for a look as one that was not done does
 //   @LoopViewsTrouble   it could not do its work, and the words say why: a run that failed is never read as "nothing new"
+//   @LoopViewsError     no run: something went wrong on the site, and stands with the loop that repairs it (apps/3904406.repair.js)
 //   @LoopViewsUnderWay  a run while it goes: no words from the moment it begins, then what it has done so far while a
 //                       connection is being updated. When it ends, the view is replaced by one of the others (a new link
 //                       that replaces this one), so a run is one view
@@ -30,7 +31,7 @@ const Sx = require('../say');                                  // what the serve
 const W = require('./3904406.tiewords');
 
 // how a run stands, each by the handle its entity was born with; and, for a Mench that does not hold one of them, for the turns of a job and for older runs, the words that said so
-const { found, part, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, open, cut };
+const { found, part, trouble, error, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, error, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 // when a loop runs is five cron fields (3904406.cron.js); of one that Mench keeps for itself it is a number, how many seconds lie between two of its runs (6172865.kept.js)
 const SECONDS = /^\d{1,7}$/;

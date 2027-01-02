@@ -3,7 +3,7 @@
 // https://mench.com/@3904406 Loops
 // Which of the changes a loop proposed to the code hold: those with which every test passes (.github/workflows/trial.yml). What Mench is, in full: https://mench.com/about
 //
-// The changes stand on a branch loop/code-…, a commit for each part of the code that was read (apps/3904406.codecheck.js). They are put on main as it is now and tried, all of them at once first. Where
+// The changes stand on a branch loop/…, a commit for each thing the loop did (apps/3904406.coding.js). They are put on main as it is now and tried, all of them at once first. Where
 // that fails, the tests that failed say which change it was, by halves, and it is left out: so one bad change costs none of the others its place. Then every test runs on what is left, until all pass.
 //
 //   node tools/trial.js try <branch>            tries them. Writes for the next step (GITHUB_OUTPUT): state, success where some passed, failure where none did, error where main itself fails;

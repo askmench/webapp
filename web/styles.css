@@ -1811,6 +1811,7 @@ body.folded .railtools .mcog { display: none; }
 .loop .lv.found .lvdot { background: var(--green); border-color: var(--green); }
 .loop .lv.trouble .lvdot { background: var(--red); border-color: var(--red); }
 .loop .lv:is(.open, .part) .lvdot { background: var(--yellow); border-color: var(--yellow); }
+.loop .lv.error .lvdot { border-color: var(--red); }
 .loop .lv time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .loop .lvby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
 .loop .lvby > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

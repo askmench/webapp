@@ -2196,7 +2196,7 @@ const healthOf = require('./apps/3904955'), testWorld = {
   // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
   jobs: async () => (await ownLoops.list()).filter(j => !j.kept).map(j => ({ key: j.key, called: j.hashtag ? '#' + j.hashtag : '@' + j.handle, state: j.state, by: j.paused ? j.paused.by : '', said: j.state === 'failing' ? (j.lastFail || j.last || {}).said || '' : '' })),
   untied: async () => ({ loops: await loopsUntied(), agents: await ai.agents.store.bare() }),      // the loops of Mench and the intents of the agents that name nothing of what they work with
-  loopsStand: () => loopsStand(), errors: () => errors.again(),
+  loopsStand: () => loopsStand(), errors: () => repairs.notFine(errors.again()),
   memory: () => vitals.memory(), lag: () => vitals.lag(), answers: () => vitals.answers(15),
   starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
   // the cases and groups as Mench names them today, by the handles they were born with
@@ -2959,11 +2959,12 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
+  loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, repairs, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck, lawSecond, ties, clashes, photoLines, past: () => until.past(),
   readers, who: act => rights.who(act), spent: r => JSON.stringify({ spent: Number(r.spent).toFixed(2) + ' USD', of: Number(r.cap).toFixed(2) + ' USD' }), asks: yesOrNo,
+  failing: async () => { const r = await health.run({ old: 240000, me: await anAdministrator() }); return [...new Map((r.groups || []).flatMap(g => g.cases || []).filter(c => !c.ok && watch.state.found.has(c.handle)).map(c => [c.handle, c])).values()]; },      // the tests that fail, and failed before (apps/3904406.repair.js)
   day: {                                                                  // the email of somebody's day: what each part of it is read from (apps/3904406.day.js)
     reads: { waits: (site, me) => atWork.of(site, me), messages: (site, me) => inbox.list(site, me, { state: 'pending', order: 'oldest' }), tasks: (site, me) => tasks.list(site, me), homes: (site, me) => todayApp.page(site, me), news: (site, me) => api.timeline(site, me, k => (k === 'tab' ? 'following' : '')) },
     menu: async h => { await legend(); return ((legendHeld.trees || {})[h.toLowerCase()] || { kids: [] }).kids; }, today: site => zones.today(q, Number(site.id)),
@@ -3070,7 +3071,7 @@ const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), 
     const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
     return { to: to.length, send: async (subject, text) => { for (const x of to) { const m = mail.stoppable({ text, link: x.stop }); await email(x.address, subject, m.text, m.html, m.headers); reach.wentOut(x.id, 'email', 'TestCases'); } } }; } });
 const failed = require('./apps/3904955.tasks')({ q, tasks, app: async () => (await entities.named(q, ['TestCases'])).testcases, log: line => console.log(line),      // what fails is a task of whoever may run them
-  who: async () => (await mench.entities(q, { id: await rights.who('MayRunTestCases') }, 'handle', 'id')).map(u => u.handle) });
+  who: async () => (await mench.entities(q, { id: await rights.who('MayRunTestCases') }, 'handle', 'id')).map(u => u.handle), gaveUp: handle => repairs.gaveUp(handle) });
 setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on Mench → [{ at, code, server }]
 async function serverStarts(limit = 12) {
@@ -3226,7 +3227,7 @@ async function start() {
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // tests by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
-    born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
+    born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work), loop: repairs.log })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes
     emoji.json().then(has => has.length > 2 ? [] : emoji.look({ site: HOME, by: tray.by, log: line => console.log('[emoji] ' + line) })).then(list => { if (list.length) { beat.at = 0; console.log('[emoji] ' + list.length + ' emoji written on Mench, each under its group'); } }).catch(failed('emoji', 'the emoji were not brought in: '));      // a Mench that holds none yet: from then on a loop looks for new ones

@@ -1,5 +1,5 @@
 # https://mench.com/@3904406 Loops
-# What the daily check of the code proposes (apps/3904406.codecheck.js: a pull request from a branch loop/code-…) is tried here, on main as it is now: the changes with which every test
+# What a loop proposes that changes the code (apps/3904406.coding.js: a pull request from a branch loop/code-… or loop/repair-…) is tried here, on main as it is now: the changes with which every test
 # passes stay on the branch, each other one is left out (tools/trial.js), and the commit the branch ends in then says so by its status, "trial". A loop that puts its changes live by itself
 # waits for that word and merges them. Nothing here fails for good, so nobody is mailed when a proposal is no good. What Mench is, in full: https://mench.com/about
 name: trial
