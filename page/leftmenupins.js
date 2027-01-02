@@ -15,6 +15,8 @@
     const bare = x => String(x || '').replace(/^[@#]/, '').toLowerCase(), at = (chromeMenu.list || []).filter(x => c.intent ? x.pin === 'intent' && bare(x.hashtag) === bare(c.intent) : x.pin !== 'intent' && !x.app && bare(x.handle) === bare(c.entity));
     return at.length ? 'unpin' : c.bare ? '' : 'pin';
   };
+  // A view is pinned in the left menu of whoever keeps it there, like any intent, and leads to its app as the view narrows it (apps/3904759.js). The press for it, where their menu is theirs to change: `attr` says which view, `cls` how it is drawn
+  const pinBtn = (v, attr, cls = '') => { const does = v && v.tag ? pinCan({ intent: v.tag }) : '', says = does === 'unpin' ? Hx('SayTakeItOutOfYourLeftMenu', "Take it out of your {left menu}") : Hx('SayPinItInYourLeftMenu', "Pin it in your {left menu}"); return does ? '<button type="button"' + (cls ? ' class="' + cls + '"' : '') + ' ' + attr + (does === 'unpin' ? ' aria-pressed="true"' : '') + ' title="' + says + '" aria-label="' + says + '">' + icon('thumbtack') + '</button>' : ''; };
   // the menu as the server has it now, drawn at once. `key`: the entry to bring into sight
   function menuTaken(menu, key) {
     ME.menu = menu; wdg.at = ''; menuDraw(chromeAt);

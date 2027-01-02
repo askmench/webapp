@@ -252,7 +252,8 @@
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, 'grid'), e.key || e.born, e];
     const mine = ME ? ['/@' + ME.handle, '', '', ME.name || ME.handle, ownPic(), '', role('profile')[0] || null] : null;      // the member themselves, by their own name and picture
     // a pinned entity is its picture and name, a pinned intent its hashtag, or its title where that says nothing (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
-    const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
+    const viewAt = o => { try { return (o.view && viewTo(o.view)) || o.href; } catch (e) { return o.href; } };      // a pinned view leads to the page of its app, narrowed as it says (page/keptviews.js)
+    const pinned = o => [viewAt(o), '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (apps/3904759.js): theirs
        (ME.menu.list), else the site's (SITE.menu.list, the same for everybody, so what its reader is not shown is left out here), and where
        there is neither, everyone's, which is Mench's own list. An entry keeps what Mench's list calls it here. Then the
@@ -271,7 +272,7 @@
     // the entry of the page open wears its icon solid: where its classes say "far " (regular), they say "fas " (solid)
     // instead, and nothing changes for an icon that is not regular
     const drawn = e => { const h = draw(e); return isCur(e) ? h.replace(/(<i class="(?:[^"]*\s)?)far (?=[^"]*")/, '$1fas ') : h; };
-    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = e => e[6] && e[6].pin && e[6].app ? '' : '<b class="mnum" data-mnum hidden></b>';      // (an app with what it opens on has none)
+    const numKey = e => e === mine ? 'myprofile' : e[6] && e[6].pin ? (e[6].pin === 'intent' ? '/' + e[6].hashtag : '/@' + e[6].handle).toLowerCase() : e[6] && e[6].born ? String(e[6].born).toLowerCase() : String(e[5] || e[0] || '').toLowerCase(), num = () => '<b class="mnum" data-mnum hidden></b>';      // (a pin, whichever app opens it, by its own address: what is new under it)
     const tip = e => e[6] && e[6].pin ? ' title="' + (e[6].app ? Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) : esc(e[3])) + '"' : '';      // a pin by its whole name, and which app opens it
     const keyed = e => { const k = e === mine ? '' : menuKey(e[6]); return k ? ' data-k="' + esc(k) + '"' : ''; };      // what a pin and the order of the menu know it by (page/leftmenupins.js)
     // the one big button: write when signed in, for whoever was given it (@MayUseNewButton), and sign in when not. It is what stands in its place around the menu, and is not drawn where nothing does

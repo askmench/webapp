@@ -24,7 +24,7 @@
   /* Asked by the row of tabs as it is drawn (tabRow, page/renderers.js): which of the three is open, and what stands after them. While the page is on its way from another one, what its address says is the open one */
   const tabNow = () => (String(drawnPage || '').startsWith('messages/') ? chatState : tabAsked()), tabBtn = (what, ic, says) => '<button type="button" class="tabact" ' + what + ' title="' + says + '" aria-label="' + says + '">' + icon(ic) + '</button>';
   views.messages.tabs = { at: () => (tabNow().view ? '' : tabNow().state), more: () => { const at = tabNow().view;
-    return viewsHad().map(v => '<a data-keep href="' + esc(viewUrl(v.no)) + '"' + (v.no === at ? ' aria-current="page"' : '') + (v.share ? ' title="' + esc(Tx('SayATabOfEverybodyIn67x2', "A tab of everybody in {}", v.share.name)) + '"' : '') + '><span>' + esc(v.name) + '<i data-part="view' + v.no + '" hidden></i></span></a>' + (v.no === at && v.mine ? tabBtn('data-viewpen="' + v.no + '"', 'pen', Hx('SayChangeThisView', "Change this view")) : '')).join('') + tabBtn('data-viewnew', 'plus', Hx('SayMakeAViewOfYourOwn', "Make a view of your own")); } };
+    return viewsHad().map(v => '<a data-keep href="' + esc(viewUrl(v.no)) + '"' + (v.no === at ? ' aria-current="page"' : '') + (v.share ? ' title="' + esc(Tx('SayATabOfEverybodyIn67x2', "A tab of everybody in {}", v.share.name)) + '"' : '') + '><span>' + esc(v.name) + '<i data-part="view' + v.no + '" hidden></i></span></a>' + (v.no === at ? pinBtn(v, 'data-viewpin="' + v.no + '"', 'tabact') : '') + (v.no === at && v.mine ? tabBtn('data-viewpen="' + v.no + '"', 'pen', Hx('SayChangeThisView', "Change this view")) : '')).join('') + tabBtn('data-viewnew', 'plus', Hx('SayMakeAViewOfYourOwn', "Make a view of your own")); } };
   // that row drawn again, where it says something else now
   function tabsInto() {
     const row = document.querySelector('#main .mside') && document.querySelector('#main .apptabs'), html = row && tabRow('messages'); if (!row) return;
@@ -52,7 +52,8 @@
   };
   document.addEventListener('change', e => { const t = e.target; if (t.matches && t.matches('#dlg [data-infilter="date"]')) t.closest('form').querySelector('.inbetween').hidden = t.value !== 'between'; });
   document.addEventListener('click', async e => {
-    const b = e.target.closest && e.target.closest('[data-viewnew], [data-viewpen], [data-viewoff]'); if (!b) return; e.preventDefault();
+    const b = e.target.closest && e.target.closest('[data-viewnew], [data-viewpen], [data-viewoff], [data-viewpin]'); if (!b) return; e.preventDefault();
+    if (b.dataset.viewpin) { const v = viewsHad().find(x => x.no === Number(b.dataset.viewpin)), does = v && pinCan({ intent: v.tag }); return does ? pinDo(does, { intent: v.tag }).then(tabsInto) : undefined; }
     if (!b.dataset.viewoff) return viewAsk(Number(b.dataset.viewpen) || 0, b.dataset.viewnew === 'now');
     const no = Number(b.dataset.viewoff), v = viewsHad().find(x => x.no === no); if (!v || !(await sure(Tx('SayRemoveTheView8qhr', "Remove the view {}?", v.name), Tx('SayRemove', "Remove"), v.share ? Tx('SayItIsATabOfEverybodyInAndGoesForAllOfThemItsC9t2d', "It is a tab of everybody in {}, and goes for all of them. Its {conversations} stay where they are.", v.share.name) : Tx('SayItsConversationsStayWhereTheyAre34xs', "Its {conversations} stay where they are.")))) return;
     $('dlg').close(); atOnce({ on: 'view/' + no, show: () => msgSoon(), lay: (r, kind) => { if (kind === 'inbox' && r.box.views) r.box.views = r.box.views.filter(x => x.no !== no); }, to: '/api/inbox/view', body: { view: no, remove: true, confirmed: true } }); go(urlOf('messages'));

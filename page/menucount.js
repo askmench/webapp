@@ -24,7 +24,7 @@
       if (b.hidden) return;
       says(b, 'textContent', inBar && v > 99 ? '99+' : k[0] === '/' ? n(v) : share ? v + share : usd ? shortUSD(v) : shortNum(v)); b.classList.toggle('new', isNew); b.classList.toggle('usd', usd);
       // where the pointer rests: what the number is, in words, and the whole number
-      const said = (g.means[k] ? g.means[k] + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share) + (g.made[k] ? ' (' + g.made[k] + ')' : '');
+      const means = g.means[k] || (k[0] === '/' && g.means['/']) || '', said = (means ? means + ': ' : '') + (usd ? wholeUSD(v) : Number(v).toLocaleString() + share) + (g.made[k] ? ' (' + g.made[k] + ')' : '');
       if (b.title !== said) { b.title = said; b.setAttribute('aria-label', said); }
     });
     document.querySelectorAll('#main .apptabs [data-part]').forEach(b => { const v = partNums[b.dataset.part]; says(b, 'hidden', !Number.isFinite(v) || !v); if (!b.hidden) { says(b, 'textContent', shortNum(v)); b.title = v.toLocaleString(); } const a = b.closest('[data-whileany]'); if (a) says(a, 'hidden', !Number.isFinite(v)); });

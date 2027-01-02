@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the widgets of a left menu that their own app draws: of these the server says only that they are there (apps/7661211.js)
+    { handle: 'WidgetsTheirAppDraws', name: 'Widgets Their App Draws', cover: 'far fa-table-cells-large', under: [['LeftMenuEditor']], bio: 'The {widgets} of the {left menu} that are drawn by the {app} they belong to, and not as a list of lines. One that is taken out of here is read as any other {widget} is: the latest of what its own page lists.' },
     // what each home really earned (apps/7966592.left.js)
     { handle: 'ExpensesOfAHome', name: 'Expenses of the Home', cover: 'far fa-receipt', under: [['WorkedOutNumbers', 40]], bio: 'What was spent on a home in a month, as far as {Payroll} has it: the {expenses} that were approved, and what was paid for work there that is no cleaning of a stay, such as a repair.' },
     { handle: 'DaysACleaningMayTake', name: 'Days a Cleaning May Take', cover: 'far fa-hashtag', under: [['HospitalityLimits', 254, '14']], bio: 'How many days after {a guest} left the cleaning may still be finished, and count as what the cleaning of that stay cost in {Monthly Report}.' },
@@ -187,6 +189,7 @@ module.exports = {
     { handle: 'RulesToldWholeOfAnAnswer', name: '{Rules} Told Whole of an Answer', cover: 'far fa-scale-balanced', under: [['ContextLimits', 55, '8']], bio: 'How many {rules} that bear on what is asked one answer is told with all they say. {A rule} for what the question references, or for the {agent} that answers, is always told whole, and of any other its first line, which says what always or never happens.' },
   ],
   /** @type {any[][]} */ links: [
+    ['WidgetsTheirAppDraws', 'AIChats', 1], ['WidgetsTheirAppDraws', 'RecentlyCreated', 2], ['WidgetsTheirAppDraws', 'WhoToFollow', 3],
     ...genie.links,
     // the apps that stood typed in apps/3897375.opened.js and apps/3897375.js
     ['WhereATaskIsOpened', 'tasks', 1], ['WhereATaskIsOpened', 'Post', 2], ['WhereATaskIsOpened', 'API', 3], ['WhereACheckIsYourOwn', 'tasks', 1], ['WhereACheckIsYourOwn', 'API', 2],

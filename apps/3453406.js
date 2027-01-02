@@ -64,17 +64,17 @@ module.exports = ({ powered = async () => false, ways = async () => [], pool, q,
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!looked(me.id)) return { ok: true, interactions: 0 };        // intents are seen as they scroll by, so a reader of a long list asks often
     return write(async run => {
-      const recent = `AND EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 minute' * ${ONCE.seen})`;
+      const recent = `AND EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 minute' * ${ONCE.seen})`, again = body.pin === true;      // (one pinned in their left menu is opened again to see what is new under it, which its number counts from this opening on: apps/7950527.js)
       if (body.entity) {
         const [u] = await mench.entities(run, { named: String(body.entity).replace(/^@/, '') }, 'id');
         if (!u || N(u.id) === me.id) return { ok: true, interactions: 0 };
-        if ((await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenEntity, u.id, me.id])).length) return { ok: true, interactions: 0 };
+        if (!again && (await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenEntity, u.id, me.id])).length) return { ok: true, interactions: 0 };
         await add(run, site, me, TYPE.seenEntity, { entity_in: u.id, entity_out: me.id });
         return { ok: true, interactions: 1 };
       }
       const [p] = await run(`SELECT p.id, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me))) return { ok: true, interactions: 0 };
-      if ((await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.intent_in = $3 AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenIntent, me.id, p.id])).length) return { ok: true, interactions: 0 };
+      if (!again && (await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.intent_in = $3 AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenIntent, me.id, p.id])).length) return { ok: true, interactions: 0 };
       await add(run, site, me, TYPE.seenIntent, { entity_in: me.id, intent_in: p.id });
       return { ok: true, interactions: 1, shut: !p.open || undefined };      // shut: not open to everyone, as a message is
     });

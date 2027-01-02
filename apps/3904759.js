@@ -285,7 +285,7 @@ function ofSpaces(p, how, T, has) {
      bare(kind, ids)      which of these entities, or intents, are apps with no view (viewless)
      pins                 what an intent or an entity in a menu opens on (apps/3904759.pins.js)
      opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     as(id)  a member by their number, with what they were given */
-module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], placed = async () => [], able = async () => true, intentOf = async () => null, bare: bareOf = async () => new Set(), pins, opens: opensTo = given, openTo = async () => false, boss, may, runs = async () => false, as: member = async id => ({ id }), moved = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], placed = async () => [], able = async () => true, intentOf = async () => null, bare: bareOf = async () => new Set(), views: viewsOf = async () => [], pins, opens: opensTo = given, openTo = async () => false, boss, may, runs = async () => false, as: member = async id => ({ id }), moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub, bare = h => String(h || '').trim().replace(/^[@#]/, '').toLowerCase(), byId = async () => new Map((await offer()).map(a => [a.id, a]));
   const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id)), { of: [site.id] }), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id), { of: [me.id] });      // (an intent pinned in one says which was saved last)
   const stand = async me => (me && me.id ? spaces.stand(await spaces.now(), N(me.id)) : null), numbered = l => l.map((r, i) => ({ ...r, num: i + 1 }));
@@ -300,6 +300,9 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
      Mench; `key`: what the window calls it, "@handle", "#hashtag", and either with the app that opens it, "#about @Documents" */
   async function drawn(rows, me) {
     const apps = await byId(), shut = await shutTo(me), rest = await pins.drawn(rows.filter(r => r.what !== 'app'), me);
+    // an intent that is a view of this reader's (a search of an app kept under a name, a tab of Messages) is that view: its name, under the picture of its app, and `view` says what its page is narrowed to, which the page makes its address of
+    const kept = me && me !== 'all' && me.id && rows.some(r => r.what === 'intent' && !r.by) ? new Map((await viewsOf(me)).map(v => [N(v.id), v])) : new Map();
+    for (const [row, e] of rest) { const v = row.what === 'intent' && !e.app ? kept.get(N(row.of)) : null; if (v) rest.set(row, { ...e, name: v.name, cover: v.cover || e.cover, view: { app: v.app, on: v.on, more: v.more, typed: v.typed } }); }
     return rows.flatMap(row => { const a = row.what === 'app' ? apps.get(row.of) : null; if (row.what !== 'app') return rest.has(row) ? [{ ...rest.get(row), row }] : [];
       return a && shows(a, me, shut) ? [{ key: '@' + a.handle, born: a.born, handle: a.handle, name: a.name, cover: a.cover, href: a.href, members: a.members || undefined, gated: a.gated || undefined, row }] : []; });
   }

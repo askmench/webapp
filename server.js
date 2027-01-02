@@ -427,7 +427,11 @@ async function orderSave(site, me, body) {
 const loops = require('./apps/3904406');
 const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')({ beat, can: (...a) => rights.can(...a), keys, pool, q, told: (...x) => toldOfSafety(...x) });      // Credentials: kept as their member locked them
 // The number of a pin in the left menu: of an entity, the intents it wrote; of an intent, the intents in the tree it leads to, itself counted
-const pinCount = async (kind, id) => Number((await q(...(kind === 'entity' ? [`SELECT count(*) AS n FROM mench.active_intents WHERE entity_creator = $1`, [id]] : [REACH, [id, T.next]])))[0].n);
+// What is new under a pin of a left menu since its member last opened it, written by somebody else, of what they may read: the intents that reference a pinned entity, and those that answer a pinned intent or that it leads to.
+// Nothing before they opened it once: what was there when it was pinned is not new
+const pinCount = async (kind, id, me) => { const entity = kind === 'entity', [at] = await q(entity ? `SELECT max(l.id) AS id FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL` : `SELECT max(l.id) AS id FROM mench.active_links l WHERE l.entity_type = $1 AND l.intent_in = $2 AND l.entity_in = $3`, [entity ? SEEN : T.seen, id, me.id]), since = Number(at && at.id) || 0; if (!since) return 0;
+  const under = entity ? `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND l.entity_type = ${T.mention} AND l.entity_out IS NULL AND l.intent_out IS NULL)` : `(EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.intent_out = $1 AND l.entity_type = ${T.reply}) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out = p.id AND l.entity_type = ${T.next}))`;
+  return Number((await q(`SELECT count(*) AS n FROM mench.active_intents p WHERE p.id > $2 AND p.entity_creator <> $3 AND p.body IS NOT NULL AND ${under} AND ${READABLE(me)}`, [id, since, me.id]))[0].n); };
 // the words an intent's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
 // Genie's commission on talktogenie.ai's home. The intents that say it are his, on Mench, in his words. Each says the
@@ -490,7 +494,7 @@ const menuCount = menuNumbers({
   CountAIModels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
   CountBackgroundJobs: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),      // (one that is late, stuck or failing fails a test)
   said: { keys: () => [...saidApps.now().keys()], count: (me, key) => saidApps.count(me, key) },      // an app whose page is said on Mench: how many it lists
-  pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, x.id); },      // a pin of the member's menu, where they may read it
+  pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, Number(x.id), me); },      // a pin of the member's menu, where they may read it
 }, { pulse: () => beat.v });
 // The fork (apps/5705313.js): one file with the schema and the basic entities, for anyone to start a Mench of their own from. Made
 // from Mench when it is asked for, and given out again for half an hour; nothing of anyone is in it.
@@ -2539,7 +2543,10 @@ const menuTabs = () => made('the apps that stand for their tabs', async () => { 
 const { calledBy } = require('./apps/7697939');      // an intent by its hashtag, or by its title where that says nothing
 const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.active_links m JOIN mench.active_links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.entity_type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
     JOIN mench.active_entities a ON a.id = m.entity_in WHERE m.entity_type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
-const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, leftmenu.STEPS.any), may: (step, me) => rights.may(me, leftmenu.STEPS[step]),
+// The views of a member as a left menu draws one that is pinned: a search of an app kept under a name (apps/3898679.views.js), and a tab of Messages (apps/3541686.views.js), each under the picture of its app
+const menuViews = async me => { const [kept, tabs] = await Promise.all([savedViews.of(me), inboxViews.of(me)]), inbox = tabs.length ? Number(await born.idOf(q, 'Messages').catch(() => 0)) || 0 : 0, apps = new Map((await mench.entities(q, { id: [...new Set([...kept.map(v => v.appId), inbox].filter(Boolean))] }, `u.id, u.cover, ${born.BORN('u')} AS born`)).map(u => [Number(u.id), u])), of = id => apps.get(Number(id)) || {};
+  return [...kept.map(v => ({ id: v.no, name: v.name, app: v.app, cover: of(v.appId).cover || '', on: v.on, more: v.more, typed: v.typed })), ...(inbox ? tabs.map(v => ({ id: v.id, name: v.name, app: of(inbox).born || 'messages', cover: of(inbox).cover || '', on: [], more: { view: String(v.id) }, typed: {} })) : [])]; };
+const leftMenus = leftmenu({ q, pool, pub, freeHandle, views: menuViews, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, leftmenu.STEPS.any), may: (step, me) => rights.may(me, leftmenu.STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: id => wholeMember({ id }), bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
   intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, if: leftmenu.INTENTS('l') + ' AND ' + READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
@@ -3765,7 +3772,7 @@ async function through(door, req, res, site, me) {
   const done = await (STILL.has(door.name) ? run() : once(me ? me.id : callerOf(req), req.headers['x-mench-once'], does, () => !res.hasHeader('set-cookie')));      // (sent again because no answer came: done once, once.js. An answer that came with a cookie, as whoever signs in gets one, is given to nobody a second time)
   if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
   beat.at = 0;                                               // the server's own write: the pulse is read again for the very next answer
-  if (me && door.name === 'seen') { if (done.shut) menuCount.saw(me); } else if (me && !STILL.has(door.name) && !MANY.has(door.name) && !(done && done.interactions === 0)) countAnew(me);
+  if (me && door.name === 'seen') { if (done.shut || (done.interactions && body && body.pin)) menuCount.saw(me); } else if (me && !STILL.has(door.name) && !MANY.has(door.name) && !(done && done.interactions === 0)) countAnew(me);
   if (done && done.interactions && !UNSAID.has(door.name)) console.log('[' + door.name + '] member ' + me.id + (door.rest.length ? ' ' + door.rest.join(' ') : '') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + done.interactions + ' interactions');
   return json(res, 200, done);
 }

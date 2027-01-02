@@ -3,7 +3,7 @@
 /* A widget is a few lines of something, under the entries of the left menu. Which there are is said on Mench, by what stands under @LeftMenuWidgets: an entity, as anything is placed under a list, and an intent
    by a line of its words that references @LeftMenuWidgets, written by whoever may change any intent (`placed`). Which of them somebody has, and in what order, their menu says (apps/3904759.js). What each shows:
 
-     nine that the code reads     by the handle each was born with (READS, and DRAWN: three that their own app draws). The title of one leads to the app that stands under it, or to itself where it is an app
+     nine that the code reads     by the handle each was born with (READS), and those their own app draws, which stand under @WidgetsTheirAppDraws. The title of one leads to the app that stands under it, or to itself where it is an app
      a space                      its open tasks, and those of the spaces under it. Its title leads to them in Tasks
      an app without code          what its page lists (apps/7938657.js)
      an app with code             the same as the one of the nine whose title leads to it, and else the list that is read where @AppWidgetReads says: an address of the API ("inbox/waiting"). The lines are its `rows`, or what @AppWidgetLists calls them
@@ -20,7 +20,7 @@ const Sx = require('../say');                                  // what the serve
 const SAID = require('../numbers')({ lines: 'LinesOfAWidget', ahead: 'DaysAheadOfUpcomingEvents', days: 'DaysOfACalendarAtOnce', views: 'InteractionsWeighedForTrending' });
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, DAY = 86400000;
-const DRAWN = new Set(['aichats', 'recentlycreated', 'whotofollow']);      // apps/5992479.page.js, page/menufoot.js, apps/3895642.page.js: the server says here that they are there, and how they are called
+const DRAWN = 'WidgetsTheirAppDraws';                        // the list of those their own app draws (apps/5992479.page.js, page/menufoot.js, apps/3895642.page.js): of these the server says only that they are there, and how they are called
 const few = n => Math.min(50, Math.max(1, Math.round(N(n)) || 1));      // (from one line to fifty, whatever its link says: a slip of the hand makes no menu without an end)
 const linesOr = n => few(n || SAID.lines);
 /** One line of a list, as a page has it: an intent by its title, an entity by its name and its picture, and what an app says of something itself ({ line: 1, title, sub, count, day or at: when, and where it leads: `chat`, a conversation, or `opens`
@@ -94,14 +94,19 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
     const to = await leads(), twin = (await menus.widgets(q)).find(x => READS[x.born] && to.get(x.id) === w.born), says = apps.says(w.born); return twin ? { href, read: READS[twin.born] } : says ? { href, read: (site, me, at) => ofApp(says, site, me, at) } : null;
   }
   /** Whether there is anything a widget of this can show @param {any} w one of apps/3904759.js @returns {Promise<boolean>} */
-  const able = async w => DRAWN.has(w.born) || !!(await other(w));
+  // which those are, as Mench lists them. A Mench that does not hold the list yet, and a test, have what it held on the day it was made (apps/7661211.test.json)
+  const drawnNow = () => made('the widgets their own app draws', async () => {
+    try { const id = N(await born.idOf(q, DRAWN)); if (id) return new Set((await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, `${born.BORN('u')} AS born`)).map(r => String(r.born).toLowerCase())); } catch (e) { /* no such list here */ }
+    return new Set(require('./7661211.test.json')[DRAWN]);
+  });
+  const able = async w => (await drawnNow()).has(w.born) || !!(await other(w));
 
   /** What the page is sent: { ok, widgets: [{ key, name, one: its name where it counts a single one, cover, on, lines: how many it shows, href: where its title leads, rows, total }] }, each in its place. Only what is on is read */
   async function of(site, me) {
     if (!me || me.viaKey) return { ok: true, widgets: [] };
-    const all = await widgetsOf(site, me); let had = null; const mine = () => (had = had || Promise.resolve(tasks.list(site, me)).then(r => (r && r.tasks) || []));
+    const all = await widgetsOf(site, me), theirs = await drawnNow(); let had = null; const mine = () => (had = had || Promise.resolve(tasks.list(site, me)).then(r => (r && r.tasks) || []));
     const out = await inTurn(all, async w => {
-      const drawn = DRAWN.has(w.born), known = drawn || !!READS[w.born], is = { key: known ? w.born : w.key.toLowerCase(), name: w.name, one: known ? w.one : undefined, cover: w.cover, on: w.on, lines: linesOf(w) }; if (!w.on || drawn) return is;
+      const drawn = theirs.has(w.born), known = drawn || !!READS[w.born], is = { key: known ? w.born : w.key.toLowerCase(), name: w.name, one: known ? w.one : undefined, cover: w.cover, on: w.on, lines: linesOf(w) }; if (!w.on || drawn) return is;
       try { const x = await other(w); if (!x) return { ...is, rows: [] }; const href = x.href || undefined, got = await x.read(site, me, { lines: linesOf(w), href, tasks: mine }); return { ...is, href, rows: got.rows, total: got.total || undefined }; }
       catch (e) { log('[widgets] ' + is.key + ': ' + (e && e.message)); return { ...is, rows: [] }; }
     });
@@ -110,7 +115,7 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
   return { of, lines, able };
 };
 module.exports.READS = ['trendingposts', 'recentlyviewed', 'recentlysaved', 'mytasksdue', 'upcomingevents', 'aispend'];
-Object.assign(module.exports, { DRAWN, linesOr });
+Object.assign(module.exports, { linesOr });
 /* The intents that are widgets, as whoever chooses among them (`eyes`) and whoever has the menu (`me`) may both read them. `hands`: whose intents the site works by. An update of the site names the list too, as
    what it changed, and is no widget */
 module.exports.placed = ({ q, READABLE, TITLE, hands, cover }) => async (me, eyes = me) => {

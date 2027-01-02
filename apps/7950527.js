@@ -41,7 +41,7 @@ async function look(q) {
   });
 }
 
-// A pin, an entity or an intent the member put in their menu, is asked for by where it leads: "/@handle", "/hashtag". Its number is how many there are, too
+// A pin, an entity or an intent the member put in their menu, is asked for by where it leads: "/@handle", "/hashtag". Its number is what is new under it since they last opened it, which waits as any other does, and goes as they open it
 const PIN = /^\/@?[a-z0-9_]{1,80}$/;
 /* How the counting goes about its work, in milliseconds: how long an answer waits for what is still being counted; for how long after a change some of what
    the numbers are read from is itself kept as it was (the conversations, what a connection brought in); and a minute. How many are counted side by side. And how
@@ -64,7 +64,7 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
      apps that show it, kind: 'new' what waits, 'total' how many, 'share' in percent, 'dollars' in US dollars, count, seen }, or null where it has no number */
   function number(k) {
     const c = lists.of.get(k), f = c && how.get(c.born); if (f) return { id: c.born, kind: f.share ? 'share' : f.dollars ? 'dollars' : c.kind, seen: f.seen, count: (site, me, day) => f(site, me, { day }) };
-    if (PIN.test(k)) return readers.pin ? { id: k, kind: 'total', count: (site, me) => readers.pin(site, me, { of: k.slice(1) }) } : null;
+    if (PIN.test(k)) return readers.pin ? { id: k, kind: 'new', seen: true, count: (site, me) => readers.pin(site, me, { of: k.slice(1) }) } : null;
     return listed().includes(k) ? { id: '~' + k, kind: 'total', count: (site, me) => readers.said.count(me, k) } : null;
   }
 
@@ -99,7 +99,7 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     // one that takes long keeps no other waiting: it is given as it was, or not yet (`late` names it), and `again` says when to ask once more
     const all = Promise.all(each.map(({ x }) => x.run)); let late;
     if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
-    const late$ = want.filter(([, a]) => nums.get(a.id).x.run).map(([k]) => k), v = lists.v + listed().length, words = () => ({ ...Object.fromEntries(listed().map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])), ...Object.fromEntries([...lists.of].map(([k, c]) => [k, c.name])) });
+    const late$ = want.filter(([, a]) => nums.get(a.id).x.run).map(([k]) => k), v = lists.v + listed().length + 'p', words = () => ({ '/': Sx('SayNewSinceYouLastOpenedIt', "New since you last opened it"), ...Object.fromEntries(listed().map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])), ...Object.fromEntries([...lists.of].map(([k, c]) => [k, c.name])) });
     return { counts: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.v]).filter(([, v]) => v !== undefined)), made: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.made]).filter(([, m]) => m)), kinds: Object.fromEntries(want.map(([k, a]) => [k, a.kind])), ...(said === v ? {} : { said: v, means: words() }),
       late: late$.length ? late$ : undefined, mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...each.map(({ a, x }) => x.run ? (now() - x.began) / 2 : due(m, a, x) - now())))) };
   }

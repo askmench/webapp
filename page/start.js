@@ -208,7 +208,9 @@
   const typedAt = (k = 'q') => { const m = new RegExp('[#&]' + k + '=([^&]*)').exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
   // it opened on (an intent, an entity) is a view of that too, once a visit, but not where an administrator is signed in as somebody: they did not open it. A visitor's loads are not written: a view has a viewer.
-  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...((!ME.loginAs && on) || {}), app, load: true }).catch(() => {}); };
+  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...((!ME.loginAs && on && { ...on, ...(isPin(on) ? { pin: true } : {}) }) || {}), app, load: true }).catch(() => {}); };
+  // whether what a page opened on is pinned in the left menu of whoever reads: its number there counts from this opening on (apps/7950527.js)
+  const isPin = on => { const bare = x => String(x || '').replace(/^[@#]/, '').toLowerCase(), list = (ME && ME.menu && ME.menu.list) || (typeof SITE === 'object' && SITE && SITE.menu && SITE.menu.list) || []; return list.some(x => x.pin && (on.intent ? x.pin === 'intent' && bare(x.hashtag) === bare(on.intent) : x.pin === 'entity' && bare(x.handle) === bare(on.entity))); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });

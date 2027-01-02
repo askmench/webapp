@@ -79,7 +79,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('a pin is counted by where it leads', async () => {
     const asked = [], mc = menucount({ pin: async (s, m, { of }) => { asked.push(of); return 12; } }), r = await mc.read(site, me, '/@Omar,/About,/app/@Tasks/x,nothing', day);
-    assert.deepStrictEqual(r.counts, { '/@omar': 12, '/about': 12 }); assert.deepStrictEqual(asked.sort(), ['@omar', 'about']); assert.strictEqual(r.kinds['/about'], 'total');
+    assert.deepStrictEqual(r.counts, { '/@omar': 12, '/about': 12 }); assert.deepStrictEqual(asked.sort(), ['@omar', 'about']); assert.strictEqual(r.kinds['/about'], 'new', 'what is new under it, which waits as any other does'); assert.ok(r.means['/'], 'and what that is, is said once for every pin');
   });
   await test('every door that writes has the numbers counted anew, but for what is only seen, or asked for while writing', () => {
     const names = (code, from) => [...code.slice(code.indexOf(from), code.indexOf(']', code.indexOf(from))).matchAll(/'([^']+)'/g)].map(m => m[1]), still = [...names(server, 'const UNSAID = new Set(['), ...names(server, 'const STILL = new Set([')];      // (each is a door: doors.test.js)
