@@ -28,7 +28,7 @@ const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.f
 const WHAT = named(own(MENU.AlertsAbout)), HOW = named(own(MENU.AlertWays)), ANSWER = named(own(MENU.AlertAnswers));
 const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
-const CHANNEL = /^[\p{L}\p{N}._-]+$/u, SOON = ['care', 'draft'];      // SOON: looked for every time, since a guest waits. The rest is looked for less often (@MinutesBetweenLooksOfAnAlert)
+const CHANNEL = /^[\p{L}\p{N}._-]+$/u, SOON = ['care', 'draft', 'fix'];      // SOON: looked for every time, since a guest waits. The rest is looked for less often (@MinutesBetweenLooksOfAnAlert)
 
 /* ---------- pure ---------- */
 /** An alert, from what its intent references: { what, low, who: [entities], how: [{ key, to }], space }, or null where it is none @param {{ type: any, entity_in: any, value?: any }[]} links */
@@ -46,10 +46,10 @@ function words(what, list, full) {
   return { title: list.length > 1 ? name + ': ' + list.length : first.home ? name + ': ' + first.home : name, lines: [...some.map(x => (full && x.amount ? x.says + ' ' + x.amount : x.says)), ...(more > 0 ? [Sx('SayAndMore32k4', "And {} more.", more)] : [])] };
 }
 
-/* `minds(me)`: the spaces whose homes a member looks after: { id, handle, name, runs, runners, people, listings } (apps/7966811.js). `lates`, `ratings`, `care`, `waiting`, `reading`: what each of those apps says to a member. `reply`: an answer of
+/* `minds(me)`: the spaces whose homes a member looks after: { id, handle, name, runs, runners, people, listings } (apps/7966811.js). `lates`, `ratings`, `care`, `waiting`, `reading`: what each of those apps says to a member. `urgent(since)`: the reports of homes that cannot wait, written since then. `reply`: an answer of
    Genie AI's sent or left. `end`: { may, now } a booking ended. `connections()`: every connection to Slack there is, `client(id)`: a way to ask one. `mail`, `tell`, `text`: an email, a notification, a text to a phone; `phoneOf`: the number of a member;
    `texts(site)`: can this site text. `memberOf(email)`, `member(id)`. `as(me, work)`: done as that member. `siteOf(space)`: the site its people are on, `at(site, what, x)`: the address of a thing there. `write`, `remove`: an intent of a member. */
-module.exports = ({ q, pub, minds, lates, ratings, care, waiting, reading, reply, end, connections, client, mail, tell, text, phoneOf, texts, memberOf, member, as, siteOf, at, write, remove, log = () => {}, moved = () => {}, now = Date.now }) => {
+module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async () => [], reading, reply, end, connections, client, mail, tell, text, phoneOf, texts, memberOf, member, as, siteOf, at, write, remove, log = () => {}, moved = () => {}, now = Date.now }) => {
   const Say = pub.Say, alone = { entity_out: mench.NONE, intent_out: mench.NONE }, quiet = e => String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 200), app = async () => N(await born.idOf(q, 'Alerts')) || 0;
   const person = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   /* every alert there is, the oldest first: { id, tag, title, at: when it was written, creator, and what ruleOf says }. In force is one whose writer runs its space */
@@ -83,6 +83,11 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, reading, reply
     },
     async draft(me, p, a, site) {
       const out = []; for (const w of await waiting(me, p)) if (Date.parse(w.time) > a.at) out.push({ of: { intent: w.reading }, home: w.listing || '', says: (w.listing ? w.listing + ': ' : '') + line(w.asked), quote: w.asked, reply: w.reply || '', left: w.person || w.note || '', url: await at(site, 'draft', w) });
+      return out;
+    },
+    // what was reported of one of its homes since the alert was written, and cannot wait (apps/7938657.from.js)
+    async fix(me, p, a, site) {
+      const out = []; for (const x of await urgent(a.at)) { const l = (p.listings || []).find(l => x.names.some(h => low(h) === low(l.h))); if (l) out.push({ of: { intent: x.tag }, home: l.t || '', says: line(x.title), url: await at(site, 'fix', x) }); }
       return out;
     }
   };

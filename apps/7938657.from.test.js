@@ -19,5 +19,9 @@ if (process.env.MENCH_TEST_PG) test('on a real database: a task is one the membe
     const t = await from.task(ann, '#fix1'); assert.deepStrictEqual([t.id, t.tag, t.stay, t.about.includes(U.Home1)], [P.Fix1, 'Fix1', 'Stay1', true]);
     assert.deepStrictEqual([await from.task(dana, 'Fix1'), await from.task(ann, 'Note1'), await from.task(ann, 'No such'), await from.task(null, 'Fix1')], [null, null, null, null], 'none they may not open, none that is no task');
     assert.deepStrictEqual([await from.doers(P.Clean1), await from.doers(P.Fix1)], [['Dana'], []]);
+    assert.deepStrictEqual(await from.urgent(0), [], 'nothing while Mench does not say what cannot wait'); await entity('FixRequest'); await entity('ReportsThatCannotWait'); born.forget();
+    const today = P.Today = await add(U.Ann, ID.INTENT, { v: '#Today\nToday\n@' + U.ReportsThatCannotWait }); await add(U.Ann, ID.MENTION, { ui: U.ReportsThatCannotWait, pi: today }); const later = await add(U.Ann, ID.INTENT, { v: '#Later\nAt the next checkout' });
+    const report = async (tag, when) => { const id = await add(U.Ann, ID.INTENT, { v: '#' + tag + '\nFix request: R201: ' + tag + '\n\n@' + U.Home1 + '\n#' + when }); for (const n of ['Home1', 'FixRequest']) await add(U.Ann, ID.MENTION, { ui: U[n], pi: id }); await add(U.Ann, ID.NEXT, { pi: id, po: when }); return id; };
+    await report('Leak', today); await report('Paint', later); const found = await from.urgent(0); assert.deepStrictEqual(found.map(x => [x.tag, x.title, x.names.sort()]), [['Leak', 'Fix request: R201: Leak', ['FixRequest', 'Home1']]]); assert.deepStrictEqual(await from.urgent(Date.now() + 60000), [], 'none from before');
   } finally { await pool.end(); }
 });
