@@ -8,6 +8,7 @@
        tasks        their tasks that are late, or due today (Tasks)
        homes        who arrives and who leaves at the homes they look after, and what needs somebody there (Today)
        news         what those they follow wrote since the run before (Following)
+     then           the way to the day before, whole on one page (Day by Day, apps/12775756.js)
      when           at the loop's own times, by its writer: pause it and none comes. The email says how to stop it, as every email of a loop does */
 const Sx = require('../say');
 const mail = require('./7817864');
@@ -35,7 +36,7 @@ const PARTS = {
 function compose({ parts, got, day, x }) {
   const all = parts.filter(p => PARTS[p.key]).map(p => ({ p, r: got[p.key] ? PARTS[p.key](got[p.key], x) : null })).filter(o => o.r); if (!all.length) return null;
   const said = all.map(o => o.r.said).filter(Boolean);
-  return { title: day + (said.length ? ': ' + said.join(', ') : ''), words: all.map(o => '## ' + plain(o.p.name) + '\n' + o.r.lines.map(l => '- ' + l).join('\n')).join('\n\n'), said: said.join(', ') || all.map(o => plain(o.p.name)).join(', ') };
+  return { title: day + (said.length ? ': ' + said.join(', ') : ''), words: [...all.map(o => '## ' + plain(o.p.name) + '\n' + o.r.lines.map(l => '- ' + l).join('\n')), ...(x.before ? [link(Sx('SayYesterdayOnOnePage', "Yesterday on one page"), x.before)] : [])].join('\n\n'), said: said.join(', ') || all.map(o => plain(o.p.name)).join(', ') };
 }
 
 /* reads: what gives each part, by its key: (site, me) → what its app shows; menu(handle): the entries of a menu of Mench; at(site): how an address of that site is made, (app, on) → text, 'home' and '' being the site itself; today(site): the day by the site's clock; writeTo: server.js */
@@ -46,7 +47,7 @@ module.exports = ({ reads, menu, at, today, writeTo, log = () => {}, now = Date.
     const parts = await menu('YourDaySays'), got = /** @type {Record<string, any>} */ ({}), missed = [];
     await Promise.all(parts.filter(p => PARTS[p.key] && reads[p.key]).map(async p => { try { got[p.key] = await soon(reads[p.key](site, me)); } catch (e) { missed.push(plain(p.name)); log('[loops] ' + p.key + ' of the day of member ' + me.id + ' was not read: ' + String((e && e.message) || e).slice(0, 160)); } }));
     const d = await today(site), day = new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), to = await at(site);
-    return { mail: compose({ parts, got, day, x: { at: to, now: now(), today: d, last, needs: await menu('TodayNeeds') } }), missed, to };
+    return { mail: compose({ parts, got, day, x: { at: to, before: to('daybyday', '?on=' + new Date(Date.parse(d) - DAY).toISOString().slice(0, 10)), now: now(), today: d, last, needs: await menu('TodayNeeds') } }), missed, to };
   }
   /** A run of a loop that references @YourDay: its writer is written to @param {any} site @param {any} me @param {any} loop @param {number} [before] when the run before it was, in milliseconds */
   async function loopRun(site, me, loop, before = 0) {

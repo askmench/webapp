@@ -953,5 +953,7 @@
   "OptionsOfAWholeList": 1000,
   "PeopleAskedForAYes": 3,
   "ThingsThatWaitWithAYes": 200,
-  "YesesAMemberWaitsFor": 30
+  "YesesAMemberWaitsFor": 30,
+  "LinesOfADay": 300,
+  "LinesShownOfADay": 8
 }

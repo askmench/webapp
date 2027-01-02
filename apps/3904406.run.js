@@ -505,6 +505,13 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       WHERE l.intent_out = ANY($2::bigint[]) AND ${onLists('l', '$1::bigint[]')} AND c.time > now() - make_interval(days => $4) GROUP BY 1, 2, 3`, [states.lists, intents, states.run, LOOPS.days]), ai.paidForEach(intents, LOOPS.days).catch(() => new Map())]);
     return new Map([...loops.counted(intents, rows.map(r => ({ ...r, state: states.at.get(Number(r.stood)) })))].map(([i, t]) => [i, { days: LOOPS.days, ...t, cost: costs.get(i) || 0 }]));
   }
+  /** What the loops of a member did between two moments, those that did something first: [{ id, runs, did, part, not, none, cost, at, said: what the last run said that did something, or could not }]. One that did not run is none of them @param {any} me @param {number} from @param {number} to */
+  async function loopsBetween(me, from, to) {
+    const states = await runStates(), intents = (await loopLinks(me.id)).map(l => Number(l.intent)), span = [new Date(from), new Date(to)]; if (!states.lists.length || !intents.length) return [];
+    const [rows, costs] = await Promise.all([q(`SELECT l.intent_out AS intent, l.entity_out AS stood, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.intent_out = ANY($2::bigint[]) AND ${onLists('l', '$1::bigint[]')} AND c.time >= $3 AND c.time < $4 ORDER BY l.id DESC`, [states.lists, intents, ...span]), ai.paidForEach(intents, span).catch(() => new Map())]);
+    const last = new Map(); for (const r of rows) { const v = loops.read(r.value, states.at.get(Number(r.stood))), id = Number(r.intent), had = last.get(id), tells = ['found', 'part', 'trouble'].includes(v.state) && !v.cut; if (!had || (tells && !had.tells)) last.set(id, { tells, at: new Date(r.time).getTime(), said: tells ? v.said : '' }); }
+    return [...loops.counted(intents, rows.map(r => ({ ...r, n: 1, state: states.at.get(Number(r.stood)) })))].filter(([, t]) => t.runs).map(([id, t]) => ({ id, ...t, cost: costs.get(id) || 0, at: last.get(id).at, said: last.get(id).said })).sort((a, b) => Number(!!(b.did + b.part + b.not)) - Number(!!(a.did + a.part + a.not)) || b.at - a.at);
+  }
   // The entities these loops work on, by the handles they go by today: what each references, and the apps whose work is done by one of those (loops.worksFor, by the handles they were born with): Map(intent → Set('@Handle'))
   async function worksOn(intents) {
     const rows = intents.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: intents, entity_out: mench.NONE, intent_out: mench.NONE }, `l.intent_in, u.handle, ${born.BORN('u')} AS born`) : [], out = new Map(intents.map(id => [Number(id), new Set()])), by = new Map();
@@ -668,5 +675,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, repairs, happening, canHappen, loopOfDay };
+  return { loopNamed, loopsWork, loopsBetween, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, repairs, happening, canHappen, loopOfDay };
 };

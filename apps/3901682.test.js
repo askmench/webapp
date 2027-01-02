@@ -15,7 +15,7 @@ const entity$ = { id: 7, handle: 'Cora', name: 'Cora Mendes', cover: '', bio: 'H
     intents: [], rows: [{ id: '55', uid: 8, type: { name: 'Follow', mark: '+@' }, time: '2026-12-08T00:00:00.000Z', handle: 'Oz', name: 'Oz', cover: '', hidden: true, value: '' }], more: 54, social: { followers: 1, following: 2 } };
 const intent$ = { id: 9, hashtag: 'Tag', title: 'A title', text: 'Its words', time: '2026-12-08T00:00:00.000Z', author: { handle: 'Cora', name: 'Cora Mendes' }, counts: { views: 1, next: 1, likes: 2, saves: 0, replies: 1, reposts: 0 },
     menu: [{ key: 'Quoted', name: 'Replies', count: 1 }], list: { intents: [{ hashtag: 'Reply', title: 'A reply' }], rows: [], more: null }, nexts: [{ hashtag: 'Next', title: 'Next step' }], above: [] };
-const SITE = [
+const SITE = [[/^\/api\/daybyday\?told=1&on=/, { day: '2026-12-08', time_zone: 'America/Phoenix', asked: [{ what: 'A title', at: '09:30' }] }], 
   [/^\/api\/entity\//, q => ({ ...entity$, ...opens(entity$.tabs, q.get('tab')) })], [/^\/api\/intent\//, q => ({ ...intent$, list: { ...intent$.list, ...opens(intent$.menu, q.get('links')) } })],
   [/^\/api\/contextserver\/remember$/, { ok: true, intent: 'S4f1c2a9b7e3d10', waits: true }],      // Context Server (apps/7694841.js): a line sent back, which waits
   [/^\/api\/contextserver\?give=1&for=/, { ok: true, text: '@BlueHeron: Twelve rooms', entities: [{ handle: 'BlueHeron', name: 'Blue Heron', intents: 1, of: 1 }], intents: 1, connections: 0, intent: 'What they wrote holds.' }],

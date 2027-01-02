@@ -217,6 +217,11 @@ const ENDPOINTS = [
       if (r.busy) throw new Fail(409, Sx('SayYourClockRunsOnAlreadySetThatOneToPendingFir3e2y', "Your clock runs on #{} already. Set that one to {Pending} first", r.busy.hashtag));
       if (!r.ok) throw new Fail(409, r.error);
       return { hashtag: r.hashtag, status: r.state, step: r.step ? { hashtag: tagOf(c.body.step), status: r.step } : undefined, done_with_it: r.closed, open_again: r.opened, interactions: num(r.interactions) }; } },
+  // one day of the key's member, as Day by Day shows it to them (apps/12775756.js)
+  { key: 'APIDay', group: 'read', needs: 'read', method: 'GET', path: '/days/{day}',
+    params: [{ name: 'day', in: 'path', required: true, about: () => Sx('SayADaySuchAs20270131OneThatIsStillToComeIsToda49qd', "A day, such as 2027-01-31. One that is still to come is today"), eg: x => String(x.intent.time).slice(0, 10) }],
+    answer: x => ({ day: String(x.intent.time).slice(0, 10), asked: [{ what: x.intent.title, at: '09:30', address: x.intent.url }], decided: [{ what: x.reply.title, at: '10:15', said: 'yes', address: x.reply.url }] }),
+    run: async c => got(await c.inner('GET', '/api/daybyday?told=1&on=' + enc(str(c.params.day).slice(0, 40)))) },
   // what a guest wrote in an app of the member's own, read and answered by Genie AI with the skills of one of their spaces (apps/7704294.js, guest)
   { key: 'APIGuestMessage', group: 'write', needs: 'write', method: 'POST', path: '/guests/messages',
     params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayWhatTheGuestWrote', "What the {guest} wrote"), eg: () => Sx('SayHiTheShowerIsColdCouldSomebodyHaveALookToday067a', "Hi, the shower is cold. Could somebody have a look today?") },
