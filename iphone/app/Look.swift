@@ -122,12 +122,16 @@ struct Nothing: View { let text: String; init(_ t: String) { text = t }; var bod
 /// above the keyboard: a way to put it away, which a pad of numbers has none of
 /// one of the parts of an app that stand side by side: the open one is underlined in yellow, as on the site. `n`: how many there are in it
 struct TabOf: View {
-    let name: String; var n = 0; let on: Bool, press: () -> Void
-    var body: some View { Button(action: press) { HStack(spacing: 6) { Text(name).fontWeight(on ? .bold : .medium).foregroundStyle(ink(on ? "ink" : "muted")); if n > 0 { Text("\(n)").foregroundStyle(ink("muted")) } }.padding(.top, 10).padding(.bottom, 12).overlay(alignment: .bottom) { if on { Capsule().fill(ink("yellow")).frame(height: 4) } }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []) }
+    let name: String; var n = 0; let on: Bool, press: () -> Void; @Environment(\.tabs) private var tabs
+    var body: some View { Button(action: press) { HStack(spacing: 6) { Text(name).fontWeight(on ? .bold : .medium).foregroundStyle(ink(on ? "ink" : "muted")); if n > 0 { Text("\(n)").foregroundStyle(ink("muted")) } }.padding(.top, 10).padding(.bottom, 12).overlay(alignment: .bottom) { if on { Capsule().fill(ink("yellow")).frame(height: 4) } }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).id(name).onChange(of: on, initial: true) { if on { Task { withAnimation { tabs?.scrollTo(name, anchor: .center) } } } } }
 }
-/// tabs side by side, moved sideways where there are more than fit
-struct TabRowOf<Content: View>: View { @ViewBuilder let content: Content; var body: some View { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 20) { content }.padding(.horizontal, 16).padding(.vertical, 2) } } }
+private struct TabsKey: EnvironmentKey { static let defaultValue: ScrollViewProxy? = nil }
+private extension EnvironmentValues { var tabs: ScrollViewProxy? { get { self[TabsKey.self] } set { self[TabsKey.self] = newValue } } }
+/// tabs side by side, moved sideways where there are more than fit: the one that is open is always in front
+struct TabRowOf<Content: View>: View { @ViewBuilder let content: Content; var body: some View { ScrollViewReader { r in ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 20) { content }.padding(.horizontal, 16).padding(.vertical, 2).environment(\.tabs, r) } } } }
 struct Typed: ViewModifier { func body(content: Content) -> some View { content.toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { keysAway() }.accessibilityIdentifier("typed") } } } }
+/// what stands on black is drawn as on a dark phone, whatever the phone is set to
+struct OnDark: ViewModifier { let on: Bool; @Environment(\.colorScheme) private var had; func body(content: Content) -> some View { content.environment(\.colorScheme, on ? .dark : had) } }
 @MainActor func keysAway() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 /// a line of a list as it is, with nothing of the phone's around it
 extension View { func bare() -> some View { listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear) } }

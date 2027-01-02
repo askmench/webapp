@@ -6,7 +6,7 @@ adb reverse tcp:8787 tcp:8787      # (the machine it runs on answers for the sit
 cd android/app/build/outputs/apk && adb install -r -g debug/app-debug.apk && adb install -r androidTest/debug/app-debug-androidTest.apk
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 # the bar over every picture is that of a phone that is charged and has a signal
-adb shell settings put global sysui_demo_allowed 1; for c in 'enter' 'clock -e hhmm 0941' 'battery -e level 100 -e plugged false' 'network -e wifi show -e level 4 -e fully true' 'network -e mobile show -e datatype none -e level 4' 'notifications -e visible false'; do adb shell am broadcast -a com.android.systemui.demo -e command $c > /dev/null; done
+adb shell settings put global sysui_demo_allowed 1; for c in 'enter' 'clock -e hhmm 0941' 'battery -e level 100 -e plugged false' 'notifications -e visible false'; do adb shell am broadcast -a com.android.systemui.demo -e command $c > /dev/null; done
 only=$(git log -1 --format=%B | sed -n 's/^Only the walk: //p' | tr -d ' ' | tr ',' '\n' | sed 's/^/com.mench.phone.WalkTest#/' | paste -sd, -)      # (a commit whose message names one of the walks, or several with a comma between them, is tried on those alone: WalkTest.kt)
 adb shell am instrument -w $([ -n "$only" ] && echo "-e class $only" || echo "-e notClass com.mench.phone.WalkTest#forTheStores") com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null

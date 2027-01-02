@@ -56,7 +56,9 @@ class WalkTest {
 
     /** a line of a list that is drawn only where it is in front */
     private fun reach(tag: String) { rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
-    private fun press(tag: String, ms: Long = 20000) { wait(tag, ms); on(tag).performClick(); rule.waitForIdle() }
+    // (of the steps of a tree the one before or after may still be there as well: what is pressed is the one that is seen)
+    private fun front(tag: String): SemanticsNodeInteraction { val all = rule.onAllNodesWithTag(tag); for (i in all.fetchSemanticsNodes().indices.reversed()) if (all[i].isDisplayed()) return all[i]; return all.onLast() }
+    private fun press(tag: String, ms: Long = 20000) { wait(tag, ms); front(tag).performClick(); rule.waitForIdle() }
     /** pressed until what it opens is there: the keyboard moves a page a moment after it came or went */
     private fun opens(tag: String, what: String) { repeat(6) { Thread.sleep(500); find(tag); on(tag).performClick(); rule.waitForIdle(); Thread.sleep(700); if (rule.onAllNodesWithTag(what).fetchSemanticsNodes().isNotEmpty()) return }; seen("not-opened"); throw AssertionError("$tag opens $what") }
     private fun out() { while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() } }

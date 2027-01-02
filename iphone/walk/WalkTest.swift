@@ -27,7 +27,7 @@ final class WalkTest: XCTestCase {
     /// a card is opened by its title: a press on its photo shows that alone
     private func card(_ title: String) {
         let tag = "card " + title, e = on(tag); wait(tag); var n = 0
-        while e.frame.minY < 90 || e.frame.minY > app.frame.height - 190 { if n == 24 { no(tag) }; n += 1; drag(up: e.frame.minY < 90) }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 62)).tap()
+        while e.frame.minY < 90 || e.frame.maxY > app.frame.height - 130 { if n == 24 { no(tag) }; n += 1; drag(up: e.frame.minY < 90) }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
     }
     private func type(_ tag: String, _ text: String, find first: Bool = false) {
         press(tag, find: first); var n = 0      // (the page makes room for the keyboard before the cursor stands there)

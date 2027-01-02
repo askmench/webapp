@@ -4,12 +4,15 @@ package com.mench.phone
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -153,11 +156,14 @@ object Icons {
 @Composable fun Main(text: String, modifier: Modifier = Modifier, on: Boolean = true, press: () -> Unit) = Button(press, modifier.heightIn(min = 52.dp), enabled = on, shape = RoundedCornerShape(12.dp)) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
 @Composable fun Other(text: String, modifier: Modifier = Modifier, press: () -> Unit) = OutlinedButton(press, modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { Text(text, fontSize = 17.sp, color = ink("ink")) }
 /** one of the parts of an app that stand side by side: the open one is underlined in yellow, as on the site. [n]: how many there are in it */
-@Composable fun TabOf(name: String, n: Int, on: Boolean, tag: String, press: () -> Unit) = Column(Modifier.width(IntrinsicSize.Max).clickable(role = Role.Tab, onClick = press).semantics { selected = on }.testTag(tag)) {
-    Row(Modifier.padding(top = 12.dp, bottom = 8.dp)) { Text(name, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink(if (on) "ink" else "muted"), maxLines = 1); if (n > 0) Text(n.toString(), Modifier.padding(start = 6.dp), ink("muted"), 16.sp) }
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (on) ink("yellow") else Color.Transparent))
+@OptIn(ExperimentalFoundationApi::class)
+@Composable fun TabOf(name: String, n: Int, on: Boolean, tag: String, press: () -> Unit) { val near = remember { BringIntoViewRequester() }; LaunchedEffect(on) { if (on) near.bringIntoView() }
+    Column(Modifier.bringIntoViewRequester(near).width(IntrinsicSize.Max).clickable(role = Role.Tab, onClick = press).semantics { selected = on }.testTag(tag)) {
+        Row(Modifier.padding(top = 12.dp, bottom = 8.dp)) { Text(name, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink(if (on) "ink" else "muted"), maxLines = 1); if (n > 0) Text(n.toString(), Modifier.padding(start = 6.dp), ink("muted"), 16.sp) }
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (on) ink("yellow") else Color.Transparent))
+    }
 }
-/** tabs side by side, moved sideways where there are more than fit */
+/** tabs side by side, moved sideways where there are more than fit: the one that is open is always in front */
 @Composable fun TabRowOf(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), Arrangement.spacedBy(20.dp), content = content)
 @Composable fun Rule() = HorizontalDivider(color = ink("line"), thickness = 1.dp)
 /** what opens something over a page puts the keyboard away first: it would come back with what is under it, and move that */

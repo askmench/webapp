@@ -71,8 +71,20 @@ struct Whole: View {
         .task(id: phase == .active && phone.signed) { if phase == .active && phone.signed { await Reminders.look(); await phone.listen() } }
         .onChange(of: phone.world == nil) { way.follow(phone.world) }
         .fullScreenCover(item: $way.shots) { Camera(shots: $0) }
-        .fullScreenCover(item: $way.viewed) { v in ZStack(alignment: .topLeading) { Color.black.ignoresSafeArea(); if v.film { Film(url: v.url, front: true, heard: true).ignoresSafeArea(); Button { way.viewed = nil } label: { Icon("far fa-xmark", 24).foregroundStyle(.white).frame(width: 48, height: 48) }.accessibilityLabel(said("back")).accessibilityIdentifier("film close") } else { Picture(url: v.url, wide: 2400, fit: true).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture { way.viewed = nil }.accessibilityAddTraits(.isButton) } } }
+        .fullScreenCover(item: $way.viewed) { Large(v: $0) }
         .onChange(of: phone.signed) { way.enter = false }
+    }
+}
+/// a photo or a film, as large as the phone
+private struct Large: View {
+    let v: Viewed
+    private func back() { Way.shared.viewed = nil }
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.ignoresSafeArea()
+            if v.film { Film(url: v.url, front: true, heard: true).ignoresSafeArea() } else { Picture(url: v.url, wide: 2400, fit: true).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture(perform: back) }
+            Button(action: back) { Icon("far fa-xmark", 24).foregroundStyle(.white).frame(width: 48, height: 48).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.leading, 6).accessibilityLabel(said("back")).accessibilityIdentifier("shown close")
+        }
     }
 }
 /// what fills the screen has nothing of the phone over it but what can be pressed there, in white

@@ -102,7 +102,7 @@ struct SitePage: View {
             let wrong = lacks.flatMap { r in none(given[text(r["asks"])]) ? said("needed", text(r["title"])) : nil } ?? no      // (what was still to be filled in is said until it is)
             if !wrong.isEmpty && page != nil { Text(wrong).font(.subheadline).foregroundStyle(ink("red")).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).accessibilityIdentifier("no") }
             let bottom = objs(page?["does"]); if !bottom.isEmpty { HStack(spacing: 10) { ForEach(bottom.indices, id: \.self) { i in let d = bottom[i]; Button(text(d["name"])) { does(d) }.buttonStyle(Big(main: yes(d["main"]))).disabled(busy).accessibilityIdentifier("does \(text(d["name"]))") } }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(ink("bg")).rule() }
-        }.background(dark ? Color.black : .clear) } }
+        }.background(dark ? Color.black : .clear).modifier(OnDark(on: dark)) } }
         .modifier(Titled(title: inside ? nil : text(page?["title"]))).toolbar { if !inside && chat, let w { ToolbarItem(placement: .topBarTrailing) { Settled(w: w, page: page ?? [:]) } } }
         // (a page that is open is read again while it is looked at: a conversation with every beat, what is being worked out as soon as the site says, anything else once a minute)
         .task(id: here + (phase == .active ? "" : " away")) { guard phase == .active else { return }; while !Task.isCancelled { let why = await Pages.shared.read([here]), p = Pages.shared.of(here); if p == nil { no = why }; begin(); let wait = long(p?["wait"]); try? await Task.sleep(for: .seconds(wait > 0 ? wait : yes(p?["chat"]) ? 15 : 60)) } }

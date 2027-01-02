@@ -177,9 +177,10 @@ class Main : ComponentActivity() {
 }
 /** a phone lets an app tell of something only where it is asked: once, as the first tasks are there */
 @Composable private fun Asks() { if (Build.VERSION.SDK_INT < 33) return; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; LaunchedEffect(Unit) { ask.launch(Manifest.permission.POST_NOTIFICATIONS) } }
-@Composable private fun FilmPage(url: String) = Box(Modifier.fillMaxSize()) { Film(url, true, Modifier.fillMaxSize()); IconButton({ Way.back() }, Modifier.statusBarsPadding().padding(4.dp).testTag("film close").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-xmark", 24.sp, Color.White) }
-    LaunchedEffect(Unit) { heard = true } }
-@Composable fun PhotoPage(url: String) = Box(Modifier.fillMaxSize().pressed { Way.back() }) { Picture(url, Modifier.fillMaxSize().background(Color.Black), 2000, ContentScale.Fit) }
+/** a photo or a film, as large as the phone */
+@Composable private fun Large(modifier: Modifier = Modifier, shown: @Composable () -> Unit) = Box(modifier.fillMaxSize().background(Color.Black)) { shown(); IconButton({ Way.back() }, Modifier.statusBarsPadding().padding(4.dp).testTag("shown close").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-xmark", 24.sp, Color.White) } }
+@Composable private fun FilmPage(url: String) { Large { Film(url, true, Modifier.fillMaxSize()) }; LaunchedEffect(Unit) { heard = true } }
+@Composable fun PhotoPage(url: String) = Large(Modifier.pressed { Way.back() }) { Picture(url, Modifier.fillMaxSize(), 2000, ContentScale.Fit) }
 
 /* ---------- who it is ---------- */
 /** `over`: it was opened over the apps that need no account, and the way back leads to them */
