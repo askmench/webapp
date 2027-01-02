@@ -3,6 +3,8 @@ package com.mench.phone
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -92,18 +94,21 @@ object Pictures {
     fun clear() { held.evictAll(); folder.deleteRecursively() }
     /** one that is wanted where there is no signal: it is fetched and not shown */
     suspend fun fetch(url: String) { withContext(Dispatchers.IO) { val f = fileOf(url); if (!f.exists()) try { Phone.site.picture(url, f) } catch (e: Exception) { } } }
-    suspend fun load(url: String, wide: Int): Bitmap? = read(url, wide) ?: sent[url]?.let { read(it, wide) }
-    private suspend fun read(url: String, wide: Int): Bitmap? = held.get("$url $wide") ?: withContext(Dispatchers.IO) {
+    suspend fun load(url: String, wide: Int, film: Boolean = false): Bitmap? = read(url, wide, film) ?: sent[url]?.let { read(it, wide, film) }
+    /** the first picture of a film, kept like any other */
+    private fun still(url: String, into: File) { val own = url.startsWith("/"); val film = MediaMetadataRetriever()
+        try { film.setDataSource(if (own) Phone.site.address + url else url, if (own) Phone.site.asks() else emptyMap()); (if (Build.VERSION.SDK_INT >= 27) film.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1200, 1200) else film.getFrameAtTime(0))?.let { b -> val part = File(into.path + ".part"); part.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }; part.renameTo(into) } } finally { film.release() } }
+    private suspend fun read(url: String, wide: Int, film: Boolean): Bitmap? = held.get("$url $wide") ?: withContext(Dispatchers.IO) {
         try {
-            val f = if (url.startsWith("/data/") || url.startsWith("/storage/")) File(url) else fileOf(url).also { if (!it.exists()) Phone.site.picture(url, it) }
+            val f = if (url.startsWith("/data/") || url.startsWith("/storage/")) File(url) else fileOf(url).also { if (!it.exists()) { if (film) still(url, it) else Phone.site.picture(url, it) } }
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, size); var by = 1; while (size.outWidth / (by * 2) >= wide) by *= 2
             BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = by })?.also { held.put("$url $wide", it) }
         } catch (e: Exception) { null }
     }
 }
-@Composable fun Picture(url: String, modifier: Modifier = Modifier, wide: Int = 1080, scale: ContentScale = ContentScale.Crop, says: String? = null) {
+@Composable fun Picture(url: String, modifier: Modifier = Modifier, wide: Int = 1080, scale: ContentScale = ContentScale.Crop, says: String? = null, film: Boolean = false) {
     // (one that could not be fetched is asked for again once there is a signal)
-    var picture by remember(url) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(url, Phone.signal) { if (picture == null) picture = Pictures.load(url, wide) }
+    var picture by remember(url) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(url, Phone.signal) { if (picture == null) picture = Pictures.load(url, wide, film) }
     Box(if (scale == ContentScale.Fit) modifier else modifier.background(ink("soft"))) { picture?.let { Image(it.asImageBitmap(), says, Modifier.matchParentSize(), contentScale = scale) } }
 }
 

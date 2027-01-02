@@ -71,7 +71,7 @@ class WalkTest {
         settled("whoever wants to join is on the site") { ask("/trial/moved").obj()["leads"].list().size == 1 }; settled("they are thanked") { rule.onAllNodesWithText("Thank you.", substring = true).fetchSemanticsNodes().isNotEmpty() }; seen("thanks"); ask("/trial/moved").obj()["leads"].list()[0].obj()["values"].obj().let { assertEquals(listOf("Ana Reyes", "604 555 0100", "4"), listOf(it["name"], it["phone"], it["years"])); assertEquals(listOf("clean"), it["work"].list()) }
         out()
         // somebody new says their name, and then has an account
-        wait("contact"); on("contact").performTextInput("ana@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("482100"); on("go").performClick(); wait("name"); seen("new-here"); on("name").performTextReplacement("Ana Reyes"); on("go").performClick(); wait("task 3.5h CLEAN LOFT-5", 30000); assertEquals(listOf("Ana Reyes"), ask("/trial/joined").list())
+        wait("contact"); on("contact").performTextInput("ana@trial.example"); go(); wait("code"); on("code").performTextInput("482100"); go(); wait("name"); seen("new-here"); on("name").performTextReplacement("Ana Reyes"); go(); wait("task 3.5h CLEAN LOFT-5", 30000); assertEquals(listOf("Ana Reyes"), ask("/trial/joined").list())
 
         // a new task, made without a signal: it is in the list at once, and goes out by itself
         ask("/trial/down?is=1"); press("new task"); wait("what"); on("add").performClick(); wait("no"); on("what").performTextInput("Buy light bulbs"); opens("home", "one LOFT-5"); press("one LOFT-5"); opens("who", "one Maya Torres"); seen("given-to"); press("one Maya Torres"); opens("day", "set"); press("set"); opens("hour", "set"); press("set"); seen("new-task"); on("add").performClick()
@@ -99,7 +99,9 @@ class WalkTest {
     private fun tap(tag: String, ms: Long = 20000) { wait(tag, ms); find(tag); on(tag).performClick(); rule.waitForIdle() }
     private fun links(d: Obj) = d["links"].list().map { it.obj() }
     private fun there(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-    private fun enters() { wait("contact"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("482100"); on("go").performClick() }
+    // (the keyboard moves the page a moment after it came: what is pressed is pressed once it stands still)
+    private fun go() { Thread.sleep(900); rule.waitForIdle(); on("go").performClick() }
+    private fun enters() { wait("contact"); on("contact").performTextInput("maya@trial.example"); go(); wait("code"); on("code").performTextInput("482100"); go() }
 
     /** What stands beside Tasks and Messages: a task that asks for a yes or a no, the homes of the day in their order, Genie, a report made from its task, what waits for a yes or a no, an app that is said on Mench, and the look of a company */
     @Test fun whatElseThereIs() {
@@ -154,8 +156,8 @@ class WalkTest {
     @Test fun forTheStores() {
         fun full(app: String, n: Int) { rule.runOnUiThread { (rule.activity.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(rule.activity.window.decorView.windowToken, 0) }; repeat(5) { rule.waitForIdle(); Thread.sleep(300) }; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }; inst.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { b -> File(dir, "store-$app-android-$n.jpeg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 93, it) } } }
         anew("superhost"); enters(); wait("task 3.5h CLEAN LOFT-5", 30000); full("superhost", 1)
-        press("task 3.5h CLEAN LOFT-5"); press("begin"); wait("finish"); tap("check Wipe the counter, the stove and the sink"); tap("check Take out the garbage"); find("check Look under the bed"); full("superhost", 2); out(); press("also Day Plan"); wait("row LOFT-5"); full("superhost", 3)
-        press("menu Messages"); press("also Guests"); press("row Ida Brandt"); wait("write"); full("superhost", 4); out(); press("menu Tasks"); press("which mine"); ask("/trial/down?is=1"); sync(); wait("waits"); full("superhost", 5); ask("/trial/down?is=0")
+        press("task 3.5h CLEAN LOFT-5"); press("begin"); wait("finish"); ask("/trial/photos?task=3484801"); sync(); tap("pick 5 stars"); wait("answer ⭐ Rate the guest"); tap("check Take out the garbage"); find("check 🧾 Guest review"); wait("shown"); full("superhost", 2); out(); press("also Day Plan"); wait("row LOFT-5"); full("superhost", 3)
+        press("menu Messages"); press("also Guests"); wait("row Ida Brandt"); full("superhost", 4); press("menu Tasks"); press("which mine"); ask("/trial/down?is=1"); sync(); wait("waits"); full("superhost", 5); ask("/trial/down?is=0")
 
         anew("genie"); enters(); wait("menu Messages", 30000); press("menu Messages"); press("also Guests"); wait("row Ida Brandt"); full("genie", 1); press("row Ida Brandt"); wait("write"); full("genie", 2); out()
         press("menu Tasks"); press("task 3.5h CLEAN LOFT-5"); wait("begin"); tap("ask"); press("does I agree"); wait("write"); on("write").performTextInput("What is the code of the door?"); press("say"); settled("Genie answers", 60000) { there("The sheets are in the closet by the door") }; full("genie", 3); out(); press("menu Today"); wait("row Ida Brandt"); full("genie", 4); press("menu Reservations"); press("row Ida Brandt"); wait("does Write to the guest"); full("genie", 5)
@@ -167,7 +169,7 @@ class WalkTest {
     @Test fun aDay() {
         // signing in, once with a wrong code
         anew()
-        wait("contact"); seen("sign-in"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("111111"); on("go").performClick(); wait("no"); on("code").performTextClearance(); on("code").performTextInput("482100"); on("go").performClick()
+        wait("contact"); seen("sign-in"); on("contact").performTextInput("maya@trial.example"); go(); wait("code"); on("code").performTextInput("111111"); go(); wait("no"); on("code").performTextClearance(); on("code").performTextInput("482100"); go()
         wait("task 3.5h CLEAN LOFT-5", 30000); seen("tasks"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("which mine").performClick()
 
         // a task: what it says, its steps, and what each asks

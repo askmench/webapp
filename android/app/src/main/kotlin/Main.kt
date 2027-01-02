@@ -188,8 +188,7 @@ class Main : ComponentActivity() {
     var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     fun next() { if (busy || (if (pass.isNotEmpty()) name else if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; Phone.scope.launch {
         if (pass.isNotEmpty()) no = Phone.join(name.trim(), pass) else if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket) { p, called -> pass = p; name = called }; busy = false } }
-    if (over) IconButton({ Way.back() }, Modifier.statusBarsPadding().padding(4.dp).testTag("back").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+    Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
         val logo = Phone.look.logo; val as_ = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)); if (logo.startsWith("http") || logo.startsWith("/")) Picture(logo, as_, 400) else Image(painterResource(R.drawable.logo), null, as_)
         Text(Phone.called, Modifier.padding(top = 18.dp, bottom = 28.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -205,6 +204,7 @@ class Main : ComponentActivity() {
             Row(Modifier.fillMaxWidth().pressed { Way.open(Page.Site(d["at"].text())) }.padding(vertical = 12.dp).testTag("door ${d["title"].text()}"), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(d["title"].text(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold); Quiet(d["about"].text(), lines = 3) }; Icon("far fa-chevron-right", 14.sp, ink("muted"), Modifier.padding(start = 10.dp)) } } }
         Policy()
     }
+    if (over) IconButton({ Way.back() }, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(4.dp).testTag("back").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) } }
 }
 /** where the privacy policy is read, before and after somebody has signed in */
 @Composable private fun Policy() { val web = LocalUriHandler.current; val at = Phone.look.policy; if (at.isNotEmpty()) TextButton({ web.openUri(Phone.site.address + "/" + at) }, Modifier.padding(top = 10.dp)) { Text(said("privacy"), color = ink("muted"), fontSize = 15.sp) } }

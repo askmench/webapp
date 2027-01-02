@@ -1,4 +1,5 @@
 // How the app looks: the colors of its site, the pictures and icons of entities, and the few pieces every screen is made of. What Mench is, in full: https://mench.com/about
+import AVFoundation
 import CryptoKit
 import ImageIO
 import SwiftUI
@@ -33,11 +34,17 @@ enum Pictures {
     /// one that is wanted where there is no signal: it is fetched and not shown
     @MainActor static func fetch(_ url: String) async { let at = file(url); if !FileManager.default.fileExists(atPath: at.path), let d = try? await Phone.shared.site.picture(url) { try? d.write(to: at, options: .atomic) } }
     static func clear() { held.removeAllObjects(); try? FileManager.default.removeItem(at: folder) }
-    @MainActor static func load(_ url: String, _ wide: CGFloat) async -> UIImage? { if let got = await read(url, wide) { return got }; if let now = sent[url] { return await read(now, wide) }; return nil }
-    @MainActor private static func read(_ url: String, _ wide: CGFloat) async -> UIImage? {
+    @MainActor static func load(_ url: String, _ wide: CGFloat, film: Bool = false) async -> UIImage? { if let got = await read(url, wide, film) { return got }; if let now = sent[url] { return await read(now, wide, film) }; return nil }
+    /// the first picture of a film, kept like any other
+    @MainActor private static func still(_ url: String) async -> Data? {
+        let site = Phone.shared.site, own = url.hasPrefix("/"); guard let u = URL(string: own ? site.address + url : url) else { return nil }
+        let film = AVAssetImageGenerator(asset: AVURLAsset(url: u, options: own ? [AVURLAssetHTTPCookiesKey: site.cookies] : nil)); film.appliesPreferredTrackTransform = true; film.maximumSize = CGSize(width: 1200, height: 1200)
+        guard let first = try? await film.image(at: .zero).image else { return nil }; return UIImage(cgImage: first).jpegData(compressionQuality: 0.88)
+    }
+    @MainActor private static func read(_ url: String, _ wide: CGFloat, _ film: Bool) async -> UIImage? {
         let name = "\(url) \(wide)" as NSString; if let had = held.object(forKey: name) { return had }
         let own = url.contains("/Application Support/"), at = own ? URL(fileURLWithPath: url) : file(url)
-        if !own && !FileManager.default.fileExists(atPath: at.path) { guard let d = try? await Phone.shared.site.picture(url) else { return nil }; try? d.write(to: at, options: .atomic) }
+        if !own && !FileManager.default.fileExists(atPath: at.path) { guard let d = film ? await still(url) : try? await Phone.shared.site.picture(url) else { return nil }; try? d.write(to: at, options: .atomic) }
         let made = await Task.detached { () -> UIImage? in
             guard let s = CGImageSourceCreateWithURL(at as CFURL, nil), let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: wide] as CFDictionary) else { return nil }; return UIImage(cgImage: i)
         }.value
@@ -45,8 +52,9 @@ enum Pictures {
     }
 }
 struct Picture: View {
-    let url: String; var wide: CGFloat = 1080, fit = false; @State private var picture: UIImage?; @State private var shown = ""      // (one that could not be fetched is asked for again once there is a signal)
-    var body: some View { ZStack { if !fit { ink("soft") }; if let picture { if fit { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() } } }.task(id: url + (Phone.shared.signal ? "1" : "0")) { if picture == nil || shown != url { picture = await Pictures.load(url, wide); shown = url } } }
+    // (one that fills its place is larger than that, and what lies beyond it takes no press: it would be that of the words above it)
+    let url: String; var wide: CGFloat = 1080, fit = false, film = false; @State private var picture: UIImage?; @State private var shown = ""      // (one that could not be fetched is asked for again once there is a signal)
+    var body: some View { ZStack { if !fit { ink("soft") }; if let picture { if fit { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill().allowsHitTesting(false) }.clipped().contentShape([.interaction, .accessibility], Rectangle()) } } }.task(id: url + (Phone.shared.signal ? "1" : "0")) { if picture == nil || shown != url { picture = await Pictures.load(url, wide, film: film); shown = url } } }
 }
 /// The free icons of Font Awesome (shared/icons.txt): a name → its letter in the font, and which weights have it
 enum Icons {

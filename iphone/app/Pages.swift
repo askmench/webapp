@@ -179,12 +179,16 @@ private struct CardView: View {
             if !who.isEmpty { Button { lead(at, w) } label: { HStack(spacing: 10) { Cover(cover: text(r["face"]), name: who, 34, round: true); Text(who).font(.subheadline.weight(.semibold)).lineLimit(1); Quiet(text(r["when"])) }.contentShape(Rectangle()) }.buttonStyle(.plain).allowsHitTesting(!at.isEmpty).accessibilityElement(children: .combine).accessibilityIdentifier("by \(who)") }
             if !title.isEmpty { Text(title).font(whole ? .title2.bold() : .title3.bold()).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { if !whole { lead(at, w) } }.accessibilityAddTraits(whole ? .isHeader : .isButton).accessibilityIdentifier("card \(title)") }
             if !words.isEmpty { Words(words, short: !whole).contentShape(Rectangle()).onTapGesture { if !whole { lead(at, w) } } }
-            if shown.count == 1 { tile(shown[0]).frame(maxWidth: .infinity).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 14)) }
-            else if shown.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(shown) { tile($0).frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 12)) } } } }
+            if shown.count == 1 { Tile(v: shown[0]).frame(maxWidth: .infinity).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 14)) }
+            else if shown.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(shown) { Tile(v: $0).frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 12)) } } } }
             HStack(spacing: 10) { Pressed(w: w, p: obj(r["press"]), color: ink("muted")) }.padding(.leading, -8)
         }.padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 4).overlay(alignment: .bottom) { ink("line").frame(height: 1) }
     }
-    private func tile(_ v: Viewed) -> some View { Button { Way.shared.viewed = v } label: { ZStack { if v.film { Color.black; Icon("fas fa-play", 30).foregroundStyle(.white) } else { Picture(url: v.url, wide: 1000) } } }.buttonStyle(.plain).accessibilityLabel(said("photo")).accessibilityIdentifier("shown") }
+}
+/// a photo or a film, small: a film by its first picture. A press shows it as large as the phone
+struct Tile: View {
+    let v: Viewed
+    var body: some View { Button { Way.shared.viewed = v } label: { ZStack { Picture(url: v.url, wide: 1000, film: v.film); if v.film { Icon("fas fa-play", 22).foregroundStyle(.white).frame(width: 56, height: 56).background(.black.opacity(0.5), in: Circle()) } } }.buttonStyle(.plain).accessibilityLabel(said("photos")).accessibilityIdentifier("shown") }
 }
 /// something that waits for the yes or the no of whoever reads it: what is asked, who asks, and what they said
 private struct Question: View {

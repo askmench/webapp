@@ -242,11 +242,11 @@ struct Taken: View {
 }
 /// the photos and videos an intent shows, those still to be sent among them
 struct Showing: View {
-    let w: World, p: Intent; @Environment(\.openURL) private var open
+    let w: World, p: Intent
     var body: some View {
         let all = w.files(p).map { ($0.cover, w.of($0.id, "video")) } + p.photos.map { ($0, false) }, size: CGFloat = all.count == 1 ? 200 : 110
         if !all.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(all, id: \.0) { url, video in
-            Button { if video { if let u = URL(string: url.hasPrefix("/") ? Phone.shared.site.address + url : url) { open(u) } } else { Way.shared.viewed = Viewed(url: url) } } label: { ZStack { if video { ink("soft"); Icon("fas fa-play", 28) } else { Picture(url: url, wide: 700) } }.frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).accessibilityLabel(said("photo")).accessibilityIdentifier("shown")
+            Tile(v: Viewed(url: url, film: video)).frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 12))
         } } }.scrollBounceBehavior(.basedOnSize, axes: .horizontal) }
     }
 }
