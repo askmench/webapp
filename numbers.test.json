@@ -1133,5 +1133,7 @@
  "DaysACleaningMayTake": 14,
  "MinutesToAnswerAGuest": 60,
  "WantsNamedOfAHome": 3,
-  "TransactionsOfAStatementWrittenAtOnce": 200
+  "TransactionsOfAStatementWrittenAtOnce": 200,
+  "DaysAheadAGuessIsCheckedAt": 28,
+  "WeeksAGuessIsCheckedFor": 8
 }

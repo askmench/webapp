@@ -49,6 +49,13 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how close the guess of Cash Flow was (checked, apps/12779729.weeks.js)
+    { handle: 'CashFlowChecks', name: 'How Close the Guess Was', cover: 'far fa-bullseye', under: [['CashFlowMenus', 16]], bio: 'What {Cash Flow} says of each past week to show how close its guess was, in this order.' },
+    { handle: 'CashFlowGuessed', name: 'Guessed', cover: 'far fa-wand-magic-sparkles', under: [['CashFlowChecks', 2]], bio: 'What {Cash Flow} would have said comes in that week, some weeks before it began: what was booked by then, and what was likely.' },
+    { handle: 'CashFlowCame', name: 'Came', cover: 'far fa-circle-check', under: [['CashFlowChecks', 3]], bio: 'What the payouts of that week came to, as its {reservations} stand today.' },
+    { handle: 'CashFlowOffBy', name: 'Off by', cover: 'far fa-arrows-left-right', under: [['CashFlowChecks', 4]], bio: 'How far the guess was from what came, in hundredths of what came. Above zero the guess was too high.' },
+    { handle: 'DaysAheadAGuessIsCheckedAt', name: 'Days Ahead a Guess Is Checked At', cover: 'far fa-hashtag', under: [['HospitalityLimits', 150, '28']], bio: 'How many days before a week began the guess of {Cash Flow} is taken that is held against what the week came to.' },
+    { handle: 'WeeksAGuessIsCheckedFor', name: 'Weeks a Guess Is Checked For', cover: 'far fa-hashtag', under: [['HospitalityLimits', 151, '8']], bio: 'For how many past weeks {Cash Flow} shows how close its guess was.' },
     // the last decisions of Cash Flow and of a dropped statement that the code made (apps/12779729.js, apps/7930782.file.js)
     { handle: 'HomeownersArePaidByCheckOut', name: 'Homeowners Are Paid by Check-Out', cover: 'far fa-right-from-bracket', under: [['BillDays', 3]], bio: 'A rule that says on which day homeowners are paid and references this has them paid what the {reservations} that ended in the month before brought them. Without it, what those that began in it brought them.' },
     { handle: 'StatementColumns', name: 'What a Column of a Statement Can Be', cover: 'far fa-table-columns', under: [['ReconciliationMenus', 12]], bio: 'What a column of a file that is dropped in {Payout Monitor} can be said to hold, in this order. Take one away, and it is offered no more.' },
@@ -277,6 +284,7 @@ module.exports = {
     { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
   ],
   /** @type {any[][]} */ links: [
+    ['CashFlowChecks', 'CashFlowWeek', 1],
     ['StatementColumns', 'PMSTransactionDate', 1], ['StatementColumns', 'PMSTransactionAmount', 2], ['StatementColumns', 'PMSTransactionText', 3], ['StatementColumns', 'PMSTransactionReservation', 4], ['StatementColumns', 'PMSCurrency', 5], ['StatementColumns', 'PMSTransactionDetails', 6], ['StatementColumns', 'PMSTransactionAccount', 7],
     ['StatementColumns', 'PMSTransactionCategory', 8], ['StatementColumns', 'PMSTransactionProperty', 9], ['StatementColumns', 'PMSCheckInDate', 10], ['StatementColumns', 'PMSCheckOutDate', 11], ['StatementColumns', 'PMSTransactionTags', 12], ['StatementColumns', 'PMSTransactionID', 13],
     // the currency and the language of a space come down to the spaces under it (apps/5734145.js)
@@ -338,6 +346,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // Cash Flow shows how close its guess was
+    { intent: 'SeeWhatComesInAndGoesOut', was: 'One press counts only what is booked.', now: 'One press counts only what is booked.\n- Under the weeks it shows how close that guess was: what it would have said of each past week four weeks before it began, beside what the week came to.' },
     // a week of Cash Flow begins on the day a member's calendar begins one with, and a rule says by which day of a stay its homeowner is paid
     { intent: 'KnowWhenEachBillIsPaid', was: 'In a month that has no such day it is the last one.', now: 'In a month that has no such day it is the last one. A {space} can have them paid what the {reservations} that ended in the month before brought them: its own rule then references the {entity} that is called Homeowners Are Paid by Check-Out.', by: '' },
     { handle: 'HomeownersArePaidOn', was: 'brought them.', now: 'brought them, or those that ended in it, where its rule says they are paid by check-out.' },

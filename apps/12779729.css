@@ -15,7 +15,7 @@
 .cwts .btn { margin-top: 7px; }
 .cwts .minus b, .cw .minus { color: var(--red); }
 .cwcd { min-width: 0; padding: 12px 14px 10px; border: 1px solid var(--line); border-radius: 12px; }
-.cwcd h2, .cwpl h2 { font-size: 15px; font-weight: 650; }
+.cwcd h2, .cwpl h2, .cwck h2 { font-size: 15px; font-weight: 650; }
 .cwcd > p { padding-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 /* each column stands on the line of nothing, or hangs from it; its number is at its end */
 .cwg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 6px; }
@@ -57,6 +57,14 @@
 .cwsay.warn { color: var(--ink); }
 .cwsay .u { text-decoration: underline; text-underline-offset: 3px; }
 .cwsay button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+/* how close the guess was: a line for each past week */
+.cwck { display: grid; gap: 8px; min-width: 0; }
+.cwck ul { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; list-style: none; overflow: hidden; }
+.cwck li { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; padding: 9px 14px; text-align: end; font-variant-numeric: tabular-nums; }
+.cwck li + li { border-top: 1px solid var(--line); }
+.cwck .cwkh { color: var(--muted); font-size: 12.5px; }
+.cwck .ck-week { text-align: start; }
+.cwck small { display: block; color: var(--muted); font-size: 12px; }
 .cwpl { display: grid; gap: 8px; min-width: 0; }
 .cwpl h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cwpl ul { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; list-style: none; }

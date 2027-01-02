@@ -14,7 +14,7 @@
   function cwHtml() {
     const r = cw.data, chip = (code, name) => '<a data-keep class="pfchip"' + (r.only === code ? ' aria-current="page"' : '') + ' href="' + esc(cwAt({ cur: code })) + '">' + name + '</a>';
     return '<div class="cwh"><p>' + Hx('SayWhatComesInAndWhatGoesOutWeekByWeek59qz', "What comes in and what goes out, week by week") + ' <a class="btn small line" href="/' + esc(r.how.at) + '">' + Hx('SayHowItIsWorkedOut', "How it is worked out") + '</a>' + (r.guessed || r.booked ? '<a data-keep class="pfchip"' + (r.booked ? ' aria-current="true"' : '') + ' href="' + esc(cwAt({ booked: r.booked ? '' : '1' })) + '">' + Hx('SayOnlyWhatIsBooked', "Only what is booked") + '</a>' : '') + '</p>' + (r.curs.length > 1 ? '<span class="pfchips" role="group" aria-label="' + Hx('SayCurrency', "Currency") + '">' + chip('', Hx('SayAll', "All")) + r.curs.map(c => chip(c, esc(c))).join('') + '</span>' : '') + '</div>'
-      + '<div' + (cw.waits ? ' class="cwwait" aria-busy="true"' : '') + '>' + cwNumbers(r) + cwChart(r) + cwWeeks(r) + '</div>' + cwNotes(r) + cwPlans(r);
+      + '<div' + (cw.waits ? ' class="cwwait" aria-busy="true"' : '') + '>' + cwNumbers(r) + cwChart(r) + cwWeeks(r) + '</div>' + cwNotes(r) + cwCheck(r) + cwPlans(r);
   }
   function cwNumbers(r) {
     const at = r.banks.filter(b => b.at && (!r.only || b.cur === r.only)), low = r.weeks[r.low], weeks = Hx('SayInWeeks7eae', "in {} weeks", n(r.weeks.length)), likely = r.sum.likely ? Hx('SayInWeeksOfItLikely9ec3', "in {} weeks, {} of it likely", n(r.weeks.length), cwMoney(r.sum.likely)) : weeks, says = {
@@ -55,6 +55,14 @@
     if (r.lacks.length) out.push(line(Hx('SayNoRateIsKnownForWhatIsInItIsNotInTheseNumber71mn', "No rate is known for {}: what is in it is not in these numbers.", esc(r.lacks.join(', '))), true));
     if (r.mixed) out.push(line(Hx('SayAllOfItTogetherIsAnEstimateAtTheAverageMarke46wn', "All of it together is an estimate, at the average market rate of the day.") + ' <a class="u" href="/@' + esc(H('ExchangeRates')) + '">' + esc(W('ExchangeRates')) + '</a>'));
     return '<div class="cwns">' + out.join('') + '</div>';
+  }
+  /* ---------- how close the guess was ---------- */
+  /* Of each of the last weeks: what Cash Flow would have said comes in, so many days before the week began, and what it came to (`past`, apps/12779729.js). Its columns are the list @CashFlowChecks. How far off the guess was is said in hundredths of what came */
+  function cwCheck(r) {
+    const its = (r.past && r.past.weeks) || [], off = x => (x.came ? Math.round((x.guessed - x.came) / x.came * 100) : null), cell = { week: x => '<b>' + cwDays(x.from, x.to) + '</b>', guessed: x => cwMoney(x.guessed) + '<small>' + Hx('SayOfItBooked79u3', "{} of it booked", cwMoney(x.booked)) + '</small>', came: x => cwMoney(x.came), off: x => (o => (o === null ? '–' : (o > 0 ? '+' : o < 0 ? '−' : '') + n(Math.abs(o)) + '%'))(off(x)) };
+    const cols = menuChoices('CashFlowChecks').filter(e => cell[e.key]), says = Hx('SayWhatCashFlowWouldHaveSaidComesInEachWeekDays1nno', "What {Cash Flow} would have said comes in each week, {} days before it began, beside what the week came to.", n(r.past ? r.past.days : 0));
+    return '<section class="cwck"><h2>' + esc(W('CashFlowChecks')) + '</h2><p class="hint">' + (its.length ? says : Hx('SayThereAreTooFewDaysOfBookingsBehindAnyPastWee54gr', "There are too few days of bookings behind any past week to check its guess yet.")) + '</p>' + (its.length ? '<ul><li class="cwkh" aria-hidden="true">' + cols.map(e => '<span class="ck-' + e.key + '"' + (e.about ? ' title="' + esc(e.about) + '"' : '') + '>' + esc(e.name) + '</span>').join('') + '</li>'
+      + its.map(x => '<li>' + cols.map(e => '<span class="ck-' + e.key + '" data-l="' + esc(e.name) + '">' + cell[e.key](x) + '</span>').join('') + '</li>').join('') + '</ul>' : '') + '</section>';
   }
   /* ---------- what somebody planned ---------- */
   const cwOften = k => menuSay('PlannedEvery', k);

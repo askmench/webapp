@@ -33,4 +33,25 @@ function flow(moves, weeks, { terms, rate, works, bank = 0 }) {
 }
 /** Which of them leaves the least, by what there is then: its place, the first of several alike @param {{ after: number }[]} weeks */
 const lowest = weeks => weeks.reduce((a, w, i) => (w.after < weeks[a].after ? i : a), 0);
-module.exports = { weeksFrom, monthly, monthAfter, falls, flow, lowest };
+/** How close the guess was. For each of the last `back` whole weeks before the one `today` is in, the oldest first: what would have been said of it `at` days before it began, which is what was booked by then (`booked`) and what was likely
+    (`likely`, the bookings of the days before that day once more, as the weeks ahead are guessed), and what it came to (`came`): [{ from, to, booked, likely, came }], in cents. A week is left out where fewer than `known` days of bookings stood
+    behind its guess.
+      stays       every stay that counts: { b: the day it was booked, cur }, as it stands today. One that was called off since is not among them, so a guess of then is told without it
+      parts(s)    what one brings in, part by part, each on the day it is due: [{ day, cents }]
+      span(day)   how many days of bookings a guess made on that day repeats
+      rate(cur)   what one of a currency is worth in the one all of it is told in, 0 where nobody knows: that is in no sum
+    @param {{ b: number, cur: string }[]} stays @param {{ today: number, first?: number, back: number, at: number, known: number, span: (day: number) => number, parts: (s: any) => { day: number, cents: number }[], rate: (cur: string) => number }} how */
+function checked(stays, { today, first = 1, back, at, known, span, parts, rate }) {
+  const start = weeksFrom(today, 1, first)[0].to - 6, out = [];
+  for (let k = back; k >= 1; k--) {
+    const a = start - 7 * k, z = a + 6, day = a - at, n = span(day); if (!(n >= known)) continue; let booked = 0, likely = 0, came = 0;
+    for (const s of stays) { const r = rate(s.cur); if (!r) continue;
+      for (const p of parts(s)) {
+        if (p.day >= a && p.day <= z) { came += p.cents * r; if (s.b <= day) booked += p.cents * r; }
+        if (s.b > day - n && s.b <= day) for (let by = n; s.b + by <= z; by += n) if (p.day + by >= a && p.day + by <= z) likely += p.cents * r;
+      } }
+    out.push({ from: a, to: z, booked: Math.round(booked), likely: Math.round(likely), came: Math.round(came) });
+  }
+  return out;
+}
+module.exports = { weeksFrom, monthly, monthAfter, falls, flow, lowest, checked };
