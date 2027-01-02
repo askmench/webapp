@@ -50,6 +50,13 @@ const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?
 const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
+/** Whom of these some words name: an @ and then their whole name, as the box for teammates writes it, with no letter before the @ or after the name. Where two names begin alike the longer is meant.
+    In the order they are named, each once. Pure (the page says the same: tmoHits, apps/3541686.page.teamonly.js) @param {{ name: string }[]} staff @param {string} text */
+function namedIn(staff, text) {
+  const low = String(text || '').toLowerCase(), all = [], letter = /[\p{L}\p{N}]/u;
+  for (const x of staff || []) { const n = String((x && x.name) || '').trim().toLowerCase(); if (n) for (let i = low.indexOf('@' + n); i >= 0; i = low.indexOf('@' + n, i + 1)) if (!/[\p{L}\p{N}_.@]/u.test(low[i - 1] || '') && !letter.test(low[i + 1 + n.length] || '')) all.push({ x, i, n: n.length }); }
+  return [...new Set(all.filter(h => !all.some(o => o.i === h.i && o.n > h.n)).sort((a, b) => a.i - b.i).map(h => h.x))];
+}
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', sent: 'GuestMessagesAnHour', rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
 module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), sentFrom = async () => 0, store = Lines({ q, pms, write: work => together(pool, work) }) }) => {
   const { Say, Refuse } = pub;
@@ -212,6 +219,33 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     log('[msg] member ' + me.id + ' sent a WhatsApp message through connection ' + r.conn.id);
     moved();
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent' };
+  }
+
+  /* What somebody writes for their teammates alone in a conversation a PMS brought in. It stands between the messages as a note of the team's does, in their name and for whoever reads the conversation,
+     and goes to no service: the guest never gets it. It is written as the thread's own messages are, so it is told wherever the conversation is. Whoever reads the conversation writes one: it answers nobody,
+     so it asks for no right to answer guests, and the connection need not send. Whom of the team of its connection the words name, an @ and then their whole name, it references, and the first of them is given the
+     conversation, which waits again. body: { thread, text }. { ok, thread, state: 'kept', given: their name } */
+  async function teamOnly(site, me, body) {
+    person(me);
+    const text = tidy(body.text, 5000); if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
+    if (!sent(me.id, HOUR.sent)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
+    const t = await threadFor(me, body.thread), A = t.driver === 'pms' ? answersOf(t.r.conn) : null, tag = String(body.thread).replace(/^#/, '');
+    if (!A) throw new Say(Sx('SayOnlyAConversationAPMSBroughtInTakesWhatIsNot774e', "Only {a conversation} {a PMS} brought in takes what is not for the {guest}"));
+    if (text.length > A.most) throw new Say(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", A.most.toLocaleString('en-US')));
+    if (!t.wires.conv) throw new Say(Sx('SayThisConversationWasBroughtInBeforeItCouldBeA2quy', "This {conversation} was brought in before it could be answered from here. It can be once its {connection} has read it again"));
+    // whom it names: those of the team of its connection, as Assign to offers them, in the order they are named
+    const to = text.includes('@') ? namedIn((await inbox.staffOf(me, t.f.source, 15000)) || [], text).slice(0, 8) : [];
+    const who = (await mench.entities(q, { id: me.id }, 'name, handle'))[0] || {}, name = who.name || who.handle || '';
+    // the record of that one line, as the import reads a conversation, and as a note: what its service would say of a message of ours, with the words that say whom it is for in the place of how it went
+    const rec = A.said(t.wires.conv, { id: 'mench:' + crypto.randomUUID(), at: new Date(now()).toISOString(), way: { key: '' } }, { text, who: name, entity: me.id, to: 0 });
+    const [line = '', ...words] = String((rec.msgs[0] || {}).text || '').split('\n'), at = ((/^\[([^\]\n·]+)/.exec(line) || [])[1] || '').trim();
+    if (!words.join('').trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
+    rec.msgs = rec.msgs.slice(0, 1).map(m => ({ ...m, side: 'note', way: '', from: { entity: me.id }, to: [], lines: to.map(x => '@' + N(x.id)), text: '[' + [at, name, Sx('SayNotForTheGuest', "Not for the {guest}")].filter(Boolean).join(' · ') + ']\n' + words.join('\n') }));
+    await pms.take(t.r.conn.id, A.born, [rec]);
+    log('[msg] member ' + me.id + ' wrote what is not for the guest in a conversation of connection ' + t.r.conn.id + (to.length ? ', and gave it to one of them' : ''));
+    if (to.length) { await inbox.act(site, me, { thread: tag, do: 'assign', to: to[0].handle }); await inbox.act(site, me, { thread: tag, do: 'unread' }); }
+    moved();
+    return { ok: true, thread: tag, state: 'kept', given: to.length ? to[0].name : undefined };
   }
 
   /* An answer Genie AI wrote to a guest's message, sent by itself (apps/7704294.js). Only for a conversation a PMS brought
@@ -533,6 +567,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function fateAt(connId, of = {}) { const r = await pms.reach(connId), q$ = new URLSearchParams(of).toString(); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate') + (q$ ? '?' + q$ : '') + '#rc=3&rp=all'; }
 
   const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, textOut, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
-  return { send, genieSend, drafting, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
+  return { send, teamOnly, genieSend, drafting, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
 };
 module.exports.realPhone = realPhone;
+module.exports.namedIn = namedIn;

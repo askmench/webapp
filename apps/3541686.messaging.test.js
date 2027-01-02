@@ -22,7 +22,8 @@ const form = o => new URLSearchParams(o).toString();
 
 function world(opts = {}) {
   const kept = new Map(), byWord = new Map(), took = [], logs = [], asked = [], timers = [], members = new Map(opts.members || []);
-  let clock = NOW; const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, spaces: [77], ...(opts.spaces ? { company: opts.spaces[0], spaces: opts.spaces } : {}), pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 902, adapter: {} } }]]);
+  let clock = NOW; const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, spaces: [77], ...(opts.spaces ? { company: opts.spaces[0], spaces: opts.spaces } : {}), pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 902, adapter: {} } }],
+    [14, { id: 14, handle: 'GuestyAnswers', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 903, name: 'Guesty', adapter: require('./43017')({ fetch: async () => { w.asksOfGuesty++; throw new Error('Guesty is asked nothing here'); }, now: () => clock }) } }]]);      // (a PMS whose conversations are answered from Messages)
   const tw = { numbers: [{ sid: 'PN1', phone_number: OUR, friendly_name: 'Front desk', capabilities: { sms: true, voice: true }, sms_url: opts.smsUrl === undefined ? 'https://old.example.com/sms?key=SECRETKEY' : opts.smsUrl, sms_method: 'GET', sms_application_sid: '', voice_url: '', voice_method: 'POST', voice_application_sid: '', trunk_sid: opts.trunk || null }], sent: [], routed: [], rung: [], legs: [], status: 'queued' };
   const wa = { hook: { own: '', account: '', app: 'https://old.example.org/meta?k=1' }, set: [], sent: [], subscribed: opts.subscribed !== false, refuse: null };
   const clients = {
@@ -32,9 +33,9 @@ function world(opts = {}) {
     12: { secret: () => SECRET, numbers: async () => [{ id: NUM, display_phone_number: '+1 604-555-0300', verified_name: 'Atlas Stays', quality_rating: 'GREEN', status: 'CONNECTED' }],
       send: async x => { if (wa.refuse) throw wa.refuse; wa.sent.push(x); return { id: 'wamid.OUT' + wa.sent.length }; }, hookOf: async () => ({ ...wa.hook }), setHook: async (n, url, verify) => { wa.set.push([n, url, verify]); wa.hook.own = url; },
       app: async () => ({ id: '99', name: 'Atlas Assistant' }), subscribed: async () => wa.subscribed ? [{ id: '99', name: 'Atlas Assistant' }] : [] } };
-  const threads = new Map(), w = { kept, took, logs, asked, tw, wa, threads, messages: [], intents: [], rows: [] };
+  const threads = new Map(), w = { kept, took, logs, asked, tw, wa, threads, messages: [], intents: [], rows: [], acts: [], asksOfGuesty: 0 };
   const pms = {
-    engine: { ids: async () => ({ ready: true, kind: new Map([['PhoneNumbers', 500], ['PMSTexts', 501], ['PMSWhatsApp', 502]]), field: new Map([['Phone', 601], ['ViaNumber', 602], ['WhatsAppUser', 603]]) }), lastReport: async () => opts.fresh ? null : { data: { kinds: [{ born: 'PhoneNumbers' }] } }, threadRows: async () => w.rows },
+    engine: { ids: async () => ({ ready: true, kind: new Map([['PhoneNumbers', 500], ['PMSTexts', 501], ['PMSWhatsApp', 502], ['Conversations', 503]]), field: new Map([['Phone', 601], ['ViaNumber', 602], ['WhatsAppUser', 603], ['ConversationID', 604]]) }), lastReport: async () => opts.fresh ? null : { data: { kinds: [{ born: 'PhoneNumbers' }] } }, threadRows: async () => w.rows },
     accountOf: async () => 'ACCT', keptOf: async id => (kept.has(id) ? { text: kept.get(id) } : null),
     keep: async (site, by, id, list, text, num) => { kept.set(id, text); byWord.set(String(num), id); w.keptBy = by; },
     holding: async list => (list === 'pmslines' ? [...kept.keys()] : []), foundBy: async (list, num) => byWord.get(String(num)) || 0,
@@ -47,7 +48,8 @@ function world(opts = {}) {
     take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, interactions: 0 } : { intents: recs[0].msgs.length, interactions: 5 }; },
     permOf: async (id, born) => opts.perms ? opts.perms[born] || 'none' : 'write',
     busy: () => false };
-  const inbox = { forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map((m, i) => ({ type: 'msg', no: i + 1, ...m })) }; }, turnOf: async () => ({ since: 0, person: 0 }),      // (as Messages opens one: `items`, each a message or something that happened)
+  const STAFF = [{ id: 71, handle: 'S00000000000071', name: 'Ines Lopez' }, { id: 72, handle: 'S00000000000072', name: 'Finn Costa' }];      // whom a conversation of the PMS can be given to
+  const inbox = { staffOf: async () => (opts.noStaff ? null : STAFF), act: async (site, me, body) => { w.acts.push({ by: me.id, ...body }); return { ok: true, changed: 1 }; }, forget() {}, read: require('./3541686').read, opened: async p => p.body, thread: async () => { w.opened = (w.opened || 0) + 1; return { items: w.messages.map((m, i) => ({ type: 'msg', no: i + 1, ...m })) }; }, turnOf: async () => ({ since: 0, person: 0 }),      // (as Messages opens one: `items`, each a message or something that happened)
 
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, intent: 1 }, intent: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
   // one agent of the member's (apps/7694826.js), and what it is told outside Mench
@@ -70,6 +72,7 @@ function world(opts = {}) {
   threads.set('Stext', { conn: 11, kind: 'PMSTexts', head: THEM + '\n;@11\n@501 123\n@601 ' + THEM + '\n@602 ' + OUR + '\n\n[← 2026-12-09 19:00 UTC · ' + THEM + ' · Text]\nHi' });
   threads.set('Schat', { conn: 12, kind: 'PMSWhatsApp', head: 'Dana\n;@12\n@502 456\n@601 +17785550444\n@602 ' + WA + '\n@603 CA.1349120865530274\n\n[← 2026-12-09 19:00 UTC · Dana · WhatsApp]\nHi' });
   threads.set('Smail', { conn: 13, kind: 'PMSEmails', head: 'Subject\n\n[← x]\nHi' });
+  threads.set('Sconv', { conn: 14, kind: 'Conversations', head: 'Conversation with Liam\n;@14\n@503 789\n@604 CONV1\n\n[← 2026-12-09 19:00 UTC · Guest, Liam · Email]\nHi' });
   return w;
 }
 const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate', powers: ['mayanswerguests'] }, READER = { id: 3, handle: 'Reader' };      // (MATE was given who writes to guests; READER reads what is shared with their space)
@@ -368,6 +371,40 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     assert.deepStrictEqual((await w.m.about({}, ME, 'Smail')).can, {}, 'an email thread is not answered from here');
     assert.strictEqual(await w.m.about({}, null, 'Stext'), null);
     assert.deepStrictEqual((await w.m.about({}, ME, 'Schat')).can, { text: true, call: false });
+  });
+
+  // ---- what is for teammates alone, in a conversation a PMS brought in ----
+  await test('whom some words name: an @ and their whole name, the longer of two that begin alike, and no part of another word', () => {
+    const staff = [{ name: 'Finn Costa' }, { name: 'Ines Lopez' }, { name: 'Ana' }, { name: 'Ana Cole' }, { name: '' }], named = t => messaging.namedIn(staff, t).map(x => x.name).join(', ');
+    assert.deepStrictEqual(['@Ines Lopez and @finn costa, can you look? @Ines Lopez', 'Finn Costa said so', '@Ana Cole please', '@Ana Cole and @Ana', '@Ana, please', '@Anabel no', 'write to x@Finn Costa.com', 'x@Finn Costa.com but @Finn Costa!', ''].map(named),
+      ['Ines Lopez, Finn Costa', '', 'Ana Cole', 'Ana Cole, Ana', 'Ana', '', '', 'Finn Costa', '']);
+    assert.deepStrictEqual(messaging.namedIn(null, '@Ana'), []);
+  });
+  await test('what somebody writes for teammates alone stands in the conversation as theirs, and goes to no service', async () => {
+    // (whoever reads the conversation writes it: READER was not given who answers guests, and this connection only reads)
+    const w = world({ perms: { Conversations: 'read' } }), out = await w.m.teamOnly({ id: 5 }, READER, { thread: '#Sconv', text: 'The guest called too.   \n\n\n\nNothing to do yet.' });
+    assert.deepStrictEqual(out, { ok: true, thread: 'Sconv', state: 'kept', given: undefined });
+    const [conn, born, [rec]] = w.took[0], [m] = rec.msgs; assert.deepStrictEqual([w.took.length, conn, born, rec.id, rec.msgs.length], [1, 14, 'Conversations', 'CONV1', 1]);
+    assert.deepStrictEqual([m.side, m.way, m.from, m.to, m.lines], ['note', '', { entity: 3 }, [], []]); assert.match(String(m.id), /^mench:[0-9a-f-]{36}$/);
+    assert.strictEqual(m.text, '[2026-12-09 20:00 UTC · Member 3 · Not for the guest]\nThe guest called too.\n\nNothing to do yet.');
+    assert.deepStrictEqual([w.asksOfGuesty, w.acts.length], [0, 0], 'Guesty was asked something, or the conversation was marked');
+    // as Messages reads it back once the import wrote it, with its sign: for the team alone, by them, and that it is not for the guest
+    const x = require('./3541686').read('Member 3 · Not for the guest\n;@14\n+#1 1.b\n\n[\u2022 ' + m.text.slice(1)); assert.deepStrictEqual([x.way, x.who, x.via, x.words], ['note', 'Member 3', 'Not for the guest', 'The guest called too.\n\nNothing to do yet.']);
+    assert.ok(w.logs.some(l => /member 3 wrote what is not for the guest in a conversation of connection 14$/.test(l)));
+  });
+  await test('whom of the staff its words name it references, and the first of them is given the conversation, which waits again', async () => {
+    const w = world(), out = await w.m.teamOnly({ id: 5 }, MATE, { thread: 'Sconv', text: '@finn costa and @Ines Lopez: the lock sticks. Not @Nobody Here, and not Ines Lopez alone.' });
+    assert.strictEqual(out.given, 'Finn Costa'); assert.deepStrictEqual(w.took[0][2][0].msgs[0].lines, ['@72', '@71']);
+    assert.deepStrictEqual(w.acts, [{ by: 2, thread: 'Sconv', do: 'assign', to: 'S00000000000072' }, { by: 2, thread: 'Sconv', do: 'unread' }]);
+    // nobody of them is named: nothing is marked, and the staff is not even asked for where no @ stands
+    const v = world({ noStaff: true }); assert.strictEqual((await v.m.teamOnly({ id: 5 }, ME, { thread: 'Sconv', text: 'Ines Lopez knows' })).given, undefined); assert.strictEqual((await v.m.teamOnly({ id: 5 }, ME, { thread: 'Sconv', text: '@Ines Lopez knows' })).given, undefined); assert.deepStrictEqual([v.took.length, v.acts.length], [2, 0]);
+  });
+  await test('only a person writes for teammates, and only in a conversation of a PMS that they read', async () => {
+    const w = world(), no = (who, body, why) => assert.rejects(() => w.m.teamOnly({}, who, body), why);
+    await no({ ...ME, viaKey: true }, { thread: 'Sconv', text: 'x' }, /cannot be done through an API key/); await no(null, { thread: 'Sconv', text: 'x' }, /Sign in first/); await no(ME, { thread: 'Sconv', text: '  ' }, /Write something first/);
+    await no(ME, { thread: 'Stext', text: 'x' }, /brought in takes what is not for the guest/); await no(ME, { thread: 'Smail', text: 'x' }, /cannot be answered from Mench/); await no(ME, { thread: 'Snone', text: 'x' }, /not one you read here/);
+    w.threads.set('Sold', { conn: 14, kind: 'Conversations', head: 'Conversation with Liam\n;@14\n@503 788\n\n[← x]\nHi' }); await no(ME, { thread: 'Sold', text: 'x' }, /was brought in before it could be answered from here/);
+    assert.deepStrictEqual([w.took.length, w.acts.length, w.asksOfGuesty], [0, 0, 0]);
   });
 
   console.log(process.exitCode ? 'messaging: some tests FAILED' : 'messaging: ' + passed + ' tests passed');

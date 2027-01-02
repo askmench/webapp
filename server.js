@@ -3689,6 +3689,7 @@ const DOORS = new Map(Object.entries({
     'pms/remove': async (site, me, body) => { await messaging.leaving(site, me, body.connection); return pms.remove(site, me, body); },      // (a number still answered on Mench is given back first)
     'reservations/new': (site, me, body) => reserve.make(site, me, body), 'reservations/change': (site, me, body) => rebook.change(site, me, body), 'reservations/nights': (site, me, body) => rebook.nights(site, me, body), 'inbox/done': (site, me, body) => inbox.mark(site, me, body), 'inbox/begun': (site, me, body) => inbox.begin(site, me, body),
     'msg/send': async (site, me, body) => { const done = await messaging.send(site, me, body); if (done && done.ok && body.thread) inbox.act(site, me, { thread: body.thread, do: 'read' }).catch(() => {}); return done; },      // answering a conversation has read it
+    'msg/team': (site, me, body) => messaging.teamOnly(site, me, body),      // what is for the team alone, in a guest's conversation
     'msg/call': async (site, me, body) => { const done = await messaging.call(site, me, body); if (done && done.ok) await keeps.keep(site, me, 'phone', body.my).catch(e => console.error('[msg] the phone for calls was not kept: ' + quiet(e))); return done; }, 'msg/line': (site, me, body) => messaging.line(site, me, body)
   },
   here: {

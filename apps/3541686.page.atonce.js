@@ -69,19 +69,19 @@
      the box it was written in, with the reason. An answer to a guest leaves for another service, and is never sent a second time by itself. */
   let wroteAt = 0; const wroteAs = new Map(), nameless = new Set();      // wroteAs: by what a message went here before it had its hashtag: it stays the same line on the page; nameless: the ones that have none yet
   const nameOf = m => m.hashtag || m.tag, bareWords = s => String(s || '').replace(/\s+/g, ' ').trim();
-  function wrote(tag, item, back, more) {
+  function wrote(tag, item, back, { makes, ...more } = {}) {      // (makes: what it makes of its conversation where it answers nobody, { row, talk }: what is for teammates alone, apps/3541686.page.teamonly.js)
     const key = '~' + ++wroteAt, open = talk.t && talk.t.r.tag === tag ? talk.t : null, were = new Set((open ? open.r.items : []).map(nameOf)), its = bareWords(item.text), line = { type: 'msg', time: new Date().toISOString(), seen: [], ...item };
     const last = { way: 'out', mine: true, who: '', text: its.slice(0, 300), files: (item.files || []).length || undefined }, answered = { done: true, snoozed: undefined, read: true, begun: undefined, bare: undefined, request: undefined };
     const c = changeOf([tag], { ...more, key, its, were, yes: r => { if (r.hashtag) namedNow(c, r.hashtag); }, no: r => { nameless.delete(c); return back(r); },
       lay(r, kind) {
-        if (kind === 'inbox') return rowAs(r, c, tag, () => ({ ...answered, last, time: line.time })); if (kind !== 'talk' || r.tag !== tag) return;
-        Object.assign(r, answered, { fresh: undefined }); if (!r.before && r.only !== 'acts' && !(c.is && r.items.some(m => nameOf(m) === c.is))) r.items = [...r.items, { ...line, [line.way ? 'tag' : 'hashtag']: c.is || key, waits: !c.told, soon: !c.is }];
+        if (kind === 'inbox') return rowAs(r, c, tag, () => (makes ? { ...makes.row, time: line.time } : { ...answered, last, time: line.time })); if (kind !== 'talk' || r.tag !== tag) return;
+        Object.assign(r, makes ? makes.talk : { ...answered, fresh: undefined }); if (!r.before && r.only !== 'acts' && !(c.is && r.items.some(m => nameOf(m) === c.is))) r.items = [...r.items, { ...line, [line.way ? 'tag' : 'hashtag']: c.is || key, waits: !c.told, soon: !c.is }];
       } });
     Object.assign(chatState, { bottom: true, drop: '' }); nameless.add(c); atOnce(c); if (open && open.before) go(chatHref(open.key));      // (written under what was said earlier: on to the latest)
   }
   // One has its hashtag now, as the server said, or as the conversation was read: of a guest's it says none, and it may hold a message already while its word of that is still on its way
   const namedNow = (c, tag) => { wroteAs.set(c.is = tag, c.key); nameless.delete(c); };
-  function namedIn(r) { for (const c of nameless) { const it = c.had.has(r.tag) && r.items.find(m => m.type === 'msg' && (m.mine || m.way === 'out') && !c.were.has(nameOf(m)) && !wroteAs.has(nameOf(m)) && bareWords(m.text) === c.its); if (it) namedNow(c, nameOf(it)); } }
+  function namedIn(r) { for (const c of nameless) { const it = c.had.has(r.tag) && r.items.find(m => m.type === 'msg' && (m.mine || m.way === 'out' || (m.way === 'note' && m.by && m.by.handle === ME.handle)) && !c.were.has(nameOf(m)) && !wroteAs.has(nameOf(m)) && bareWords(m.text) === c.its); if (it) namedNow(c, nameOf(it)); } }
   // what came back stands before whatever was begun in that box since
   function backInto(key, text, r, more = {}) {
     const now = chatDraft.get(key) || '', all = [text, now].filter(s => s.trim()).join('\n\n'), box = chatBox(), at = document.querySelector('form[data-chatsend] [data-msg]'), says = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); begunSay(key, all); if (chatState.key !== key) return false;

@@ -110,7 +110,14 @@
 /* the saved replies of a connection, over the box of a guest's conversation (3541686.page.replies.js) */
 .insendrow > .svleft { flex: 1 1 100%; font-size: 13px; color: var(--amber); }
 .insendrow > button[type=submit] { margin-inline-start: auto; }
-@media (max-width: 690px) { .insendrow > [data-svopen] > span { display: none; } }      /* its sign alone, so that the row stays one line */
+/* what is for teammates alone: its box stands in the place of the answer to the guest, in another color, and what one of them wrote is a line of that color between the messages */
+.insend.inteam { background: color-mix(in srgb, var(--amber) 12%, var(--bg)); border-top-color: var(--amber); }
+.msg.note:has(.msgby > a) .bubble { background: color-mix(in srgb, var(--amber) 12%, var(--bg)); border: 1px solid color-mix(in srgb, var(--amber) 55%, var(--line)); color: var(--ink); }
+.insend { container: insend / inline-size; }      /* in a narrow column the two that are pressed less often are their signs alone, so that the row stays one line */
+@container insend (max-width: 790px) { .insendrow > [data-tmopen] > span:not(.cve) { display: none; } }
+@container insend (max-width: 670px) { .insendrow > [data-svopen] > span:not(.cve) { display: none; } }
+@container insend (max-width: 430px) { .insendrow > .insway > span { display: none; } }      /* on a phone the choice says by itself what it is, and Send stays on the line */
+.inreply > [data-tmopen] { flex: none; gap: 6px; } .inreply > [data-tmopen] .ic { width: 14px; height: 14px; }
 .svlist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; max-height: min(56vh, 520px); overflow-y: auto; }
 .svrow { display: grid; gap: 2px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .svrow:hover, .svrow:focus-visible { background: var(--hover); }

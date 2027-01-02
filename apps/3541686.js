@@ -746,6 +746,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tags = new Map((hit.length ? await mench.intents(q, { id: hit.map(x => x.r.intent) }, 'id, hashtag') : []).map(p => [N(p.id), p.hashtag]));
     return hit.map(({ r, names }) => ({ tag: tags.get(r.intent), time: r.last ? new Date(r.last * 1000).toISOString() : null, names, done: !r.waits })).filter(x => x.tag);
   }
-  return { list, choices, view, pending, waiting, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, about, opened: open, turnOf };
+  return { list, choices, view, pending, waiting, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, staffOf, about, opened: open, turnOf };
 };
 Object.assign(module.exports, { read, endOf, lastSaid, happened, spoken, hush, hushed });
