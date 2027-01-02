@@ -307,6 +307,10 @@ module.exports = {
     { intent: 'AnswerEveryoneFromOneInbox', was: 'A green one says that it became one, and opens it.\n- The three dots beside', now: 'A green one says that it became one, and opens it. Once the {task} is done, the {conversation} of the {guest} who wrote that {message} is pending again, so that somebody tells them.\n- The three dots beside' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
+    // who opened a task is told to whoever runs its project (apps/3897375.opened.js): the sentence of the privacy policy its owner read, and what the entity and About say of it
+    { intent: 'PrivacyWhatWeKeep', was: 'The writer of {an intent} sees who opened, liked or saved it.', now: 'The writer of {an intent} sees who opened, liked or saved it. Whoever runs the {space} of {a task} sees who opened it, and when.' },
+    { handle: 'OpenedBy', was: 'Whoever wrote it and runs its {space} reads it in the window of the {task}', now: 'Whoever runs its {space} reads it in the window of the {task}' },
+    { intent: 'GiveWorkAndSeeItDone', was: 'In the window of {a task} that you wrote in {a space} you run stands who opened it, and when they last did.', now: 'In the window of {a task} of {a space} you run stands who opened it, and when they last did.' },
     // a reservation an intent references brings its home and its guest (apps/7723776.context.js, of)
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what {AI models} answered.', now: 'what people wrote before what {AI models} answered. {A reservation} brings its home and its {guest} along, each with what is known of it, for whoever may read them.' },
     // of a rule that does not bear on what is asked, its first line (apps/10430366.js, of)

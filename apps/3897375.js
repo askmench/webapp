@@ -707,7 +707,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   // What happened to a task, the whole of it, for its tab in the window (apps/3897375.log.js)
-  const Openings = require('./3897375.opened'), openings = Openings({ q, idsOf });      // who opened a task, for whoever wrote it and runs its project
+  const Openings = require('./3897375.opened'), openings = Openings({ q, idsOf });      // who opened a task, for whoever runs its project
   const repeats = require('./3897375.repeats')({ q, pool, idsOf, pub, made, ids, read, as, steps: async (run, id, me) => (await stepsOf(run, [id], me, await ready())).get(String(id)), today: async id => { await spaces.now(); return require('../zones').today(q, await placeOf(q, id)); } });      // a task that repeats
   const logOf = require('./3897375.log')({ q, pub, members, limits: LIMITS, spaceIds: () => spaces.held().byId });
   async function history(site, me, wanted) {

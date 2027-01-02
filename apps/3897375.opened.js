@@ -1,15 +1,15 @@
 // App 3897375 on mench.com: Tasks (@tasks). Who opened a task, and when they last did. What Mench is, in full: https://mench.com/about
 'use strict';
 /* To open a task is to view it, as with any intent (View Intent): its window says so each time it opens (taskOpen, 3897375.page.task.js). Only a view that was written in Tasks, on the page of an intent or on a phone is
-   one: a task that somebody passed on a page that lists it, such as that of a home, was not opened. Whoever wrote a task and runs its project reads who opened it and when they last
-   did: in its window of everybody, and in the list of whom it is given to, as an eye on their faces. It is said to nobody else here: the privacy policy says that the writer of an intent sees who opened it (#PrivacyWhatWeKeep).
+   one: a task that somebody passed on a page that lists it, such as that of a home, was not opened. Whoever runs the project of a task reads who opened it and when they last
+   did: in its window of everybody, and in the list of whom it is given to, as an eye on their faces. It is said to nobody else here: the privacy policy says it of whoever runs the project of a task (#PrivacyWhatWeKeep).
 
    That somebody has not opened it yet is said only where they did not see it in any way, and of whoever was given it since Mench is told of every opening, which is as long as there is @OpenedBy: a task could be opened before that with no view of it written. */
 const mench = require('../interactions'), { SEEN_INTENT } = require('../ids'), { WORK } = require('../given'), { UNMARKED } = require('./3541686.marks');
 const N = Number, IN = ['tasks', 'Post', 'API'];      // (the apps in which one is opened, by the handles they were born with: a phone writes through the last)
 
 /** Whether a task, as its reader is told it, says to them who opened it. Pure @param {any} t */
-const reads = t => !!t.mine && !!t.leads;
+const reads = t => !!t.leads;
 /** Whom a task is given to, by handle, and who has not opened it: of those given it since `from` (the number of an interaction), whoever is not among `seen`. Pure
     @param {{ handle: string, link: number }[]} given each with the link that gives it to them @param {{ handle: string }[]} seen @param {number} from @returns {string[]} */
 function waits(given, seen, from) {

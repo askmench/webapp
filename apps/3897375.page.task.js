@@ -33,7 +33,7 @@
       if (!d.open) d.showModal(); d.scrollTop = 0;
     }
     const named = await tagSoon(tag); if (tk.open !== tag) return; if (named !== tag) { if (!named) return d.close(); tk.open = tag = named; if (route()[0] === 'tasks') history.replaceState(null, '', taskHref(tag)); }
-    if (!again && !ME.loginAs) post('/api/seen', { intent: tag }).catch(() => {});      // (who opened it is told to whoever wrote it and runs its project, 3897375.opened.js: not where an administrator is signed in as them)
+    if (!again && !ME.loginAs) post('/api/seen', { intent: tag }).catch(() => {});      // (who opened it is told to whoever runs its project, 3897375.opened.js: not where an administrator is signed in as them)
     const at = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
     if (tk.open !== tag || !d.open || (again && (!t || (tk.own && tk.own.at > at)))) return;      // (one that did not come, or comes after a later one, changes nothing)
     tk.own = t && t.hashtag && !t.locked && !t.preparing ? { r: t, at } : null; tk.cur = null; tasksMake();
@@ -103,7 +103,7 @@
       ...(t.lead ? [[Tx('SayLead', "{Lead}"), '<a class="u" href="' + esc(appOn('people', '', { tab: low(H('Leads')), lead: t.hashtag })) + '">' + Hx('SayHowToReachThemAndHowTheyStand6dus', "How to reach them, and how they stand") + '</a>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayLeave', "Leave") + '</button>' : '') + tAway(t, t.people)],
-      ...(t.seen || t.unseen ? [[Tx('SayOpenedBy', "Opened by"), taskSeen(t)]] : []),      // (said to whoever wrote it and runs its project: 3897375.opened.js)
+      ...(t.seen || t.unseen ? [[Tx('SayOpenedBy', "Opened by"), taskSeen(t)]] : []),      // (said to whoever runs its project: 3897375.opened.js)
       ...((t.instead || []).length ? [[W('InPlaceOf'), faces(t.instead)]] : []),      // (somebody is off that day, and whoever has it does it for them: apps/11662710.js)
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
