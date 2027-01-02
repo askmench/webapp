@@ -219,6 +219,10 @@ module.exports = {
     { handle: 'SuperpowersForOwnWork', name: 'What They Write', cover: 'far fa-pen-nib', under: [['SuperpowerGroups', 9]], bio: 'Their own menu, and what they publish, make and send.' },
     { handle: 'SuperpowersForTheSite', name: 'The Whole {Site}', cover: 'far fa-globe', under: [['SuperpowerGroups', 10]], bio: 'These hold for everybody, or for what others made.' },
     // (the end of those superpowers)
+    // up to which version of the code a Mench that began as a copy took over what is new where it began (tools/begin.js)
+    { handle: 'KeepsUpWith', name: 'Keeps Up With', cover: 'far fa-arrows-rotate', under: [['fork', 2]], bio: 'On {a Mench} that began as a copy: the version of the code for which it last took over what was new where it began. Whatever somebody there changed stays as they left it.' },
+    // whose skills go along with a Mench that somebody starts with a site of this one (apps/5705313.js)
+    { handle: 'SkillsACopyTakesAlong', name: 'Whose {Skills} a Copy Takes Along', cover: 'far fa-box-open', under: [['fork', 3]], bio: 'Whoever starts {a Mench} of their own with one of our {sites} gets what can be done in every {app} that stands here, or in an industry or a group that does. Of all other {apps} it has the name and the picture, and no {skills}.' },
   ],
   /** @type {any[][]} */ links: [
     // who stands in which of those groups, what holds within a space and what can wait for a yes
@@ -291,6 +295,8 @@ module.exports = {
     ['AppAddresses', 'search', 40, 'asklinks'], ['SourcesMenus', 'QuestionsByLinks', 6], ['SourcesMenus', 'WaysAFactIsAsked', 7], ['SourcesMenus', 'AskedBesideFacts', 8], ['SourcesMenus', 'AskedOfGuests', 9], ['SourcesMenus', 'AskedOfHomes', 10],
     // what is only proposed stands in no list of an entity, and no AI model is told it as though it held
     ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
+    // the apps of hospitality come with their skills to Talk To Genie's own Mench (apps/5705313.js)
+    ['SkillsACopyTakesAlong', 'AppsForHospitality', 1],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -456,6 +462,8 @@ module.exports = {
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
+    // a Mench that began as a copy keeps up with the one it began from (apps/5705313.follow.js)
+    { intent: 'TakeACopyToStartYourOwn', was: '- From then on it is yours, and goes its own way.', now: '- From then on it is yours. Each newer version of the code you start brings along what is new on {Mench}, and leaves alone whatever was changed on yours.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

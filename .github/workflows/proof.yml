@@ -2,8 +2,8 @@
 # After every push whose tests pass, a new Mench is started from the file mench.com then gives out, and ten things are changed on it: a name, a sentence, the order of a menu, a
 # picture, a number, a color, who may do a thing, a rule, how often a loop runs, and an app that did not exist. The site has to follow each of them, and as it is
 # changed back, while the same server runs on: what Mench is made of stands on Mench, and not in this code (tools/proof.js).
-# Then somebody new joins another one, which begins with the site of Talk To Genie as well: they connect a made-up Guesty, wait until all it holds is in, and open every page, while nobody else is
-# shown any of it (tools/newcustomer.js). The build they were served by is what the Mench of Talk To Genie runs from then on.
+# Then somebody new joins another one, which begins with the site of Talk To Genie as well. It began up to a week ago, and takes over what is new since (apps/5705313.follow.js). They connect a made-up Guesty, wait until all it holds is
+# in, and open every page, while nobody else is shown any of it (tools/newcustomer.js). The build they were served by is what the Mench of Talk To Genie runs from then on.
 # What Mench is, in full: https://mench.com/about
 name: proof
 on:
@@ -71,11 +71,30 @@ jobs:
           grep -q "is listening on port" /tmp/site.log
       - name: change ten things on Mench
         run: node tools/proof.js http://127.0.0.1:3000 /tmp/site.log
-      - name: fill another as a host does, with the site of Talk To Genie, and start it beside a Guesty in which everything is made up
+      - id: week
+        run: echo "is=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+      - id: older
+        uses: actions/cache@v6          # what the first check of this week, or of the one before, was given for it
+        with:
+          path: /tmp/older
+          key: genie-${{ steps.week.outputs.is }}
+          restore-keys: genie-
+      - name: fill another as a host does, with the site of Talk To Genie as it was up to a week ago, and have it take over what is new since
+        env:
+          DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_genie
+          HELD: ${{ steps.older.outputs.cache-hit }}
+        run: |
+          [ -f /tmp/older/genie.sql ] || { mkdir -p /tmp/older; cp /tmp/genie.sql /tmp/older/genie.sql; }
+          psql postgres://postgres:scratch@127.0.0.1:5432/mench_new -q -c 'CREATE DATABASE mench_genie'; sed -n '2p' /tmp/older/genie.sql
+          RENDER_GIT_COMMIT=older node tools/begin.js /tmp/older/genie.sql; RENDER_GIT_COMMIT=newer node tools/begin.js /tmp/genie.sql 2>&1 | tee /tmp/keeps.log
+          RENDER_GIT_COMMIT=again node tools/begin.js /tmp/genie.sql 2>&1 | tee /tmp/again.log; grep -q " 0 entities, 0 intents and 0 links are new here, 0 say something else and 0 are gone" /tmp/again.log          # (nothing is left to take over)
+          if grep "were refused\|would be gone as well\|could not be taken over" /tmp/keeps.log /tmp/again.log; then exit 1; fi
+          [ "$(psql "$DATABASE_URL" -At -c 'SELECT count(*) FROM mench.compare() WHERE extra + differ > 0')" = 0 ]          # (the caches hold what the interactions alone say)
+          [ "$HELD" = true ] || cp /tmp/genie.sql /tmp/older/genie.sql
+      - name: start it beside a Guesty in which everything is made up
         env:
           DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_genie
         run: |
-          psql postgres://postgres:scratch@127.0.0.1:5432/mench_new -q -c 'CREATE DATABASE mench_genie'; node tools/begin.js /tmp/genie.sql
           SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &
           mv /tmp/site.log /tmp/first.log; MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3002 PMS_BASE_GUESTY=http://127.0.0.1:4320/v1 PMS_TOKEN_GUESTY=http://127.0.0.1:4320/oauth2/token PMS_HOOK_BASE=http://127.0.0.1:3002 nohup node server.js > /tmp/site.log 2>&1 &
           for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log 2>/dev/null && break; sleep 1; done

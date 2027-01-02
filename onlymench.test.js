@@ -23,8 +23,8 @@ test('the database has the four tables of Mench and no other, and only those who
   const made = [...read('db/schema.sql').matchAll(/^\s*CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF NOT EXISTS\s+)?([a-z_.]+)/gim)].map(m => m[1].toLowerCase());
   only(made, ['mench.interactions', 'mench.active_entities', 'mench.active_intents', 'mench.active_links'], 'a table beside the four');
   const files = SERVER.filter(f => !/^db\//.test(f)); assert.deepStrictEqual(all(files, /\bCREATE\s+(?:UNLOGGED\s+|TEMP(?:ORARY)?\s+)?(?:TABLE|MATERIALIZED VIEW)\b/g).map(x => x.f), [], 'a table is made by the code. ' + RULE);
-  // the Fork writes a Mench of its own (apps/5705313.js), and a night's copy is written into an empty one (apps/7880109.js). Everything else goes through mench.append()
-  only(one(all(files, /\b(?:INSERT INTO|DELETE FROM|TRUNCATE(?: TABLE)?|UPDATE)\s+(?:mench\.|\$\{)/g).map(x => x.f)), ['apps/5705313.js', 'apps/7880109.js'], 'writes to a table by itself');
+  // the Fork writes a Mench of its own (apps/5705313.js) and brings it what is new later (apps/5705313.follow.js), and a night's copy is written into an empty one (apps/7880109.js). Everything else goes through mench.append()
+  only(one(all(files, /\b(?:INSERT INTO|DELETE FROM|TRUNCATE(?: TABLE)?|UPDATE)\s+(?:mench\.|\$\{)/g).map(x => x.f)), ['apps/5705313.follow.js', 'apps/5705313.js', 'apps/7880109.js'], 'writes to a table by itself');
 });
 
 test('the server keeps no file: what is uploaded lies in a folder of the moment on its way to where it is kept', () => {
@@ -74,7 +74,7 @@ test('Mench for Chrome keeps on a computer its keys, copies, and what is on its 
    an entity was born with: that list is read from Mench. What may be typed is no list of anything but the code itself, and stands here by its file and its first two words */
 test('no list of words is typed in the code, but the ones the code is made of', () => {
   const MAY = {
-    'words of a language it is written in, or of a program it runs': ['pageparts.js: return typeof', 'page/start.js: b i', 'apps/7694820.browser.js: script style', 'apps/42582.fonts.js: serif sans-serif', 'apps/42145.js: text number', 'apps/3904406.cron.js: jan feb', 'apps/3467924.makers.js: -v error', 'apps/5705313.js: INSERT INTO'],
+    'words of a language it is written in, or of a program it runs': ['pageparts.js: return typeof', 'page/start.js: b i', 'apps/7694820.browser.js: script style', 'apps/42582.fonts.js: serif sans-serif', 'apps/42145.js: text number', 'apps/3904406.cron.js: jan feb', 'apps/3467924.makers.js: -v error'],
     'the columns of the tables of Mench': ['apps/5705313.js: id time', 'apps/7880109.js: id time'],
     'how a file ends, or what its first bytes say it is': ['server.js: jpg png', 'apps/12524.js: jpg png', 'apps/12524.js: heic heix', 'apps/3303.js: md mdx'],
     'the headers of HTTP': ['apps/3900164.said.js: authorization cookie', 'apps/5707369.js: host content-length'],
@@ -102,7 +102,7 @@ test('a link says one thing: no two facts are packed into its value', () => {
 });
 test('and no value is read in pieces', () => {
   const MAY = {
-    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3445693.told.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/3904406.js', 'apps/12759919.js'],
+    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3445693.told.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.follow.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/3904406.js', 'apps/12759919.js'],
     'a line of a text, as somebody typed it: a view of Messages, when a loop runs, whom a listing says it is cleaned by, words that are masked, the days somebody is paid on, how the numbers of a country begin': ['apps/3541686.views.js', 'apps/3904406.run.js', 'apps/7691979.checkout.js', 'apps/5706500.js', 'apps/7687070.skill.js', 'apps/4269.js'],
     'an amount of money with its currency, or a stretch of time from one moment to another': ['apps/43758.kept.js', 'apps/5733853.js', 'apps/7970737.js', 'apps/3898243.js'],
     'the letters ISO has for a province, CA-BC, of which the province is the last': ['apps/3900164.places.js', 'apps/9347229.js'],

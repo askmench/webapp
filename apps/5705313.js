@@ -10,8 +10,8 @@
 //                id written as a number) that the founder wrote (whoever wrote the home site), the site
 //                itself or another of these entities; every link type under the four kinds; every version of each of these
 //                entities as it was born and as it is now; and the live links between them. Of the intents, the skills the core
-//                engine works by and what they lead to (skills.js), and the loops the site keeps for itself (6172865.kept.js): the code
-//                holds none of their words, so a fork starts with them as they read here.
+//                engine works by and what they lead to (skills.js), the loops the site keeps for itself (6172865.kept.js), and whatever
+//                else the site itself says of one of these entities (`ofTheSite`): the code holds none of their words, so a fork starts with them as they read here.
 //   not in it    anyone: no member, nobody with an email or a phone, nothing a member wrote, no site but the home one
 //                (entity 2738), no space. No private value: nothing under a private field (@PrivateValues, the contacts, the old
 //                service secrets), no value kept on a Follow but the entity it is for, no link of a hidden type, no value that reads like an
@@ -24,6 +24,7 @@
 //                versions between are left out: the earlier platform once let two entities hold one handle while it moved from one to the other, which a replay
 //                of every version would refuse. The caches are written from the last state, not replayed.
 //
+// A Mench that began with it takes over what is new here with each newer version of its code: apps/5705313.follow.js.
 // The file is made from Mench as it is, for whoever asks for it (GET /fork.sql), and given out again for half an hour. That takes the database a quarter of a minute and more, so it is done as work
 // nobody waits for does it (`behind`, server.js), and whoever only looks at the page starts none: /api/fork says what the last one held, where one was made.
 'use strict';
@@ -73,8 +74,10 @@ const PERSONAL = v => {
   return /\b(sk|pk|rk)[-_][A-Za-z0-9]/.test(s) || /\bAKIA[0-9A-Z]{12,}/.test(s);
 };
 
+// A fork numbers its own from a hundred million on, which this Mench is far from: no number means one thing here and another there, so what is new here later comes to it as it is (apps/5705313.follow.js)
+const START = 100000000;
 // The three caches written from the last state of the interactions, and the next interaction number: the same statements for the file
-// and for a fork made inside this database. A fork numbers its own from a hundred million on, which this Mench is far from: no number means one thing here and another there, so what stays here at first can be brought to it later as it is
+// and for a fork made inside this database
 const CACHES = [
   "INSERT INTO mench.active_entities (id, version, entity_creator, handle, name, cover, bio)",
   "  SELECT v.entity_in, v.id, b.entity_creator, substr(v.l[1], 2), v.l[3], v.l[2], nullif(array_to_string(v.l[4:], E'\\n'), '')",
@@ -85,10 +88,11 @@ const CACHES = [
   "  SELECT v.intent_in, v.id, b.entity_creator, substr(split_part(v.value, E'\\n', 1), 2), substr(v.value, strpos(v.value, E'\\n') + 1)",
   "  FROM (SELECT DISTINCT ON (intent_in) id, intent_in, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND intent_in IS NOT NULL ORDER BY intent_in, id DESC) v",
   "  JOIN mench.interactions b ON b.id = v.intent_in;",
+  "UPDATE mench.active_entities SET cover = mench.by_name(cover), bio = mench.by_name(bio) WHERE coalesce(cover, '') || E'\\n' || coalesce(bio, '') ~ '[@#]\\{[0-9]+\\}';",
   "INSERT INTO mench.active_links (id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value)",
   "  SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) >= 2;",
   'SELECT mench.recount();',
-  "SELECT setval('mench.interactions_id_seq', (SELECT greatest(max(id), 100000000) FROM mench.interactions));"];
+  `SELECT setval('mench.interactions_id_seq', (SELECT greatest(max(id), ${START}) FROM mench.interactions));`];
 
 /* A long list, a piece at a time: between two pieces whoever else waits for the server has their turn. (With the places of the world it is some hundred thousand interactions, and in one go nobody would be answered for seconds) */
 const PIECE = 2000, breath = () => new Promise(done => setImmediate(done)), eachOf = async (rows, work) => { for (let i = 0; i < rows.length; i += PIECE) { for (const row of rows.slice(i, i + PIECE)) work(row); await breath(); } };
@@ -106,8 +110,11 @@ const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|connectors|prof
 /* What an app reads by a mark: the open intents of whoever runs Mench that reference one of these: the law of short-term rentals, what guests want, the rules of Genie, and the page of an app that has no code of its own. So do the agents
    everybody may ask, each of which is told the intents that reference it and @Skill (`agents`) */
 const MARKS = ['GenieLaw', 'GuestWants', 'GenieRules', 'AppPage'], SKILL = 'Skill', AGENTS = 'AgentGroups';
+// What the site itself says comes along whole, but for what changed in its code (UPDATES), and for what can be done with the apps of others, which are a hundred and fifty thousand skills. With a site, those of the apps under TRADE do: what stands there
+// is an industry, a group or an app, so whoever joins that site finds what their AI models and agents can do in the apps they have
+const UPDATES = 'SiteUpdates', TRADE = 'SkillsACopyTakesAlong', DEEP = 3;
 // What belongs to one site of this Mench and goes along with it: the intents its home page is made of and its footer leads to, by the hashtags they were born with, and the list its left menu stands on
-const OF_A_SITE = ['GenieFinishesTheJob', 'PrivacyPolicy', 'TermsofService'], MENU = 'SiteLeftMenus';
+const OF_A_SITE = ['GenieFinishesTheJob', 'PrivacyPolicy', 'TermsofService', 'Contact'], MENU = 'SiteLeftMenus';
 const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], makers = async () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', behind = work => work(), log = () => {} }) => {
@@ -115,13 +122,22 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
 
   /* The intents an app reads by a mark (MARKS), those the agents everybody may ask are told, and the skills that answer one of them by replying to it: what whoever runs Mench wrote. `agents`: the ids of these agents; `own`: sites that
      go along, each with what its home page and its footer say and every intent it wrote itself. Whether one is open to everyone is looked at with the skills, in `basic` */
+  const ids = rows => rows.map(r => N(r.id)), names = a => `${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`;
   async function marked(agents, own) {
-    const at = await born.idsOf(q, [...MARKS, SKILL]), marks = MARKS.map(h => N(at[h.toLowerCase()])).filter(Boolean), skill = N(at[SKILL.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(HOME)])], ids = rows => rows.map(r => N(r.id));
-    const names = a => `${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, told = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $3 AND ${names('k')})`;
+    const at = await born.idsOf(q, [...MARKS, SKILL]), marks = MARKS.map(h => N(at[h.toLowerCase()])).filter(Boolean), skill = N(at[SKILL.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(HOME)])];
+    const told = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $3 AND ${names('k')})`;
     const roots = marks.length || agents.length ? ids(await q(`SELECT DISTINCT p.id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = ANY($1::bigint[]) AND ${names('l')} AND p.entity_creator = ANY($2::bigint[]) AND (l.entity_in = ANY($4::bigint[]) OR ${told})`, [[...marks, ...agents.map(N)], by, skill, marks])) : [];
     const answers = roots.length ? ids(await q(`SELECT DISTINCT p.id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.entity_type = ${REPLY} AND p.entity_creator = ANY($2::bigint[]) AND ${told}`, [roots, by, skill])) : [];
     const theirs = own.length ? [...ids(await mench.intents(q, { entity_creator: own.map(N) }, 'id')), ...[...(await born.intentsOf(q, OF_A_SITE)).values()].map(N)] : [];
     return [...new Set([...roots, ...answers, ...theirs])];
+  }
+  /* ...and every intent the site itself wrote that names one of these entities: the words an agent greets with, a connector that is described on Mench, a goal for everyone, what can be done in an app. So whatever is laid on Mench for the code to
+     read comes along by itself, and no list here has to be told of it. `keep`: the entities of the file; `own`: a site goes along */
+  async function ofTheSite(keep, own) {
+    const at = await born.idsOf(q, [SKILL, UPDATES, TRADE, 'ConnectorGroups', 'AIApps', 'apps']), id = h => [N(at[h.toLowerCase()])].filter(Boolean), under = async list => (list.length ? ids(await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')) : []);
+    const ours = new Set(await under(id('apps'))), trade = new Set(); let front = own ? await under(id(TRADE)) : []; for (let d = 0; d < DEEP && front.length; d++) { front.forEach(x => trade.add(x)); front = (await under(front)).filter(x => !trade.has(x)); }
+    const others = (await under([...await under(id('ConnectorGroups')), ...id('AIApps')])).filter(x => !ours.has(x) && !trade.has(x)), says = (a, list) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_in = ANY(${list}::bigint[]) AND ${names(a)})`;
+    return ids(await q(`SELECT p.id FROM mench.active_intents p WHERE p.entity_creator = $1 AND ${says('l', '$2')} AND NOT ${says('n', '$3')} AND NOT (${says('s', '$4')} AND ${says('o', '$5')})`, [HOME, keep, id(UPDATES), id(SKILL), others]));
   }
   // The basic entities and the interactions that carry them. `taken`: the sites that come too, by number: every one Mench gives a domain (a fork made inside this database, below), or the one the file was asked for with,
   // which brings what is its own (`own`). Without any, a fork starts with the home site alone.
@@ -174,14 +190,16 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     // With a site, which is there to be used at once, the places its members' homes and guests lie in too (apps/3900164.places.js). Every country is there; here the states and the provinces of each, which are what lies in one and has letters by ISO
     const lying = async (ids, list) => { const its = new Set((await placed('entity_in', [called$(list)])).map(r => S$(r.id))); return (await placed('entity_in', ids, LIES)).filter(r => its.has(S$(r.id)) && !people.has(S$(r.id)) && !theirs.has(S$(r.id))); };
     const regions = own && taken.length ? await lying((await placed('entity_in', [called$('Countries')])).map(r => S$(r.id)), 'ISOCode') : []; for (const r of regions) keep.add(S$(r.id));
-    // the skills the core engine works by, the loops the site keeps for itself, what the apps read by a mark, and every intent they lead to: open ones alone, by whoever wrote these
-    const begin = [...new Set([...(await skills()).map(N), ...await marked(agents, own ? taken : [])])], wrote = (await mench.intents(q, { id: begin }, 'DISTINCT entity_creator AS id')).map(r => N(r.id));
+    // the skills the core engine works by, the loops the site keeps for itself, what the site says, what the apps read by a mark, and every intent they lead to: open ones alone, by whoever wrote these
+    const begin = [...new Set([...(await skills()).map(N), ...await marked(agents, own ? taken : []), ...await ofTheSite([...keep].map(N), own && taken.length > 0)])], wrote = (await mench.intents(q, { id: begin }, 'DISTINCT entity_creator AS id')).map(r => N(r.id));
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) UNION
         SELECT p.id FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.active_intents p ON p.id = l.intent_out AND p.entity_creator = ANY($3::bigint[]))
       SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = t.id AND x.entity_type = ANY($2::bigint[]))`, [begin, LIMITS, wrote])).map(r => S$(r.id));
     const about = new Set((intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []).map(r => S$(r.id))); for (const id of about) if (!people.has(id) && !theirs.has(id)) keep.add(id);      // and what they are about
     // ...and every city of the countries one of these intents names a state of, as the law does: a city has rules of its own. Elsewhere a home lies in its state, and a guest in theirs, until somebody adds the city
     const lands = new Set(regions.filter(r => about.has(S$(r.id))).map(r => S$(r.list))), lawful = regions.filter(r => lands.has(S$(r.list))).map(r => S$(r.id)); for (const r of lawful.length ? await lying(lawful, 'Cities') : []) keep.add(S$(r.id));
+    // (one whose first interaction Mench does not hold, from the platform before it, could not be told there from nobody)
+    const begun = new Set((await mench.interactions(q, { id: [...keep] }, 'id')).map(r => S$(r.id))); for (const id of [...keep]) if (!begun.has(id)) keep.delete(id);
     const entityIds = [...keep];
 
     // what may not leave: the private fields and the hidden types
@@ -189,9 +207,12 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
 
     // the interactions: each entity as it was born and as it reads now, then the live links between them
     const interactions = [], now = new Map((await mench.entities(q, { id: entityIds }, 'id, version, handle, cover, name')).map(r => [S$(r.id), r])), called = new Map(Object.entries(ID.CALLED).map(([name, id]) => [S$(id), name]));
-    // (whom a description names is said by name here: a fork may not hold them. Those it holds are given their number at its first start: apps/31912.refnames.js)
-    await eachOf(await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.map(k => (k === 'value' ? 'mench.by_name(value) AS value' : k)).join(', '), 'id'), r => {
-      const id = S$(r.id), u = now.get(id);
+    // whom a description names is said by number, as Mench keeps it, and by name where the file does not hold them
+    const rows = await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.join(', '), 'id'), its = new Set(intents), away = new Map(), names = /([@#])\{(\d{1,18})\}/g;
+    await eachOf(rows, r => { for (const [ref, sign, n] of String(r.value || '').matchAll(names)) if (!(sign === '@' ? keep : its).has(n)) away.set(ref, ref); });
+    if (away.size) for (const r of await q(`SELECT x AS ref, left(x, 1) || mench.name_of(left(x, 1), substr(x, 3, length(x) - 3)::bigint) AS name FROM unnest($1::text[]) AS x`, [[...away.keys()]])) away.set(r.ref, r.name);
+    await eachOf(rows, r => {
+      const id = S$(r.id), u = now.get(id); if (away.size && r.value) r.value = r.value.replace(names, ref => away.get(ref) || ref);
       if (id !== S$(r.entity_in)) r.replaces = r.entity_in;          // the version it reads as now replaces the one it was born with
       // ...and that one says what the code finds it by, and what it is called now: nothing it was called on the way here
       else if (u && S$(u.version) !== id && r.value !== null) { const was = String(r.value).split('\n')[0].slice(1); r.value = ['@' + (called.get(id) || (code.numbers.has(id) && !code.words.has(was.toLowerCase()) ? u.handle : was)), u.cover || '', u.name || ''].join('\n'); }
@@ -332,6 +353,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       return say(Sx('SayTheForkWasNotMadeAndNothingWasLeftBehind7eri', "The {fork} was not made, and nothing was left behind: {}", (String(err.message).slice(0, 200))));
     } finally { client.release(); }
   }
-  return { get, about: () => ({ file: fileOf(), ...last }), inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
+  // when a Mench that began as a copy took over last what is new where it began (tools/begin.js). Nothing of one that did not
+  const keeps = async () => { const field = await born.idOf(q, 'KeepsUpWith').catch(() => 0), [l] = field ? await mench.links(q, { entity_in: field, entity_out: HOME, entity_type: INCLUDE, alone: true, with: { c: 'id' } }, 'c.time', 'l.id DESC', 1) : []; return l ? l.time : undefined; };
+  return { get, about: async () => ({ file: fileOf(), ...last, keeps: await keeps() }), inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
 };
-Object.assign(module.exports, { namesInCode, PERSONAL, cell, WHOLE });
+Object.assign(module.exports, { namesInCode, PERSONAL, cell, WHOLE, START, COLUMNS });

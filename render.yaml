@@ -13,7 +13,7 @@ services:
     buildCommand: npm ci --omit=dev
     startCommand: node tools/begin.js && node server.js
     healthCheckPath: /healthz
-    autoDeployTrigger: 'off'      # the code stays as it is until you deploy a newer one
+    autoDeployTrigger: 'off'      # the code stays as it is until you deploy a newer one, which brings along what is new on mench.com by then
     envVars:
       - key: DATABASE_URL
         fromDatabase:

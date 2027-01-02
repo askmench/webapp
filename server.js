@@ -3752,7 +3752,7 @@ const READS = new Map(Object.entries({
     widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1', arg('going') === '1'), genietests: (site, me, arg) => genieTests(me, arg('fresh') === '1', arg('going') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
       const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
-      return { ok: true, ...forkOf().about(), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id };
+      return { ok: true, ...(await forkOf().about()), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id };
     },
     // entities and intents
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),

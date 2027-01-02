@@ -20,16 +20,21 @@ const addressOf = host => { const at = String(host || '').toLowerCase().split(':
 module.exports = ({ q, home, active, admins, server = () => '', log = () => {} }) => {
   /** Has nobody joined yet, and does nobody run it? */
   const nobody = async () => !(await admins()).length && !(await mench.links(q, { entity_in: active, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, '1', 'l.id', 1)).length;
+  /** A link of theirs, in the place of the one that came with the file @param {Mench.Query} run @param {number} id @param {any} link @param {any} [more] */
+  const say = (run, id, link, more) => mench.write(run, home, id, INCLUDE, { entity_in: link.entity_in, entity_out: link.entity_out, ...(link.num === null || link.num === undefined ? {} : { num: link.num }), ...(link.id ? { replaces: N(link.id) } : {}), ...more });
   /** What the first member says with their joining, in the same transaction @param {Mench.Query} run @param {number} id @param {{ id: number, host?: string }} site the site they joined on */
   async function joins(run, id, site) {
-    const say = (link, more) => mench.write(run, home, id, INCLUDE, { entity_in: link.entity_in, entity_out: link.entity_out, ...(link.num === null || link.num === undefined ? {} : { num: link.num }), ...(link.id ? { replaces: N(link.id) } : {}), ...more });
     const host = addressOf(N(site.id) === N(home) ? site.host : server()) || addressOf(server()), [was] = await mench.links(run, { entity_in: DOMAINS, entity_out: home, entity_type: INCLUDE, alone: true }, 'id, entity_in, entity_out, num, value', 'id DESC', 1);
-    if (host && !(was && hostsIn(was.value).includes(host))) { await say(was || { entity_in: DOMAINS, entity_out: home }, { value: host }); log('[start] this Mench is at ' + host + ', as its first member joined there'); }
-    const at = await born.idsOf(run, ['KeyActions', 'Superpowers', 'WhatAllMayDoOnANewMench']), under = async (/** @type {any[]} */ ...lists) => { const of = lists.map(N).filter(Boolean); return of.length ? [...new Set((await mench.links(run, { entity_in: of, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)))] : []; };
-    const each = await under(at.keyactions, at.superpowers), given = each.length ? await mench.links(run, { entity_in: each, entity_out: HUMANS, entity_type: INCLUDE, entity_creator: home, alone: true }, 'id, entity_in, entity_out, num, value') : [];
-    const all = [...given, ...(await under(at.whatallmaydoonanewmench)).filter(x => each.includes(x) && !given.some(l => N(l.entity_in) === x)).map(x => ({ entity_in: x, entity_out: HUMANS }))];
-    for (const l of all) await say(l, l.value ? { value: l.value } : {}); if (all.length) log('[start] what everybody may do is given by its first member now: ' + all.length + ' rights');
+    if (host && !(was && hostsIn(was.value).includes(host))) { await say(run, id, was || { entity_in: DOMAINS, entity_out: home }, { value: host }); log('[start] this Mench is at ' + host + ', as its first member joined there'); }
+    const all = await gives(run, id); if (all) log('[start] what everybody may do is given by its first member now: ' + all + ' rights');
   }
-  return { nobody, joins };
+  /** What everybody may do, given by somebody who runs this Mench. `only`: of these alone, which are new to it (apps/5705313.follow.js) @param {Mench.Query} run @param {number} id @param {number[] | null} [only] @returns {Promise<number>} how many */
+  async function gives(run, id, only = null) {
+    const at = await born.idsOf(run, ['KeyActions', 'Superpowers', 'WhatAllMayDoOnANewMench']), under = async (/** @type {any[]} */ ...lists) => { const of = lists.map(N).filter(Boolean); return of.length ? [...new Set((await mench.links(run, { entity_in: of, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)))] : []; };
+    const each = (await under(at.keyactions, at.superpowers)).filter(x => !only || only.includes(x)), given = each.length ? await mench.links(run, { entity_in: each, entity_out: HUMANS, entity_type: INCLUDE, entity_creator: home, alone: true }, 'id, entity_in, entity_out, num, value') : [];
+    const all = [...given, ...(await under(at.whatallmaydoonanewmench)).filter(x => each.includes(x) && !given.some(l => N(l.entity_in) === x)).map(x => ({ entity_in: x, entity_out: HUMANS }))];
+    for (const l of all) await say(run, id, l, l.value ? { value: l.value } : {}); return all.length;
+  }
+  return { nobody, joins, gives };
 };
 Object.assign(module.exports, { addressOf });

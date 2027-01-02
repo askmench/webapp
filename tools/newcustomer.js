@@ -4,7 +4,7 @@
 //   node tools/newcustomer.js <the address of a site> <a file its log is written to> <the address of a made-up Guesty> [the domain of one of its sites]
 //
 // On a new Mench (tools/begin.js) that nobody joined yet, its first person joins, and then a customer, who makes a project, connects Guesty (tools/guesty.js, in which everything is made up) and waits
-// for what it holds. Then three things have to be true:
+// for what it holds. It says whether they were greeted as they came in. Then three things have to be true:
 //   it is all there        as many homes, stays, people, conversations and reviews as that Guesty holds
 //   every page answers     what the pages of the site ask, each address as their own code says it, comes back in time and is no failure
 //   nobody else sees it    a second customer and somebody who is not signed in ask the same, and for what stands there by its number, and no answer holds a word of the first one's
@@ -23,10 +23,13 @@ function addresses() {
 async function proof(base, logged, guesty, host = '', { log = () => {}, wait = 15 * 60000 } = {}) {
   const wrong = [], own = people(base, logged, host), t0 = Date.now(), since = () => Math.round((Date.now() - t0) / 1000) + ' s', good = (r, what) => { if (!r || r.error || r.ok === false) throw new Error(what + ': ' + ((r && r.error) || JSON.stringify(r)).slice(0, 300)); return r; };
   const me = await (await people(base, logged).join('first@example.com', 'First Person', 'FirstPerson')).get('/api/me'); if (!me.entity || !me.entity.admin) throw new Error('whoever joins a new Mench first is its administrator, and was not');
-  const one = await own.join('one@example.com', 'One Customer', 'OneCustomer'), space = good(await one.post('/api/spaces', { do: 'new', name: 'One Company' }), 'the customer could not make a project').handle;
+  const one = await own.join('one@example.com', 'One Customer', 'OneCustomer'), hello = (await one.get('/api/me')).welcomed; if (host) log(hello ? 'They were greeted: ' + hello : 'Whoever joins ' + host + ' is greeted by nobody.');
+  const space = good(await one.post('/api/spaces', { do: 'new', name: 'One Company' }), 'the customer could not make a project').handle;
   const state = async () => good(await one.get('/api/pms?app=Guesty'), 'the connections were not read'), app = (await state()).pmss[0]; if (!app || !app.connectable) throw new Error('Guesty cannot be connected on this Mench');
   const made = good(await one.post('/api/pms/connect', { pms: app.handle, values: { ClientID: CLIENT, ClientSecret: 'demo'.repeat(8) }, spaces: [space], permissions: Object.fromEntries(app.kinds.map(k => [k.handle, 'read'])) }), 'Guesty was not connected');
   log('A customer joined' + (host ? ' on ' + host : '') + ' and connected @' + made.connection + '.');
+
+  for (const l of new Set(fs.readFileSync(logged, 'utf8').match(/#\S+ describes a connector that cannot work: [^\n]*/g) || [])) log('  ' + l);
 
   // it says how far it is from the first minute, and comes to an end
   let run = null, said = ''; for (;;) {
