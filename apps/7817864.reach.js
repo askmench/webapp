@@ -33,6 +33,7 @@ const spaces = require('../spaces'), together = require('../together'), often = 
 const { REMOVAL, EMAIL, PHONE, SENT_EMAIL, SENT_SMS } = require('../ids');
 const twilio = require('./42935');      // what became of a text, by Twilio's own words
 const BECAME = require('../named')({ arrived: 'TextArrived', lost: 'TextDidNotArrive' });
+const named = require('../named'), { births } = require('./7748583'), WAY = named(births('SendToListWays')), NOT = named(births('NotReached'));      // how an intent went to somebody of a list, and why it did not (apps/7817951.js)
 const N = Number;
 const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText', 'TwilioReason', 'TextArrived'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -40,7 +41,7 @@ const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address', nophone: 'they keep no phone number', enough: 'they got as many texts today as one gets', stop: 'their phone answered STOP' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const HOUR = require('../numbers')({ turned: 'EmailChoicesAnHour' }), COUNTS = require('../numbers')({ days: 'DaysOfSendingCounted' }), LATELY = () => `c.time > now() - interval '24 hours' * ${COUNTS.days}`;
+const HOUR = require('../numbers')({ turned: 'EmailChoicesAnHour' }), COUNTS = require('../numbers')({ days: 'DaysOfSendingCounted' }), LATELY = (days = 0) => `c.time > now() - interval '24 hours' * ${N(days) > 0 ? N(days) : COUNTS.days}`;      // (over so many days, or as many as @DaysOfSendingCounted says)
 /* q, pool    the database.  keys, sitekey  the site's key and what is made with it.  sign(text)  signs with it
    born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of Mench holds them
    memberBy(field, text)  whose address or phone it is.  as(app, work)  runs work as the doing of an app */
@@ -150,10 +151,15 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     for (let i = 0; i < rows.length; i += 200) await write(rows.slice(i, i + 200));
     return out;
   }
-  // How many of each there are, and how many came in the last thirty days
-  async function tally() {
-    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE ${LATELY()})::int AS late`))[0] : { n: 0, late: 0 };
-    return { bounced: await one(t.EmailBounced), reported: await one(t.EmailReported) };
+  // How many of each there are, and how many came in the last thirty days, or in as many as are asked for
+  const lately = async (what, days) => what ? (await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE ${LATELY(days)})::int AS late`))[0] : { n: 0, late: 0 };
+  async function tally(days = 0) { const t = await at(); return { bounced: await lately(t.EmailBounced, days), reported: await lately(t.EmailReported, days) }; }
+  // How many emails and texts went out in so many days: those to one person each (what a member is told, a sign-in code, what an app sent) and those of the sendings to a list (apps/7817951.js), a text
+  // that did not arrive among them. A text to a guest is no part of it: its own conversation says what became of it (apps/42935.js)
+  async function went(days = 0) {
+    const late = LATELY(days), one = async type => N((await mench.interactions(q, { entity_type: type, if: late }, 'count(*)::int AS n'))[0].n) || 0, list = N(await born.idOf(q, 'SentToMember').catch(() => 0));
+    const rows = list ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, if: late, by: '1' }, 'l.value, count(*)::int AS n') : [], of = is => rows.filter(r => is(r.value)).reduce((a, r) => a + r.n, 0);
+    return { emails: await one(SENT_EMAIL) + of(v => WAY.of(v) === 'email'), texts: await one(SENT_SMS) + of(v => WAY.of(v) === 'text' || NOT.of(v) === 'lost') };
   }
 
   /* ---------- texts ---------- */
@@ -183,12 +189,12 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   // Is a phone one that sign-in texts do not reach? Its last one failed, within a month
   const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: LATELY() }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
   // The texts of the last thirty days, sign-in codes and what went to lists: how many arrived, how many did not and what Twilio said most of those
-  async function texts() {
-    const t = await at(), late = LATELY(), of = (type, list, from) => (list ? mench.links(q, { with: { c: 'id' }, entity_type: type, [from]: list, if: late, by: '1' }, 'l.value, count(*)::int AS n') : []), sum = (rows, is) => rows.filter(r => is(r.value)).reduce((a, r) => a + r.n, 0);
+  async function texts(days = 0) {
+    const t = await at(), late = LATELY(days), of = (type, list, from) => (list ? mench.links(q, { with: { c: 'id' }, entity_type: type, [from]: list, if: late, by: '1' }, 'l.value, count(*)::int AS n') : []), sum = (rows, is) => rows.filter(r => is(r.value)).reduce((a, r) => a + r.n, 0);
     const [codes, came, why, lists] = await Promise.all([of(INCLUDE, t.SignInText, 'entity_in'), of(LISTED, t.TextArrived, 'entity_out'), of(INCLUDE, t.TwilioReason, 'entity_in'), of(LISTED, t.TwilioReason, 'entity_out')]);
     const most = new Map(); for (const r of [...why, ...lists]) most.set(r.value, (most.get(r.value) || 0) + r.n); const [[code] = ['']] = [...most].sort((a, b) => b[1] - a[1]);
-    const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
-    return { arrived: sum(codes, arrived) + sum(came, () => true), lost: sum(codes, v => !arrived(v)) + sum(lists, () => true), why: code && [twilio.whyLost(code), Sx('SayTwilioError39ul', "{Twilio} error {}", code)].filter(Boolean).join(', '), stopped: s.n };
+    const s = await lately(t.TextStopped, days);
+    return { arrived: sum(codes, arrived) + sum(came, () => true), lost: sum(codes, v => !arrived(v)) + sum(lists, () => true), why: code && [twilio.whyLost(code), Sx('SayTwilioError39ul', "{Twilio} error {}", code)].filter(Boolean).join(', '), stopped: s.n, stoppedLately: s.late };
   }
-  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, wentToday, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
+  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, wentToday, never, held, heldOf, gone, silent, returned, tally, went, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

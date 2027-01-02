@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how the emails and texts of the site arrived, said by a loop each week (apps/3904406.sending.js)
+    { handle: 'SendingReport', name: 'How Emails and Texts Arrived', cover: 'far fa-paper-plane', under: [['LoopLinesDo', 22]], bio: 'What {a loop} that references this does: each run emails whoever wrote it how the emails and texts {Mench} sent arrived since the run before. It says how many went out, how many addresses took no mail or reported an email as spam for the first time, how many texts arrived and how many did not, with what {Twilio} said most of those, and how many phones answered STOP. Under what went wrong stands what to do about it. It asks no {AI model}, so it costs nothing. It is for whoever may run the test cases. What is sent to {a guest} says in its own {conversation} whether it arrived, and is not counted here.' },
     // how large text is, and how round the corners of a box are, on every page (apps/3898679.sizes.js)
     { handle: 'TextSizes', name: 'Text Sizes', cover: 'far fa-text-size', under: [['NumbersThatDecide', 21]], bio: 'How large each kind of text is on every page of {Mench}, in pixels, the smallest first. Change one, and all text of that kind is as large in every {app} a moment later. Whoever chose larger letters for themselves sees each larger by as much. None goes below half of what it was, or over twice as much.' },
     { handle: 'CornerSizes', name: 'Corners', cover: 'far fa-square-dashed', under: [['NumbersThatDecide', 22]], bio: 'How round the corners of each kind of box are on every page of {Mench}, in pixels. The larger the number, the rounder. Change one, and every box of that kind has it in every {app} a moment later. 0 is no round corner at all.' },
@@ -404,6 +406,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    { intent: 'HaveWorkRepeatItself', was: '- A loop can send its answer by email to the people it is limited to.', now: '- {A loop} can send its answer by email to the people it is limited to.\n- For whoever runs a {Mench}: {a loop} that references {@SendingReport} emails them how the emails and texts of the {site} arrived since its run before: how many went out, which addresses took no mail or reported an email as spam, how many texts did not arrive and why, and what to do about it. One that runs every Monday says it of the week before. It asks no {AI model}.' },
     // the photos and files of an email show in Messages (apps/3904529.js, apps/3541686.files.js)
     { handle: 'GoogleWorkspace', was: ', a thread at a time, and is read in …', now: ', a thread at a time, with the photos, videos and PDFs that came with it, and is read in {Messages}.' },
     // the sizes of text and the corners go by a name, as colors do (apps/3898679.sizes.js)

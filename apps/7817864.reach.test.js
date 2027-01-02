@@ -3,7 +3,7 @@
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), crypto = require('crypto');
 const sitekey = require('../sitekey'), mail = require('./7817864');
 require('../skills').stub();
-const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, LoginCode: 16, TwilioReason: 17, TextArrived: 18, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, LoginCode: 16, TwilioReason: 17, TextArrived: 18, SentToMember: 19, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
 // a Mench of links alone, as this file asks it: an interaction with `replaces` takes the link it names away
 function make({ members = {} } = {}) {
@@ -12,6 +12,7 @@ function make({ members = {} } = {}) {
     const wrote = writes(sql, a, c => { if (c.type === REMOVAL) L.links = L.links.filter(l => l.id !== c.replaces); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
     if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(fits(sql, a))) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/interval '1 day'/.test(sql)) return [{ n: L.links.filter(fits(sql.replace(/ AND \(?c\.time > .*$/, ''), a)).length }];
+    const sent = /^SELECT count\(\*\)::int AS n FROM mench\.interactions c WHERE c\.entity_type = (\d+) AND c\.time/.exec(sql); if (sent) return [{ n: L.links.filter(l => l.type === Number(sent[1])).length }];      // (how many of a kind went out)
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.active_(entities|intents)/.test(sql)) return [];
     if (/ AS what, /.test(sql)) return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === a[1] && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === a[1] && a[0].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in }));
@@ -93,8 +94,17 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     // one that held no code is kept with what it was sent for, and heard for STOP all the same. What was said before in Twilio's own word is still read
     const before = L.links.length; assert.strictEqual(await fate('SM4', 44, 'undelivered', '30006', false), 'lost'); assert.strictEqual(L.links.length, before); assert.strictEqual(await fate('SM5', 55, 'failed', '21610', false), 'lost'); assert.strictEqual(await reach.textHeld(9, '+16475550155'), true);
     L.links.push({ id: ++L.n, type: INCLUDE, creator: T.twilio, entity_in: T.SignInText, entity_out: 5, num: 1, value: 'delivered' }, { id: ++L.n, type: LISTED, creator: T.twilio, entity_in: 5, entity_out: T.TextArrived, intent_in: 70, num: 60 }, { id: ++L.n, type: LISTED, creator: T.twilio, entity_in: 6, entity_out: T.TwilioReason, intent_in: 70, num: 60, value: '30005' });
-    assert.deepStrictEqual(await reach.texts(), { arrived: 3, lost: 3, why: 'Nobody has that number, Twilio error 30005', stopped: 2 });
+    assert.deepStrictEqual(await reach.texts(), { arrived: 3, lost: 3, why: 'Nobody has that number, Twilio error 30005', stopped: 2, stoppedLately: 2 });
     assert.ok(!L.log.some(l => /\+1647/.test(l)), 'the log holds a phone number');
+  });
+  await test('what went out in so many days is counted: what went to one person by each way, and what went to the people of a list, a text that did not arrive among them', async () => {
+    const { L, reach } = make(), named = require('../named'), { births } = require('./7748583'), WAY = named(births('SendToListWays')), NOT = named(births('NotReached')), was = L.links.push.bind(L.links);
+    await reach.wentOut(5, 'email', 'loops'); await reach.wentOut(5, 'email', 'LoginCode'); await reach.wentOut(0, 'text', 'LoginCode');
+    for (const value of [WAY.email, WAY.email, WAY.text, NOT.lost, NOT.stopped, NOT.nomail]) was({ id: ++L.n, type: LISTED, creator: 7, entity_in: 5, entity_out: T.SentToMember, intent_in: 70, num: 60, value });
+    assert.deepStrictEqual(await reach.went(7), { emails: 4, texts: 3 });      // (whoever was left out, for having stopped them or for an address that takes no mail, was sent nothing)
+    // over how many days is said to the database, and where nothing is said it is as many as Mench says
+    const days = async fn => { const seen = []; const mench = require('../interactions'), links = mench.links, inter = mench.interactions; mench.links = (q, w, ...x) => { seen.push(w.if || x[0]); return links(q, w, ...x); }; mench.interactions = (q, w, ...x) => { seen.push(w.if); return inter(q, w, ...x); }; try { await fn(); } finally { mench.links = links; mench.interactions = inter; } return [...new Set(seen.filter(Boolean).map(t => (/interval '24 hours' \* (\d+)/.exec(t) || [])[1]).filter(Boolean))]; };
+    assert.deepStrictEqual([await days(() => reach.went(7)), await days(() => reach.tally(7)), await days(() => reach.texts(7)), await days(() => reach.tally())], [['7'], ['7'], ['7'], ['30']]);
   });
   await test('an email says how it is stopped, at its foot and to the mail service', () => {
     const m = mail.stoppable({ text: 'Hello', html: '<div>Hello</div>', link: 'https://mench.com/api/stop/5.loops.0.x' });
