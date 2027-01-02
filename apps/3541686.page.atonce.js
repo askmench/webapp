@@ -88,9 +88,9 @@
     chatState.files = [...(more.files || []), ...chatState.files]; chatState.reply = chatState.reply || more.reply || null; if (box) { box.value = all; if (box.id === 'chatbox') chatGrow(box); } drawChatFiles(); if (!at) return false; at.textContent = says; return true;
   }
   /** An answer to a guest, through the connection their conversation runs through */
-  function answerTo(tag, text, way) {
+  function answerTo(tag, text, way, reply) {
     const key = 'in:' + tag, box = chatBox(); if (box) box.value = ''; begunSent(key);
-    wrote(tag, { way: 'out', text, who: ME.name || ME.handle, by: { handle: ME.handle, name: ME.name || ME.handle } }, r => backInto(key, text, r), { again: false, to: '/api/msg/send', body: { thread: tag, text, way } });
+    wrote(tag, { way: 'out', text, who: ME.name || ME.handle, by: { handle: ME.handle, name: ME.name || ME.handle } }, r => backInto(key, text, r), { again: false, to: '/api/msg/send', body: { thread: tag, text, way, ...(reply ? { reply } : {}) } });      // (reply: the saved reply its words came from, apps/3541686.page.replies.js)
   }
   /** A message of a member's own, to a person, a few people, a space, an AI model or an agent. Its photos may still be on their way: it waits for them, and not whoever wrote it */
   function writeTo(to, text, space) {

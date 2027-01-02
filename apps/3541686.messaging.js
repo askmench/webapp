@@ -41,6 +41,7 @@ const W = require('./20382');
 const { PmsError } = require('./43017');
 const Assistant = require('./3541686.assistant');              // what answers a number by itself
 const { hush } = require('./3541686'), Lines = require('./3541686.lines'), together = require('../together');      // what is kept of each number
+const { blanks } = require('./3541686.replies');               // the blanks a saved reply left in what is to be sent
 const N = Number;
 const { MENTION, INTENT, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
@@ -50,7 +51,7 @@ const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', sent: 'GuestMessagesAnHour', rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
-module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), store = Lines({ q, pms, write: work => together(pool, work) }) }) => {
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), sentFrom = async () => 0, store = Lines({ q, pms, write: work => together(pool, work) }) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
   const sent = often(Infinity, { now, of: { type: INTENT, app: 'Messages', anew: false } }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
@@ -156,6 +157,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     person(me);
     const text = tidy(body.text, 5000);
     if (!text) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
+    const left = blanks(text); if (left.length) throw new Say(Sx('SayFillInFirstOrTakeItOutNothingIsSentWithABlan4fya', "Fill in {} first, or take it out: nothing is sent with a blank in it", left.map(b => '{{' + b + '}}').join(', ')));      // (what a saved reply could not fill in, apps/3541686.replies.js)
     if (!sent(me.id, HOUR.sent)) throw new Say(Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));
     let r, driver, our, their, wa = '', name = '';
     let t = null;
@@ -180,6 +182,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const got = await ask(() => A.send(client, t.wires.conv, { text, way }));
       if (!got || !got.id) throw new Say(Sx('SayDidNotSayItTookTheMessage4kt5', "{} did not say it took the {message}", app));
       await pms.take(r.conn.id, A.born, [A.said(t.wires.conv, got, { text, who: who.name || who.handle || '', entity: me.id, to: was.guest })]);
+      if (body.reply) await sentFrom(site, me, t, body.reply).catch(e => log('[msg] an answer does not say which saved reply it was sent from: ' + String(e && e.message).slice(0, 160)));      // (it went: what is said of it besides never takes it back)
       log('[msg] member ' + me.id + ' answered a conversation through connection ' + r.conn.id + ' (' + way.key + ')');
       moved();
       return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: 'sent', via: way.name };

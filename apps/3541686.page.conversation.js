@@ -150,6 +150,7 @@
       + (can.text ? inWriting(r) + '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" data-own maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourIntentReadOnl1gch', "Sent through {} and written here as your {intent}, read only by the {members} of this {connection}.", '<b>' + esc(a.through || r.source.name) + '</b>') + '</span>'
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
+          + svrBtn(r, chatDraft.get(key) || '')
           + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
           + '<button type="submit" class="btn small">' + pic('PMSSendMessage', 'arrow-right') + '<span>' + esc(W('PMSSendMessage')) + '</span></button></div></form>'
         : '<div class="inreply"><p class="dim">' + icon('lock') + ' ' + (a ? Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe6a7l', "Private: read by whoever made this {connection} and the {members} of its {space}.") + (a.why ? ' ' + esc(a.why) + '.' : '') : Hx('SayPrivateReadByWhoeverMadeThisConnectionAndThe0z8k', "Private: read by whoever made this {connection} and the {members} of its {space}. It is answered where it came from for now: answering from here is not built yet.")) + '</p>' + inDoneBtn(r.tag, r.done && !r.snoozed) + '</div>');
@@ -173,7 +174,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
     if (f.matches('form[data-insend]')) {                    // an answer: it stands there at once, and is sent through the thread's own number behind that
-      e.preventDefault(); const text = f.text.value.trim(); if (text) answerTo(f.dataset.insend, text, f.way ? f.way.value : undefined); return;
+      e.preventDefault(); const text = f.text.value.trim(); if (text) answerTo(f.dataset.insend, text, f.way ? f.way.value : undefined, svrTake(f.dataset.insend)); return;
     }
     if (f.matches('form[data-innew]')) {                     // a new text: through one of the numbers of a phone connection
       e.preventDefault();
