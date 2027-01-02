@@ -50,7 +50,7 @@ module.exports = ({ past = async () => false, articleOf = async () => null, slid
     // on the page of a record kept from this reader, only the links written by what they read; anywhere else, none to or from one
     const closed = !!reads && u.brought && !reads.includes(Number(u.creator));
     const TOLD = (...ends) => !reads ? '' : closed ? ` AND l.entity_creator = ANY(${READS})` : ends.length ? ` AND (l.entity_creator = ANY(${READS}) OR NOT (${ends.map(KEPT).join(' OR ')}))` : '';
-    // who is in a space is told to whoever opens it, and to everybody only where whoever runs it says so (spaces.js): on its own page, on theirs, and on that of whoever placed them there
+    // where somebody is placed is told to them and to few others, and to everybody only where whoever runs it says so (spaces.js): on the page of what they stand in, on theirs, and on that of whoever placed them there
     await spaces.now(); const IN_ONE = own && !me.viaLoop || personal ? '' : ` AND NOT ${spaces.UNTOLD('l', mine)}`;
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => own || any ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = ${col} AND ${SEEN}))`;

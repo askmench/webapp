@@ -104,6 +104,11 @@ async function whole(url) {
       for (const them of [all, { ...alone, who: [U.Shervin, U.Cy] }]) assert.ok(!/business model|Fill the homes/.test((await of('Hosts', { them })).text), 'not to somebody outside it'); assert.ok(!/business model/.test((await of('Heron')).text)); assert.deepStrictEqual(asked.map(x => x[0]), [U.Hosts, U.Heron], 'and nothing of it is asked for them');
       await q('DELETE FROM mench.active_links WHERE intent_in = ANY($1::bigint[])', [[a, b, x]]); await q('DELETE FROM mench.active_intents WHERE id = ANY($1::bigint[])', [[a, b, x]]);
     });
+    await test('who is on a list is told where each who reads the answer is told it: to whoever made the list, and of themselves, and a list says what else is on it to everybody', async () => {
+      await entity('Singles', 'Who is single'); for (const h of ['Bo', 'Cy', 'Mill']) await link(IN, { ui: U.Singles, uo: U[h] }, U.Bo); const who = async o => [...(await src$('Singles', o)).text.matchAll(/@(Bo|Cy|Mill)\b/g)].map(m => m[1]).sort().join(' '), over = async o => /@Singles/.test((await src$('Bo', o)).text), read = (...names) => ({ them: { ...alone, who: names.map(h => U[h]) } });
+      assert.deepStrictEqual([await who(), await who({ them: all }), await who({ me: { id: U.Cy }, ...read('Cy') }), await who(read('Shervin', 'Cy'))], ['Bo Cy Mill', 'Mill', 'Cy Mill', 'Cy Mill'], 'Shervin made it'); assert.deepStrictEqual([await over(), await over({ them: all }), await over({ me: { id: U.Cy }, ...read('Cy') }), await over({ me: { id: U.Bo }, ...read('Bo') })], [true, false, false, true], 'and on the card of Bo the same');
+      await q('DELETE FROM mench.active_links WHERE entity_in = $1', [U.Singles]);
+    });
     await test('a record a connection brought in says what it stands under to who reads it, and to nobody else', async () => {
       const HOME = 'S0000000000000e', STAY = 'S0000000000000f';
       await entity(HOME); await entity(STAY); await entity('Nights'); await link(IN, { ui: U[HOME], uo: U[STAY] }); await link(IN, { ui: U.Nights, uo: U[STAY], v: '2' }); await intent('Boiler', 'The boiler was fixed', { at: [STAY] });
