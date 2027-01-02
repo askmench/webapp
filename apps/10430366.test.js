@@ -70,6 +70,12 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
   await test('a model is told them numbered, each with what stands below its first line, and nothing where there are none', async () => {
     assert.strictEqual(Rules.told(await rules.of({ me: { id: BO }, them: { who: [BO] }, of: [BO] })), 'Always:\n1. Write in plain words: No jargon.'); assert.strictEqual(Rules.told([]), '');
   });
+  await test('one that does not bear on what is asked is told by its first line, and whole where it does, or is for what is asked of, or nothing is asked', async () => {
+    const rank = require('./7723776.context').rank, at = { q, ours: async () => [ME], tells: async (them, ids) => new Set(ids), born: { idsOf: async () => ({ rulesthatareskills: RULES, mench: MENCH }) }, pub: { lookup: async () => new Map(), named: x => x } };
+    const ask = async (asked, o = {}) => (await Rules({ ...at, rank }).of({ me: { id: BO }, them: { who: [BO] }, of: [BO], text: asked, ...o })).map(r => r.says);
+    assert.deepStrictEqual(await ask('When does the pool open?'), ['Write in plain words']); assert.deepStrictEqual(await ask('Are these plain words?'), ['Write in plain words: No jargon.']); assert.deepStrictEqual(await ask(''), ['Write in plain words: No jargon.']);
+    assert.deepStrictEqual(await ask('Yes?', { said: 'Are these plain words?' }), ['Write in plain words: No jargon.'], 'what the question goes on from counts'); assert.deepStrictEqual((await Rules(at).of({ me: { id: BO }, them: { who: [BO] }, of: [BO], text: 'When does the pool open?' })).map(r => r.says), ['Write in plain words: No jargon.'], 'and all of it where nothing ranks');
+  });
   await test('Marketplace lists a member their own, those of their projects and of whoever runs Mench, those of an app too, and a stranger\'s as shared', async () => {
     const all = await rules.tiles({ id: CY }); assert.deepStrictEqual(all.map(r => r.tag), ['PaidMonthly', 'Sneaky', 'Farsi', 'NoPets', 'NoMoney', 'PlainWords'], 'one that only speaks of the rules in a sentence is none');
     const of = t => all.find(r => r.tag === t); assert.deepStrictEqual(of('PaidMonthly').of, [{ handle: 'PayoutMonitor', name: 'PayoutMonitor' }]); assert.ok(of('Sneaky').shared && !of('NoMoney').shared && of('Farsi').mine); assert.deepStrictEqual([of('NoPets').in, of('NoPets').home], [['Club'], { handle: 'Club', name: 'The Club' }]);

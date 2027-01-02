@@ -358,6 +358,7 @@
  "CharactersToldOfAnIntentOfAnEntity": 4000,
  "CharactersToldOfAnIntentInShort": 400,
  "RulesToldOfAnAnswer": 40,
+ "RulesToldWholeOfAnAnswer": 8,
  "DeclinesToldOfAnAnswer": 10,
  "WorthRememberingInAnAnswer": 3,
  "WordsInAQuestionAskedBefore": 3,

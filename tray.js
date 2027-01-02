@@ -175,6 +175,8 @@ module.exports = {
 
     // a record a connection brought in brings the records it stands under, a stay its home and its guest (apps/7723776.context.js, of)
     { handle: 'RecordsFollowedFromARecord', name: 'Records Followed from a Record', cover: 'far fa-diagram-project', under: [['ContextLimits', 54, '4']], bio: 'How many records {an AI model} is told of beside a record an {intent} references, such as the home and the {guest} of a {reservation}, each with what it says of itself.' },
+    // of a rule that does not bear on what is asked, its first line (apps/10430366.js, of)
+    { handle: 'RulesToldWholeOfAnAnswer', name: '{Rules} Told Whole of an Answer', cover: 'far fa-scale-balanced', under: [['ContextLimits', 55, '8']], bio: 'How many {rules} that bear on what is asked one answer is told with all they say. {A rule} for what the question references, or for the {agent} that answers, is always told whole, and of any other its first line, which says what always or never happens.' },
   ],
   /** @type {any[][]} */ links: [
     ...genie.links,
@@ -307,6 +309,8 @@ module.exports = {
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
     // a reservation an intent references brings its home and its guest (apps/7723776.context.js, of)
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what {AI models} answered.', now: 'what people wrote before what {AI models} answered. {A reservation} brings its home and its {guest} along, each with what is known of it, for whoever may read them.' },
+    // of a rule that does not bear on what is asked, its first line (apps/10430366.js, of)
+    { intent: 'SayWhatMustAlwaysOrNeverHappen', was: '- Every answer shows which {rules} it was told, under what it was told.', now: '- The first line of {a rule} is always told. What stands below it is told where the {rule} is for what you ask about, or bears on your question, so write in the first line what must hold.\n- Every answer shows which {rules} it was told, under what it was told.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

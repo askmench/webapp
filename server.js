@@ -2227,7 +2227,7 @@ const healthOf = require('./apps/3904955'), testWorld = {
 // The rules an answer keeps to whatever else it is told (apps/10430366.js)
 // what a person or a project took on of what others share (apps/7704290.taken.js)
 const taken = require('./apps/7704290.taken')({ q, born, ours: () => byRules() });
-const rules = require('./apps/10430366')({ q, pub, born, taken: who => taken.of(who), ours: () => byRules(), tells: (them, ids) => readers.tells(them, ids), gone: () => tied.gone(), past: () => until.past() });
+const rules = require('./apps/10430366')({ q, pub, born, taken: who => taken.of(who), ours: () => byRules(), tells: (them, ids) => readers.tells(them, ids), gone: () => tied.gone(), past: () => until.past(), rank: (...a) => require('./apps/7723776.context').rank(...a) });
 const until = require('./apps/7723776.until')({ q, born, change: (...a) => fields.change(...a), Say: pub.Say });      // until when an intent holds, by what it says itself: no AI model goes by one whose day is over, and who wrote one that was to be checked is asked in At Work
 const tied = require('./apps/3904406.tied')({ q, born, readable: id => READABLE(id ? { id } : null), past: () => until.past() });      // what one thing on Mench has to do with another, as links say it: read for a page and for an AI model, and taken off where it is not right
 // ...and the skills that come with the superpowers of whoever asks it (apps/10957.skills.js)
