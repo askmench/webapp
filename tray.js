@@ -387,8 +387,13 @@ module.exports = {
     { handle: 'SettingsThatComeDown', name: 'Settings That Come Down', cover: 'far fa-arrow-down-to-line', under: [[7755031, 3]], bio: 'What {a space} says of one of these holds for the {spaces} under it as well, until one of them says its own. Place a setting of {a space} here, and it comes down from then on. Its time zone always does.' },
     // a stay an intent references brings its home and its guest along (apps/11550558.js)
     { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
+    // several tasks changed at once, in the list of Tasks (apps/3897375.page.mass.js): its checks and its bar are for whoever was given it
+    { handle: 'MayMassEditTasks', name: 'Change Several Tasks at Once', cover: 'far fa-list-check', under: [['KeyActions', 89]], bio: 'Choose several {tasks} in the list of {Tasks}, one by one or a whole group of days, and set the status, the day, the people or the {space} of all of them at once, or archive them. Everybody else has a list with no checks, and changes their {tasks} one by one.' },
+    { handle: 'SuperpowerOfMassTaskEditing', name: 'Mass Task Editor', cover: 'far fa-list-check', under: [['Superpowers', 80]], bio: 'Choose several {tasks} in the list of {Tasks} and change all of them at once. Everybody else goes through their {tasks} one by one.' },
   ],
   /** @type {any[][]} */ links: [
+    // Mass Task Editor gives the checks of the list of Tasks, and stands with the superpowers of work: the owner's alone until he gives it to somebody
+    ['MayMassEditTasks', 'SuperpowerOfMassTaskEditing'], ['SuperpowerOfMassTaskEditing', require('./born').OWNER], ['SuperpowersForWork', 'SuperpowerOfMassTaskEditing', 7],
     // an email thread keeps what its mailbox knows it by, in the field a conversation keeps its own in: an answer from Messages is sent there (apps/3904529.js)
     ['PMSEmailProfile', 'PMSConversationID', 3],
     ['ListsOfPeople', 'FirstName', 1], ['ListsOfPeople', 3291, 2], ['ListsOfPeople', 3292, 3], ['ListsOfPeople', 30063, 4], ['ListsOfPeople', 42930, 5],

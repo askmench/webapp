@@ -42,8 +42,14 @@ test('what nobody has taken stands under what the reader has to do, each with a 
   assert.strictEqual(says(list([mine, { ...late, give: true, on: true }])), 'today: Mine tstate', 'who runs the space gives it to anybody'); assert.strictEqual(says(list([mine, { ...late, give: true, on: true }], { view: 'free' })), 'today: Late tstate');
   assert.strictEqual(says(list([mine, late], { ws: 'Homes' })), 'today: Late ttake Mine tstate', 'in the list of its space it stands among the others');
 });
+test('only whoever was given Mass Task Editor has the checks that choose several tasks; everybody else has a plain list that begins with the titles', () => {
+  const mine = { hashtag: 'Mine', due: '3', forMe: true, on: true }, count = (html, what) => html.split(what).length - 1, plain = list([mine]), whole = list([mine], {}, 'MayMassEditTasks');
+  assert.deepStrictEqual([count(plain, 'data-tsel='), count(plain, 'data-tgsel='), count(plain, '<div class="tmain plain">'), count(plain, 'data-task="Mine"'), count(plain, 'id="tmass"')], [0, 0, 1, 1, 1], 'no check on a task and none on a group, and the task is there');
+  assert.deepStrictEqual([count(whole, 'data-tsel='), count(whole, 'data-tgsel='), count(whole, '<div class="tmain">')], [1, 1, 1], 'with it, both are there');
+  const css = read('3897375.css'); assert.ok(/\.tmain\.plain, \.tmain\.plain > \* \{ --at: 24px; --tc: 0px; \}/.test(css) && css.split('var(--tc, ').length === 5, 'the column of the checks takes no room where there are none, in each of the four shapes of a row');
+});
 test('over a list stands its search and nothing to write in, and on a phone the button that says which list is open; the first list is My Tasks', () => {
-  const mine = { hashtag: 'Mine', due: '3', forMe: true, on: true, space: { handle: 'Homes', name: 'Homes' } }, over = html => html.slice(html.indexOf('<div class="tmain">'), html.indexOf('<section'));
+  const mine = { hashtag: 'Mine', due: '3', forMe: true, on: true, space: { handle: 'Homes', name: 'Homes' } }, over = html => html.slice(html.indexOf('<div class="tmain'), html.indexOf('<section'));
   const html = list([mine]), top = over(html); assert.ok(top.includes('id="tfind"') && /data-tstog aria-expanded="false"><span>MyTasks<\/span>/.test(top)); assert.ok(!/<textarea|<form|<select/.test(html), 'a new task is written in its window alone');
   assert.match(html, /<div class="tslists"><a href="tasks" aria-current="page" title="MyTasks"><span>MyTasks<\/span><b>1<\/b>/); assert.match(over(list([mine], { ws: 'Homes' })), /data-tstog[^>]*><span>Homes<\/span>/);
   assert.match(list([mine], { side: { open: true } }), /class="tside open"[^]*data-tstog aria-expanded="true"/, 'one that is open stays open as the page is drawn again');

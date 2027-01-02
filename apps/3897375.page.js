@@ -127,14 +127,16 @@
     if (rows$.brief) { const key = 't/' + t.hashtag; rows$.brief.set(key, () => had.html = (!(t.tracked && t.tracked.live.length) && had.html) || rowMade(t, had.v)); return '<li data-key="' + esc(key) + '" data-v="' + had.v + '"></li>'; }      // (a clock that runs says another time each second)
     return had.html = had.html || rowMade(t, had.v);
   }
+  // Several tasks at once (apps/3897375.page.mass.js) are for whoever was given that: everybody else goes through their tasks one by one, in a list with no checks
+  const massMay = () => given('MayMassEditTasks');
   function rowMade(t, v) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
     // two lines: its check, the title, a pen for whoever may change it, how far its checklist is at the far right, and its ⋯ on the first; who it is given to, the status (a task is done by its status
     // alone), then the dates, the time and the space on the second, under the title, in one line and all but the faces gray. At the left stands its check alone: a press beside the title chooses it, and the whole
     // line is marked (apps/3897375.page.mass.js). A press anywhere else on it opens it
-    const sel = tk.sel.has(t.hashtag);
+    const sel = tk.sel.has(t.hashtag);      // (chosen by whoever may change several at once, MayMassEditTasks: nobody else has the checks, and their list begins with the titles)
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-key="t/' + esc(t.hashtag) + '" data-v="' + v + '" data-task="' + esc(t.hashtag) + '">'
-      + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
+      + (massMay() ? '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>' : '')
       + '<span class="tt"><span class="tline"><a class="tname" href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>' + taskPen(t) + '</span>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "{Steps} done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
         + (t.lead ? '<small class="tpar">' + Hx('SayNextStepWithALead', "Next {step} with {a lead}") + '</small>' : '')      // (somebody to be won: apps/5699101.leads.js)
@@ -185,7 +187,7 @@
   document.addEventListener('click', e => { const in$ = e.target.closest('.tside'); if (e.target.closest('[data-tstog]')) sideOpen(!tk.side.open); else if (tk.side.open && (!in$ || e.target.closest('a'))) sideOpen(false); });
   document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !tk.side.open || document.querySelector('dialog[open]')) return; sideOpen(false); const b = document.querySelector('[data-tstog]'); if (b) b.focus(); });
   function tasksHtml(r) {
-    rows$.for = [tk.ws, tk.view, dayOf(new Date()), kit, LEGEND.mark, LEGEND.late, given('MayChangeDatesInTheList'), ''].join('|');
+    rows$.for = [tk.ws, tk.view, dayOf(new Date()), kit, LEGEND.mark, LEGEND.late, given('MayChangeDatesInTheList'), massMay(), ''].join('|');
     const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.space && inside.has(t.space.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
     // Archived: tasks put away, and every task of a space put away. They leave My Tasks and DONE for a list of their own,
     // which, like DONE, is offered only once it holds something.
@@ -243,7 +245,7 @@
       return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" data-key="g/' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
         + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '"><b>' + esc(label) + '</b> <span>' + rows.length + '</span>' + icon('chevron-down') + '</button>'
         // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js). It stands behind the name of the group, and not over the checks of its tasks
-        + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
+        + (massMay() ? '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label>' : '') + '</h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
     };
     const at$ = free ? 'UnassignedTasks' : closed ? 'CompletedTasks' : shelf ? 'ArchivedTasks' : 'MyTasks', finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
     // over the list stands its search and nothing else; on a phone, before it, the button that opens the lists and the spaces (sideOpen)
@@ -256,7 +258,7 @@
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
       : cur ? empty(Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name), Tx('SayPressNewTaskToWriteTheFirst6au7', "Press New {task} to write the first.")) : empty(Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWhatYouHaveToDoShowsHereAsSoonAsATaskIsGiven8gyi', "What you have to do shows here, as soon as {a task} is given to you."));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + bar + wsHead + now + (shown.length || pool.length || asked.length ? columns + groups + '<div data-tnone data-own hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" data-own hidden></div></div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain' + (massMay() ? '' : ' plain') + '">' + bar + wsHead + now + (shown.length || pool.length || asked.length ? columns + groups + '<div data-tnone data-own hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" data-own hidden></div></div></div>';
   }
   // the list the address names, and the task that is open over it
   function tasksAt(arg) { const { entity, intent } = onOf(arg), view = new URLSearchParams(location.search).get('view'); document.title = W('tasks') + ' | ' + SITE.name; tk.ws = entity; tk.view = ['done', 'archived', 'free'].includes(view) ? view : ''; return intent; }      // free: the tasks nobody has taken

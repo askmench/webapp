@@ -56,6 +56,7 @@ const TRIES = x => {
     TaskArchiving: [async as => as.post('/api/tasks/archive', { task: x.last = await task(), on: true }), undefined, { yes: async () => /"archived":true/.test(short(await boss.get('/api/tasks/' + x.last), 1e6)) }],
     EarlyTaskFinishing: [async as => as.post('/api/tasks/state', { task: await task({ for: as.handle, steps: true }), state: 'Finished' })],
     TaskListEditing: page('maychangedatesinthelist'),
+    MassTaskEditing: page('maymassedittasks'),
     TimeCorrecting: [as => as.post('/api/tasks/time', { entry: x.entry, start: new Date(Date.now() - 7200000 - Math.floor(Math.random() * 9e5)).toISOString(), end: new Date(Date.now() - 3600000).toISOString() })],
     LeadHandling: [as => as.post('/api/people/leads', { do: 'change', lead: x.lead, kind: 'HomeOwners', values: { name: 'Lena Lead', email: 'lena@example.com', details: 'Said ' + word() } })],
     // money

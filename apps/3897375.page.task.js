@@ -29,9 +29,9 @@
     const d = taskWin(), again = d.open && low(tk.open) === low(tag);
     tk.open = tag;
     if (!again) {
-      taskMenuClose(); taskPopClose(); Object.assign(tk, { own: null, cur: null, tab: '', past: null, span: '', only: null, now: new Set() }); const soon = taskNow();
+      taskMenuClose(); taskPopClose(); Object.assign(tk, { own: null, cur: null, tab: '', past: null, span: '', only: null, at: null, now: new Set() }); const soon = taskNow();
       d.innerHTML = soon ? taskPanel(soon, tag) : taskHead(icon('list-check'), '#' + tag) + '<p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
-      if (!d.open) d.showModal(); d.scrollTop = 0;
+      if (!d.open) d.showModal(); d.style.removeProperty('--hold'); d.scrollTop = 0;
     }
     const named = await tagSoon(tag); if (tk.open !== tag) return; if (named !== tag) { if (!named) return d.close(); tk.open = tag = named; if (route()[0] === 'tasks') history.replaceState(null, '', taskHref(tag)); }
     if (!again && !ME.loginAs) post('/api/seen', { intent: tag }).catch(() => {});      // (who opened it is told to whoever runs its project, 3897375.opened.js: not where an administrator is signed in as them)
@@ -47,8 +47,12 @@
     const at = on && [...on.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + CSS.escape(a.name) + '="' + CSS.escape(a.value) + '"]').join('') + (on === el ? '' : ' .tckbox'); draw();
     const now = at && document.activeElement !== el && d.querySelector(at); if (now) now.focus({ preventScroll: true });
   }
+  // The line of the checklist that was pressed last stays where it is on the screen, whatever the window says anew above it: nothing moves under a finger that goes through a checklist
   function taskDraw(t, tag, again) {
-    const d = $('tdlg'); heldIn(d, () => drawIn(d, taskPanel(t, tag))); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
+    const lineAt = d => tk.at && [...d.querySelectorAll('li.tck[data-tck]')].find(x => x.dataset.tck === tk.at.tck && (x.dataset.tin || '') === tk.at.tin);
+    const d = $('tdlg'), was = again && lineAt(d), top = was && was.getBoundingClientRect().top; heldIn(d, () => drawIn(d, taskPanel(t, tag)));
+    const now = was && lineAt(d), by = now ? now.getBoundingClientRect().top - top : 0; if (by) d.scrollTop += by;
+    const short = by ? now.getBoundingClientRect().top - top : 0; if (short > .5) { d.style.setProperty('--hold', (parseFloat(d.style.getPropertyValue('--hold')) || 0) + short + 'px'); d.scrollTop += short; }      // (at its end the window cannot go further down: it is given that much room under its last line) d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
     if (!again && t && t.forMe && t.state === 'Working') toNext(d);
   }
   // Whoever works on a task is led to what is next on its checklist. Its words stand above that, and its title and its tabs stay in sight
@@ -353,7 +357,7 @@
   });
   const stepCalled = h => { const c = tk.cur, s = c && (low(c.hashtag) === low(h) ? c : (c.steps || []).find(x => low(x.hashtag) === low(h))); return s && s.title ? s.title : '#' + h; };
   /* A line of the checklist checked, or its check taken off: Finished or Pending, nothing between. A press anywhere on the line does it, but on a web address, a photo or a video, which do what they do. What is above the
-     line follows it, and the time beside it is that of the press until the next reading says the one Mench recorded (stepDo, 3897375.page.atonce.js) */
+     line follows it, and the time beside it is that of the press until the next reading says the one Mench recorded (stepDo, 3897375.page.atonce.js). The window does not move by it: the line stays under the finger */
   document.addEventListener('click', e => {
     const li = e.target.closest && e.target.closest('#tdlg li.tck[data-tck]'); if (!li) return;
     const box = li.querySelector('.tckbox'), t = tk.cur; if (!box || box.disabled || !t) return;
@@ -361,8 +365,7 @@
       if (e.target.closest('a, button, video, audio, input, select, textarea, figure')) return;
       if (window.getSelection && String(window.getSelection()).length) return;      // words being selected, to copy
     }
-    const state = li.classList.contains('on') ? 'Pending' : 'Finished', { tck, tin = '', tsub } = li.dataset, p = t.progress, had = !!p && p[0] === p[1]; stepDo({ tag: tck, tin, sub: !!tsub, state });
-    const d = $('tdlg'), now = tk.cur && tk.cur.progress, nx = state === 'Finished' && (now && now[0] === now[1] && !had ? d.querySelector('.tfoot') : d.querySelector('[data-tnext]')); if (nx) nx.scrollIntoView({ block: 'nearest', behavior: 'smooth' });      // the next thing to do stays in sight
+    const state = li.classList.contains('on') ? 'Pending' : 'Finished', { tck, tin = '', tsub } = li.dataset; tk.at = { tck, tin }; stepDo({ tag: tck, tin, sub: !!tsub, state });      // (the window stays where it is: taskDraw)
   });
   // A yes or a no, or what was said taken back with a press on it again
   document.addEventListener('click', e => {

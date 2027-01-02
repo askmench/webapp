@@ -1016,6 +1016,8 @@ dialog.sheet .col .btn { height: auto; padding: 10px 14px; white-space: normal; 
 
 /* a task in its window: what is said of it, its words, and its tabs */
 dialog.wr.tdlg { width: min(780px, calc(100vw - 16px)); }
+/* the window of a task stays where it is while its checklist is gone through: where it became shorter at its very end, that much room stands under its last line (taskDraw, apps/3897375.page.task.js) */
+dialog.wr.tdlg > :last-child { margin-bottom: var(--hold, 0px); }
 .tdlg form:not(.tans) { padding: 0; }      /* a window's own forms sit in its body, not in a frame of their own; what a step asks has one */
 .tdlg .wrhead { align-items: flex-start; }
 .tdlg .wrhead h2 { align-items: flex-start; padding: 6px 0; line-height: 1.35; }

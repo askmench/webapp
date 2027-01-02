@@ -63,8 +63,16 @@ test('what is good to know at its home stands in it, the newest few at once; and
 });
 test('whoever works on a task finds its window at what is next on the checklist, and everybody else at its top', () => {
   const at = (t, again) => { const went = [], d = { style: { setProperty() {} }, querySelector: s => s === '[data-tnext]' ? { scrollIntoView: o => went.push(o.block) } : s === '.wrhead' ? { offsetHeight: 60 } : null };
-    new Function('$', 'drawIn', 'heldIn', 'taskPanel', cut('  function taskDraw(t, ', '  // A task opened over a page') + ' return taskDraw;')(() => d, () => {}, (x, draw) => draw(), () => '')(t, 'Clean', again); return went.length; };
+    new Function('$', 'drawIn', 'heldIn', 'taskPanel', 'tk', cut('  function taskDraw(t, ', '  // A task opened over a page') + ' return taskDraw;')(() => d, () => {}, (x, draw) => draw(), () => '', { at: null })(t, 'Clean', again); return went.length; };
   assert.deepStrictEqual([at(T({ ...BO, state: 'Working' })), at(T(BO)), at(T({ ...ANN, state: 'Working' })), at(null), at(T({ ...BO, state: 'Working' }), true)], [1, 0, 0, 0, 0], 'read again, it stays where it was');
+});
+test('a line of the checklist that is checked stays where it is on the screen, whatever the window says anew above it', () => {
+  const drawn = (at, grew, max = 9999) => { let top = 300, sc = 500, held = ''; const went = [], d = { get scrollTop() { return sc; }, set scrollTop(v) { sc = Math.min(max + (parseFloat(held) || 0), v); }, style: { setProperty: (k, v) => { held = v; }, getPropertyValue: () => held }, querySelector: s => s === '[data-tnext]' ? { scrollIntoView: () => went.push(1) } : { offsetHeight: 60 }, querySelectorAll: () => [other, line] };
+    const line = { dataset: { tck: 'Sink', tin: 'Clean' }, getBoundingClientRect: () => ({ top: top - (sc - 500) }) }, other = { dataset: { tck: 'Sink', tin: 'Other' }, getBoundingClientRect: () => ({ top: 0 }) };
+    new Function('$', 'drawIn', 'heldIn', 'taskPanel', 'tk', cut('  function taskDraw(t, ', '  // A task opened over a page') + ' return taskDraw;')(() => d, () => { top += grew; }, (x, draw) => draw(), () => '', { at })(T({ ...BO, state: 'Working' }), 'Clean', true); return [sc, went.length, line.getBoundingClientRect().top, held]; };
+  assert.deepStrictEqual([drawn({ tck: 'Sink', tin: 'Clean' }, 40), drawn({ tck: 'Sink', tin: 'Clean' }, -26), drawn({ tck: 'Sink', tin: 'Clean' }, 0), drawn(null, 40), drawn({ tck: 'Oven', tin: 'Clean' }, 40)], [[540, 0, 300, ''], [474, 0, 300, ''], [500, 0, 300, ''], [500, 0, 340, ''], [500, 0, 340, '']]);
+  assert.deepStrictEqual(drawn({ tck: 'Sink', tin: 'Clean' }, 40, 520), [540, 0, 300, '20px'], 'at its very end the window is given the room it lacks, and the line still stays');
+  const press = cut("    const li = e.target.closest && e.target.closest('#tdlg li.tck[data-tck]'); if (!li) return;", '  // A yes or a no, or what was said taken back'); assert.ok(/tk\.at = \{ tck, tin \}; stepDo\(/.test(press) && !/scroll/.test(press), 'a check moves nothing: no line is brought into sight by it');
 });
 test('a window opens on what the list says of its task, and the rest of it comes as it is read', () => {
   const now = (tk, tag) => new Function('tk', 'isTask', 'tagNow', cut('  const taskNow = ', '  // Both drawn as they now stand') + ' return taskNow();')({ open: tag, ...tk }, h => t => low(t.hashtag) === low(h), same), row = { hashtag: 'Clean', title: 'Clean', on: true, dates: true, forMe: true, steps: [2, 5] }, soon = now({ cur: null, data: { tasks: [row] } }, 'clean');
