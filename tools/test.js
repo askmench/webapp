@@ -32,10 +32,12 @@ if (require.main === module) {
   const args = process.argv.slice(2), only = args.filter(a => !a.startsWith('--')), all = tests().filter(f => !only.length || only.some(w => f.includes(w)));
   if (args.includes('--list')) { console.log(all.join('\n')); process.exit(0); }
   const began = Date.now(), failed = /** @type {string[]} */ ([]), writes = all.filter(f => fs.readFileSync(path.join(ROOT, f), 'utf8').includes('MENCH_TEST_PG')), rest = all.filter(f => !writes.includes(f)), bases = (process.env.MENCH_TEST_PG || '').split(' ').filter(Boolean);
+  const SAYS = /console\.log\([^\n]*passed/;                // what a test says last. One that waits for what never comes ends without a word, and with no error
   // one test, on the scratch database `base`, and what it says, whole, once it has ended; of what is no test, only where it failed
   const run = (/** @type {string} */ file, as = [process.execPath, file], base = bases[0]) => new Promise(done => { const said = /** @type {Buffer[]} */ ([]), test = as[1] === file, c = spawn(as[0], as.slice(1), { cwd: ROOT, env: base ? { ...process.env, MENCH_TEST_PG: base } : process.env }); for (const s of [c.stdout, c.stderr]) s.on('data', d => said.push(d));
     c.on('error', e => said.push(Buffer.from(e.message + '\n')));
-    c.on('close', (status, signal) => { if (test || status !== 0) process.stdout.write(Buffer.concat(said)); if (status !== 0) { failed.push(file); console.error('FAILED: ' + file + (signal ? ' (stopped by ' + signal + ')' : ' (ended with ' + status + ')')); } done(0); }); });
+    c.on('close', (status, signal) => { const all = Buffer.concat(said), early = test && status === 0 && SAYS.test(fs.readFileSync(path.join(ROOT, file), 'utf8')) && !/passed/.test(String(all)); if (test || status !== 0) process.stdout.write(all);
+      if (status !== 0 || early) { failed.push(file); console.error('FAILED: ' + file + (early ? ' (ended before it said how many passed: something it waits for never comes)' : signal ? ' (stopped by ' + signal + ')' : ' (ended with ' + status + ')')); } done(0); }); });
   const lane = async (/** @type {string[]} */ list, base = bases[0]) => { for (let f; (f = list.shift());) await run(f, undefined, base); };
   const onADatabase = bases.length ? 0 : writes.length, more = Object.fromEntries(Object.entries({ 'the texts': [process.execPath, 'tools/words.js'], 'the types': [process.platform === 'win32' ? 'npm.cmd' : 'npm', 'run', '-s', 'types'] }).filter(([name]) => !only.length || only.includes(name)));
   if (!all.length && !Object.keys(more).length) { console.error('No test is named that way.'); process.exit(1); }
