@@ -1446,7 +1446,9 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     if (tab === 'cleaners') {
       const last = RT.CLEANER, of = new Map(who.people.filter(u => !hands.length || hands.includes(low(u.h))).map(({ id, ...u }) => [id, { ...u, all: [], last: 0 }]));
       for (const x of summed) for (const u of cleanersOf(x)) { const t = of.get(u.id); if (t) { t.all.push(x); if (x.at > t.last) t.last = x.at; } }
-      return { ...head, last, rows: [...of.values()].map(({ all, last: at, ...u }) => ({ ...u, ratings: all.length, ...(r => ({ rating: r.rating, of: r.of }))(RT.rolling(all, last)), spread: RT.spread(all), last: at ? new Date(at).toISOString() : '' }))
+      // each inspection with the home that was cleaned, as its reader calls it
+      const told = f => f && { ...f, latest: f.latest.map(({ home, ...x }) => { const o = propertyOf(st, home); return { ...x, listing: o ? titleOf(o) || '@' + o.handle : undefined }; }) };
+      return { ...head, last, rows: [...of.values()].map(({ all, last: at, found, ...u }) => ({ ...u, found: told(found), ratings: all.length, ...(r => ({ rating: r.rating, of: r.of }))(RT.rolling(all, last)), spread: RT.spread(all), last: at ? new Date(at).toISOString() : '' }))
         .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || b.ratings - a.ratings || b.done - a.done || listOrder.titles(a.name, b.name)) };
     }
     const sums = key => { const m = new Map(); for (const x of summed) { const k = key(x); if (k === null || k === undefined) continue; const t = m.get(k) || { n: 0, sum: 0, last: 0 }; t.n++; t.sum += x.value; if (x.at > t.last) t.last = x.at; m.set(k, t); } return m; };

@@ -80,7 +80,7 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
   }
 
   /** Who cleaned before each of these stays: Map(stay → [{ tag: the cleaning, by: [{ id, h, name, cover }] }]); and of the cleanings at these homes, whoever did any and how many: [{ id, h, name, cover, done }].
-      With `me`, also how their cleanings there were found, as far as that member may open it: `found: { rating: the average of the latest stars, out of 5, of: how many that is of, total, cleanings: how many cleanings were looked at }`
+      With `me`, also how their cleanings there were found, as far as that member may open it: `found: { rating: the average of the latest stars, out of 5, of: how many that is of, total, cleanings: how many cleanings were looked at, latest: [{ tag, stars, home }] those the average is of, each with the home that was cleaned }`
       @param {{ stays: number[], listings: number[], me?: any }} x */
   async function of({ stays, listings, me = null }) {
     const k = await ids(), out = { stays: new Map(), people: [] }; if (!k.by || !k.before) return out;
@@ -91,13 +91,13 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     const whose = grouped(by, 'intent_in'), n = new Map(did.map(r => [N(r.entity_in), N(r.n)]));
     for (const r of before) out.stays.set(N(r.stay), [...(out.stays.get(N(r.stay)) || []), { tag: r.hashtag, by: (whose.get(N(r.id)) || []).map(x => face.get(N(x.entity_in))).filter(Boolean) }]);
     // from the few answers that give stars, to what was sent with one of them as an answer to a cleaning of theirs at these homes: the newest first, each once for each who did that cleaning
-    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, seen = grouped(!k.stars || !me || !listings.length || !people.length ? [] : await q(`SELECT DISTINCT ON (b.entity_in, p.id) b.entity_in AS who, b.intent_in AS cleaning, v.value
+    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, seen = grouped(!k.stars || !me || !listings.length || !people.length ? [] : await q(`SELECT DISTINCT ON (b.entity_in, p.id) b.entity_in AS who, b.intent_in AS cleaning, p.hashtag AS tag, v.value, (SELECT h.entity_in FROM mench.active_links h WHERE h.intent_in = b.intent_in AND h.entity_type = ${MENTION} AND h.entity_in = ANY($4::bigint[]) AND ${bare('h')} ORDER BY h.id LIMIT 1) AS home
       FROM mench.active_links v JOIN mench.active_links n ON n.intent_out = v.intent_in AND n.entity_type = ${NEXT} AND n.intent_in <> n.intent_out JOIN mench.active_intents p ON p.id = n.intent_in AND p.body IS NOT NULL
         JOIN mench.active_links a ON a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL JOIN mench.active_links b ON b.intent_in = a.intent_out AND ${onList('b', '$2')} AND b.entity_in = ANY($3::bigint[])
       WHERE v.entity_in = $1 AND v.entity_type = ${MENTION} AND ${bare('v')} AND v.value ~ '^[1-5]([.][0-9]+)?$' AND ${opens(me)}
         AND EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = b.intent_in AND h.entity_type = ${MENTION} AND h.entity_in = ANY($4::bigint[]) AND ${bare('h')})
       ORDER BY b.entity_in, p.id DESC, v.id DESC`, [k.stars, k.by, people, listings]), 'who');
-    const foundOf = id => { const all = (seen.get(id) || []).map(r => ({ value: Math.min(5, Number(r.value)), cleaning: N(r.cleaning) })); return all.length ? { found: { ...RT.rolling(all, RT.CLEANER), cleanings: new Set(all.map(x => x.cleaning)).size } } : {}; };
+    const foundOf = id => { const all = (seen.get(id) || []).map(r => ({ value: Math.min(5, Number(r.value)), cleaning: N(r.cleaning), tag: r.tag, home: N(r.home) })); return all.length ? { found: { ...RT.rolling(all, RT.CLEANER), cleanings: new Set(all.map(x => x.cleaning)).size, latest: all.slice(0, RT.CLEANER).map(x => ({ tag: x.tag, stars: x.value, home: x.home })) } } : {}; };
     out.people = [...face.values()].map(u => ({ ...u, done: n.get(u.id) || 0, ...foundOf(u.id) })); return out;
   }
 
