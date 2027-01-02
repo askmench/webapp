@@ -3149,6 +3149,7 @@ const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), 
 const failed = require('./apps/3904955.tasks')({ q, tasks, app: async () => (await entities.named(q, ['TestCases'])).testcases, log: line => console.log(line),      // what fails is a task of whoever may run them
   who: async () => (await mench.entities(q, { id: await rights.who('MayRunTestCases') }, 'handle', 'id')).map(u => u.handle), gaveUp: handle => repairs.gaveUp(handle) });
 setInterval(() => { if (!stopping.at) watch.silence().catch(e => console.error('[testcases] ' + quiet(e))); }, 60000).unref();
+const drawnFilms = require('./apps/12853345')({ q, tasks, list: async () => (await entities.named(q, ['DrawnFilms'])).drawnfilms, log: line => console.log(line) });      // a film the code draws whose intent was changed since is a task of whoever sent it
 // the last starts of a server, newest first: each a turn of @JobServerStart kept on Mench → [{ at, code, server }]
 async function serverStarts(limit = 12) {
   // (which code and which server stand in brackets, whatever words stand around them)
@@ -3200,6 +3201,7 @@ jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ b
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (apps/7937350.js)
 jobs.add({ key: 'JobPagesOpened', app: 'tree', run: async () => { const n = await pagesOpened.keep(); return n ? n + (n === 1 ? ' page' : ' pages') + ' that visitors opened, counted' : ''; } });      // what each server counted since it last wrote: each adds its own (apps/44328.opened.js)
+jobs.add({ key: 'JobDrawnFilms', app: 'tasks', single: true, run: async () => { const d = await inNameOf(HOME.id, HOME.id, (site, me) => drawnFilms.look(site, me)); return d && d.made + d.again + d.done ? [[d.made, 'to see again'], [d.again, 'set going again'], [d.done, 'finished']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]).join(', ') + ', of ' + d.films + ' films the code draws' : ''; } });      // a film whose intent was changed since it was drawn is a task, by one server (apps/12853345.js)
 jobs.add({ key: 'JobMeasureDatabase', app: 'BackgroundView', single: true, run: ({ by }) => weighDatabase(!!by) });      // once a week, at night; at once where an administrator asks for it (db/measure.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
