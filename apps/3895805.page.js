@@ -132,9 +132,9 @@
         + (F.default && F.default.now ? '<option value="' + esc(F.default.handle) + '"' + (same(x.to, F.default.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'default', F.default.now.name)) + '</option>' : '')
         + F.choices.map(c => '<optgroup label="' + esc(c.app.name) + '"><option value="' + esc(c.app.handle) + '"' + (same(x.to, c.app.handle) ? ' selected' : '') + '>' + esc(menuSay('AIDoneBy', 'any', c.app.name)) + '</option>'
           + c.versions.map(v => '<option value="' + esc(v.handle) + '"' + (same(x.to, v.handle) ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</optgroup>').join('') + '</select>';
-    const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected ? '' : ' disabled') + '>'
+    const featRow = x => '<div class="aif"><label class="aifon"><input type="checkbox" data-aifeat="' + esc(x.handle) + '" data-was="' + (x.on ? '1' : '') + '"' + (x.on ? ' checked' : '') + (F.connected || x.included ? '' : ' disabled') + '>'
         + '<span data-glance="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'wand-magic-sparkles') + '<b>' + esc(x.name) + '</b></span>' + (x.good ? ' <small class="dim">' + n(x.good) + '%</small>' : '') + '</label>'
-        + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '')
+        + (F.connected ? featBy(x) : x.included ? '<small class="dim">' + Hx('SayInWhatGenieCosts65gw', "in what {Genie} costs") + '</small>' : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '')
         + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
             + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'
           : x.most ? '<p class="aifsay dim">' + Hx('SayAtTheMostEachTimeOnYourKey33ob', "{} at the most each time, on your key", cash(x.most)) + '</p>' : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
@@ -149,7 +149,7 @@
         + (D.about ? '<p class="aifsay dim">' + esc(D.about) + '</p>' : '') + '</div>';
     const featPart = !F ? '' : '<section class="uhar aiset aifeat" id="aifeatures"><h2 class="sec"><span data-glance="@' + esc(F.list.handle) + '">' + coverIcon(F.list.cover, 'wand-magic-sparkles') + ' ' + esc(F.list.name) + '</span></h2>'
         + (F.list.about ? '<p class="aisay dim">' + esc(F.list.about) + '</p>' : '')
-        + (F.connected ? '' : '<p class="hint">' + Hx('SayNoneOfTheseIsOnYetConnectAnAIModelWithYourOw3wau', "None of these is on yet: connect {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+        + (F.connected || F.features.some(x => x.included) ? '' : '<p class="hint">' + Hx('SayNoneOfTheseIsOnYetConnectAnAIModelWithYourOw3wau', "None of these is on yet: connect {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
         + '<div class="aifs">' + dfltRow + F.features.map(featRow).join('') + '</div></section>';
     if (PH) { aisetEntity = ed.entity; ready = aisetReady; }
     else if (featPart && ME) { aisetEntity = { id: ME.id, handle: ME.handle }; ready = aisetReady; }      // where the profiles cannot be read, the AI features are still the member's to set

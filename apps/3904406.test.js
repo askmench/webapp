@@ -39,6 +39,7 @@ test('a run that could not do its work says why, and is never read as nothing ne
   assert.ok(nobody.value.startsWith('nobody was asked: no AI model'), nobody.value);
   assert.deepStrictEqual([loops.read(nobody.value, 'trouble').state, loops.read(nobody.value, 'trouble').said.slice(0, 16)], ['trouble', 'nobody was asked']);
   assert.ok(/one of its writer's own rules/.test(loops.outcome({ stopped: true }).value));
+  const kept = loops.outcome({ asked: Object.assign([], { held: [{ handle: 'Genie', why: 'Rivers has used up the AI that is in what Genie costs' }] }) }); assert.deepStrictEqual([kept.state, kept.value], ['trouble', 'nobody was asked: Rivers has used up the AI that is in what Genie costs'], 'what keeps its agent from it, where that is known');
   const why = loops.outcome({ why: 'it could not be run' });
   assert.deepStrictEqual([why.state, why.value], ['trouble', 'it could not be run']);
   const held = loops.outcome({ synced: [{ handle: 'GuestyCanada', started: false, said: '@GuestyCanada was not updated: it has no company yet' }] });

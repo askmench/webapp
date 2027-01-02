@@ -174,19 +174,9 @@ module.exports = {
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // what the agent of a site finds once everything somebody connected is in, and the agents it introduces for it (apps/7694826.finds.js)
-    { handle: 'FirstFindingsOfAnAgent', name: 'What {an Agent} Finds First', cover: 'far fa-binoculars', under: [['ContextEnds', 36]], bio: 'Said of {an intent} by referencing this on a line of its own, with the {agent} on another: what that {agent} writes once everything a {member} connected is in and {Genie} is on for a home of theirs. Each {intent} it leads to is one thing to look for: its words, the number it goes by, the {agent} that takes care of it and the {loop} a press begins. It is asked nothing of {an AI model}.' },
-    { handle: 'AgentsIntroducedAtFirst', name: 'Agents Introduced at First', cover: 'far fa-user-plus', under: [['AgentLimits', 41, '4']], bio: 'How many {agents} are introduced to somebody new at the most, once everything they connected is in: one for each of the first things that wait for somebody.' },
-    { handle: 'DaysAConnectionIsNew', name: 'Days {a Connection} Is New', cover: 'far fa-seedling', under: [['AgentLimits', 42, '14']], bio: 'For so many days after {a connection} was made, whoever made it is told what was found in it, and which {agents} take care of that.' },
-    { handle: 'StarsAHomeIsHeldTo', name: 'Stars a Home Is Held To', cover: 'far fa-star-half-stroke', under: [['HospitalityLimits', 192, '4.8']], bio: 'A home whose {guests} rate it under this counts as one that needs a plan. Of five stars.' },
-    { handle: 'WhenGenieCanBegin', name: '{Genie} Can Begin', cover: 'far fa-flag-checkered', under: [['WhatAChangeSetsOff', 22]], bio: 'Everything somebody new connected is in, and {Genie} is on for a home of theirs. Once for each of them.' },
-    { handle: 'SayWhatWasFoundFirst', name: 'Say What Was Found', cover: 'far fa-comment-dots', under: [['WhenGenieCanBegin', 1]], bio: 'The {agent} of that {site} writes to them in {Messages} what it found that nobody takes care of yet, and introduces {an agent} for each, which one press starts. What it says is {an intent} that references @FirstFindingsOfAnAgent.' },
-    { handle: 'CountGuestsWaiting', name: 'Guests who wait for an answer', cover: 'far fa-comment-medical', under: [['NumbersThatWait', 13]], bio: 'The {conversations} in which {a guest} wrote last and nobody answered yet, over every {connection} you read.' },
-    { handle: 'CountCheckoutsWithNoCleaning', name: 'Checkouts with no cleaning', cover: 'far fa-broom-ball', under: [['NumbersThatWait', 14]], bio: 'Of the checkouts in the days ahead that {Task Mapper} shows, those after which nobody has a cleaning to do, in the homes {Genie} is on for.' },
-    { handle: 'CountReviewsWithNoAnswer', name: 'Reviews with no answer', cover: 'far fa-comment-slash', under: [['NumbersThatWait', 15]], bio: 'The reviews of {guests} that wait for an answer in {Messages}.' },
-    { handle: 'CountHomesWithNoLicense', name: 'Homes with no license', cover: 'far fa-id-card-clip', under: [['NumbersThatWait', 16]], bio: 'Of the homes {Genie} is on for that need one, those whose license number nobody wrote down.' },
-    { handle: 'CountHomesUnderTheirMark', name: 'Homes rated too low', cover: 'far fa-arrow-trend-down', under: [['NumbersThatWait', 17]], bio: 'The homes {Genie} is on for whose rolling {rating} is under @StarsAHomeIsHeldTo.' },
-    { handle: 'CountNightsBetweenStays', name: 'Free nights between two stays', cover: 'far fa-moon', under: [['NumbersThatWait', 18]], bio: 'How many nights of the next 30 days stand empty between two stays, in the homes {Genie} is on for: too few in a row for most {guests} to book.' },
+    // the AI that is in what Genie costs (apps/5733853.included.js)
+    { handle: 'AIInGeniesPrice', name: 'The AI in What {Genie} Costs', cover: 'far fa-wand-magic-sparkles', under: [['GenieBilling', 5]], bio: 'Where {a space} that {Genie} works for has no {AI model} of its own, this one answers its {guests} and its people, and does what its {agents} are started for. Whoever runs this {Mench} gives one of theirs in {Billing}, and says there how much one {space} may cost in 30 days. Of what the site does by itself, it does what stands under this.' },
+    { handle: 'DollarsOfAIForACompany', name: 'Dollars of AI for One {Space}', cover: 'far fa-hashtag', under: [['AgentLimits', 47, '50']], bio: 'The most that the AI in what {Genie} costs may come to for one {space} in any 30 days, at list price, where whoever gives it said nothing else. Then it waits, or goes on with {an AI model} of their own.' },
   ],
   /** @type {any[][]} */ links: [
     // what Slide shows nobody of an entity (apps/44172.js)
@@ -207,6 +197,8 @@ module.exports = {
     ['AppAddresses', 'search', 40, 'asklinks'], ['SourcesMenus', 'QuestionsByLinks', 6], ['SourcesMenus', 'WaysAFactIsAsked', 7], ['SourcesMenus', 'AskedBesideFacts', 8], ['SourcesMenus', 'AskedOfGuests', 9], ['SourcesMenus', 'AskedOfHomes', 10],
     // what is only proposed stands in no list of an entity, and no AI model is told it as though it held
     ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'LookedUpInVain'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
+    // ...and what the site does with it by itself
+    ['AIInGeniesPrice', 'GenieGuestReplies', 1],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [

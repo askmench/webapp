@@ -237,7 +237,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const cat = catalogue(all, listingId, { room: Math.max(4000, Math.min(MOST.catalogue, MOST.all - lead)), about });
     let found = null;
     const usable = () => !!(found && found.reply && (found.skill || U.known));      // what has nothing to send is told in words, and never kept as an answer
-    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text, wants: wanted(cat.byNumber), rules: beat }),
+    const made = await ai.feature(site, me, BORN.feature, { own, space: N(p.id), may: () => read(me.id, HOUR.readings), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text, wants: wanted(cat.byNumber), rules: beat }),
       limits, language: (words.length >= 12 && await pub.tongue(q, words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) { const said = found.law || []; found = settled(found, tree, answers); found.law = wrote.flatMap(w => w.law || []).filter(r => said.includes(r.tag.toLowerCase()));
           found.facts = stoodOn(found, known).map(id => byFact.get(id)).filter(Boolean); found.rule = held[found.rule - 1] || null; if (found.rule) found.person = found.person || found.rule.says; }

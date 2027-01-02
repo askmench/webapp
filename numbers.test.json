@@ -594,6 +594,7 @@
   "MessagesASearchReads": 8000,
   "CharactersInASearchOfMessages": 120,
   "DollarsAnAgentSpendsOnOthers": 50,
+  "DollarsOfAIForACompany": 50,
   "AnswersADayFromAnAgent": 30,
  "EmailsOfOneRun": 200,
  "RunsOnAPage": 30,

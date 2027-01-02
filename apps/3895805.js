@@ -120,8 +120,9 @@ const askTag = words => skill.both('SuggestAHashtagThatSaysWhatANoteIsFor', { wo
      auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (apps/3467924.js)
      looks(me)               who of their models looks things up for them: { name, cost } or null (apps/3467924.js, lookerOf)
      did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (apps/3467924.js)
+     lends(me, born)         whether somebody with no AI model of their own has this feature done all the same: the AI that is in what Genie costs (apps/5733853.included.js)
      REMOVAL, Say, Refuse       the type that takes an interaction back, and the two refusals */
-const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, looks = async () => null, did = async () => new Map(), REMOVAL, Say, Refuse }) => {
+const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, looks = async () => null, did = async () => new Map(), lends = async () => false, REMOVAL, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const shareOf = born => (GOOD.of(String(born || '')) || USUAL.share) / 100;
   // what the member chose for each feature: feature id → the entity it last named for them
@@ -145,6 +146,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const conns = await connectedOf(me), d = doer({ chosen, dfltId: at[BORN.dflt] || 0, dflt: picks.get(at[BORN.dflt]) || 0, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: versionMap(conns) });
     return d ? { ...d, share: shareOf(born), app: d.app ? conns.find(c => c.app.id === d.app).app : null } : null;
   }
+  // whether a member turned a feature on, whoever does it for them: how good a model it needs, as a share of the best, or 0
+  async function wants(me, born) { const feature = (await ids())[born]; return me && feature && (await chosenBy(me, [feature])).get(feature) ? shareOf(born) : 0; }
   // which of the features the New window asks are on for a member (FEATURES, writes): read with the member at every page, so it is one question to Mench
   async function writing(me) {
     const at = await ids(), of = FEATURES.filter(f => f.writes && at[f.handle.toLowerCase()]), picks = await chosenBy(me, of.map(f => at[f.handle.toLowerCase()]));
@@ -173,6 +176,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
     const shares = [...new Set(feats.filter(u => !of(u).looks).map(u => shareOf(of(u).handle)))], [done, seer, ...picks] = await Promise.all([did(me, feats.map(u => N(u.id))).catch(() => new Map()), conns.length && feats.some(u => of(u).looks) ? looks(me).catch(() => null) : null, ...shares.map(w => conns.length ? auto(me, w).catch(() => null) : null)]), autos = new Map(shares.map((w, i) => [w, picks[i]]));
+    const given = new Set(); if (!conns.length) for (const u of feats) if (await lends(me, of(u).handle.toLowerCase()).catch(() => false)) given.add(N(u.id));      // (done with the AI that is in what Genie costs, by whoever has none of their own)
     return { list: await named(at[BORN.list]), connected: conns.length,
       // Default AI: its own name and description, what the member chose ('' where it is the app they connected first), and who it is now
       default: du ? { handle: du.handle, name: du.name || du.handle, cover: du.cover, about: du.about, to: dflt && dflt.how === 'chosen' ? dflt.handle : '', now: dflt ? { handle: dflt.handle, name: dflt.name, app: dflt.app.handle, first: dflt.how === 'first' } : null } : null,
@@ -181,7 +185,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
         const d = doer({ chosen: pick, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
         // `to`: '' is @Auto, which a feature is turned on with; else the handle of who they chose
         const to = !d || d.how === 'auto' ? '' : d.how === 'default' ? du.handle : d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle;
-        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, most: of(u).looks ? COSTS[of(u).looks] : undefined, did: done.get(N(u.id)) || null };
+        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d || (given.has(N(u.id)) && !!pick), included: given.has(N(u.id)) || undefined, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, most: of(u).looks ? COSTS[of(u).looks] : undefined, did: done.get(N(u.id)) || null };
       }),
       // who can be chosen: each connected app and its versions, the app connected first (their default) first
       choices: [...conns].sort((a, b) => (dflt && b.app.id === dflt.app.id ? 1 : 0) - (dflt && a.app.id === dflt.app.id ? 1 : 0) || a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
@@ -207,7 +211,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       to = app ? app.app.id : N(v.id);
     }
     if (!to && !isDefault && !off) {                        // turned on, with nobody chosen
-      if (!(await connectedOf(me)).length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect {an AI model} with your own key first: it does this for you"));
+      if (!(await connectedOf(me)).length && !(await lends(me, String(FEATURES.find(f => at[f.handle.toLowerCase()] === N(fu.id)).handle).toLowerCase()))) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItDoesThi1c8m', "Connect {an AI model} with your own key first: it does this for you"));
       to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet"));
     }
     return write(async run => {
@@ -241,7 +245,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // who can be chosen: each connected app and its versions, as AI Settings lists them
   const choices = async me => { const s = await shown(me).catch(() => null); return s ? s.choices : []; };
-  return { doerOf, writing, defaultOf, isOff, onFor, shown, set, offered, resolve, choiceId, choices };
+  return { doerOf, wants, writing, defaultOf, isOff, onFor, shown, set, offered, resolve, choiceId, choices };
 };
 
 module.exports = Object.assign(featuresOf, { BORN, FEATURES, askTag, doer, defaultPick, tagOf, suggestionOf });
