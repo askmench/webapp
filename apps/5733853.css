@@ -5,6 +5,12 @@
 .gb .gbco { margin: 0; padding: 16px 16px 10px; font-size: var(--t-headline); }
 .gb .gbrate { margin: 0 16px 14px; max-width: 70ch; color: var(--muted); font-size: var(--t-medium); }
 .gb .gbrate b { color: var(--ink); }
+/* the packages: what each takes and where it begins, the company's own marked */
+.gb .gbpk { list-style: none; margin: -6px 16px 14px; padding: 0; max-width: 70ch; font-size: var(--t-medium); }
+.gb .gbpk li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-card); font-variant-numeric: tabular-nums; }
+.gb .gbpk li + li { margin-top: 6px; }
+.gb .gbpk li.on { border-color: var(--ink); }
+.gb .gbpk li span { flex-basis: 100%; font-size: var(--t-small); }
 .gb .u { text-decoration: underline; text-underline-offset: 2px; }
 .gb .gbon .bad { color: var(--red); }
 .gbwarn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 14px 16px 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--soft); font-size: var(--t-medium); }

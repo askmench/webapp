@@ -43,21 +43,34 @@ const zones = require('../zones'), spaces = require('../spaces'), CAME = require
 
 module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbilled = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
-  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'GenieInvoiceMonth', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
+  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'GenieInvoiceMonth', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate', 'GeniePackages', 'ListingsAPackageBeginsAt', 'PackagesForAPMSOfOnesOwn'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, replaces: slots.replaces || null });
   const write = async work => { const out = await together(pool, work);
   moved(); return out; };
 
-  // the settings on Mench: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
+  // The settings on Mench. What Genie costs, as Mench said it at a moment (`rates`, asked with when): each package (@GeniePackages, in its order) with what @GenieCommissionRate said of it then, how many listings
+  // it begins at (@ListingsAPackageBeginsAt says so of it) and whether it is for a PMS of one's own (it stands under @PackagesForAPMSOfOnesOwn); and, from before there were packages, the one rate that placed
+  // @GenieCommissionRate with a value. It is read from all that ever happened, so a month that is over is worked out as Mench said when it ended, and a rate somebody changes holds from the month that is going on.
+  // And the switch, by the number of its link under @GenieBilling
+  const ENDED = '(SELECT v.time FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS ended', SAID = 'c.id, c.entity_in, c.entity_out, c.value, c.time, ' + ENDED, ms = t => new Date(t).getTime();
   async function settings(K) {
     const [on] = K.GenieBilling ? await mench.links(q, { with: { c: 'id' }, entity_in: K.GenieBilling, entity_type: INCLUDE, entity_out: K.GenieAutoCharge, alone: true }, 'l.num, c.time', 'l.id DESC', 1) : [];
-    // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's entity is not
-    // looked for by name, since a site's handle is its own to change)
-    const [c] = K.GenieCommissionRate ? await mench.links(q, { entity_out: K.GenieCommissionRate, entity_type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'value', 'id + 0 DESC', 1) : [];
-    const commission = c ? B.percentOf(c.value) : null;
-    return { rates: { commission }, auto: !!on && N(on.num) === 1, since: on ? Date.parse(on.time) : 0 };
+    const packs = K.GeniePackages ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: K.GeniePackages, entity_type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : [], its = packs.map(p => N(p.id));
+    const fields = [K.GenieCommissionRate, K.ListingsAPackageBeginsAt].filter(Boolean), [told, one, needs] = await Promise.all([
+      its.length && fields.length ? mench.interactions(q, { entity_in: fields, entity_out: its, entity_type: INCLUDE, alone: true }, SAID, 'c.id') : [],
+      K.GenieCommissionRate ? mench.interactions(q, { entity_out: K.GenieCommissionRate, entity_type: INCLUDE, alone: true }, SAID, 'c.id') : [],      // (the newest link that placed it with a value: under Talk To Genie, whatever that site is called)
+      its.length && K.PackagesForAPMSOfOnesOwn ? mench.links(q, { entity_in: K.PackagesForAPMSOfOnesOwn, entity_out: its, entity_type: INCLUDE, alone: true }, 'entity_out') : []]);
+    const own = new Set(needs.map(l => N(l.entity_out))), stood = at => r => String(r.value || '').trim() && ms(r.time) <= at && (!r.ended || ms(r.ended) > at), last = (rows, at) => rows.filter(stood(at)).pop();
+    const rates = (at = now()) => { const said = (field, id) => last(told.filter(r => N(r.entity_in) === field && N(r.entity_out) === id), at), flat = last(one, at);
+      return { one: flat ? B.percentOf(flat.value) : null, packages: packs.map(p => { const r = said(K.GenieCommissionRate, N(p.id)), rate = r ? B.percentOf(r.value) : null, from = said(K.ListingsAPackageBeginsAt, N(p.id));
+        return rate === null ? null : { h: p.handle, name: p.name, rate, from: from ? Math.max(0, Math.floor(parseFloat(String(from.value).replace(/[^0-9.]/g, '')) || 0)) : 0, pms: own.has(N(p.id)) }; }).filter(Boolean) }; };
+    return { rates, auto: !!on && N(on.num) === 1, since: on ? Date.parse(on.time) : 0 };
   }
+  // ...as it stood when that month ended where the company works, or stands now while it is not over
+  const ratesIn = (set, ym, zone) => set.rates(Math.min(B.bounds(ym, zone)[1] - 1, now()));
+  /** The packages of today, for whoever shows what Genie costs (apps/7970506.js): [{ h, name, rate, from, pms }] */
+  const packages = async () => (await settings(await ids())).rates().packages;
   // what a company chose or wrote for itself: the newest Include from that field to it (@AutomaticBilling, @BillingDetails), and since when it stands
   const said = async (field, of) => (field && of ? (await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: of, entity_type: INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 1))[0] : null) || null;
   // the Stripe accounts that could be charged through, and the one that is, with a way to ask it: null while none is chosen
@@ -108,14 +121,14 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
     const K = await ids(), set = await settings(K), all = await companiesOf(me, data), admin = may(me, 'MayManageBilling'), Z = await zones.now(q), books = [];
     for (const c of all) {
       const props = data.props.filter(p => p.company === c.id), own = new Set(props.map(p => p.id)), stays = data.stays.filter(x => own.has(x.prop)), zone = Z.of(c.id), ym = zones.monthIn(zone, now()), invoices = await invoicesOf(K, c.id);
-      const months = [B.addMonth(ym, -1), ym, B.addMonth(ym, 1)].map((m, i) => ({ ...B.month(props, stays, m, { now: now(), open: i > 0, rates: set.rates, zone }), when: ['last', 'this', 'next'][i], name: B.nameOf(m) }));
+      const months = [B.addMonth(ym, -1), ym, B.addMonth(ym, 1)].map((m, i) => ({ ...B.month(props, stays, m, { now: now(), open: i > 0, rates: ratesIn(set, m, zone), zone }), when: ['last', 'this', 'next'][i], name: B.nameOf(m) }));
       books.push({ c, props, months, invoices, next: B.addMonth(ym, 1) + '-01', owes: sumOf(Object.fromEntries(Object.entries(months[1].totals).map(([k, t]) => [k, t.fee]))) + invoices.reduce((sum, i) => sum + (i.state === 'paid' ? 0 : i.amount), 0) });
     }
     const asked = mayRead(all, query.company), some = books.filter(b => b.props.length || b.invoices.length || b.c === asked), shown = (some.length ? some : books).sort((a, b) => b.owes - a.owes);
     const [other] = admin && query.company && !asked ? await mench.entities(q, { named: cleanOf(query.company) }, COMPANY) : [], theirs = other ? await invoicesOf(K, N(other.id)) : [];
     const book = theirs.length ? { c: { ...other, id: N(other.id) }, invoices: theirs, away: true } : shown.find(b => b.c === asked) || shown[0], co = book && book.c;
     const st = await stripe(K), sc = st && st.conn ? st.conn.id : 0, words = async of => ((await said(K.BillingDetails, of)) || {}).value || '';
-    const out = { ok: true, companies: shown.map(b => b.c), closed: (!shown.length && data.closed > 0) || undefined, company: co || null, rates: set.rates, how: { says: B.formula(), at: skills.at(B.HOW) }, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
+    const out = { ok: true, companies: shown.map(b => b.c), closed: (!shown.length && data.closed > 0) || undefined, company: co || null, rates: { commission: book && book.months ? book.months[1].package.rate || null : null }, packages: set.rates().packages, how: { says: B.formula(), at: skills.at(B.HOW) }, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null,
       accounts: admin ? (await accounts()).map(c => ({ h: c.handle, name: c.name, on: c.id === sc || undefined })) : undefined, ours: admin ? await words(K.GenieBilling) : undefined, everyone: admin ? await everyone(K) : undefined };
     if (!co) return out;
@@ -124,10 +137,10 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
     out.next = book.next; out.details = await words(co.id); out.automatic = ((await said(K.AutomaticBilling, co.id)) || {}).time || '';
     // each property: how it is reached, its rate, since when Genie is on, and this month
     const thisMonth = book.months[1], row = id => thisMonth.props.find(p => p.id === id);
-    out.months = book.months.map(m => ({ month: m.month, name: m.name, when: m.when, totals: m.totals, props: m.props.length }));
+    out.months = book.months.map(m => ({ month: m.month, name: m.name, when: m.when, totals: m.totals, props: m.props.length, rate: m.package.rate, pack: m.package.h })); out.package = thisMonth.package;
     const owing = new Set(book.months.flatMap(m => m.props.filter(x => sumOf(x.fee) >= 0.005).map(x => x.id)));
     out.props = book.props.filter(p => p.on || owing.has(p.id))      // one on for a few minutes and off again, owing nothing in any of the three months, is not listed
-      .map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: B.rateOf(set.rates), via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
+      .map(p => { const r = row(p.id); return { h: p.h, title: p.title, kind: p.kind, rate: thisMonth.package.rate, via: p.via, multi: p.multi || undefined, on: p.on, since: p.intervals.length ? new Date(p.intervals[p.intervals.length - 1][0]).toISOString() : '', share: r ? Math.round(r.share * 1000) / 1000 : 0, income: r ? r.income : {}, fee: r ? r.fee : {} }; })
       .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || listOrder.titles(a.title, b.title));
     // its cards, as Stripe holds them, in the order they are tried
     const cus = st && st.client ? await customerOf(K, co.id, sc) : null;
@@ -141,12 +154,13 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
   /** For Monthly Report (apps/7966592.js): what Genie costs of what a home brings in that month: (the numbers of its listing and of the multi-unit it is in, an income of it) → the fee. null while the listings are being read, and where it costs nothing yet: a month counts from the first that began
       with Genie on for a listing of the same company @param {any} me @param {string} ym */
   async function feesIn(me, ym) {
-    const data = await portfolio.billingOf(me, 4000, true); if (!data || !data.props.length) return null; const set = await settings(await ids()), Z = await zones.now(q), rate = B.rateOf(set.rates), at = now(), parts = new Map();
+    const data = await portfolio.billingOf(me, 4000, true); if (!data || !data.props.length) return null; const set = await settings(await ids()), Z = await zones.now(q), at = now(), parts = new Map();
     for (const c of new Set(data.props.map(p => p.company))) {
       const zone = Z.of(c), its = data.props.filter(p => p.company === c), [began] = B.bounds(ym, zone); if (!its.some(p => p.intervals.some(([a, b]) => a <= began && (b === null || b > began)))) continue;
-      for (const p of its) parts.set(p.id, B.share(p.intervals, ym, { now: at, open: ym >= zones.monthIn(zone, at), zone }));
+      const rate = B.packageOf(its, ym, { now: at, zone, rates: ratesIn(set, ym, zone) }).rate; if (!rate) continue;
+      for (const p of its) parts.set(p.id, [B.share(p.intervals, ym, { now: at, open: ym >= zones.monthIn(zone, at), zone }), rate]);
     }
-    return parts.size && rate ? (of, income) => { const part = of.map(id => parts.get(id)).find(v => v !== undefined); return part ? B.feeOn(income, part, rate) : 0; } : null;
+    return parts.size ? (of, income) => { const part = of.map(id => parts.get(id)).find(v => v !== undefined); return part ? B.feeOn(income, part[0], part[1]) : 0; } : null;
   }
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
@@ -252,11 +266,11 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
     for (const company of data.companies) {
       const props = data.props.filter(p => p.company === company), zone = z.of(company); if (!props.length) continue;
       if (zones.monthIn(zone, now()) <= ym) { waiting = true; continue; }      // that month is not over yet where the company works: asked again in an hour
-      const m = B.month(props, data.stays.filter(s => props.some(p => p.id === s.prop)), ym, { now: now(), open: false, rates: set.rates, zone }), had = await invoicesOf(K, company);
+      const m = B.month(props, data.stays.filter(s => props.some(p => p.id === s.prop)), ym, { now: now(), open: false, rates: ratesIn(set, ym, zone), zone }), had = await invoicesOf(K, company);
       const [u] = await mench.entities(q, { id: company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
       for (const [currency, total] of Object.entries(m.totals)) {
         if (total.fee < B.LEAST || had.some(i => i.month === ym && i.currency === currency)) continue;
-        const text = B.invoiceText({ company: u.name, ym, currency, total, zone }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n@' + K.GenieInvoiceMonth + ' ' + ym + '\n;@' + company;
+        const text = B.invoiceText({ company: u.name, ym, currency, total, zone, pack: m.package }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n@' + K.GenieInvoiceMonth + ' ' + ym + '\n;@' + company;
         if (!pub.isLimited(await pub.parse(q, text))) throw new Error('an invoice would not have been limited to its company');      // never written in the open
         await pub.publish(pool, q, { site, me: { id: writer, admin: false }, text, trusted: true }); made++;
         log('[billing] the ' + ym + ' invoice in ' + currency + ' was made for company ' + company);
@@ -377,7 +391,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
     return n;
   }
   // What Genie would have cost over past months, had it been on all along for each property it is on for now. Each
-  // property's top-line revenue month by month, the commission on it, and the average a month; every company the member
+  // property's top-line revenue month by month, the commission on it at the rate of the package its company has today, and the average a month; every company the member
   // reads; each currency on its own. Nothing is written or charged. query: { from, to } as YYYY-MM (by default the ten
   // months before this one)
   async function would(site, me, query = {}) {
@@ -386,18 +400,19 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbil
     const to = ok(query.to) ? query.to : await lastMonth(), from = ok(query.from) && query.from <= to ? query.from : B.addMonth(to, -9), months = [];
     for (let m = from; m <= to && months.length < 36; m = B.addMonth(m, 1)) months.push(m);
     const data = await portfolio.billingOf(me, 60000); if (!data) return { ok: true, loading: true };
-    const set = await settings(await ids()), rate = B.rateOf(set.rates);
-    const props = data.props.filter(p => p.on).map(p => ({ ...p, intervals: [[0, null]] })), of = new Set(props.map(p => p.id)), stays = data.stays.filter(x => of.has(x.prop));
-    const rows = new Map(props.map(p => [p.id, { h: p.h, title: p.title, via: p.via, months: {}, income: {}, fee: {} }])), totals = {}, add = (o, c, v) => { o[c] = Math.round(((o[c] || 0) + v) * 100) / 100; };
-    for (const ym of months) {
-      const m = B.month(props, stays, ym, { now: now(), open: true, rates: set.rates });
+    const set = await settings(await ids()), rates = set.rates();
+    const props = data.props.filter(p => p.on).map(p => ({ ...p, intervals: [[0, null]] })), of = new Set(props.map(p => p.id)), stays = data.stays.filter(x => of.has(x.prop)), cos = [...new Set(props.map(p => p.company))], its = c => props.filter(p => p.company === c);
+    const pays = new Map(cos.map(c => [c, B.packageOf(its(c), zones.monthIn('UTC', now()), { now: now(), rates }).rate])), said = [...new Set(pays.values())];      // (what each company's package takes, as its listings stand today)
+    const rows = new Map(props.map(p => [p.id, { h: p.h, title: p.title, via: p.via, rate: pays.get(p.company), months: {}, income: {}, fee: {} }])), totals = {}, add = (o, c, v) => { o[c] = Math.round(((o[c] || 0) + v) * 100) / 100; };
+    for (const ym of months) for (const co of cos) {
+      const own = new Set(its(co).map(p => p.id)), m = B.month(its(co), stays.filter(x => own.has(x.prop)), ym, { now: now(), open: true, rates });
       for (const p of m.props) { const r = rows.get(p.id); for (const [c, v] of Object.entries(p.income)) { r.months[ym] = { ...(r.months[ym] || {}), [c]: v }; add(r.income, c, v); add(r.fee, c, p.fee[c] || 0); } }
     }
     const n = months.length, out = [...rows.values()].map(r => ({ ...r, perMonth: Object.fromEntries(Object.entries(r.fee).map(([c, v]) => [c, Math.round(v / n * 100) / 100])) }))
       .sort((a, b) => Object.values(b.income).reduce((x, y) => x + y, 0) - Object.values(a.income).reduce((x, y) => x + y, 0));
     for (const r of out) for (const c of Object.keys(r.income)) { const t = totals[c] || (totals[c] = { income: 0, fee: 0, props: 0 }); add(t, 'income', r.income[c]); add(t, 'fee', r.fee[c]); t.props++; }
     for (const t of Object.values(totals)) t.perMonth = Math.round(t.fee / n * 100) / 100;
-    return { ok: true, from, to, months, rate, props: out, totals, listings: props.length };
+    return { ok: true, from, to, months, rate: said.length === 1 ? said[0] : said.length ? null : B.packageOf([], zones.monthIn('UTC', now()), { now: now(), rates }).rate, props: out, totals, listings: props.length };
   }
-  return { overview, feesIn, would, cardStart, cardDone, card, automatic, details, pay, file, admin, tick, makeFor, charge, unpaid };
+  return { overview, feesIn, would, packages, cardStart, cardDone, card, automatic, details, pay, file, admin, tick, makeFor, charge, unpaid };
 };

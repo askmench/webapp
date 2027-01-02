@@ -219,6 +219,8 @@ body.lit .ghask label { filter: var(--halo); }
 .ghbars i { display: block; height: 40px; margin-top: 7px; background: var(--haze); transition: width .2s; }
 .ghbars .ours i { background: var(--lamp); }
 .ghbars b { font-weight: 600; }
+.ghbars .ours > span { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 14px; }
+.ghbars small { margin-left: 6px; font-size: var(--t-small); opacity: .75; }
 .ghkeep { margin-top: 26px; font-size: var(--t-title); }
 .ghkeep b { font: 600 clamp(30px, 3vw, 46px)/1 var(--head); color: var(--lamp); }
 .ghasks { border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent); }
@@ -270,6 +272,10 @@ body.lit .ghask label { filter: var(--halo); }
 .ghdo .ghgold { width: 100%; font-size: var(--t-lead); }
 .ghmsg { min-height: 1.5em; font-size: var(--t-normal); }
 .ghcard .ghwords, .ghin { font-size: var(--t-normal); line-height: 1.55; }
+/* the packages, where a company signs up: what each takes and where it begins */
+.ghpacks { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.ghpacks li { padding: 8px 12px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: var(--r-field); font-variant-numeric: tabular-nums; }
+.ghpacks li span { display: block; font-size: var(--t-small); opacity: .75; }
 .ghin { margin-top: 12px; }
 
 @media (min-width: 1700px) { .ghpanel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); grid-template-rows: auto auto 1fr; column-gap: 72px; align-content: start; } .ghpanel > * { grid-column: 1; } .ghpanel > .ghtry1 { grid-column: 2; grid-row: 1 / span 4; align-self: start; margin-top: 0; } }

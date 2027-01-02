@@ -17,7 +17,7 @@ const ROOT = 'GenieFinishesTheJob', N = Number, low = (/** @type {any} */ s) => 
 /** @type {Record<string, string>} */ const PARTS = { requests: 'GenieHomeRequests', checked: 'GenieHomeChecked', menu: 'GenieHomeMenu', rules: 'GenieHomeRules', connects: 'GenieHomeConnections', price: 'GenieHomePrice',
   who: 'GenieHomeFor', start: 'GenieHomeStart', asks: 'GenieHomeQuestions', tree: 'GenieHomeTree', signup: 'GenieHomeSignUp' };
 /** @type {Record<string, string>} */ const MARKS = { signed: 'GenieHomeSigned', hears: 'GenieHomeHears', small: 'GenieHomeSmallWords', tries: 'GenieHomeTry', demo: 'GenieHomeDemo' };
-/** @type {Record<string, string>} */ const RATES = { share: 'GenieCommissionRate', manager: 'TypicalPropertyManagerFee' };
+const MANAGER = 'TypicalPropertyManagerFee';      // what a manager takes, which the packages of Genie are shown beside
 const LINE = /^[ \t]*@([A-Za-z0-9_.]+)(?:[ \t]+(\S.*))?$/, LEADS = /^\s*(?:#[A-Za-z0-9_]+\s*)*$/;      // (LEADS: a line that only says which intents come under this one, or nothing)
 
 /** The tree as the page draws it, from the document of it: each intent with its lines, [the entity a line opens with or '', its words], and what its branch is drawn as
@@ -42,10 +42,11 @@ function drawn(doc, now) {
  * read     a document as a visitor reads it (apps/44348.js): it is kept, and made again once Mench has moved
  * shelf    the services a connection can be made to today, each with its group, the groups in their order, and whether whoever signs up may connect one (apps/3900164.js)
  * models   the AI models (apps/3467947.js)
- * percent  a rate as Mench writes it, "2.5%", as a number (apps/5733853.billing.js)
- * @param {{ q: Mench.Query, read: (site: any, tag: string, me: any) => Promise<any>, shelf: () => Promise<{ open?: boolean, groups: any[], list: any[] }>, models: () => Promise<any[]>, percent: (v: any) => number | null, esc?: (s: any) => string }} at
+ * percent  a rate as Mench writes it, "15%", as a number (apps/5733853.billing.js)
+ * packages the packages of Genie as Billing reads them today: what each takes, how many listings it begins at, and whether it is for a PMS of one's own (apps/5733853.js)
+ * @param {{ q: Mench.Query, read: (site: any, tag: string, me: any) => Promise<any>, shelf: () => Promise<{ open?: boolean, groups: any[], list: any[] }>, models: () => Promise<any[]>, percent: (v: any) => number | null, packages?: () => Promise<any[]>, esc?: (s: any) => string }} at
  */
-module.exports = ({ q, read, shelf, models, percent, esc = s => String(s) }) => {
+module.exports = ({ q, read, shelf, models, percent, packages = async () => [], esc = s => String(s) }) => {
   /** @type {{ of: any, said: any }} */ let kept = { of: null, said: null };
   /** the tree, as anybody reads it, or null where there is none @param {any} site */
   async function tree(site) {
@@ -55,10 +56,10 @@ module.exports = ({ q, read, shelf, models, percent, esc = s => String(s) }) => 
     const now = new Map(rows.map(r => [low(r.handle), Object.keys(all).find(k => N(ids[low(all[k])]) === N(r.id)) || '']));
     kept = { of: doc, said: drawn(doc, now) }; return kept.said;
   }
-  // what Genie takes of what guests pay, and what a manager does: the newest value of a link that places each (as apps/5733853.js reads the first)
+  // what a manager takes of what guests pay (the newest value of a link that places it), and what Genie does: a package for each kind of company, with its rate and where it begins
   async function rates() {
-    const ids = await born.idsOf(q, Object.values(RATES)), rows = await mench.links(q, { entity_out: Object.values(ids).map(N).filter(Boolean), entity_type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'entity_out, value', 'id + 0 DESC');
-    return Object.fromEntries(Object.entries(RATES).map(([k, h]) => [k, percent((rows.find(r => N(r.entity_out) === N(ids[low(h)])) || {}).value)]));
+    const id = N((await born.idsOf(q, [MANAGER]))[low(MANAGER)]) || 0, [[fee], packs] = await Promise.all([id ? mench.links(q, { entity_out: id, entity_type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'value', 'id + 0 DESC', 1) : [], packages().catch(() => [])]);
+    return { manager: percent((fee || {}).value), packages: packs.map((/** @type {any} */ k) => ({ name: k.name, rate: k.rate, from: k.from, pms: k.pms || undefined })) };
   }
   // what can be connected: every service Mench speaks to and every AI model, in the groups the tree names first and then the others
   async function connects(/** @type {string[]} */ first) {
@@ -85,4 +86,4 @@ module.exports = ({ q, read, shelf, models, percent, esc = s => String(s) }) => 
   }
   return { page, pitch, filled };
 };
-Object.assign(module.exports, { ROOT, PARTS, MARKS, RATES, drawn });
+Object.assign(module.exports, { ROOT, PARTS, MARKS, MANAGER, drawn });
