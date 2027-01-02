@@ -518,7 +518,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const how = asking(me), near = () => agents.near(me); if (!how) return { ...(await listed(me, k)).list, agents: await near().catch(() => []) };      // (agents: whom a task can be given to besides the people of its space)
     const powers = ['MayChangeIntents', 'MayRunEverySpace'].filter(a => may$(me, a));
     const [got, aides] = await Promise.all([made('the tasks of ' + [me.id, how, ...powers].join(' '), async () => listed(me, await ids()), { names: x => x.names, shows: x => x.shows, seen: x => x.views }), made('the agents ' + me.id + ' has at hand', near, { of: [me.id], behind: true }).catch(() => [])]);
-    return structuredClone({ ...got.list, agents: aides });
+    const out = structuredClone({ ...got.list, agents: aides }); await openings.told(me, out.tasks).catch(() => {}); return out;      // (who opened them is asked each time: nothing that is kept changes with a view)
   }
   // the same put together, with what it is made of: { list, names, shows, views } (memory.js says what each is)
   async function listed(me, k) {
@@ -701,12 +701,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // whoever runs its space, or every one, and changes who it is given to only as that: the people of its space, to choose among
     const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
-    return { ...t, goes: rulesTold(await placeOf(q, row.id)), groupPeople, isTask, yn: yn || undefined, form, reports: await told, buys: (refs.length > 0 && !t.done && (await buys(refs.map(r => N(r.entity_in))).catch(() => false))) || undefined, ahead: await ahead, knows: await knows, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
+    return { ...t, ...(Openings.reads(t) ? await openings.one(me, row.id, t.people.map(u => u.handle)).catch(() => ({})) : {}), goes: rulesTold(await placeOf(q, row.id)), groupPeople, isTask, yn: yn || undefined, form, reports: await told, buys: (refs.length > 0 && !t.done && (await buys(refs.map(r => N(r.entity_in))).catch(() => false))) || undefined, ahead: await ahead, knows: await knows, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, ...(t.repeats || /(^|\s)\+#/.test(card.text || '') ? await repeats.around(row.id, k, `(${isOpen(':limits')} OR p.entity_creator = :me OR ${GRANTED('p', ':me', me.id)})`, { limits: LIMITS, me: me.id }) : {}) };
   }
 
   // What happened to a task, the whole of it, for its tab in the window (apps/3897375.log.js)
+  const Openings = require('./3897375.opened'), openings = Openings({ q, idsOf });      // who opened a task, for whoever wrote it and runs its project
   const repeats = require('./3897375.repeats')({ q, pool, idsOf, pub, made, ids, read, as, steps: async (run, id, me) => (await stepsOf(run, [id], me, await ready())).get(String(id)), today: async id => { await spaces.now(); return require('../zones').today(q, await placeOf(q, id)); } });      // a task that repeats
   const logOf = require('./3897375.log')({ q, pub, members, limits: LIMITS, spaceIds: () => spaces.held().byId });
   async function history(site, me, wanted) {

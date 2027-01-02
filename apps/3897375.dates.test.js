@@ -37,7 +37,7 @@ test('the check stands alone at the left, and the people under the title, three 
   const css = require('../pageparts').styles(), group = cut('    const section = (key, label, list) => {', '    const at$ = '); assert.ok(/\.tmain \.tlist \.trow \{ grid-template-columns: 36px auto minmax\(0, 1fr\) 30px; grid-template-areas: "c t t m" "c p i i";/.test(css) && group.indexOf('data-tgroup=') > 0 && group.indexOf('data-tgroup=') < group.indexOf('data-tgsel='));
   const from = page.indexOf('function taskRow('), row = page.slice(from, page.indexOf("+ '</div></li>'", from)), at = s => row.indexOf(s);
   assert.ok(at('data-tsel=') > 0 && at('data-tsel=') < at('<span class="tt">') && at('<span class="tt">') < at('<span class="tp">') && at('<span class="tp">') < at('<div class="tinfo">'), 'the check, the title, the people, then the rest');
-  const code = /const peopleOf = (list => [^\n]+);\n/.exec(page)[1], faces = n => Function('esc', 'avatar', 'return ' + code)(String, u => '[' + u.handle + ']')(Array.from({ length: n }, (x, i) => ({ handle: 'p' + (i + 1) })));
+  const code = /const peopleOf = (\(list, seen = ''\) => [^\n]+);\n/.exec(page)[1], faces = n => Function('esc', 'avatar', 'return ' + code)(String, u => '[' + u.handle + ']')(Array.from({ length: n }, (x, i) => ({ handle: 'p' + (i + 1) })));
   assert.deepStrictEqual([1, 2, 3, 4, 9].map(n => faces(n).replace(/<[^>]+>/g, '')), ['[p1]', '[p1][p2]', '[p1][p2][p3]', '[p1][p2]+', '[p1][p2]+'], 'a fourth person makes the third face a plus');
 });
 test('left of the titles stand the checks of the tasks and nothing else: all the rest of the list begins where a title does', () => {

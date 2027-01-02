@@ -33,6 +33,7 @@
       if (!d.open) d.showModal(); d.scrollTop = 0;
     }
     const named = await tagSoon(tag); if (tk.open !== tag) return; if (named !== tag) { if (!named) return d.close(); tk.open = tag = named; if (route()[0] === 'tasks') history.replaceState(null, '', taskHref(tag)); }
+    if (!again && !ME.loginAs) post('/api/seen', { intent: tag }).catch(() => {});      // (who opened it is told to whoever wrote it and runs its project, 3897375.opened.js: not where an administrator is signed in as them)
     const at = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
     if (tk.open !== tag || !d.open || (again && (!t || (tk.own && tk.own.at > at)))) return;      // (one that did not come, or comes after a later one, changes nothing)
     tk.own = t && t.hashtag && !t.locked && !t.preparing ? { r: t, at } : null; tk.cur = null; tasksMake();
@@ -85,6 +86,9 @@
   }
   // which of these people are off on the day it is due (apps/11662710.js)
   const tAway = (t, people) => { const off = people.filter(u => (t.away || []).some(h => low(h) === low(u.handle))); return off.length ? '<small class="toff">' + Hx('SayOffThatDay5okf', "{}: off that day", esc(off.map(u => u.name || u.handle).join(', '))) + '</small>' : ''; };
+  // Who opened it, and when they last did; and whoever has it and did not yet
+  const taskSeen = t => (t.seen ? '<span class="tfolk">' + t.seen.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name) + ' <small class="dim">' + esc(stepAt(u.at)) + '</small></span></a>').join('') + '</span>' : '')
+    + (t.unseen ? '<small class="tnot">' + Hx('SayNotOpenedYet1s4d', "Not opened yet: {}", esc(t.people.filter(u => t.unseen.includes(u.handle)).map(u => u.name || u.handle).join(', '))) + '</small>' : '');
   function taskTop(t) {
     const none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past', when = v => whenBoth(v) || none, real = refsOf(t.known);
     // what it pays and how long it should take: changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
@@ -99,6 +103,7 @@
       ...(t.lead ? [[Tx('SayLead', "{Lead}"), '<a class="u" href="' + esc(appOn('people', '', { tab: low(H('Leads')), lead: t.hashtag })) + '">' + Hx('SayHowToReachThemAndHowTheyStand6dus', "How to reach them, and how they stand") + '</a>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayLeave', "Leave") + '</button>' : '') + tAway(t, t.people)],
+      ...(t.seen || t.unseen ? [[Tx('SayOpenedBy', "Opened by"), taskSeen(t)]] : []),      // (said to whoever wrote it and runs its project: 3897375.opened.js)
       ...((t.instead || []).length ? [[W('InPlaceOf'), faces(t.instead)]] : []),      // (somebody is off that day, and whoever has it does it for them: apps/11662710.js)
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),

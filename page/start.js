@@ -207,8 +207,8 @@
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
   const typedAt = (k = 'q') => { const m = new RegExp('[#&]' + k + '=([^&]*)').exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
-  // it opened on (an intent, an entity) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
-  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
+  // it opened on (an intent, an entity) is a view of that too, once a visit, but not where an administrator is signed in as somebody: they did not open it. A visitor's loads are not written: a view has a viewer.
+  const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...((!ME.loginAs && on) || {}), app, load: true }).catch(() => {}); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });

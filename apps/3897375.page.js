@@ -66,8 +66,10 @@
   // one a stranger gives the reader: it is theirs once they accept whoever wrote it, or they are taken off it
   const askBtns = t => '<button type="button" class="btn small" data-tyes="' + esc(t.hashtag) + '">' + Hx('SayAccept', "Accept") + '</button> <button type="button" class="btn line small" data-tno="' + esc(t.hashtag) + '">' + Hx('SayDecline', "Decline") + '</button>';
   const takeBtn = t => '<button type="button" class="tstate ttake" data-ttake="' + esc(t.hashtag) + '">' + pic('UnassignedTasks', 'hand') + '<span>' + Hx('SayTakeIt', "Take it") + '</span></button>';
+  // To whoever wrote it and runs its project an eye on their faces says that everybody a task is given to has opened it, and when they last did; '' where somebody did not (3897375.opened.js)
+  const taskSeenBy = t => { const of = t.seen ? t.people.filter(u => u.handle !== (ME || {}).handle) : [], at = u => t.seen.find(x => x.handle === u.handle); return of.length && of.every(at) ? Tx('SayOpenedBy79qq', "Opened by {}", of.map(u => (u.name || u.handle) + ', ' + stepAt(at(u).at)).join('; ')) : ''; };
   // who a task is given to, side by side (with more than three, a + and how many more). Resting on them names everyone.
-  const peopleOf = list => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + '</span>';
+  const peopleOf = (list, seen = '') => '<span class="tppl" title="' + esc(list.map(u => (u.name || u.handle) + ' @' + u.handle).join(', ')) + '">' + list.slice(0, list.length > 3 ? 2 : 3).map(u => avatar(u, 's')).join('') + (list.length > 3 ? '<span class="av s">+</span>' : '') + (seen && '<span class="teye" role="img" title="' + esc(seen) + '" aria-label="' + esc(seen) + '">' + icon('eye') + '</span>') + '</span>';
   // a space under its own picture: an emoji or a photo once its maker gave it one, the folder until then
   const wsIcon = w => { const c = String((w && w.cover) || '').trim();
     return /^(https:\/\/|\/)\S+$/.test(c) ? '<img class="wsi" src="' + esc(c) + '" alt="" loading="lazy">'
@@ -84,7 +86,7 @@
   const T_FIELD = { space: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'space' ? (t.space ? wsIcon(t.space) + '<span>' + esc(t.space.name) + '</span>' : '')
-      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
+      : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people, taskSeenBy(t)))
       : !t[what] ? '' : wide ? whenBoth(t[what]) : what === 'due' && oneDay(t) ? '<time datetime="' + esc(t.due) + '" title="' + esc(whenSays(whenOf(t.start)) + ' – ' + whenSays(whenOf(t.due))) + '">' + esc(rowSpan(t)) + '</time>' : '<time datetime="' + esc(t[what]) + '" title="' + esc(whenSays(whenOf(t[what]))) + '">' + esc(rowWhen(t[what])) + '</time>';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the

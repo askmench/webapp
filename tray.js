@@ -62,6 +62,8 @@ module.exports = {
     { handle: 'DaysAnAnswerIsOffered', name: 'Days an Earlier Answer Is Offered', cover: 'far fa-calendar-clock', under: [['AskingLimits', 71, '90']], bio: 'For how many days an answer is shown to whoever asks {an AI model} the same again.' },
     { handle: 'HoursALookedUpAnswerIsOffered', name: 'Hours an Answer That Was Looked Up Is Offered', cover: 'far fa-hourglass-half', under: [['AskingLimits', 72, '1']], bio: 'For how many hours an answer is shown to whoever asks the same again, where something was looked up for it that changes by itself, such as who arrives today.' },
     { handle: 'CharactersShownOfAnEarlierAnswer', name: 'Characters Shown of an Earlier Answer', cover: 'far fa-text-width', under: [['AskingLimits', 73, '600']], bio: 'How much of an earlier answer is shown before the same is asked again. All of it is a press away.' },
+    // who opened a task (apps/3897375.opened.js)
+    { handle: 'OpenedBy', name: 'Opened By', cover: 'far fa-eye', bio: 'Who opened {a task}, and when they last did. Whoever wrote it and runs its {space} reads it in the window of the {task}, and an eye on the faces in the list says that everybody it is given to has opened it.' },
     // what the nightly check left in the code (apps/3904406.codecheck.js)
     { handle: 'StillInTheCode', name: 'Still in the Code', cover: 'far fa-code', bio: 'What {a loop} that references @@CodeCheck wrote of a part of the code that still holds something itself, and how many things. Once the {AI model} is told more than it was then, that part is read again.' },
     // how many of the trees somebody saved are on their phone without a signal (apps/44172.onphone.js)
@@ -183,8 +185,6 @@ module.exports = {
     ['FactsSlideLeavesOut', 'Coordinates', 1], ['FactsSlideLeavesOut', 'TimeZone', 2], ['FactsSlideLeavesOut', 'CallingCode', 3], ['FactsSlideLeavesOut', 'InternetDomain', 4], ['FactsSlideLeavesOut', 'ISOCode', 5], ['FactsSlideLeavesOut', 'MemberOf', 6], ['FactsSlideLeavesOut', 'RelationsWith', 7], ['FactsSlideLeavesOut', 'AccountsElsewhere', 8], ['FactsSlideLeavesOut', 'OfficialSite', 9], ['FactsSlideLeavesOut', 'IntegrationsPage', 10], ['FactsSlideLeavesOut', 'Wikidata', 11], ['FactsSlideLeavesOut', 'PlaceOnOpenStreetMap', 12], ['FactsSlideLeavesOut', 'GeoNames', 13],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
     ['PhoneApps', 'DayPlan', 4],
-    // what somebody learned is kept as a skill from the menu of an intent, and of one under another (apps/7704290.keep.js)
-    [ID.INTENT_DROPDOWN, 'KeepAsASkill', 14], [ID.INTENT_LINK_DROPDOWN, 'KeepAsASkill', 10],
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands
     ['LookedForNearHomes', 'InternationalAirports', 5, '3 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
@@ -254,8 +254,6 @@ module.exports = {
     { intent: 'LookTwiceAtAChangeToTheCode', by: '', was: 'that neither the passage nor the lines around it show to be there', now: 'that neither the passage, nor the lines around it, nor what stands under WHERE THE NAMES THEY BRING IN ARE MADE shows to be there. What is listed there is made elsewhere: the parts of the page (page/ and apps/*.page.js) know one another\'s names, and a file of the server knows what it makes or requires itself, and ID, the numbers of ids.js' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
     { intent: 'HaveWorkRepeatItself', was: 'Give it a last day with @@HoldsUntil,', now: 'Give it a last day with @HoldsUntil,' },
-    // the skills that wait for a yes, and what may be worth keeping as one, stand in At Work (apps/7887041.js)
-    { intent: 'SeeWhatWaitsForYou', was: 'You answer most of them right there.', now: 'You answer most of them right there.\n- {Skills} that wait for your yes stand there too, and last how many things people wrote under the {tasks} of your homes that may be worth keeping as {a skill}. One press leads to them.' },
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },
     { intent: 'MakeEveryEntityAndIntentAContext', by: '', was: 'what the links of @@WhatBelongsTogether say', now: 'what the links of @WhatBelongsTogether say' },
     // an App Menu can hold any app whose page is said on Mench, and a company has one of its own (apps/31916.js)
@@ -284,6 +282,8 @@ module.exports = {
     { intent: 'SeeWhatAnAIModelIsTold', was: '- Optimize Context has a model of yours shorten,', now: '- All there is to know of an app stands at one address: the address of its {entity} with .md after it, such as mench.com/@tasks.md. What it does, what it goes by and what was decided about it, what is open on it, what changed last. Open it, copy it, and give it to any AI. What is kept to you stands in it only while you are signed in, and says so.\n- Optimize Context has a model of yours shorten,' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
+    // who opened a task (apps/3897375.opened.js)
+    { intent: 'GiveWorkAndSeeItDone', was: 'A pen beside the title changes it, for whoever may.', now: 'A pen beside the title changes it, for whoever may.\n- In the window of {a task} that you wrote in {a space} you run stands who opened it, and when they last did. In the list an eye on the faces says that everybody who has it opened it.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
