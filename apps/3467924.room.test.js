@@ -38,6 +38,13 @@ test('a model that cannot write that much is asked with less room, and one that 
   assert.strictEqual((await ask(CLAUDE, b => b.output_config ? no('output_config: not supported') : claude('x'), { effort: 'high' })).text, 'x'); assert.strictEqual(asked.length, 2);
 });
 
+test('of a question asked once nothing is kept at a maker that charges for keeping it; a model that takes no such choice is asked without it from then on', async () => {
+  const of = async (model, how, opts) => { asked = []; reply = how; await CHATGPT.ask('key', model, 'rules', [{ text: 'question' }], opts); return asked.map(a => a.body.prompt_cache_options && a.body.prompt_cache_options.mode); }, no = b => (b.prompt_cache_options ? { status: 400, json: { error: { type: 'invalid_request_error', message: 'Unknown parameter: prompt_cache_options' } } } : gpt('x'));
+  assert.deepStrictEqual(await of('new', () => gpt('x'), { once: true }), ['explicit']); assert.deepStrictEqual(await of('new', () => gpt('x'), {}), [undefined], 'one of a conversation is kept for the next');
+  assert.deepStrictEqual(await of('old', no, { once: true }), ['explicit', undefined]); assert.deepStrictEqual(await of('old', no, { once: true }), [undefined], 'it said so once');
+  for (const [s, how] of [[CLAUDE, claude], [GEMINI, gemini]]) { await ask(s, () => how('x'), { once: true }); assert.ok(!JSON.stringify(asked[0].body).includes('cache'), s.who); }
+});
+
 test('an answer that ended before a word of it was written says what it took', async () => {
   const c = await ask(CLAUDE, () => claude('', 'max_tokens', 16000)); assert.strictEqual(c.how, 'a reply with no words, stopped by max_tokens'); assert.deepStrictEqual(c.used, { input: 100, output: 16000 });
   const g = await ask(CHATGPT, () => gpt('', 'length')); assert.strictEqual(g.how, 'a reply with no words, stopped by length'); assert.deepStrictEqual(g.used, { input: 100, output: 9 });
