@@ -3,4 +3,5 @@
 'use strict';
 module.exports = {
   DayShows: { _: 'names', asked: 'DayAsked', decided: 'DayDecided', live: 'DayWentLive', loops: 'DayLoops', done: 'DayDone', waits: 'DayWaits' },
+  DaySpans: { _: 'names', day: 'DaySpanDay', week: 'DaySpanWeek', month: 'DaySpanMonth' },
 };

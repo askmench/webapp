@@ -16,4 +16,9 @@
 .dbsay.no { color: var(--red); }
 .dbmore summary { padding: 9px 0; border-top: 1px solid var(--line); color: var(--blue); font-size: 14px; cursor: pointer; }
 .dbpart[data-dbpart="waits"] .notes { margin-inline: -16px; }
-@media (max-width: 620px) { .dbhead { flex-wrap: wrap; } .dbhead .field { flex: 1 0 100%; } .dbl li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.dbspans.pfchips { margin: 4px 0 10px; }
+.dbpage.dbwide .dbl li { grid-template-columns: 116px minmax(0, 1fr); }
+.dbnew { margin: 6px 0 0; font-size: 13px; }
+.dbdays li > a { white-space: nowrap; }
+.dbdays li > div { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13px; }
+@media (max-width: 620px) { .dbhead { flex-wrap: wrap; } .dbhead .field { flex: 1 0 100%; } .dbl li, .dbpage.dbwide .dbl li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

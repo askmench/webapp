@@ -47,6 +47,13 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a week and a month in Day by Day (apps/12775756.js)
+    { handle: 'DaySpans', name: 'Spans of {Day by Day}', cover: 'far fa-calendar-range', under: [['DayByDayMenus', 2]], bio: 'How much of the calendar {Day by Day} shows at once, in this order. Take one away, and it is offered no more.' },
+    { handle: 'DaySpanDay', name: 'Day', cover: 'far fa-calendar-day', under: [['DaySpans', 1]], bio: 'One day, whole.' },
+    { handle: 'DaySpanWeek', name: 'Week', cover: 'far fa-calendar-week', under: [['DaySpans', 2]], bio: 'The week a day is in, in short: the newest of each part, how many there were in all, and how many on each day. It begins on the day your calendar begins a week with.' },
+    { handle: 'DaySpanMonth', name: 'Month', cover: 'far fa-calendar', under: [['DaySpans', 3]], bio: 'The month a day is in, in short: the newest of each part, how many there were in all, and how many on each day.' },
+    { handle: 'LinesOfAWeekOrMonth', name: 'Lines of a Week or a Month', cover: 'far fa-hashtag', under: [['PageLimits', 153, '40']], bio: 'How many lines of each part {Day by Day} holds of a week or of a month: the newest. How many there were in all stands beside them.' },
+    { handle: 'InteractionsReadOfAWeekOrMonth', name: '{Interactions} Read of a Week or a Month', cover: 'far fa-hashtag', under: [['ServerLimits', 108, '5000']], bio: 'How many {interactions} of each part {Day by Day} reads of a week or of a month at most, to count them by day. Where there are more, the number it shows ends in a plus.' },
     // a run of a workflow that was stopped, and an AI job that was left, stand on lists of their own, apart from cancelled tasks (apps/5706747.js, apps/7888390.js)
     { handle: 'WorkflowRunStopped', name: 'Workflow Run Stopped', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list a run of a workflow stands on once it was stopped, or could not go on. One stopped earlier stands among the cancelled {tasks} still.' },
     { handle: 'AIJobLeft', name: 'AI Job Left', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list the plan of an AI job stands on once whoever asked for it left it. One left earlier stands among the cancelled {tasks} still.' },
@@ -194,6 +201,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
+    // the one list of what is left holds more than 300 steps: the newest of them were not read any more (apps/3897375.js)
+    ['IntentLimits', 'StepsReadOfATask', 38, 38, '600'],
     ['ServerLimits', 'ShareANumberMayMove', 92, 92, '40'],      // (from 20: in five or ten years a small town may well grow by a third),
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
     ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
@@ -203,6 +212,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    { handle: 'DayByDay', was: 'A page for each day: what you asked and decided,', now: 'A page for each day, each week and each month: what you asked and decided,' },
+    { intent: 'SeeAnyDayOnOnePage', was: 'Ask an AI model about a day, such as what did I decide last Friday, and it reads the same page.', now: 'A week and a month stand there the same way, in short: the newest of each part, how many there were in all, and each of their days with its numbers, a press away. A week begins on the day your calendar begins one with.\n\nAsk {an AI model} about a day, such as what did I decide last Friday, and it reads the same page.' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
     { intent: 'HaveWorkRepeatItself', was: 'Give it a last day with @@HoldsUntil,', now: 'Give it a last day with @HoldsUntil,' },
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },
