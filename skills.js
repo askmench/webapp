@@ -39,7 +39,7 @@ const mench = require('./interactions');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const tray = require('./tray');                                // the ones Mench is still to be given
 const terms = require('./apps/7780728');                              // the words a text takes from entities: { space }
-const born = require('./born');
+const born = require('./born'), { nearly } = require('./registry');
 const sums = require('./sums');                                // how a number is worked out from others, as a line says it
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
@@ -380,7 +380,7 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
 async function sayAnew({ pool, q, pub, site, by = tray.by, changes, dry = false, log = () => {} }) {
   let said = 0; if (!changes.length) return 0; const lines = (/** @type {string} */ t) => t.split('\n').map(l => l.trim()).filter(Boolean);
   // what is added to words keeps them: said once, and not at every start. It stands as it was added, or as a later change of the same words made it since (`then`). Whole lines are there wherever they stand in it: another change may have put one of its own between
-  const there = (/** @type {string} */ body, /** @type {{ was: string, now: string }} */ c, /** @type {string[]} */ then) => { if (!c.now.includes(c.was)) return false; const has = new Set(lines(body)); return then.some(now => { const added = lines(now.split(c.was).join('\n')), its = new Set(lines(now)); return body.includes(now) || (added.length > 0 && added.every(l => its.has(l) && has.has(l))); }); };
+  const there = (/** @type {string} */ body, /** @type {{ was: string, now: string }} */ c, /** @type {string[]} */ then) => { if (!c.now.includes(c.was)) return false; const has = new Set(lines(body)); return then.some(now => { const added = lines(now.split(c.was).join('\n')), its = new Set(lines(now)); return body.includes(now) || (added.length > 0 && added.every(l => its.has(l) && has.has(l))); }) || nearly(body, c); };
   // (and it is added where they stand first: the same sentence may stand in two lines)
   const over = (/** @type {string} */ body, /** @type {string} */ was, /** @type {string} */ now) => (now.includes(was) ? body.replace(was, () => now) : body.split(was).join(now));
   const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);

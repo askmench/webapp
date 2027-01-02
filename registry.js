@@ -37,9 +37,15 @@ const EVER = (says = '') => `SELECT c.entity_in || ':' || c.entity_out${says} AS
 // (words that are added to, the new ones with the old ones in them, are added to where they stand first: one sentence of the privacy policy stood in two of its lines, and what was to follow it once followed it twice)
 /** @param {string} text @param {{ was: string, now: string }} c */
 const saidOver = (text, c) => { if (!c.was.endsWith('…')) return c.now.includes(c.was) ? text.replace(c.was, () => c.now) : text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
+// Whether what a change adds to words stands in a text already, worded a little differently: somebody put it better on Mench since, the change itself was worded anew after it was laid, or a word in it goes by another name today ({a member}
+// was a user). Laid once more it would stand there twice, as a line of the privacy policy did. Sentence by sentence, each with four of five words the same; a short one alone is alike by chance, and says nothing
+const wordsOf = (/** @type {string} */ t) => new Set(t.toLowerCase().match(/[\p{L}\p{N}']+/gu) || []), sentences = (/** @type {string} */ t) => t.split(/(?<=[.!?:])\s+|\n+/).map(x => x.trim()).filter(Boolean), long = (/** @type {string} */ t) => wordsOf(t).size > 7;
+const near = (/** @type {string} */ a, /** @type {string} */ b) => { const x = wordsOf(a), y = wordsOf(b); return a === b || (x.size > 7 && 5 * [...x].filter(w => y.has(w)).length >= 4 * Math.max(x.size, y.size)); };
+/** @param {string} text @param {{ was: string, now: string }} c */
+const nearly = (text, c) => { const added = sentences(c.now.split(c.was).join('\n')), has = sentences(text); return added.some(long) && added.every(x => has.some(y => near(x, y))); };
 // whether words that were added stand already: as they were added, or as a later change of the same words (`after`) has made them since
 /** @param {string} text @param {{ was: string, now: string }} c @param {{ was: string, now: string }[]} after */
-const stands = (text, c, after) => c.now.includes(c.was) && after.reduce((all, x) => [...all, saidOver(all[all.length - 1], x)], [c.now]).some(now => text.includes(now));
+const stands = (text, c, after) => c.now.includes(c.was) && (after.reduce((all, x) => [...all, saidOver(all[all.length - 1], x)], [c.now]).some(now => text.includes(now)) || nearly(text, c));
 /** @param {string} text @param {{ was: string, now: string }} c @param {number} i @param {{ was: string, now: string }[]} all */
 const anew = (text, c, i, all) => stands(text, c, all.slice(i + 1)) ? text : saidOver(text, c);
 // Words of a description as a reader sees them: whoever they name goes by the name of today, whatever name they were typed with (mench.by_number, db/schema.sql). A description is looked through, and said
@@ -168,4 +174,4 @@ async function leave(pool, { domain, creator, named, root, keep, views = [] }) {
     left += found.length;
   }
 }
-module.exports = { write, away, leave, say, join, newTypes };
+module.exports = { write, away, leave, say, join, newTypes, nearly };
