@@ -84,7 +84,8 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
       @param {any} me @param {number} id */
   async function read(me, id) {
     const t = await at(); if (!t.run || !me || !me.id) return null;
-    const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.interactions(q, { id }, 'entity_creator AS creator, time, entity_domain AS domain') : []; if (!l || !first) return null;
+    // (found by its workflow, which its first interaction says: one that was stopped stands on the list its member's cancelled tasks stand on, which may be thousands)
+    const [first] = await mench.interactions(q, { id }, 'entity_creator AS creator, time, entity_domain AS domain, intent_out AS flow'), [l] = first && first.flow ? await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, intent_out: N(first.flow), if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1) : []; if (!l) return null;
     const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
     const w = await open(N(l.intent_out)), input = N(l.intent_in) === N(l.intent_out) ? w : await open(N(l.intent_in)); if (!w || !input) return null;
     const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { entity_type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
@@ -94,7 +95,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
     return { id: N(id), link: N(l.id), state: N(l.entity_out) === t.now ? 'now' : N(l.entity_out) === t.waits ? 'waits' : N(l.entity_out) === t.done ? 'done' : 'closed', why: l.value || '', by: N(first.creator), began: new Date(first.time).getTime(), at: new Date(l.time).getTime(), site: N(first.domain), w, input, own: w.id === input.id, steps: all };
   }
   /** How it stands from now on, in place of how it stood: 0 where somebody else said so meanwhile @param {any} site @param {any} me @param {any} r @param {string} state */
-  const stands = async (site, me, r, state, why = '') => { const t = await at(); return write(async (/** @type {any} */ run) => { const [now] = await mench.links(run, { ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: r.id } }, 'l.id', 'l.id DESC', 1); if (N((now || {}).id || 0) !== r.link) return 0;
+  const stands = async (site, me, r, state, why = '') => { const t = await at(); return write(async (/** @type {any} */ run) => { const [now] = await mench.links(run, { ...RUN(t), entity_in: me.id, intent_out: r.w.id, if: '(l.id = :run OR l.num = :run)', given: { run: r.id } }, 'l.id', 'l.id DESC', 1); if (N((now || {}).id || 0) !== r.link) return 0;
     return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, replaces: r.link }); }); };
   /** What came of a step: a link for each @param {any} site @param {any} me @param {any} r @param {any} s @param {any[]} rows */
   const noted = async (site, me, r, s, rows) => { const t = await at(); return write((/** @type {any} */ run) => mench.writeAll(run, site.id, me.id, rows.map(c => ({ type: LISTED, entity_in: me.id, entity_out: t.run, intent_in: s.id, num: r.id, ...c })))); };
@@ -244,7 +245,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   /** The runs of a member, for At Work: { waits, now, done }, each a line { kind: 'flow', intent: what set it off, at, flow } @param {any} site @param {any} me @param {number} [since] */
   async function work(site, me, since = 86400000) {
     const t = await at(), /** @type {Record<string, any[]>} */ out = { waits: [], now: [], done: [] }; if (!t.run) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.entity_out <> ALL(:over::bigint[]) OR c.time > :since)', given: { over: [t.done, t.closed], since: new Date(Date.now() - since) } }, 'coalesce(l.num, l.id) AS run', 'l.id DESC', 40)) { const r = await read(me, N(l.run)); if (r && r.state !== 'closed') out[r.state].push({ kind: 'flow', intent: r.input.id, at: r.at, flow: await shown(site, me, r) }); }
+    for (const l of await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_out: [t.waits, t.now, t.done].filter(Boolean), entity_in: me.id, if: '(l.entity_out <> :done OR c.time > :since)', given: { done: t.done, since: new Date(Date.now() - since) } }, 'coalesce(l.num, l.id) AS run', 'l.id DESC', 40)) { const r = await read(me, N(l.run)); if (r && r.state !== 'closed') out[r.state].push({ kind: 'flow', intent: r.input.id, at: r.at, flow: await shown(site, me, r) }); }
     return out;
   }
   /** The runs that are under way and that no server is at: what a restart left, and those whose task is done by now. [{ member, site, run }] */

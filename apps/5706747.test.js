@@ -24,7 +24,7 @@ test('a day is said as so many days after the run, or as it is', () => {
 });
 
 async function whole(url) {
-  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url, max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, P = {};
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url, max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => { n++; return (await pool.query(sql, args)).rows; }, N = Number, U = {}, P = {}; let n = 0;
   const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_num => $7, p_value => $8, p_replaces => $9) AS id`, [by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.num || null, c.v || null, c.replaces || null]))[0].id);
   const entity = async (h, name = h) => (U[h] = await add(1, 12274, { v: '@' + h + '\n\n' + name })), of = t => t.replace(/([@#])([A-Z]\w*)/g, (all, s, n) => s + ((s === '@' ? U : P)[n] || n));
   const intent = async (tag, words, { by = U.Me, up = 0, to = 0 } = {}) => { const body = of(words), id = P[tag] = await add(by, 12273, { v: '#' + tag + '\n' + body });
@@ -95,5 +95,8 @@ async function whole(url) {
     // on its page: what each step does, and its latest runs; to anybody else, how many steps it has
     const card = await flow.card(site, me, P.Two); assert.deepStrictEqual([card.steps, card.does.map(s => s.does + (s.waits ? '+' : '')), card.runs.length], [3, ['ask+', 'yes+', 'message+'], 1]); assert.deepStrictEqual(await flow.card(site, { id: U.Else }, P.Two), { steps: 3, mine: undefined, does: undefined, runs: undefined }); assert.strictEqual(await flow.card(site, me, P.Draft), null);
     assert.deepStrictEqual([await flow.acts(me, { id: P.Two }, { id: P.Two }), await flow.acts(me, { id: P.Eight }, { id: P.Eight })], [true, false]); await flow.act(site, me, { intent: 'Three', do: 'run' }); await until(() => values.get(U.Home) === '150' && !flow.going.size); await assert.rejects(flow.act(site, me, { intent: 'Draft', do: 'run' }));
+    // the steps of tasks that somebody cancelled stand on the list of the runs they stopped: none of them is a run, and the page asks no more for them, however many there are
+    n = 0; const was = await flow.work(site, me), questions = n; assert.ok(was.done.length); for (let i = 0; i < 30; i++) await add(U.Me, 3112531, { ui: U.Me, uo: U.Cancelled, pi: P.One, po: await intent('Step' + i, 'Lock the door') });
+    n = 0; assert.deepStrictEqual(await flow.work(site, me), was); assert.strictEqual(n, questions);
   } finally { require('../spaces').stub(); require('../zones').stub(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

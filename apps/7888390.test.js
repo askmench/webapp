@@ -15,7 +15,7 @@ test('the next step is taken to cost what the dearest did, and twice the plan be
 });
 
 async function whole(url) {
-  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url, max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, P = {};
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url, max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => { n++; return (await pool.query(sql, args)).rows; }, N = Number, U = {}, P = {}; let n = 0;
   const entity = async h => (U[h] = N((await q(`SELECT mench.append(1, 1, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id));
   const append = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_intent_in => $4, p_intent_out => $5, p_value => $6) AS id`, [by, type, c.ui || null, c.pi || null, c.po || null, c.v || null]))[0].id);
   const intent = async (tag, body, by, { to = [], up = 0 } = {}) => { const id = P[tag] = await append(by, 12273, { v: '#' + tag + '\n' + body });
@@ -52,5 +52,8 @@ async function whole(url) {
     // left: called off, and said no more; what is said to a plan nobody said yes to asks for a plan again
     await plan('Four', ['A']); await intent('Other', 'Cheaper, please', U.Me, { to: [P.Four] }); const more = await job.asks(me, P.Other, {}, { all: [] }, async () => ({ id: U.AIJob, born: 'aijob', handle: 'AIJob', name: 'AI Job' })); assert.deepStrictEqual(more.all.map(c => c.born), ['aijob']); assert.deepStrictEqual((await job.asks(me, P.FourA, { job: P.Four }, { all: [{ born: 'aijob' }, { born: 'ailength' }] }, async () => null)).all.map(c => c.born), ['ailength'], 'a step is no plan');
     await job.act(site, me, { intent: 'Four', do: 'leave' }); assert.strictEqual((await job.read(me, P.Four)).state, 'closed'); assert.ok(!(await job.work(me)).waits.some(x => x.answer === P.Four)); assert.strictEqual(told.filter(t => /waits/.test(t)).length, 2, 'told where it waits by itself, and not of a stop of their own');
+    // what somebody cancelled of their tasks stands on the list of the jobs they left: none of it is a job, and the page asks no more for it, however much there is
+    n = 0; const was = await job.work(me), questions = n; for (let i = 0; i < 30; i++) await q('SELECT mench.append(1, $1, 3112531, p_entity_in => $1, p_entity_out => $2, p_intent_out => $3, p_num => 1)', [U.Me, U.Cancelled, await intent('Task' + i, 'Clean the loft', U.Me)]);
+    n = 0; assert.deepStrictEqual(await job.work(me), was); assert.strictEqual(n, questions);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
