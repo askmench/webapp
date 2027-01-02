@@ -47,7 +47,7 @@
 .edgive { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 6px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--amber) 12%, var(--bg)); font-size: var(--t-small); }
 .edgive .ic { width: 12px; height: 12px; }
 @media (max-width: 690px) {      /* Save stands at the foot, over the bar of the page */
-  .edg { grid-template: "part" auto "rest" auto "find" auto "say" auto "bar" auto "box" minmax(0, 1fr) "save" auto / minmax(0, 1fr); } .edsave { justify-content: flex-end; padding: 6px 12px; border-top: 1px solid var(--line); } .edsave > span { margin-right: auto; }
+  .edg { grid-template: "part" auto "rest" auto "find" auto "say" auto "bar" auto "box" minmax(0, 1fr) "save" auto / minmax(0, 1fr); } .edsave { flex-wrap: wrap; justify-content: flex-end; padding: 6px 12px; border-top: 1px solid var(--line); } .edsave > span { margin-right: auto; }
   .edg > .tfind { max-width: none; margin: 0 10px 6px; } .edf { padding-inline: 10px; }
 }
 dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; }
@@ -100,26 +100,37 @@ dialog.dlg:has(.eain) { width: min(820px, calc(100vw - 24px)); max-width: none; 
 .mpask { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: var(--t-medium); }
 .mpask p { flex: 1; min-width: 0; margin: 0; }
 .mpask small { display: block; color: var(--muted); font-size: var(--t-fine); }
-.mpr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px); gap: 8px 16px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.mpr .mpls { display: grid; gap: 6px; min-width: 0; }
-.mpr h3 { margin: 0; font-family: var(--font); font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+/* A mapping is one line: the names of its listings, two on a line, and a column for each kind, its icon lit where it ties them */
+.mpr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 4px 16px; border-bottom: 1px solid var(--line); }
+.mpr:hover { background: var(--hover); }
+.mpr .mpls { display: grid; grid-template-columns: repeat(2, minmax(0, 20em)); gap: 0 10px; align-items: center; min-width: 0; }
 @media (prefers-reduced-motion: no-preference) { .mpr.lit { animation: stlit 1.8s ease-out; } }
-.mpr .mpl .pflink { font-size: var(--t-medium); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
-.mpr .mpl small { display: block; color: var(--muted); font-size: var(--t-fine); line-height: 1.3; }
-.mpts { display: grid; gap: 2px; justify-items: start; min-width: 0; }
-.mpt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 3px 8px; border-radius: var(--r-small); color: inherit; font: inherit; font-size: var(--t-small); line-height: 1.3; text-align: left; }
-.mpt > i, .mpt > svg, .mpt > .ic { flex: none; width: 14px; text-align: center; }
-.mpt > i { font-size: var(--t-normal); font-style: normal; font-weight: 700; line-height: 1; }
-.mpt > svg, .mpt > .ic { height: 13px; color: var(--green); }
-.mpt > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mpt b { font-weight: 600; }
-.mpt small { display: block; color: var(--muted); font-size: var(--t-label); }
-.mpt em { flex: none; color: var(--muted); font-size: var(--t-fine); font-style: normal; }
-button.mpt { cursor: pointer; }
-button.mpt:hover { background: var(--hover); }
-button.mpt:hover em { color: var(--ink); text-decoration: underline; }
-.mpts .btn { margin: 4px 8px 0; }
-@media (max-width: 620px) { .mpr { grid-template-columns: minmax(0, 1fr); } .mpt { padding-inline: 0; } .mpts .btn { margin-inline: 0; } }
+.mpr .mpl { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 26px; }
+.mpr .mpl > .ic, .mpr .mpl > i { flex: none; width: 12px; height: 12px; font-size: var(--t-label); line-height: 1; color: var(--muted); opacity: .7; }
+.mpr .mpl .pflink { min-width: 0; overflow: hidden; font-size: var(--t-medium); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mpr .mpl.dim .pflink { color: var(--muted); }
+.mpr .mpls > small { color: var(--muted); font-size: var(--t-fine); white-space: nowrap; }
+.mpts { display: grid; grid-auto-flow: column; grid-auto-columns: 38px; gap: 4px; }
+.mpk { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 26px; padding: 0; border: 0; border-radius: var(--r-small); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.mpk > .ic, .mpk > i { flex: none; width: 14px; height: 14px; font-size: var(--t-medium); line-height: 1; text-align: center; opacity: .55; }
+.mpk > b { font-size: var(--t-label); font-weight: 600; line-height: 1; }
+.mpk > b::after { content: '\2192'; }
+.mpk > b[data-way="back"]::after { content: '\2190'; }
+.mpk > b[data-way="both"]::after { content: '\2194'; }
+.mpk > b[data-way="same"]::after { content: '='; }
+.mpk.on { background: color-mix(in srgb, var(--yellow) 28%, transparent); color: var(--ink); }
+.mpk.on > .ic, .mpk.on > i, .mpk:hover > .ic, .mpk:hover > i { opacity: 1; }
+.mpk:hover { background: var(--hover); }
+.mpk.on:hover { background: color-mix(in srgb, var(--yellow) 44%, transparent); }
+@media (max-width: 620px) {      /* a phone: one name on a line, and the arrows go down the two */
+  .mpr { padding-block: 6px; } .mpr .mpls { grid-template-columns: minmax(0, 1fr); } .mpr .mpl { min-height: 22px; } .mpts { grid-auto-columns: 34px; gap: 2px; }
+  .mpk > b::after { content: '\2193'; } .mpk > b[data-way="back"]::after { content: '\2191'; } .mpk > b[data-way="both"]::after { content: '\2195'; }
+}
+/* What one kind says of the listings of a line, in its window */
+.mptie .mpls { display: grid; gap: 6px; margin-bottom: 12px; }
+.mptie p { margin: 0 0 8px; }
+.mptie p small { display: block; color: var(--muted); font-size: var(--t-fine); }
+
 /* the windows of it: the ones that look like one rental unit, a box each; and the one that maps listings, its kinds above the chosen ones and those above what can be added */
 .mpbox { max-height: min(52vh, 460px); margin: 10px 0; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-row); }
 .mph { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
@@ -127,7 +138,7 @@ button.mpt:hover em { color: var(--ink); text-decoration: underline; }
 .mph:hover { background: var(--hover); }
 .mph > input { width: 17px; height: 17px; margin: 0; }
 .mph .mpls { display: grid; gap: 6px; min-width: 0; }
-.mph .mpl, .rul .mpl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mph .mpl, .rul .mpl, .mptie .mpl { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rul .mpl { flex: 1; }
 .mpl .pfpic { flex: none; width: 44px; height: 34px; border-radius: var(--r-mark); }
 .mpn { flex: 1; min-width: 0; }
