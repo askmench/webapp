@@ -63,6 +63,7 @@ import java.time.ZoneId
         val at = if (late) (t.due ?: t.start)?.let(Say::at) ?: "" else Say.span(t); val says = listOf(if (t.id < 0) said("unsent") else "", at, t.home?.bio ?: "", if (t.free) said("nobody") else if (!t.mine) t.people.joinToString(", ") { it.name } else "").filter { it.isNotEmpty() }
         if (says.isNotEmpty()) Text(says.joinToString(" · "), color = ink(if (late) "red" else "muted"), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (t.all > 0 && !t.closed) Bar(t.done, t.all, Modifier.padding(top = 7.dp))
+        if (!t.closed && w.asks(t.id) && "state" in w.may[t.id].orEmpty()) { val steps = w.steps(t.id); val waits = steps.count { w.waits(it, steps) }; if (waits > 0) Text(if (waits == 1) said("onewaits") else said("waitforyou", waits), Modifier.padding(top = 5.dp), ink("blue"), 14.sp, fontWeight = FontWeight.SemiBold) }
     }
     State(w, t.state)
 }
@@ -206,7 +207,7 @@ private val looked = HashMap<Long, Long>()
 /** what was answered, in words: what was picked with what was written for it, or what was written */
 private fun given(w: World, had: Intent, step: Long): String {
     val names = had.links.filter { it.type == w.held.key("next") }; if (had.id < 0) return names.mapNotNull { l -> if (l.intentOut == step) l.value?.ifEmpty { null } else w.intents[l.intentOut]?.let { w.title(it) + if (l.value.isNullOrEmpty()) "" else ": " + l.value } }.joinToString("\n")
-    return w.text(had).split('\n').drop(1).joinToString("\n").trim()      // (its first line is the title of the step)
+    return w.text(had).split('\n').drop(1).joinToString("\n", transform = ::plain).trim()      // (its first line is the title of the step)
 }
 
 /* ---------- pieces that forms and messages have too ---------- */

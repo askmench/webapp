@@ -19,8 +19,8 @@ wait $booted; tail -1 /tmp/boot.log; xcrun simctl install "$phone" build/made/Bu
 (while sleep 12; do p=$(pgrep -x Mench | head -1); [ -n "$p" ] || continue; c=$(ps -o %cpu= -p "$p" | cut -d. -f1 | tr -d ' '); if [ "${c:-0}" -gt 75 ]; then echo "$(date +%T) $c%" >> /tmp/busy.log; sample "$p" 2 -mayDie -file /tmp/sample.txt > /dev/null 2>&1; fi; done) & looks=$!
 # the phone turns dark and light again as the walk asks for it
 (had=light; while sleep 1; do a=$(cat /tmp/appearance 2> /dev/null); [ -n "$a" ] && [ "$a" != "$had" ] && xcrun simctl ui "$phone" appearance "$a" && had=$a; done) & night=$!
-only=$(git log -1 --format=%B | sed -n 's/^Only the walk: //p')      # (a commit whose message says so is tried on that walk alone: theOtherApps or aDay)
-xcodebuild "${of[@]}" ${only:+"-only-testing:Walk/WalkTest/test$(echo "${only:0:1}" | tr a-z A-Z)${only:1}"} test-without-building > /tmp/walk.log 2>&1; walked=$?; kill $looks $night
+only=$(git log -1 --format=%B | sed -n 's/^Only the walk: //p' | tr ',' ' ')      # (a commit whose message names one of the walks, or several with a comma between them, is tried on those alone: WalkTest.swift)
+xcodebuild "${of[@]}" $(for w in $only; do echo "-only-testing:Walk/WalkTest/test$(echo "${w:0:1}" | tr a-z A-Z)${w:1}"; done) test-without-building > /tmp/walk.log 2>&1; walked=$?; kill $looks $night
 [ $walked = 0 ] || { echo "busy: $(tr '\n' ' ' < /tmp/busy.log 2> /dev/null)"; grep -m1 -A110 "main-thread" /tmp/sample.txt 2> /dev/null | cut -c1-230; }
 grep -E " error: " /tmp/walk.log | head -4 | cut -c1-600; grep -E "^walk: " /tmp/walk.log | cut -c1-1500; grep -vE "^ *t = |^$" /tmp/walk.log | tail -70 | cut -c1-300; [ $walked = 0 ] || crash; echo "walked: $walked"; tail -25 /tmp/site.log
 cd .. && tools/seen.sh /tmp/seen

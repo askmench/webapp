@@ -28,13 +28,13 @@ import SwiftUI
         // (what is held here is a copy: it goes into no backup of the phone)
         var folder = URL.applicationSupportDirectory, never = URLResourceValues(); never.isExcludedFromBackup = true; try? folder.setResourceValues(never)
         store = Store(folder.appending(path: "mench.db").path); site = Site(ProcessInfo.processInfo.environment["SITE"] ?? Bundle.main.object(forInfoDictionaryKey: "MenchSite") as? String ?? "https://mench.com")
-        func own(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
-        // what the app was made with, until the site has said it anew
-        dress(own("site"), own("words")); dress(store.said("site"), store.said("words"))
+        bare(); dress(store.said("site"), store.said("words"))
         signed = site.signedIn; at = Double(store.said("at")).map(Date.init(timeIntervalSince1970:)) ?? .distantPast; last = store.did().last.flatMap { Phone.clock.date(from: $0.at) } ?? .distantPast      // (what it holds is read by `again`, once it is there for all who ask it for a word)
     }
     /// what the site is called and wears, its words, and what it has open for whoever has no account, for the page where somebody signs in
     func greet() async { guard !site.signedIn else { return }; do { let r = try await site.get("/api/phone/site"); if r["site"] != nil { let s = Store.json(r["site"] ?? [:]), w = Store.json(r["words"] ?? [:]); store.say("site", s); store.say("words", w); dress(s, w) }; signal = true } catch is Refused {} catch { signal = false } }
+    /// what the app was made with, until the site has said it anew
+    private func bare() { let own = { (name: String) in Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }; dress(own("site"), own("words")) }
     private func dress(_ site: String, _ words: String) { if !words.isEmpty { self.words = Store.read(words).compactMapValues { $0 as? String } }; if !site.isEmpty { look = Look(Store.read(site)) } }
     /// a word of the app, as Mench has it today, with what stands in its {}
     func say(_ key: String, _ v: Any...) -> String { var out = words[key] ?? key; for x in v { if let r = out.range(of: "{}") { out.replaceSubrange(r, with: "\(x)") } }; return out }
@@ -135,5 +135,5 @@ import SwiftUI
     }
     func signOut() { Task { _ = await ask("/api/logout", [:]); site.forget(); leave() } }
     /// nothing of Mench stays on this phone once nobody is signed in
-    private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); Pages.shared.clear(); world = nil; at = .distantPast; signed = false; Reminders.set(nil); Shown.next(nil, old: false) }
+    private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); Pages.shared.clear(); world = nil; at = .distantPast; signed = false; bare(); Reminders.set(nil); Shown.next(nil, old: false); Task { await greet() } }
 }

@@ -16,25 +16,29 @@ struct Tasks: View {
     }
     var body: some View {
         let now = Say.now, open = w.tasks.filter { !$0.closed }, others = open.filter { !$0.mine && !$0.free }
-        let kinds: [(String, [Todo])] = [("mine", open.filter(\.mine)), ("free", open.filter(\.free)), ("all", others.isEmpty ? [] : open)].filter { $0.0 == "mine" || !$0.1.isEmpty }, shown = (kinds.first { $0.0 == which } ?? kinds[0]).1
-        List {
-            if kinds.count > 1 { TabRowOf { ForEach(kinds, id: \.0) { k, of in TabOf(name: called(k), n: of.count, on: which == k) { which = k }.accessibilityIdentifier("which \(k)") } }.bare() }
+        let kinds: [(String, [Todo])] = [("mine", open.filter(\.mine)), ("free", open.filter(\.free)), ("all", others.isEmpty ? [] : open)].filter { $0.0 == "mine" || !$0.1.isEmpty }, at = kinds.first { $0.0 == which }?.0 ?? kinds[0].0, shown = (kinds.first { $0.0 == at } ?? kinds[0]).1
+        // (beside them stand the pages of the site that belong to Tasks: the homes of the day, and what waits for a yes or a no)
+        let also = w.held.also[w.k("tasks")] ?? [], beside = also.contains { text($0["at"]) == which }
+        VStack(spacing: 0) {
+        if kinds.count + also.count > 1 { TabRowOf { ForEach(kinds, id: \.0) { k, of in TabOf(name: called(k), n: of.count, on: !beside && at == k) { which = k }.accessibilityIdentifier("which \(k)") }; Beside(also: also, on: beside ? which : "") { which = $0 } } }
+        if beside { SitePage(w: w, first: today(which), inside: true).id(which) } else { List {
             ForEach(lines(shown, now)) { l in Group { switch l { case .head(let t, let red): Head(t, red: red); case .row(let t, let late): TaskRow(w: w, t: t, late: late) } }.bare() }
             if shown.isEmpty { Nothing(said("nothing")).bare() }
-        }.listStyle(.plain).environment(\.defaultMinListRowHeight, 1).scrollContentBackground(.hidden).refreshable { await Phone.shared.sync() }
-            .toolbar { if Phone.shared.words["newtask"] != nil { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newTask) } label: { Icon("far fa-plus", 20) }.accessibilityLabel(said("newtask")).accessibilityIdentifier("new task") } } }
+        }.listStyle(.plain).environment(\.defaultMinListRowHeight, 1).scrollContentBackground(.hidden).refreshable { await Phone.shared.sync() } }
+        }.toolbar { if Phone.shared.words["newtask"] != nil { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newTask) } label: { Icon("far fa-plus", 20) }.accessibilityLabel(said("newtask")).accessibilityIdentifier("new task") } } }
     }
 }
 private struct TaskRow: View {
     let w: World, t: Todo, late: Bool
     var body: some View {
-        let at = late ? (t.due ?? t.start).map(Say.at) ?? "" : Say.span(t), says = [t.id < 0 ? said("unsent") : "", at, t.home?.bio ?? "", t.free ? said("nobody") : t.mine ? "" : t.people.map(\.name).joined(separator: ", ")].filter { !$0.isEmpty }
+        let at = late ? (t.due ?? t.start).map(Say.at) ?? "" : Say.span(t), says = [t.id < 0 ? said("unsent") : "", at, t.home?.bio ?? "", t.free ? said("nobody") : t.mine ? "" : t.people.map(\.name).joined(separator: ", ")].filter { !$0.isEmpty }, waits = t.closed || !w.asks(t.id) || w.may[t.id]?.contains("state") != true ? 0 : { let all = w.steps(t.id); return all.filter { w.waits($0, among: all) }.count }()
         Button { if t.id > 0 { Way.shared.open(.task(t.id)) } } label: { HStack(spacing: 12) {
             Cover(t.home ?? t.project, 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(t.title).font(.body.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).foregroundStyle(ink(t.closed ? "muted" : "ink"))
                 if !says.isEmpty { Text(says.joined(separator: " · ")).font(.subheadline).lineLimit(1).foregroundStyle(ink(late ? "red" : "muted")) }
                 if t.all > 0 && !t.closed { Bar(done: t.done, all: t.all).padding(.top, 4) }
+                if waits > 0 { Text(waits == 1 ? said("onewaits") : said("waitforyou", waits)).font(.subheadline.weight(.semibold)).foregroundStyle(ink("blue")) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Standing(w: w, state: t.state)
         }.padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("task \(t.title)")
@@ -85,6 +89,8 @@ struct NewTask: View {
 }
 
 // MARK: one task
+/// which tasks were opened here, and when: one that is opened again within half an hour was looked at once
+@MainActor private var looked: [Int: Date] = [:]
 struct TaskPage: View {
     let w: World, id: Int; @State private var whole = false; @State private var typing = false; @State private var wrote = 0
     private func stand(_ to: String, _ step: Int? = nil, _ within: Int? = nil) { Phone.shared.did(Did(app: w.k("tasks"), type: w.k("listed"), entityOut: w.k(to), intentIn: step ?? id, intentOut: within ?? id)) }
@@ -108,11 +114,12 @@ struct TaskPage: View {
                     if !about.isEmpty { Words(about, short: !whole && (about.count > 260 || about.filter { $0 == "\n" }.count > 6)).textSelection(.enabled).padding(.top, 6)
                         if about.count > 260 || about.filter({ $0 == "\n" }).count > 6 { Button(said(whole ? "less" : "more")) { whole.toggle() }.font(.body.weight(.semibold)).accessibilityIdentifier("more") } }
                     Showing(w: w, p: p)
+                    // (the agent of the site is asked about a task from here, and has it as its context)
+                    Asking(w: w, about: p.hashtag)
                 }.padding(.horizontal, 16).padding(.top, 8)
-                if !steps.isEmpty {
-                    HStack(spacing: 16) { Text(said("steps")).font(.title3.bold()); Bar(done: t.done, all: t.all) }.padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 6)
-                    ForEach(steps) { s in StepRow(w: w, s: s, all: steps, can: can) { stand(w.closed(w.state(s, among: steps)) ? "pending" : "finished", s.step, s.task ? s.step : s.within) } }
-                }
+                if !steps.isEmpty { Steps(w: w, t: t, steps: steps, can: can) { s, to in stand(to, s.step, s.task ? s.step : s.within) } }
+                // (what is reported of its home from here answers this task)
+                if can, let home = t.home { Reports(w: w, home: home, task: id) }
                 Text(said("updates")).font(.title3.bold()).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 6)
                 ForEach(w.answers[id] ?? []) { SaidRow(w: w, p: $0) }
                 Write { text, photos in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text, links: [Link(0, w.k("reply"), intentOut: id)], photos: photos)); wrote += 1 }.padding(.horizontal, 16).padding(.vertical, 8)
@@ -125,11 +132,47 @@ struct TaskPage: View {
                 else if can { if t.mine { Button(said("letgo")) { give(back: true) }.buttonStyle(Big(main: false)) }; Button(said("begin")) { stand("working") }.buttonStyle(Big()).accessibilityIdentifier("begin") }
                 else { Quiet(w.name(t.state)).padding(8) }
             }.padding(12).background(ink("bg")).rule() }
-        }.navigationTitle(t.home?.name ?? t.project?.name ?? "").onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        }.onAppear { if id > 0 && w.k("opened") > 0 && Date().timeIntervalSince(looked[id] ?? .distantPast) > 1800 { looked[id] = Date(); Phone.shared.did(Did(app: w.k("tasks"), type: w.k("opened"), entityIn: w.held.me, intentIn: id)) } }
+        .navigationTitle(t.home?.name ?? t.project?.name ?? "").onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }
+/// The steps of a task. One that asks for a yes or a no of each of them opens on those that wait, with what they stand under; what is answered stays in its place, so that it can be changed
+private struct Steps: View {
+    let w: World, t: Todo, steps: [Step], can: Bool, stand: (Step, String) -> Void; @State private var first: Set<String>?; @State private var all: Bool?
+    var body: some View {
+        let asks = can && w.asks(t.id), waits = asks ? steps.filter { w.waits($0, among: steps) } : [], began = first ?? Set(waits.map(\.id)), whole = all ?? began.isEmpty
+        HStack(spacing: 16) { Text(said("steps")).font(.title3.bold()); Bar(done: t.done, all: t.all) }.padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 6).onAppear { if first == nil { first = began; all = began.isEmpty } }
+        if asks {
+            Text(waits.isEmpty ? said("nonewaits") : waits.count == 1 ? said("onewaits") : said("waitforyou", waits.count)).font(.body.weight(.semibold)).foregroundStyle(ink(waits.isEmpty ? "muted" : "ink")).padding(.horizontal, 16).accessibilityIdentifier("waits for you")
+            if !began.isEmpty && began.count < steps.count { Button(said(whole ? "onlythese" : "showall")) { all = !whole }.font(.subheadline.weight(.semibold)).foregroundStyle(ink("blue")).padding(.horizontal, 16).padding(.vertical, 8).accessibilityIdentifier("which steps") }
+        }
+        ForEach(whole ? steps : some(began, waits)) { s in StepRow(w: w, s: s, all: steps, can: can, asks: asks) { stand(s, w.closed(w.state(s, among: steps)) ? "pending" : "finished") } }
+    }
+    private func some(_ began: Set<String>, _ waits: [Step]) -> [Step] {
+        let on = steps.indices.filter { began.contains(steps[$0].id) || waits.contains(steps[$0]) }; var with = Set(on); for i in on { var d = steps[i].depth; for j in stride(from: i - 1, through: 0, by: -1) where steps[j].depth < d { with.insert(j); d = steps[j].depth } }; return steps.indices.filter(with.contains).map { steps[$0] }
+    }
+}
+/// the way to ask the agent of the site about a task, where it answers this member
+private struct Asking: View {
+    let w: World, about: String
+    var body: some View { let agent = w.held.agent, at = text(agent["at"]), name = text(agent["name"])
+        if !at.isEmpty && !about.isEmpty { Button { Way.shared.open(.site(at + "&about=%23" + about)) } label: { HStack(spacing: 10) { Cover(cover: text(agent["cover"]), name: name, 26); Text(said("ask", name)).font(.body.weight(.semibold)) }.padding(.horizontal, 12).padding(.vertical, 9).background(ink("soft"), in: RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle()) }.buttonStyle(.plain).padding(.top, 2).accessibilityElement(children: .combine).accessibilityIdentifier("ask") } }
+}
+/// what can be reported of a home from a task: each opens with the home filled in
+private struct Reports: View {
+    let w: World, home: Entity, task: Int
+    var body: some View { if !w.held.reports.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(w.held.reports, id: \.self) { one($0) } }.padding(.horizontal, 16).padding(.vertical, 1) }.padding(.top, 20) } }
+    private func one(_ app: Int) -> some View { let name = w.name(app), cover = w.entities[app]?.cover ?? ""
+        return Button { if let form = w.held.forms[app]?.first { Way.shared.open(.form(app, form, task)) } else { Way.shared.open(.site("\(app)?home=\(home.handle)")) } } label: { HStack(spacing: 8) { if cover.contains("fa-") { Icon(cover, 15) }; Text(name) }.padding(.horizontal, 16).frame(minHeight: 46).background { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("report \(name)") }
+}
+/// a yes and a no: the one that was said is filled, and a press on it takes it back
+struct YesNo: View {
+    let w: World, told: Int, tag: String, say: (Int, Bool) -> Void
+    var body: some View { HStack(spacing: 10) { ForEach(["yes", "no"], id: \.self) { x in let k = w.k(x), on = told == k, color = ink(x == "yes" ? "green" : "red")
+        Button { say(k, on) } label: { Text(said(x)).font(.body.weight(.semibold)).frame(minWidth: 72, minHeight: 44).padding(.horizontal, 10).foregroundStyle(on ? .white : ink("ink")).background { if on { RoundedRectangle(cornerRadius: 12).fill(color) } else { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) } }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("\(x) \(tag)") } } }
+}
 private struct StepRow: View {
-    let w: World, s: Step, all: [Step], can: Bool, turn: () -> Void
+    let w: World, s: Step, all: [Step], can: Bool, asks: Bool, turn: () -> Void
     var body: some View { if let p = w.intents[s.step] {
         let a = s.task ? nil : w.ask(s.step), state = w.state(s, among: all), done = w.closed(state), title = w.title(p), about = w.words(p), press = can && a == nil && !s.group
         HStack(alignment: .top, spacing: 4) {
@@ -138,6 +181,7 @@ private struct StepRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).fontWeight(s.group ? .bold : .regular).foregroundStyle(ink(done ? "muted" : "ink")).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { if press { turn() } }.accessibilityHidden(true)
                 if !about.isEmpty { Words(about).font(.subheadline).foregroundStyle(ink("muted")) }; Showing(w: w, p: p)
+                if asks && w.open(s, among: all) { YesNo(w: w, told: w.told(s), tag: title) { what, back in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("listed"), entityOut: what, intentIn: s.step, intentOut: s.task ? s.step : s.within, takesBack: back)) }.padding(.top, 4).padding(.bottom, 6) }
                 if let a { Asked(w: w, s: s, a: a, title: title, can: can) }
             }
         }.padding(.leading, 16 + 22 * CGFloat(s.depth - 1)).padding(.trailing, 16).padding(.top, s.group ? 14 : 5).padding(.bottom, 5)
@@ -167,7 +211,7 @@ private struct Asked: View {
 }
 /// what was answered, in words: what was picked with what was written for it, or what was written
 @MainActor private func given(_ w: World, _ had: Intent, _ step: Int) -> String {
-    if had.id > 0 { return w.text(had).components(separatedBy: "\n").dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) }      // (its first line is the title of the step)
+    if had.id > 0 { return w.text(had).components(separatedBy: "\n").dropFirst().map(plain).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) }      // (its first line is the title of the step)
     return had.links.filter { $0.type == w.k("next") }.compactMap { l in l.intentOut == step ? (blank(l.value) ? nil : l.value) : w.intents[l.intentOut].map { w.title($0) + (blank(l.value) ? "" : ": " + l.value!) } }.joined(separator: "\n")
 }
 

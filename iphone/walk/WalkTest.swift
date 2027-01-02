@@ -69,7 +69,7 @@ final class WalkTest: XCTestCase {
         settled("it opens as any other", 60) { on("task Buy light bulbs").tap(); return on("begin").waitForExistence(timeout: 3) }; back()
 
         // what guests write: who waits, what Genie AI wrote for an answer, and it goes out as it is. The next is read and answered without a signal
-        menu("Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("guests"); wait("row Ida Brandt"); seen("guests"); on("row Ida Brandt").tap(); wait("write"); settled("what was written for it stands in the box") { (on("write").value as? String)?.hasPrefix("Yes, you can leave") == true }; seen("guest"); let draft = on("write").value as? String ?? ""
+        menu("Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("also Guests"); wait("row Ida Brandt"); seen("guests"); on("row Ida Brandt").tap(); wait("write"); settled("what was written for it stands in the box") { (on("write").value as? String)?.hasPrefix("Yes, you can leave") == true }; seen("guest"); let draft = on("write").value as? String ?? ""
         on("say").tap(); settled("the answer is on the site") { says(draft) }; settled("it stands in the conversation", 40) { !there("Not sent yet") }; seen("guest-answered"); press("settle"); settled("whoever is done with is out of the list", 40) { !on("row Ida Brandt").exists }
         ask("/trial/down?is=1"); press("row Tom Okafor"); type("write", "It is ready"); on("say").tap(); settled("it waits here") { there("Not sent yet") }; seen("guest-no-signal"); ask("/trial/down?is=0"); settled("the answer went out", 90) { says("It is ready") }; back()
 
@@ -81,6 +81,60 @@ final class WalkTest: XCTestCase {
         ask("/trial/menu?n=7"); settled("the menu is longer", 100) { app.tabBars.buttons["More"].exists }; menu("More"); wait("app Reservations"); seen("more"); on("app Reservations").tap(); press("row Ida Brandt"); wait("does Write to the guest"); seen("a-reservation"); on("does Write to the guest").tap(); wait("write"); seen("the-guest-of-a-stay"); back(); back(); back()
         press("app Today"); wait("row Guests waiting for an answer"); seen("today"); back(); signOut()
     }
+
+    private func enters() { type("contact", "maya@trial.example"); on("go").tap(); type("code", "482100"); on("go").tap() }
+    private func links(_ d: [String: Any]) -> [[String: Any]] { d["links"] as? [[String: Any]] ?? [] }
+    private func id(_ v: Any?) -> Int { (v as? NSNumber)?.intValue ?? 0 }
+    private func holds(_ words: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists }
+
+    /// What stands beside Tasks and Messages: a task that asks for a yes or a no, the homes of the day in their order, Genie, a report made from its task, what waits for a yes or a no, an app that is said on Mench, and the look of a company
+    func testWhatElseThereIs() {
+        shots = 100; ask("/trial/anew"); app.launch(); enters(); wait("task 3.5h CLEAN LOFT-5", 40); allow(); find("task What shall we buy for LOFT-5?"); seen("tasks-and-more"); let yes = 3485002
+
+        // a yes and a no, said without a signal: both hold at once, and go out by themselves
+        on("task What shall we buy for LOFT-5?").tap(); wait("waits for you"); seen("yes-or-no"); XCTAssertFalse(on("check A lamp for the hall").exists); ask("/trial/down?is=1"); press("yes A toaster with four slots", find: true); press("no A second kettle", find: true)
+        settled("both are said") { on("yes A toaster with four slots").isSelected && on("no A second kettle").isSelected && on("waits for you").label.hasPrefix("Nothing waits") }; seen("yes-and-no"); on("no A second kettle").tap(); on("yes A second kettle").tap(); press("which steps", find: true); find("check A lamp for the hall"); seen("all-steps"); ask("/trial/down?is=0")
+        settled("what was said is on the site", 90) { did().filter { id($0["entity_out"]) == yes }.count == 2 }; XCTAssertTrue(did().contains { id($0["type"]) == 1309378 && id($0["intent_in"]) == 3485030 }); back()
+
+        // the day, and a task out of it; what Genie is asked about it has it as its context
+        find("also Day Plan", up: true); on("also Day Plan").tap(); wait("row LOFT-5"); seen("day-plan"); press("tab Tomorrow"); settled("nothing is planned for tomorrow") { holds("Nothing is to be done") }; press("tab Today"); press("row LOFT-5"); wait("begin"); press("ask", find: true); wait("does I agree"); seen("genie-before"); on("does I agree").tap(); type("write", "What is the code of the door?"); on("say").tap()
+        settled("it is asked about that task") { did().contains { d in d["value"] as? String == "What is the code of the door?" && links(d).contains { id($0["entity_in"]) == 3484999 } && links(d).contains { id($0["intent_out"]) == 3484801 } } }; settled("Genie answers", 60) { holds("The sheets are in the closet by the door") }; seen("genie-answers")
+        type("write", "Give it to Omar"); on("say").tap(); wait("does Approve", 60); seen("genie-asks"); on("does Approve").tap(); settled("what was approved is done", 40) { holds("Done. Omar has it") }; back(); back()
+
+        // what is reported from a cleaning is for its home, and answers it
+        press("which mine"); press("task 3.5h CLEAN LOFT-5"); find("report Request Fix"); seen("reports"); on("report Request Fix").tap(); type("fill What is broken, or could be better?", "The lamp flickers", find: true); typed(); press("pick Today", find: true); seen("report-of-this-home"); press("send")
+        settled("the report answers the cleaning") { did().contains { d in links(d).contains { $0["value"] as? String == "The lamp flickers" } && links(d).contains { id($0["type"]) == 31834 && id($0["intent_out"]) == 3484801 } && links(d).contains { id($0["entity_in"]) == 3484727 } } }; back()
+
+        // what a loop, an agent or a teammate asks, with words of their own
+        press("also Yes or No"); wait("asks Can I leave at 3 on Friday?"); seen("questions"); press("yes Can I leave at 3 on Friday?"); wait("words Can I leave at 3 on Friday?"); sleep(2); type("words Can I leave at 3 on Friday?", "Two is fine too", find: true); press("say Can I leave at 3 on Friday?")
+        settled("the words go with it") { did().contains { $0["value"] as? String == "Two is fine too" && id($0["entity_out"]) == yes && id($0["app"]) == 3485001 } }; sleep(2); seen("question-answered")
+
+        // an app that an intent says: its list, and its form for the project that is chosen
+        ask("/trial/menu?n=8"); settled("the menu is longer", 100) { app.tabBars.buttons["More"].exists }; menu("More"); press("app House Ideas", find: true); wait("row A hook for wet coats"); seen("house-ideas"); press("does Tell us an idea"); type("fill What is your idea?", "A bell at the door"); typed(); press("project", find: true); press("one Beach Homes"); seen("an-idea"); press("send")
+        settled("the idea is on the site") { did().contains { d in id(d["app"]) == 3485010 && id(links(d).first?["intent_out"]) == 3485020 && links(d).contains { id($0["entity_in"]) == 3484965 } && links(d).contains { $0["value"] as? String == "A bell at the door" } } }; back()
+
+        // where a site is there for many companies, whoever works for one has its look and its menu
+        ask("/trial/menu?own=genie:Seaside%20Stays"); settled("the look is the company's", 100) { on("company").exists }; menu("Messages"); press("also AI"); wait("row Genie"); seen("a-company"); press("you"); wait("whose"); seen("a-company-you"); on("close").tap()
+    }
+
+    /// Mench's own app: for whoever has no account it opens on Slide; a tree is gone through there, and goes with them as they sign in
+    func testMenchsOwn() {
+        shots = 140; ask("/trial/anew"); ask("/trial/menu?own=mench"); app.launch(); wait("slide A day in Vancouver", 40); sleep(2); seen("slide"); app.swipeUp(); settled("a film is next") { inFront("sound") }; sleep(3); seen("slide-film"); app.swipeUp(); settled("words are next") { holds("Four things every kitchen needs") }; sleep(1); seen("slide-words"); app.swipeUp(); wait("slide Green hills"); sleep(1); app.swipeLeft(); seen("slide-across")
+        menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card Green hills"); seen("an-entity"); press("card A day in Vancouver", find: true); wait("does Start"); seen("an-intent")
+
+        on("does Start").tap(); wait("step A day in Vancouver"); sleep(1); seen("walk"); press("walk next"); wait("option With children"); sleep(1); XCTAssertFalse(on("walk next").isEnabled); seen("walk-choice"); on("option With children").tap(); sleep(1); seen("walk-chosen"); next("step The aquarium"); tap("walk back"); settled("the choice is in front again") { inFront("option Just me") }; on("option Just me").tap(); sleep(1); next("step The seawall"); seen("walk-other-way")
+        next("fill What may we call you?"); type("fill What may we call you?", "Ana"); seen("walk-words"); next("step How was it?"); next("step Have a good day"); next("walk done"); seen("walk-end"); XCTAssertTrue(did().isEmpty); on("walk done").tap()
+
+        press("enter"); wait("contact"); seen("sign-in-over"); enters(); wait("you", 50); allow(); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver")
+        settled("what was gone through goes with them", 60) { Set(did().filter { id($0["type"]) == 4559 }.map { id($0["intent_in"]) }).isSuperset(of: [3485200, 3485210, 3485213, 3485215, 3485216, 3485217]) }; XCTAssertEqual(did().first { id($0["intent_in"]) == 3485210 }.map(links)?.map { id($0["intent_out"]) }, [3485211]); XCTAssertEqual(did().first { id($0["intent_in"]) == 3485215 }.map(links)?.first?["value"] as? String, "Ana"); seen("walk-again"); tap("walk close")
+        // a like, and a tree that is kept: it is there without a signal
+        menu("Feed"); press("like 3485203", find: true); settled("the like is on the site") { did().contains { id($0["type"]) == 42292 && id($0["intent_out"]) == 3485203 } }; seen("liked"); press("card A day in Vancouver", find: true); press("save 3485200", find: true); settled("it is kept") { did().contains { id($0["type"]) == 12896 && id($0["intent_in"]) == 3485200 } }; back()
+        ask("/trial/down?is=1"); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver"); seen("walk-no-signal"); tap("walk close"); ask("/trial/down?is=0"); menu("Feed"); night(true); seen("dark-feed"); night(false)
+    }
+    /// (of the steps of a tree the one before and the one after are there as well: the button is that of the one in front)
+    private func tap(_ tag: String) { settled(tag + " is in front") { all(tag).contains { $0.isHittable } }; all(tag).first { $0.isHittable }?.tap() }
+    private func all(_ tag: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: tag).allElementsBoundByIndex }
+    private func next(_ to: String) { tap("walk next"); settled(to + " comes") { all(to).contains { !$0.frame.isEmpty && $0.frame.midY > 0 && $0.frame.midY < app.frame.height } }; usleep(900_000) }
 
     func testADay() {
         ask("/trial/anew"); app.launch()

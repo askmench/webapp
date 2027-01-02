@@ -39,7 +39,8 @@ class WalkTest {
     private fun shot(name: String) { shots++; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }
         inst.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { b -> File(dir, "%02d-%s.jpg".format(shots, name)).outputStream().use { Bitmap.createScaledBitmap(b, b.width * 1100 / b.height, 1100, true).compress(Bitmap.CompressFormat.JPEG, 60, it) } } }
     private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
-    private fun on(tag: String) = rule.onNodeWithTag(tag)
+    // (a page that lies under the one in front is there as well: what stands in front comes last)
+    private fun on(tag: String) = rule.onAllNodesWithTag(tag).onLast()
     private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
     private fun find(tag: String) { on(tag).performScrollTo(); rule.waitForIdle() }
     // (what somebody typed brings the keyboard, which moves the page a moment later)

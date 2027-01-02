@@ -6,8 +6,10 @@ import SwiftUI
 /// The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors)
 struct Look {
     var name = "", logo = "", policy = "", doors: [Obj] = [], joins = false, colors: [String: (UIColor, UIColor)] = [:]
+    /// the apps that need no account, and the company whose look this is, by its handle, where the site is there for many
+    var open: [(id: Int, name: String, cover: String)] = [], company = ""
     init() {}
-    init(_ site: Obj) { doors = objs(site["doors"]); joins = site["joins"] as? Bool == true; name = text(site["name"]); logo = text(site["logo"]); policy = text(site["policy"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
+    init(_ site: Obj) { open = objs(site["open"]).map { (id: long($0["id"]), name: text($0["name"]), cover: text($0["cover"])) }; company = text(site["company"]); doors = objs(site["doors"]); joins = site["joins"] as? Bool == true; name = text(site["name"]); logo = text(site["logo"]); policy = text(site["policy"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
     static func hex(_ s: String) -> UIColor? {
         var h = s.replacingOccurrences(of: "#", with: ""); if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }; guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
         return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
@@ -28,6 +30,8 @@ enum Pictures {
     private static func file(_ url: String) -> URL { folder.appending(path: SHA256.hash(data: Data(url.utf8)).map { String(format: "%02x", $0) }.joined()) }
     @MainActor private static var sent: [String: String] = [:]      // a photo of this phone, and where the site keeps it since: a page that shows it by its file goes on showing it
     @MainActor static func keep(_ url: String, _ path: String) { sent[path] = url; try? FileManager.default.removeItem(at: file(url)); try? FileManager.default.copyItem(atPath: path, toPath: file(url).path) }
+    /// one that is wanted where there is no signal: it is fetched and not shown
+    @MainActor static func fetch(_ url: String) async { let at = file(url); if !FileManager.default.fileExists(atPath: at.path), let d = try? await Phone.shared.site.picture(url) { try? d.write(to: at, options: .atomic) } }
     static func clear() { held.removeAllObjects(); try? FileManager.default.removeItem(at: folder) }
     @MainActor static func load(_ url: String, _ wide: CGFloat) async -> UIImage? { if let got = await read(url, wide) { return got }; if let now = sent[url] { return await read(now, wide) }; return nil }
     @MainActor private static func read(_ url: String, _ wide: CGFloat) async -> UIImage? {
@@ -88,6 +92,8 @@ struct Words: View {
     var body: some View {
         let some = short ? begins(all) : all
         VStack(alignment: .leading, spacing: 0) { ForEach(some.indices, id: \.self) { i in line(some[i]).padding(.top, i == 0 ? 0 : some[i].kind == .head ? 12 : some[i].kind == .item ? 5 : 2) } }.lineLimit(short ? 6 : nil).tint(link ?? ink("blue")).frame(maxWidth: few ? nil : .infinity, alignment: .leading)
+            // (an entity and an intent are shown here, and any other address where the phone opens it)
+            .environment(\.openURL, OpenURLAction { u in let site = Phone.shared.site.address, to = u.absoluteString, here = to.hasPrefix(site + "/") ? inside(String(to.dropFirst(site.count)).removingPercentEncoding ?? "") : ""; if here.isEmpty { return .systemAction }; Way.shared.open(.site(here)); return .handled })
     }
     @ViewBuilder private func line(_ p: Para) -> some View {
         switch p.kind {

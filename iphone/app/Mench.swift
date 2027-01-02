@@ -12,6 +12,7 @@ func long(_ v: Any?) -> Int { if let n = v as? NSNumber { return n.intValue }; i
 func longs(_ v: Any?) -> [Int] { (v as? [Any])?.map { long($0) } ?? [] }
 func text(_ v: Any?) -> String { v as? String ?? "" }
 func obj(_ v: Any?) -> Obj { v as? Obj ?? [:] }
+func truth(_ v: Any?) -> Bool { (v as? NSNumber)?.boolValue == true }
 func objs(_ v: Any?) -> [Obj] { (v as? [Any])?.map { obj($0) } ?? [] }
 
 /// A link between two entities, two intents, or one of each. One made on this phone that is not on Mench yet has a number below 0
@@ -67,20 +68,27 @@ struct Did: Hashable, Identifiable {
 /// What the app goes by, as the site said it last: its menu, the numbers of what the code names, the lists something is picked from, and what this member may do with each task
 struct Ahead: Hashable { let from: String, to: String, guests: Int, sleeps: Int; init(_ o: Obj) { from = text(o["in"]); to = text(o["out"]); guests = long(o["guests"]); sleeps = long(o["sleeps"]) } }
 struct Held {
-    let raw: Obj, me: Int, menu: [Int], site: Obj, lists: [Int: [Int]], may: [Int: Set<String>], forms: [String: [Int]], talks: [Talk]
+    let raw: Obj, me: Int, menu: [Int], site: Obj, lists: [Int: [Int]], may: [Int: Set<String>], talks: [Talk]
+    /// the first intents of the forms of each app that has any, and of an app whose form picks no home, the projects what is filled in can be for, and whether it can be for none
+    let forms: [Int: [Int]], goes: [Int: (spaces: [Int], open: Bool)]
     /// the project whose runners read what the member and somebody else write to each other
     let beside: [Int: Int]
     /// who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked
     let ahead: [Int: Ahead]
-    /// the apps that are pages made on the site (Pages.swift), those that are read ahead, each with a mark of how it stands, and how many guests wait for an answer: below 0 for whoever reads no guest
-    let pages: Set<Int>, holds: [String: String], guests: Int
+    /// the apps that are pages made on the site (Pages.swift), those that are read ahead, each with a mark of how it stands, and the pages that stand beside what this phone draws of an app itself: { name, at, n: how many wait there }
+    let pages: Set<Int>, holds: [String: String], also: [Int: [Obj]]
+    /// what can be reported from a task that is about a home, each the number of an app: one with a form, or one whose page is opened on that home
+    let reports: [Int]
+    /// whom something can be asked about from where it stands: { name, cover, at }, or nothing where nobody answers this member
+    let agent: Obj
     private let keys: [String: Int], numbers: Obj
     init(_ raw: Obj) {
         self.raw = raw; me = long(raw["me"]); menu = longs(raw["menu"]); site = obj(raw["site"]); keys = obj(raw["keys"]).mapValues { long($0) }; numbers = obj(raw["numbers"])
         lists = Dictionary(uniqueKeysWithValues: obj(raw["lists"]).map { (long($0.key), longs($0.value)) })
         may = Dictionary(uniqueKeysWithValues: obj(raw["may"]).map { (long($0.key), Set(text($0.value).split(separator: " ").map(String.init))) })
-        forms = obj(raw["forms"]).mapValues { longs($0) }; beside = Dictionary(uniqueKeysWithValues: obj(raw["beside"]).map { (long($0.key), long($0.value)) }); ahead = Dictionary(uniqueKeysWithValues: obj(raw["ahead"]).map { (long($0.key), Ahead(obj($0.value))) })
-        pages = Set(longs(raw["pages"])); guests = raw["guests"] is NSNumber ? long(raw["guests"]) : -1
+        forms = Dictionary(uniqueKeysWithValues: obj(raw["forms"]).map { (long($0.key), longs($0.value)) }); goes = Dictionary(uniqueKeysWithValues: obj(raw["goes"]).map { let o = obj($0.value); return (long($0.key), (spaces: longs(o["spaces"]), open: truth(o["open"]))) })
+        also = Dictionary(uniqueKeysWithValues: obj(raw["also"]).map { (long($0.key), objs($0.value)) }); reports = longs(raw["reports"]); agent = obj(raw["agent"]); beside = Dictionary(uniqueKeysWithValues: obj(raw["beside"]).map { (long($0.key), long($0.value)) }); ahead = Dictionary(uniqueKeysWithValues: obj(raw["ahead"]).map { (long($0.key), Ahead(obj($0.value))) })
+        pages = Set(longs(raw["pages"]))
         holds = Dictionary((raw["holds"] as? [Any] ?? []).compactMap { ($0 as? [Any]).flatMap { $0.count > 1 ? (text($0[0]), text($0[1])) : nil } }) { $1 }
         talks = objs(raw["talks"]).map { Talk(with: longs($0["with"]), project: text($0["kind"]) == "project", ids: longs($0["ids"]), unread: ($0["unread"] as? Bool) ?? false) }
     }
@@ -144,12 +152,19 @@ final class World {
     init(held: Held, base: [Int: Intent], entities: [Int: Entity], did: [Did] = []) {
         self.held = held; self.entities = entities; self.did = did; let k = held.key; works = k("given"); let works = works
         var all = base, can = held.may, said = held.talks
+        let answer = { (e: Int) in e == k("yes") || e == k("no") }
         func stands(_ task: Int, _ step: Int, _ state: Int, _ d: Did) {
-            all[task]?.links.removeAll { $0.type == k("listed") && $0.intentIn == step }
+            all[task]?.links.removeAll { $0.type == k("listed") && $0.intentIn == step && (!answer($0.entityOut) || ($0.entityOut == k("no") && state != k("cancelled"))) }
             all[task]?.links.append(Link(-d.key, k("listed"), entityIn: held.me, entityOut: state, intentIn: step, intentOut: task, time: d.at))
         }
+        // (a yes, or a no: a no sets the step aside, and a yes, or the no taken back, has it open again)
+        func says(_ task: Int, _ step: Int, _ what: Int, _ d: Did) {
+            guard all[task] != nil else { return }; all[task]!.links.removeAll { $0.type == k("listed") && $0.intentIn == step && answer($0.entityOut) }; let now = all[task]!.links.last { $0.type == k("listed") && $0.intentIn == step }?.entityOut
+            if !d.takesBack { all[task]!.links.append(Link(-d.key, k("listed"), entityIn: held.me, entityOut: what, intentIn: step, intentOut: task, time: d.at)) }
+            let to = what == k("no") && !d.takesBack ? k("cancelled") : now == k("cancelled") ? k("pending") : 0; if to != 0 && to != now { stands(task, step, to, d) }
+        }
         for d in did {
-            if d.type == k("listed") { stands(d.intentOut, d.intentIn, d.entityOut, d) }
+            if d.type == k("listed") { if answer(d.entityOut) { says(d.intentOut, d.intentIn, d.entityOut, d) } else { stands(d.intentOut, d.intentIn, d.entityOut, d) } }
             else if d.type == works, all[d.intentIn] != nil {
                 all[d.intentIn]!.links.removeAll { $0.type == works && $0.entityIn == held.me }
                 if !d.takesBack { all[d.intentIn]!.links.append(Link(-d.key, works, entityIn: held.me, intentIn: d.intentIn, time: d.at)) }
@@ -186,22 +201,22 @@ final class World {
 
     // MARK: the words of an intent
     private static let ref = #/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/#, wire = #/\s*[+\-!?:;.,|=_~^*]?([@#])(\d+)(?![A-Za-z0-9])/#
-    /// its lines as they are read: without those that begin with a reference (they wire it, and are shown as what they say), and with names in place of numbers
-    func lines(_ p: Intent) -> [String] {
+    /// Its lines as they are read: without those that begin with a reference (they wire it, and are shown as what they say), and with names in place of numbers. `leads`: each name leads to the page of what it names, by an address of the site
+    func lines(_ p: Intent, leads: Bool = false) -> [String] {
         p.body.components(separatedBy: "\n").filter { line in
             guard let m = line.prefixMatch(of: World.wire), let id = Int(m.2) else { return true }
             return !(id > 999 || p.links.contains { $0.entityIn == id || $0.intentOut == id })
         }.map { line in
             line.replacing(World.ref) { m -> String in
-                let id = Int(m.4) ?? 0; let said = m.3 == "@" ? entities[id]?.name : id == p.id ? nil : intents[id].map(title)
-                return said.map { String(m.1) + $0 } ?? String(m.0)
+                let id = Int(m.4) ?? 0, u = m.3 == "@" ? entities[id] : nil, i = m.3 == "#" && id != p.id ? intents[id] : nil, at = u.map { "@" + $0.handle } ?? i?.hashtag ?? ""; guard let said = u?.name ?? i.map(title) else { return String(m.0) }
+                return String(m.1) + (leads && at.count > 1 ? "[" + said.replacingOccurrences(of: "[", with: "(").replacingOccurrences(of: "]", with: ")") + "](/" + at + ")" : said)
             }.replacingOccurrences(of: "\u{200b}", with: "")
         }
     }
     private func tidy(_ lines: [String]) -> String { lines.joined(separator: "\n").replacing(#/\n{3,}/#, with: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines) }
     func title(_ p: Intent) -> String { plain(lines(p).first { !blank($0) } ?? "") }
-    func words(_ p: Intent) -> String { tidy(Array(lines(p).drop { blank($0) }.dropFirst())) }
-    func text(_ p: Intent) -> String { tidy(lines(p)) }
+    func words(_ p: Intent) -> String { tidy(Array(lines(p, leads: true).drop { blank($0) }.dropFirst())) }
+    func text(_ p: Intent) -> String { tidy(lines(p, leads: true)) }
     /// the photos and videos it shows
     func files(_ p: Intent) -> [Entity] { var met = Set<Int>(); return p.links.filter { $0.type == k("mention") && (of($0.entityIn, "image") || of($0.entityIn, "video")) && met.insert($0.entityIn).inserted }.compactMap { entities[$0.entityIn] } }
     private func marks(_ p: Intent, _ name: String) -> Bool { p.links.contains { $0.type == k("mention") && $0.entityIn == k(name) } }
@@ -209,6 +224,16 @@ final class World {
     private func kids(_ p: Intent) -> [Intent] { p.links.filter { $0.type == k("next") && $0.intentOut != 0 }.compactMap { intents[$0.intentOut] } }
 
     // MARK: tasks
+    private func yesno(_ l: Link) -> Bool { l.entityOut == k("yes") || l.entityOut == k("no") }
+    /// whether a task asks for a yes or a no of each of its steps
+    func asks(_ task: Int) -> Bool { intents[task].map { marks($0, "yesorno") } == true }
+    /// what was said to one of them: the number of the yes, or of the no, and 0 where nothing was
+    func told(_ s: Step) -> Int { intents[s.task ? s.step : s.within]?.links.last { $0.type == k("listed") && $0.intentIn == s.step && yesno($0) }?.entityOut ?? 0 }
+    /// whether one of them is somebody's to answer: one that stands over no other. A yes or a no can be changed for as long as nobody began with it
+    func open(_ s: Step, among all: [Step]) -> Bool { guard let i = all.firstIndex(of: s) else { return false }; return (i + 1 >= all.count || all[i + 1].depth <= s.depth) && (state(s, among: all) == k("pending") || told(s) == k("no")) }
+    func waits(_ s: Step, among all: [Step]) -> Bool { told(s) == 0 && open(s, among: all) }
+    /// what was pressed here on an intent and is not sent yet: a like, or that it is kept. nil where nothing was
+    func pressed(_ of: Int, _ what: String) -> Bool? { did.last { $0.type == k(what) && max($0.intentIn, $0.intentOut) == of }.map { !$0.takesBack } }
     func closed(_ state: Int) -> Bool { state == k("finished") || state == k("cancelled") }
     private func isTask(_ p: Intent) -> Bool { marks(p, "todo") && !marks(p, "perstart") }
     private func asksToPick(_ p: Intent) -> Bool { marks(p, "single") || marks(p, "multi") }
@@ -230,7 +255,7 @@ final class World {
         }
         if let p = intents[task] { var met: Set<Int> = [task]; walk(task, p, 1, &met) }; return out
     }
-    private func stands(_ task: Int, _ step: Int) -> Int { intents[task]?.links.last { $0.type == k("listed") && $0.intentIn == step }?.entityOut ?? k("pending") }
+    private func stands(_ task: Int, _ step: Int) -> Int { intents[task]?.links.last { $0.type == k("listed") && $0.intentIn == step && !yesno($0) }?.entityOut ?? k("pending") }
     /// where a step stands: a task among them by itself, one that stands over others once all of them are done
     func state(_ s: Step, among all: [Step]) -> Int {
         if s.task { return stands(s.step, s.step) }; if !s.group { return stands(s.within, s.step) }
@@ -305,9 +330,9 @@ final class World {
             return f.kind == .words || (f.kind == .counts && !inside.isEmpty) ? !inside.contains { given[$0.id]?.none == false } : true
         }
     }
-    /// a filled in form, as the links of the intent it becomes
-    func links(_ form: [Field], _ given: [Int: Given]) -> [Link] {
-        form.flatMap { f -> [Link] in
+    /// a filled in form, as the links of the intent it becomes: the first names the form, and `project` is the one it is for, where it picks no home that says so
+    func links(_ form: [Field], _ given: [Int: Given], project: Int = 0) -> [Link] {
+        (form.first.map { [Link(0, k("next"), intentOut: $0.id)] } ?? []) + (project > 0 ? [Link(0, k("mention"), entityIn: project)] : []) + form.flatMap { f -> [Link] in
             guard let g = given[f.id] else { return [] }; let next = k("next"), mention = k("mention")
             switch f.kind {
             case .pick, .picks: return g.picked.map { Link(0, mention, entityIn: $0) }
@@ -343,11 +368,58 @@ final class World {
     lazy var folk: [Entity] = entities.values.filter { $0.id != held.me && (of($0.id, "people") || of($0.id, "projects")) }.sorted { $0.name.lowercased() < $1.name.lowercased() }
 }
 
+// MARK: a tree that is gone through
+/// One intent of a tree, as the site tells it (apps/44172.onphone.js): what lies behind it (a photo, or a film), what it asks, and where it leads. `quiet`: it says nothing that a press on it has not said already; `web`: only the site can do it yet
+struct Stop { let tag: String, id: Int, title: String, text: String, shows: [(url: String, film: Bool)], next: [String], pick: String, options: [Option], tags: [String], asks: [String], need: Bool, web: Bool, quiet: Bool }
+/// What somebody answered there. `done`: they went through it before
+struct Reply: Hashable { var picks: [String] = [], values: [String: String] = [:], photos: [String] = [], sent = false, done = false }
+/// A tree, and the way through it, by the rules of the site (apps/44328.page.js): a choice leads to what was picked, what else there is waits its turn, and each intent is met once
+struct Tree {
+    struct At: Hashable { var tag: String, waits: [String], passed = false }
+    let root: String, id: Int, stops: [String: Stop], before: [String: Reply]
+    init(_ walk: Obj) {
+        root = text(walk["root"]); id = long(walk["id"]); let words = { (v: Any?) in (v as? [Any] ?? []).map { text($0) } }; var all: [String: Stop] = [:]
+        for (tag, v) in obj(walk["steps"]) { let o = obj(v), rows = (o["options"] as? [Any] ?? []).map { $0 as? [Any] ?? [] }, at = { (l: [Any], i: Int) in i < l.count ? text(l[i]) : "" }
+            all[tag] = Stop(tag: tag, id: long(o["id"]), title: text(o["title"]), text: text(o["text"]), shows: (o["shows"] as? [Any] ?? []).map { $0 as? [Any] ?? [] }.map { (url: at($0, 0), film: $0.count > 1 && long($0[1]) == 1) }, next: words(o["next"]), pick: text(o["pick"]),
+                            options: rows.enumerated().map { Option(id: $0.offset + 1, title: at($0.element, 1), words: at($0.element, 2), out: false, asks: false, need: false) }, tags: rows.map { at($0, 0) }, asks: words(o["asks"]), need: truth(o["need"]), web: truth(o["web"]), quiet: truth(o["quiet"])) }
+        stops = all
+        // (what the site knows of an earlier walk)
+        before = obj(walk["done"]).reduce(into: [:]) { out, x in let o = obj(x.value), one = text(o["value"]), had = obj(o["values"]).mapValues { text($0) }; out[x.key] = Reply(picks: words(o["picks"]), values: had.isEmpty && !one.isEmpty ? [all[x.key]?.asks.first { $0 != "file" } ?? "text": one] : had, sent: !text(o["file"]).isEmpty, done: true) }
+    }
+    var begin: [At] { [At(tag: root, waits: [])] }
+    /// the way one step further: what is passed without a word on it stands in it too. nil where it is at its end
+    func after(_ path: [At], _ told: [String: Reply]) -> [At]? {
+        var way = path; while true {
+            let at = way.last!; guard let p = stops[at.tag] else { return nil }; var met = Set(way.map(\.tag)); let kids = p.options.isEmpty ? p.next : p.next.filter { told[at.tag]?.picks.contains($0) == true }
+            let line = (kids + at.waits).filter { stops[$0] != nil && met.insert($0).inserted }; guard let to = line.first else { return nil }
+            let picked = way.contains { told[$0.tag]?.picks.contains(to) == true }; way.append(At(tag: to, waits: Array(line.dropFirst()), passed: picked && stops[to]!.quiet)); if !way.last!.passed { return way }
+        }
+    }
+    /// what has to be given before the way goes on from here: "pick", "file" or "answer", "web" where only the site can, and "" where nothing has to
+    func lacks(_ tag: String, _ told: [String: Reply]) -> String {
+        guard let p = stops[tag] else { return "" }; if p.web { return "web" }; let r = told[tag] ?? Reply(), parts = (p.options.isEmpty ? [] : [("pick", !r.picks.isEmpty)]) + p.asks.map { ($0, $0 == "file" ? !r.photos.isEmpty || r.sent : !blank(r.values[$0])) }
+        guard let open = parts.first(where: { !$0.1 })?.0 else { return "" }; let must = p.need || (p.pick == "single" && open == "pick") || (parts.count > 1 && parts.contains { $0.1 }); return !must ? "" : open == "pick" || open == "file" ? open : "answer"
+    }
+    /// how many steps are still to come, as far as the answers say
+    func left(_ path: [At], _ told: [String: Reply]) -> Int { var way = path, n = 0; while n < 400, let on = after(way, told) { way = on; n += 1 }; return n }
+    /// where somebody goes on: the first step they have not gone through, or the beginning where there is none
+    func reach(_ told: [String: Reply]) -> [At] { var way = begin; while told[way.last!.tag]?.done == true { guard let on = after(way, told) else { return begin }; way = on }; return way }
+    /// a step that was gone through, as the links it is on Mench
+    func links(_ tag: String, _ r: Reply, _ k: (String) -> Int) -> [Link] {
+        guard let p = stops[tag] else { return [] }
+        return p.tags.filter { r.picks.contains($0) }.compactMap { stops[$0].map { Link(0, k("next"), intentOut: $0.id) } } + p.asks.filter { $0 != "file" && !blank(r.values[$0]) }.map { Link(0, k("mention"), entityIn: k($0), value: r.values[$0]!.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+}
+
 // MARK: the pages of the site
+/// an address with the day it is on this phone in it, where it asks for that
+func today(_ at: String) -> String { at.replacingOccurrences(of: "{today}", with: Moment(Date(), in: .current).day) }
 /// what somebody filled in on a page, as the site takes it: a name with a dot is one inside the other, so "values.name" is { values: { name } }
 func filled(_ with: Obj, _ given: [String: Any]) -> Obj {
     var out = with; for (name, v) in given { guard let at = name.firstIndex(of: ".") else { out[name] = v; continue }; let a = String(name[..<at]); var inside = obj(out[a]); inside[String(name[name.index(after: at)...])] = v; out[a] = inside }; return out
 }
+/// An address of the site that stands in somebody's words, as the page of this app that shows the same: an entity, or an intent. "" where there is none
+func inside(_ to: String) -> String { let p = to.trimmingCharacters(in: ["/"]); return p.wholeMatch(of: #/@[A-Za-z0-9_]+/#) != nil ? "5736774?entity=" + p.dropFirst() : p.wholeMatch(of: #/[A-Za-z0-9]{1,55}/#) != nil ? "5736771?intent=" + p : "" }
 /// an address of a page with what was filled in on the one before it
 func carried(_ at: String, _ given: [String: Any]) -> String {
     var safe = CharacterSet.alphanumerics; safe.insert(charactersIn: "-._*"); let put = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: safe) ?? "" }

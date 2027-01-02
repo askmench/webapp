@@ -1,18 +1,23 @@
 // App 3541686 on mench.com: Messages, on a phone: what is said between people, and in the group of a project. What Mench is, in full: https://mench.com/about
 import SwiftUI
 
-/// the chats of the team, and beside them what guests write, for whoever answers guests: a page of the site (Pages.swift)
+/// the chats of the team, and beside them what guests write, for whoever answers guests, and what is asked of AI models: pages of the site (Pages.swift)
 struct Messages: View {
-    let w: World; @State private var guests: Bool?
+    let w: World; @State private var on: String?
     var body: some View {
-        if w.held.guests < 0 { Team(w: w) } else {
-            let on = guests ?? !w.held.menu.contains(w.k("tasks")), waits = w.talks.filter(\.unread).count
-            VStack(spacing: 0) {
-                TabRowOf { TabOf(name: said("team"), n: waits, on: !on) { guests = false }.accessibilityIdentifier("team"); TabOf(name: said("someguests"), n: w.held.guests, on: on) { guests = true }.accessibilityIdentifier("guests") }
-                if on { SitePage(w: w, first: String(w.k("messages")), inside: true) } else { Team(w: w) }
-            }
-        }
+        let own = String(w.k("messages")), also = w.held.also[w.k("messages")] ?? []
+        // (where the app has no Tasks, guests are what it is there for, and it opens on them)
+        let first = !w.held.menu.contains(w.k("tasks")) && also.first.map { text($0["at"]) } == own ? own : "", at = also.contains { text($0["at"]) == on ?? first } ? on ?? first : ""
+        if also.isEmpty { Team(w: w) } else { VStack(spacing: 0) {
+            TabRowOf { TabOf(name: said("team"), n: w.talks.filter(\.unread).count, on: at.isEmpty) { on = "" }.accessibilityIdentifier("team"); Beside(also: also, on: at) { on = $0 } }
+            if at.isEmpty { Team(w: w) } else { SitePage(w: w, first: today(at), inside: true).id(at) }
+        } }
     }
+}
+/// the pages of the site that stand beside what this phone draws of an app itself, each a tab
+struct Beside: View {
+    let also: [Obj], on: String, take: (String) -> Void
+    var body: some View { ForEach(also.indices, id: \.self) { i in let a = also[i], at = text(a["at"]); TabOf(name: text(a["name"]), n: long(a["n"]), on: on == at) { take(at) }.accessibilityIdentifier("also \(text(a["name"]))") } }
 }
 private struct Team: View {
     let w: World

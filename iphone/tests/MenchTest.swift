@@ -12,13 +12,14 @@ enum MenchTest {
         return World(held: Held(raw), base: Dictionary(uniqueKeysWithValues: objs(raw["intents"]).map { (long($0["id"]), Intent($0)) }), entities: Dictionary(uniqueKeysWithValues: objs(raw["entities"]).map { (long($0["id"]), Entity($0)) }), did: did)
     }
 
+    private static func here(_ at: String) -> String { today(at) }      // (`run` has a day of that name)
     static func run(_ file: String) throws -> (tried: Int, wrong: [String]) {
         var n = 0, wrong: [String] = []; func eq<T: Equatable>(_ a: T, _ b: T, _ why: String = "", line: Int = #line) { n += 1; if a != b { wrong.append("line \(line) \(why)\n  is       \(a)\n  is to be \(b)") } }
         let today = "2026-12-31", now = Moment(day: today, hour: "09:30"), w = try world(file, today: today), k = w.held.key, utc = TimeZone(identifier: "UTC")!
 
         // tasks: by when they are, whose they are, and what is late
-        eq(w.tasks.map(\.title), ["Bring four sets of towels to BEACH-2", "3.5h CLEAN LOFT-5", "3h CLEAN BEACH-2", "2h CLEAN PINE-11", "Look for the spare key of PINE-11"])
-        eq(w.tasks.map(\.mine), [true, true, true, false, true]); eq(w.tasks.map(\.free), [false, false, false, true, false]); eq(w.tasks.filter { w.late($0, now) }.map(\.title), ["Bring four sets of towels to BEACH-2"])
+        eq(w.tasks.map(\.title), ["Bring four sets of towels to BEACH-2", "3.5h CLEAN LOFT-5", "3h CLEAN BEACH-2", "2h CLEAN PINE-11", "Look for the spare key of PINE-11", "What shall we buy for LOFT-5?"])
+        eq(w.tasks.map(\.mine), [true, true, true, false, true, true]); eq(w.tasks.map(\.free), [false, false, false, true, false, false]); eq(w.tasks.filter { w.late($0, now) }.map(\.title), ["Bring four sets of towels to BEACH-2"])
         let loft = w.tasks[1]; eq(loft.home?.name, "LOFT-5"); eq(loft.home?.bio, "12 Harbour Lane, Vancouver"); eq(loft.project?.name, "Harbour Homes"); eq(loft.people.map(\.name), ["Maya Torres"]); eq(loft.start, Moment(day: today, hour: "11:00"))
         let p = w.intents[loft.id]!; eq(w.words(p), "A turnover of a **two-bedroom** loft with one bathroom.\n\n## Getting in\n- The lock box hangs left of the door. The code is **4821**.\n- Parking is free after 10 am, at https://trial.example/parking", "the words of a task are without what wires it")
 
@@ -45,15 +46,31 @@ enum MenchTest {
         let rings = w.reminders(now.date(in: utc)!, here: utc); eq(rings.map { $0.title + " " + ISO8601DateFormatter().string(from: $0.at) }, ["3.5h CLEAN LOFT-5 2026-12-31T10:30:00Z", "3h CLEAN BEACH-2 2027-01-01T10:30:00Z"]); eq(w.next(now).prefix(2).map(\.title), ["3.5h CLEAN LOFT-5", "3h CLEAN BEACH-2"])
 
         // the forms
-        let fix = w.form(w.held.forms["fix"]![0]); eq(fix.map(\.kind), [.intro, .pick, .text, .file, .choice]); eq(w.choices(fix[1]).map(\.name), ["LOFT-5", "BEACH-2", "PINE-11"]); eq(fix[4].options.map(\.out), [false, true])
-        let order = w.form(w.held.forms["supplies"]![0]); eq(order.dropFirst(3).map(\.kind), [.words, .number, .number, .number, .number, .number]); eq(order[4].cover, "far fa-box")
+        let fix = w.form(w.held.forms[k("fix")]![0]); eq(fix.map(\.kind), [.intro, .pick, .text, .file, .choice]); eq(w.choices(fix[1]).map(\.name), ["LOFT-5", "BEACH-2", "PINE-11"]); eq(fix[4].options.map(\.out), [false, true])
+        let order = w.form(w.held.forms[k("supplies")]![0]); eq(order.dropFirst(3).map(\.kind), [.words, .number, .number, .number, .number, .number]); eq(order[4].cover, "far fa-box")
         let some = [order[1].id: Given(picked: [w.choices(order[1])[0].id]), order[2].id: Given(picked: [order[2].options[0].id])]; eq(w.lacks(order, some)?.title, "How many of each?"); var full = some; full[order[4].id] = Given(text: "3"); eq(w.lacks(order, full), nil)
-        eq(w.links(order, full).map { "\($0.type == k("mention")) \($0.intentOut == order[4].id) \($0.value ?? "-")" }, ["true false -", "false false -", "false true 3"])
+        eq(w.links(order, full).map { "\($0.type == k("mention")) \($0.intentOut == order[4].id) \($0.value ?? "-")" }, ["false false -", "true false -", "false false -", "false true 3"], "the form, its home, its day, and how many")
+
+        // the form of an app that is said on Mench, for the project it is for; and what can be reported from a task
+        let app = w.held.goes.keys.first!, idea = w.form(w.held.forms[app]![0]); eq(idea.map(\.kind), [.intro, .text, .number]); eq(w.held.goes[app]!.spaces.map(w.name), ["Harbour Homes", "Beach Homes"]); eq(w.held.goes[app]!.open, true)
+        eq(w.links(idea, [idea[1].id: Given(text: " A bench ")], project: w.projects[1].id).map { "\($0.intentOut) \($0.entityIn) \($0.value ?? "-")" }, ["\(idea[0].id) 0 -", "0 \(w.projects[1].id) -", "\(idea[1].id) 0 A bench"], "the first of them names the form"); eq(w.held.reports.map(w.name), ["Order Supply", "Log Expense", "Request Fix", "Inventory"])
+
+        // a task that asks for a yes or a no of each of its steps: what waits, what was said, a no that sets a step aside, and its being taken back
+        let buy = w.tasks[5].id, bs = w.steps(buy), called = { (s: Step) in w.title(w.intents[s.step]!) }; eq([w.asks(buy), w.asks(loft.id)], [true, false]); eq(bs.map { called($0) + (w.waits($0, among: bs) ? " ?" : "") }, ["For the kitchen", "A toaster with four slots ?", "A second kettle ?", "A new doormat", "A lamp for the hall"], "what stands over others, was answered or is done waits for nobody")
+        func says(_ key: Int, _ t: String, _ what: String, _ back: Bool = false) -> Did { Did(key: key, at: "2026-12-31T17:40:00.0\(key)Z", app: k("tasks"), type: k("listed"), entityOut: k(what), intentIn: bs.first { called($0).contains(t) }!.step, intentOut: buy, takesBack: back) }
+        let three = [says(20, "toaster", "yes"), says(21, "kettle", "no"), says(22, "doormat", "no")]; func told(_ x: World) -> [[Int]] { let all = x.steps(buy); return all[1...3].map { [x.told($0), x.state($0, among: all), x.open($0, among: all) ? 1 : 0] } }
+        eq(told(try world(file, today: today, did: three)), [[k("yes"), k("pending"), 1], [k("no"), k("cancelled"), 1], [k("no"), k("cancelled"), 1]], "what was said can be changed"); eq(told(try world(file, today: today, did: three + [says(23, "kettle", "no", true), says(24, "doormat", "yes")]))[1], [0, k("pending"), 1]); eq(try world(file, today: today, did: three + [says(24, "doormat", "yes")]).progress(buy).done, 2)
+
+        // a tree that is gone through, by the rules of the site: a choice leads to what was picked, what else there is waits its turn, and an answer that says nothing of its own is passed
+        let tree = Tree(try JSONSerialization.jsonObject(with: Data(#"{"root":"A","id":1,"steps":{"A":{"id":1,"title":"A","next":["B","E","F"]},"B":{"id":2,"title":"B","pick":"single","options":[["C","C",""],["D","D","5"]],"next":["C","D"],"need":true},"C":{"id":3,"title":"C","quiet":true,"next":["G"]},"D":{"id":4,"title":"D","text":"words","next":["G"]},"G":{"id":7,"title":"G"},"E":{"id":5,"title":"E","asks":["text"],"need":true},"F":{"id":6,"title":"F","asks":["file"],"next":["B"]}},"done":{"A":{},"B":{"picks":["C"]}}}"#.utf8)) as! Obj)
+        let c = ["B": Reply(picks: ["C"])], d = ["B": Reply(picks: ["D"])]; func way(_ told: [String: Reply]) -> [String] { var at = tree.begin; while let on = tree.after(at, told) { at = on }; return at.map { $0.tag + ($0.passed ? "~" : "") } }
+        eq(way([:]), ["A", "B", "E", "F"]); eq(way(c), ["A", "B", "C~", "G", "E", "F"]); eq(way(d), ["A", "B", "D", "G", "E", "F"], "each is met once"); eq(tree.left(tree.begin, d), 5); eq([tree.lacks("A", [:]), tree.lacks("B", [:]), tree.lacks("B", c), tree.lacks("E", [:]), tree.lacks("E", ["E": Reply(values: ["text": "x"])]), tree.lacks("F", [:])], ["", "pick", "", "answer", "", ""])
+        eq(tree.before["B"]!.picks, ["C"]); eq(tree.reach(tree.before).last!.tag, "G", "it goes on where it was left"); eq(tree.links("B", d["B"]!, k).map { [$0.type, $0.intentOut] }, [[k("next"), 4]]); eq(tree.links("E", Reply(values: ["text": " Ana "]), k).map { "\($0.type == k("mention")) \($0.entityIn == k("text")) \($0.value ?? "-")" }, ["true true Ana"])
 
         // what was said
         eq(w.talks.map(w.called), ["Lena Fischer", "Harbour Homes"]); eq(w.talks.map(\.unread), [true, false]); let said = w.messages(w.talks[0]); eq(w.text(said[2]), "Wonderful, thank you! The new sheets are in the closet by the door."); eq(w.files(said[2]).count, 1)
         let hello = Did(key: 8, at: "2026-12-31T17:33:00.000Z", app: k("messages"), type: k("intent"), value: "See you there", links: [w.held.me, w.talks[0].with[0]].map { Link(0, k("only"), entityIn: $0) }), w5 = try world(file, today: today, did: [hello]); eq(w5.messages(w5.talks[0]).last!.body, "See you there"); eq(w5.talks[0].unread, false); eq(w5.talks.count, 2)
-        eq(w.folk.map(\.name), ["Beach Homes", "Harbour Homes", "Lena Fischer", "Omar Haddad"]); eq(w.lines(Intent(id: 1, creator: 1, time: "", body: "#1 priority\n@\(loft.home!.id) is where\nAsk @\(loft.home!.id) first", links: [])), ["#1 priority", "Ask LOFT-5 first"])
+        eq(w.folk.map(\.name), ["Beach Homes", "Harbour Homes", "Lena Fischer", "Omar Haddad"]); eq(w.lines(Intent(id: 1, creator: 1, time: "", body: "#1 priority\n@\(loft.home!.id) is where\nAsk @\(loft.home!.id) first", links: [])), ["#1 priority", "Ask LOFT-5 first"]); eq(w.text(Intent(id: 1, creator: 1, time: "", body: "Ask @\(loft.home!.id) first, as #\(loft.id) says", links: [])), "Ask [LOFT-5](/@Loft5) first, as [3.5h CLEAN LOFT-5](/35hCLEANLOFT5) says", "in its words a name leads to its page"); eq(["/@Loft5", "/35hCLEANLOFT5", "/slide/about", "/"].map(inside), ["5736774?entity=Loft5", "5736771?intent=35hCLEANLOFT5", "", ""])
 
         // a new task: in the project it stands in, for a home, by a day, given to somebody. It is in the list at once, and nothing is done with it before Mench has it
         eq(w.projects.map(\.name), ["Harbour Homes", "Beach Homes"]); eq(w.mates(w.projects[0].id).map(\.name), ["Lena Fischer", "Omar Haddad"]); eq(w.mates(w.projects[1].id).map(\.name), ["Omar Haddad"])
@@ -64,7 +81,7 @@ enum MenchTest {
         let answers = [Did(key: 10, at: "2026-12-31T17:35:00.000Z", app: k("messages"), type: k("intent"), value: "From 11", links: [Link(0, k("reply"), intentOut: 77)]), Did(key: 11, at: "2026-12-31T17:36:00.000Z", app: k("messages"), type: k("mention"), entityIn: k("done"), intentIn: 77)], w8 = try world(file, today: today, did: answers)
         eq(w8.unsent(77).map(\.value), ["From 11"]); eq(w8.unsent(78).count, 0); eq(w8.settled(77), true); eq(w8.settled(78), nil); eq(w8.talks.count, 2); eq(try world(file, today: today, did: answers + [Did(key: 12, at: "2026-12-31T17:37:00.000Z", app: k("messages"), type: k("mention"), entityIn: k("done"), intentIn: 77, takesBack: true)]).settled(77), false)
         // the pages of the site: whom they are for, and what is filled in on one
-        eq([w.held.guests, w.held.holds.count, w.held.pages.count], [-1, 0, 3]); let some2 = Held(["guests": NSNumber(value: 2), "holds": [["5?thread=A", "m1"]], "pages": [NSNumber(value: 5)]]); eq(some2.guests, 2); eq(some2.holds, ["5?thread=A": "m1"]); eq(some2.pages, [5])
+        eq([w.held.also.count, w.held.holds.count, w.held.pages.count], [0, 0, 3]); let some2 = Held(["also": ["5": [["name": "Guests", "at": "5", "n": NSNumber(value: 2)]]], "holds": [["5?thread=A", "m1"]], "pages": [NSNumber(value: 5)]]); eq(long(some2.also[5]![0]["n"]), 2); eq(here("7?day={today}"), "7?day=" + Moment(Date(), in: .current).day); eq(some2.holds, ["5?thread=A": "m1"]); eq(some2.pages, [5])
         let put = filled(["of": "join", "values": ["way": "phone"]], ["values.name": "Ana", "agree": true, "more.How Long": 3]); eq([text(put["of"]), text(obj(put["values"])["way"]), text(obj(put["values"])["name"]), "\(put["agree"] as? Bool ?? false)", "\(obj(put["more"])["How Long"] as? Int ?? 0)"], ["join", "phone", "Ana", "true", "3"])
         eq([carried("5?page=sum", ["where": "São Paulo & more", "beds": 2]), carried("5", ["q": "a+b"])], ["5?page=sum&beds=2&where=S%C3%A3o%20Paulo%20%26%20more", "5?q=a%2Bb"])
 

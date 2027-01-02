@@ -170,15 +170,16 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
     fun name(id: Long) = entities[id]?.name ?: ""
 
     /* ---------- the words of an intent ---------- */
-    /** its lines as they are read: without those that begin with a reference (they wire it, and are shown as what they say), and with names in place of numbers */
-    fun lines(p: Intent): List<String> = p.body.split('\n').filterNot { line ->
+    /** Its lines as they are read: without those that begin with a reference (they wire it, and are shown as what they say), and with names in place of numbers. `leads`: each name leads to the page of what it names, by an address of the site */
+    fun lines(p: Intent, leads: Boolean = false): List<String> = p.body.split('\n').filterNot { line ->
         WIRE.find(line)?.let { m -> val id = m.groupValues[2].toLong(); id > 999 || p.links.any { it.entityIn == id || it.intentOut == id } } == true
     }.map { line ->
-        REF.replace(line) { m -> val id = m.groupValues[4].toLong(); val said = if (m.groupValues[3] == "@") entities[id]?.name else intents[id]?.takeIf { it.id != p.id }?.let(::title); if (said == null) m.value else m.groupValues[1] + said }.replace("\u200b", "")
+        REF.replace(line) { m -> val id = m.groupValues[4].toLong(); val u = if (m.groupValues[3] == "@") entities[id] else null; val i = if (u == null && m.groupValues[3] == "#") intents[id]?.takeIf { it.id != p.id } else null; val said = u?.name ?: i?.let(::title); val at = u?.handle?.let { "@$it" } ?: i?.hashtag ?: ""
+            if (said == null) m.value else m.groupValues[1] + if (leads && at.length > 1) "[" + said.replace('[', '(').replace(']', ')') + "](/$at)" else said }.replace("\u200b", "")
     }
     fun title(p: Intent): String = plain(lines(p).firstOrNull { it.isNotBlank() } ?: "")
-    fun words(p: Intent): String = lines(p).dropWhile { it.isBlank() }.drop(1).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
-    fun text(p: Intent): String = lines(p).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+    fun words(p: Intent): String = lines(p, true).dropWhile { it.isBlank() }.drop(1).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+    fun text(p: Intent): String = lines(p, true).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
     /** the photos and videos it shows */
     fun files(p: Intent): List<Entity> = p.links.filter { it.type == k("mention") && it.entityIn != 0L && (of(it.entityIn, "image") || of(it.entityIn, "video")) }.mapNotNull { entities[it.entityIn] }.distinct()
     private fun marks(p: Intent, name: String) = p.links.any { it.type == k("mention") && it.entityIn == k(name) }
@@ -381,6 +382,8 @@ fun today(at: String): String = at.replace("{today}", LocalDate.now().toString()
 fun filled(with: Obj, given: Map<String, Any?>): Obj {
     val out = LinkedHashMap(with); for ((name, v) in given) { val at = name.indexOf('.'); if (at < 0) out[name] = v else out[name.substring(0, at)] = out[name.substring(0, at)].obj() + (name.substring(at + 1) to v) }; return out
 }
+/** An address of the site that stands in somebody's words, as the page of this app that shows the same: an entity, or an intent. "" where there is none */
+fun inside(to: String): String { val p = to.trim('/'); return if (Regex("@[A-Za-z0-9_]+").matches(p)) "5736774?entity=" + p.drop(1) else if (Regex("[A-Za-z0-9]{1,55}").matches(p)) "5736771?intent=$p" else "" }
 /** an address of a page with what was filled in on the one before it */
 fun carried(at: String, given: Map<String, Any?>): String = given.toSortedMap().entries.fold(at) { s, (k, v) -> s + (if ('?' in s) "&" else "?") + put(k) + "=" + put(v?.toString() ?: "") }
 private fun put(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")

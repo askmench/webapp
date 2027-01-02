@@ -12,7 +12,7 @@ final class Site {
         self.address = address; let c = URLSessionConfiguration.default; c.httpCookieStorage = .shared; c.timeoutIntervalForRequest = 40; c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.waitsForConnectivity = false; c.urlCache = nil
         session = URLSession(configuration: c)
     }
-    private var cookies: [HTTPCookie] { HTTPCookieStorage.shared.cookies(for: URL(string: address)!) ?? [] }
+    var cookies: [HTTPCookie] { HTTPCookieStorage.shared.cookies(for: URL(string: address)!) ?? [] }
     var signedIn: Bool { cookies.contains { $0.name == "mench_session" } }
     func forget() { for c in cookies where c.name == "mench_session" { HTTPCookieStorage.shared.deleteCookie(c) } }
 

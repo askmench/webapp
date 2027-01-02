@@ -4,7 +4,7 @@ import SwiftUI
 struct Operations: View {
     let w: World; @Environment(\.openURL) private var open
     var body: some View { ScrollView { VStack(spacing: 0) {
-        ForEach(["fix", "supplies", "expenses"], id: \.self) { app in let roots = w.held.forms[app] ?? [], u = w.entities[w.k(app)]; ForEach(roots, id: \.self) { root in row(u, roots.count > 1 ? w.intents[root].map(w.title) ?? "" : u?.name ?? "", u?.bio ?? "") { Way.shared.open(.form(app, root)) } } }
+        ForEach(["fix", "supplies", "expenses"].map(w.k), id: \.self) { app in let roots = w.held.forms[app] ?? [], u = w.entities[app]; ForEach(roots, id: \.self) { root in row(u, roots.count > 1 ? w.intents[root].map(w.title) ?? "" : u?.name ?? "", u?.bio ?? "") { Way.shared.open(.form(app, root, 0)) } } }
         // (what the site has no page of for a phone opens on the site itself)
         ForEach(["inventory", "payroll"], id: \.self) { app in if let u = w.entities[w.k(app)] { let made = w.held.pages.contains(u.id); row(u, u.name, made ? u.bio : said("website")) { if made { Way.shared.open(.site(String(u.id))) } else { open(URL(string: Phone.shared.site.address + "/" + u.handle.lowercased())!) } } } }
     }.padding(.vertical, 6) }.refreshable { await Phone.shared.sync() } }
@@ -13,19 +13,23 @@ struct Operations: View {
     }
 }
 
+/// A form that is a tree of intents. `task`: the one it was opened from, whose home it is about unless another is chosen; what is sent answers it
 struct FormPage: View {
-    let w: World, app: String, root: Int; @State private var given: [Int: Given] = [:]; @State private var lacks: Field?; @State private var pick: Field?
+    let w: World, app: Int, root: Int; var task = 0; @State private var given: [Int: Given] = [:]; @State private var lacks: Field?; @State private var pick: Field?; @State private var project: Entity?; @State private var choose = false; @State private var began = false
     private func set(_ f: Field, _ g: Given) { given[f.id] = g; if lacks?.id == f.id { lacks = nil } }
     var body: some View {
-        let form = w.form(root)
+        // (where it picks no home, it is for one of their projects, or for none where that is allowed)
+        let form = w.form(root), goes = w.held.goes[app], projects = (goes?.spaces ?? []).compactMap { w.entities[$0] }, open = goes?.open == true
         VStack(spacing: 0) {
             Waits(w: w)
-            ScrollView { VStack(alignment: .leading, spacing: 20) { ForEach(form.filter { $0.kind != .intro || !$0.words.isEmpty }) { f in row(f, given[f.id] ?? Given()) } }.padding(16) }.scrollDismissesKeyboard(.interactively)
+            ScrollView { VStack(alignment: .leading, spacing: 20) { ForEach(form.filter { $0.kind != .intro || !$0.words.isEmpty }) { f in row(f, given[f.id] ?? Given()) }
+                if projects.count > 1 || (open && !projects.isEmpty) { VStack(alignment: .leading, spacing: 8) { Text(said("project")).font(.title3.bold()); Picked(u: project, none: said("none")) { choose = true }.accessibilityIdentifier("project") } } }.padding(16) }.scrollDismissesKeyboard(.interactively)
             VStack(alignment: .leading, spacing: 8) {
                 if let lacks { Text(said("needed", lacks.title)).foregroundStyle(ink("red")).accessibilityIdentifier("no") }
-                Button(said("send")) { lacks = w.lacks(form, given); if lacks == nil { Phone.shared.did(Did(app: w.k(app), type: w.k("intent"), links: w.links(form, given), photos: form.flatMap { given[$0.id]?.photos ?? [] })); Way.shared.back() } }.buttonStyle(Big()).accessibilityIdentifier("send")
+                Button(said("send")) { lacks = w.lacks(form, given); if lacks == nil { Phone.shared.did(Did(app: app, type: w.k("intent"), links: w.links(form, given, project: project?.id ?? 0) + (task > 0 ? [Link(0, w.k("reply"), intentOut: task)] : []), photos: form.flatMap { given[$0.id]?.photos ?? [] })); Way.shared.back() } }.buttonStyle(Big()).accessibilityIdentifier("send")
             }.padding(12).background(ink("bg")).rule()
-        }.navigationTitle(w.name(w.k(app))).sheet(item: $pick) { f in PickOne(title: f.title, all: w.choices(f)) { u in set(f, Given(picked: u.map { [$0.id] } ?? [])); pick = nil } }
+        }.navigationTitle(w.name(app)).onAppear { if !began { began = true; project = projects.first; if let home = w.task(task)?.home, let f = form.first(where: { $0.kind == .pick && w.choices($0).contains(home) }) { given[f.id] = Given(picked: [home.id]) } } }
+            .sheet(isPresented: $choose) { PickOne(title: said("project"), all: projects, none: open ? said("none") : "") { project = $0; choose = false } }.sheet(item: $pick) { f in PickOne(title: f.title, all: w.choices(f)) { u in set(f, Given(picked: u.map { [$0.id] } ?? [])); pick = nil } }
     }
     @ViewBuilder private func row(_ f: Field, _ g: Given) -> some View {
         if f.kind == .number && !f.under.isEmpty { count(f.cover, f.title, Int(g.text) ?? 0) { set(f, Given(text: $0 == 0 ? "" : String($0))) } }

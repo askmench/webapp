@@ -3,9 +3,10 @@ import SwiftUI
 import UserNotifications
 
 /// A page over the menu
-enum Page: Hashable { case task(Int), form(String, Int), chat([Int]), newChat, newTask, site(String), app(Int) }
+/// (a form: its app, its first intent, and the task it was opened from, where it was)
+enum Page: Hashable { case task(Int), form(Int, Int, Int), chat([Int]), newChat, newTask, site(String), app(Int) }
 struct Shots: Identifiable { let id = UUID(); let most: Int, had: [String], done: ([String]) -> Void }
-struct Viewed: Identifiable { let url: String; var id: String { url } }
+struct Viewed: Identifiable { let url: String; var film = false; var id: String { url } }
 
 /// Where somebody is: the app of the menu, and what was opened over it
 @MainActor @Observable final class Way {
@@ -15,6 +16,8 @@ struct Viewed: Identifiable { let url: String; var id: String { url } }
     var shots: Shots?
     var viewed: Viewed?
     var you = false
+    /// whoever looks around without an account signs in over it
+    var enter = false
     /// an address that was pressed before the phone had read its copy
     var address = ""
     /// (the keyboard is put away first: it would come back with the page that is gone back to)
@@ -59,6 +62,7 @@ struct Whole: View {
             if let w = phone.world {
                 if phone.old { VStack(spacing: 20) { Text(said("tooold", w.held.number("shows", or: 3))).multilineTextAlignment(.center); Button(said("retry")) { Task { await phone.sync() } }.buttonStyle(Big()) }.padding(32) } else { Frame(w: w) }
             } else if phone.signed { VStack(spacing: 16) { ProgressView(); Text(said(phone.signal ? "getting" : "nosignal")).foregroundStyle(ink("muted")) } }
+            else if !phone.look.open.isEmpty { Around(open: phone.look.open).task { await phone.greet() } }
             else {      // (what the site has open for whoever has no account lies over it)
                 NavigationStack(path: Binding { way.pages[way.app] ?? [] } set: { way.pages[way.app] = $0 }) { SignIn().background(ink("bg")).toolbar(.hidden, for: .navigationBar).navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).navigationBarTitleDisplayMode(.inline) } }.task { await phone.greet() }
             }
@@ -67,13 +71,36 @@ struct Whole: View {
         .task(id: phase == .active && phone.signed) { if phase == .active && phone.signed { await Reminders.look(); await phone.listen() } }
         .onChange(of: phone.world == nil) { way.follow(phone.world) }
         .fullScreenCover(item: $way.shots) { Camera(shots: $0) }
-        .fullScreenCover(item: $way.viewed) { v in ZStack { Color.black.ignoresSafeArea(); Picture(url: v.url, wide: 2400, fit: true) }.onTapGesture { way.viewed = nil }.accessibilityAddTraits(.isButton) }
+        .fullScreenCover(item: $way.viewed) { v in ZStack(alignment: .topLeading) { Color.black.ignoresSafeArea(); if v.film { Film(url: v.url, front: true, heard: true).ignoresSafeArea(); Button { way.viewed = nil } label: { Icon("far fa-xmark", 24).foregroundStyle(.white).frame(width: 48, height: 48) }.accessibilityLabel(said("back")).accessibilityIdentifier("film close") } else { Picture(url: v.url, wide: 2400, fit: true).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).onTapGesture { way.viewed = nil }.accessibilityAddTraits(.isButton) } } }
+        .onChange(of: phone.signed) { way.enter = false }
+    }
+}
+/// what fills the screen has nothing of the phone over it but what can be pressed there, in white
+private struct Filling: ViewModifier {
+    let full: Bool, title: String
+    func body(content: Content) -> some View {
+        if full { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(Color.black.opacity(0.01), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar) } else { content.navigationTitle(title) }
+    }
+}
+/// The apps that need no account, for whoever has not signed in
+private struct Around: View {
+    let open: [(id: Int, name: String, cover: String)]; @State private var way = Way.shared
+    var body: some View {
+        TabView(selection: $way.app) { ForEach(open.prefix(5), id: \.id) { a in
+            NavigationStack(path: Binding { way.pages[a.id] ?? [] } set: { if $0 != way.pages[a.id] ?? [] { way.pages[a.id] = $0 } }) {
+                SitePage(w: nil, first: String(a.id), inside: true).background(ink("bg")).modifier(Filling(full: full(String(a.id)), title: a.name))
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(said("signin")) { way.enter = true }.fontWeight(.semibold).accessibilityIdentifier("enter") } }
+                    .navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+            }.tabItem { Label { Text(a.name) } icon: { Image(uiImage: Icons.image(a.cover)) } }.tag(a.id)
+        } }.tint(ink("ink")).onAppear { if !open.contains(where: { $0.id == way.app }) { way.app = open[0].id } }
+            .sheet(isPresented: $way.enter) { NavigationStack { SignIn().background(ink("bg")).toolbar { ToolbarItem(placement: .topBarLeading) { Button { way.enter = false } label: { Icon("far fa-xmark", 18) }.accessibilityLabel(said("back")).accessibilityIdentifier("close") } } }.foregroundStyle(ink("ink")).tint(ink("blue")) }
     }
 }
 private struct Frame: View {
     let w: World; @State private var way = Way.shared
     // (the parts that are made for phones, by the number of the app on Mench, and the apps the site makes pages of. What the bar has no room for stands behind its last place)
-    private var menu: [Int] { let made = ["tasks", "operations", "messages"].map(w.k); return w.held.menu.filter { made.contains($0) || w.held.pages.contains($0) } }
+    private var made: [Int] { ["tasks", "operations", "messages"].map(w.k) }
+    private var menu: [Int] { let made = self.made; return w.held.menu.filter { made.contains($0) || w.held.pages.contains($0) } }
     private var bar: [Int] { menu.count > 5 ? Array(menu.prefix(4)) + [Way.more] : menu }
     private func called(_ id: Int) -> String { id == Way.more ? said("more") : w.name(id) }
     @ViewBuilder private func part(_ id: Int) -> some View {
@@ -82,11 +109,12 @@ private struct Frame: View {
     var body: some View {
         TabView(selection: $way.app) { ForEach(bar, id: \.self) { id in
             NavigationStack(path: Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } }) {
+                // (on a site that is there for many companies, whoever works for one sees whose app it is)
                 part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }
-                    .background(ink("bg")).navigationTitle(called(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
-                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root): FormPage(w: w, app: app, root: root).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w); case .newTask: NewTask(w: w).modifier(Typed()); case .site(let at): SitePage(w: w, first: at).modifier(Typed()); case .app(let id): part(id).navigationTitle(w.name(id)) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+                    .background(ink("bg")).modifier(Filling(full: id > 0 && !made.contains(id) && full(String(id)), title: called(id))).toolbar { let look = Phone.shared.look; if !look.company.isEmpty && !look.logo.isEmpty { ToolbarItem(placement: .topBarLeading) { Cover(cover: look.logo, name: look.name, 30).accessibilityIdentifier("company") } }; ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
+                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root, let task): FormPage(w: w, app: app, root: root, task: task).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w); case .newTask: NewTask(w: w).modifier(Typed()); case .site(let at): SitePage(w: w, first: at).modifier(Typed()); case .app(let id): part(id).navigationTitle(w.name(id)) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
             }
-            .tabItem { Label { Text(called(id)) } icon: { Image(uiImage: Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "")) } }.badge(id == w.k("messages") ? w.talks.filter(\.unread).count + max(0, w.held.guests) : 0).tag(id)
+            .tabItem { Label { Text(called(id)) } icon: { Image(uiImage: Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "")) } }.badge((w.held.also[id] ?? []).reduce(0) { $0 + long($1["n"]) } + (id == w.k("messages") ? w.talks.filter(\.unread).count : 0)).tag(id)
         } }
         .tint(ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
         .sheet(isPresented: $way.you) { You(w: w) }
@@ -111,7 +139,7 @@ private struct Over: ViewModifier {
 struct Waits: View {
     let w: World; var floats = false; private var phone: Phone { Phone.shared }; @State private var long = false
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
-    var body: some View { let n = w.did.count; VStack(spacing: 0) {
+    var body: some View { let n = w.did.filter { $0.type != w.k("opened") }.count; VStack(spacing: 0) {
         if let d = phone.refused.last { Button { Way.shared.you = true } label: { Text(said("notsent", d.trouble)).font(.subheadline).multilineTextAlignment(.leading).modifier(Over(floats: floats, on: "red")) }.buttonStyle(.plain).accessibilityIdentifier("refused") }
         if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).modifier(Over(floats: floats)).accessibilityIdentifier("waits") }
     }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
@@ -136,7 +164,7 @@ private struct SignIn: View {
             if !ticket.isEmpty { Button(said("another")) { ticket = ""; code = ""; pass = ""; no = "" }.foregroundStyle(ink("blue")).padding(.top, 6) }
             // what the site has open for whoever has no account
             let doors = phone.look.doors; if ticket.isEmpty && !doors.isEmpty { VStack(alignment: .leading, spacing: 0) { Text(said("noaccount")).font(.body.bold()).padding(.bottom, 8); ForEach(doors.indices, id: \.self) { i in let d = doors[i]
-                Button { Way.shared.open(.site(text(d["at"]))) } label: { HStack(spacing: 10) { VStack(alignment: .leading, spacing: 2) { Text(text(d["title"])).fontWeight(.semibold); Quiet(text(d["about"])).lineLimit(3) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); Icon("far fa-chevron-right", 14).foregroundStyle(ink("muted")) }.padding(.vertical, 12).contentShape(Rectangle()) }.buttonStyle(.plain).overlay(alignment: .top) { if i > 0 { ink("line").frame(height: 1) } }.accessibilityElement(children: .combine).accessibilityIdentifier("door \(text(d["title"]))") } }.padding(.top, 26) }
+                Button { Way.shared.enter = false; Way.shared.open(.site(text(d["at"]))) } label: { HStack(spacing: 10) { VStack(alignment: .leading, spacing: 2) { Text(text(d["title"])).fontWeight(.semibold); Quiet(text(d["about"])).lineLimit(3) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); Icon("far fa-chevron-right", 14).foregroundStyle(ink("muted")) }.padding(.vertical, 12).contentShape(Rectangle()) }.buttonStyle(.plain).overlay(alignment: .top) { if i > 0 { ink("line").frame(height: 1) } }.accessibilityElement(children: .combine).accessibilityIdentifier("door \(text(d["title"]))") } }.padding(.top, 26) }
             Policy()
         }.padding(24).padding(.top, 90) }.scrollBounceBehavior(.basedOnSize)
     }
@@ -152,9 +180,10 @@ private struct You: View {
     let w: World; private var phone: Phone { Phone.shared }; @State private var sure = false; @State private var erase: (says: String, press: String)?; @Environment(\.openURL) private var open; @Environment(\.dismiss) private var close
     private func erasing(_ press: String = "") { Task { let now = await phone.erasing(press); if !press.isEmpty { try? await Task.sleep(for: .milliseconds(600)) }; erase = now } }      // (the window that was pressed closes before the next one opens)
     var body: some View {
-        let me = w.entities[w.held.me], waits = phone.waiting()
+        let me = w.entities[w.held.me], waits = phone.waiting().filter { $0.type != w.k("opened") }, look = phone.look
         NavigationStack { ScrollView { VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) { Cover(me, 60, round: true); VStack(alignment: .leading) { Text(me?.name ?? "").font(.title2.bold()); Quiet("@" + (me?.handle ?? "")) } }
+            if !look.company.isEmpty { HStack(spacing: 12) { Cover(cover: look.logo, name: look.name, 40); Text(look.name).font(.body.weight(.semibold)) }.accessibilityElement(children: .combine).accessibilityIdentifier("whose") }
             if !waits.isEmpty { Text(said("waiting", waits.count)).font(.headline).padding(.top, 10); ForEach(waits) { d in VStack(alignment: .leading, spacing: 6) {
                 Text(called(w, d)).font(.body.weight(.semibold)); Quiet(Say.ago(d.at)); if !d.trouble.isEmpty { Text(said("notsent", d.trouble)).foregroundStyle(ink("red")); HStack(spacing: 20) { Button(said("retry")) { phone.retry(d) }; Button(said("dismiss"), role: .destructive) { phone.dismiss(d) }.accessibilityIdentifier("dismiss") } } }.frame(maxWidth: .infinity, alignment: .leading).modifier(Boxed()) } }
             Button(said("website")) { open(URL(string: phone.site.address)!) }.buttonStyle(Big(main: false)).padding(.top, 10); Button(said("signout")) { sure = true }.buttonStyle(Big(main: false)).accessibilityIdentifier("signout"); Policy()

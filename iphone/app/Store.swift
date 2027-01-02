@@ -73,7 +73,8 @@ final class Store {
     /// a page as it was shown last, by its address. `how`: how it stood, where the site said so as it asked for it to be read ahead. Of very many the ones that were not opened for longest go
     func page(_ at: String) -> Obj? { run("SELECT page FROM pages WHERE at = ?", [at]).first.map { Store.read(text($0[0])) } }
     func pages() -> [String: String] { Dictionary(uniqueKeysWithValues: run("SELECT at, how FROM pages").map { (text($0[0]), text($0[1])) }) }
-    func page(_ at: String, _ page: Obj, _ how: String) { change { run("INSERT OR REPLACE INTO pages (at, how, time, page) VALUES (?, ?, ?, ?)", [at, how, Int(Date().timeIntervalSince1970 * 1000), Store.json(page)]); run("DELETE FROM pages WHERE at NOT IN (SELECT at FROM pages ORDER BY time DESC LIMIT 300)") } }
+    /// (no `how`: what it is read ahead by stays as it was)
+    func page(_ at: String, _ page: Obj, _ how: String?) { guard let how else { change { run("UPDATE pages SET page = ? WHERE at = ?", [Store.json(page), at]) }; return }; change { run("INSERT OR REPLACE INTO pages (at, how, time, page) VALUES (?, ?, ?, ?)", [at, how, Int(Date().timeIntervalSince1970 * 1000), Store.json(page)]); run("DELETE FROM pages WHERE at NOT IN (SELECT at FROM pages ORDER BY time DESC LIMIT 300)") } }
 
     static func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
     static func read(_ s: String) -> Obj { (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? Obj ?? [:] }

@@ -62,14 +62,17 @@ data class Look(val name: String = "", val logo: String = "", val colors: Map<St
         fun hex(s: String): Color? { val h = s.removePrefix("#").let { if (it.length == 3) it.map { c -> "$c$c" }.joinToString("") else it }; return h.toLongOrNull(16)?.takeIf { h.length == 6 }?.let { Color(0xFF000000 or it) } }
     }
 }
-@Composable fun ink(name: String): Color = Phone.look.of(name, isSystemInDarkTheme())
+/** whether what is drawn stands on the dark: as the phone is set, but for what always does, such as the words over a slide */
+private val OnDark = compositionLocalOf<Boolean?> { null }
+@Composable private fun onDark(): Boolean = OnDark.current ?: isSystemInDarkTheme()
+@Composable fun ink(name: String): Color = Phone.look.of(name, onDark())
 
-@Composable fun Dressed(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme(); val l = Phone.look; fun c(n: String) = l.of(n, dark)
+@Composable fun Dressed(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val l = Phone.look; fun c(n: String) = l.of(n, dark)
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(primary = c("ink"), onPrimary = c("bg"), secondary = c("blue"), onSecondary = Color.White, background = c("bg"), onBackground = c("ink"), surface = c("bg"), onSurface = c("ink"), surfaceVariant = c("soft"), onSurfaceVariant = c("muted"),
         outline = c("line"), outlineVariant = c("line"), error = c("red"), secondaryContainer = c("hover"), onSecondaryContainer = c("ink"), surfaceContainer = c("bg"), surfaceContainerHigh = c("soft"), surfaceContainerLow = c("bg"), surfaceContainerHighest = c("soft"))
     // (what stands on the page itself is written in its color: without it a word on a dark page is black)
-    MaterialTheme(colorScheme = scheme) { CompositionLocalProvider(LocalContentColor provides c("ink"), content = content) }
+    MaterialTheme(colorScheme = scheme) { CompositionLocalProvider(OnDark provides dark, LocalContentColor provides c("ink"), content = content) }
 }
 
 /** say(…) as every screen says it */
@@ -132,7 +135,7 @@ object Icons {
     val all = remember(text, few, short) { paras(text, few).let { if (short) begins(it) else it } }; val open = LocalUriHandler.current; val faint = LocalContentColor.current.copy(alpha = 0.14f)
     fun rich(bits: List<Bit>) = buildAnnotatedString { for (b in bits) {
         pushStyle(SpanStyle(fontWeight = if (b.bold) FontWeight.Bold else null, fontStyle = if (b.slant) FontStyle.Italic else null, textDecoration = if (b.gone) TextDecoration.LineThrough else null, fontFamily = if (b.code) FontFamily.Monospace else null, background = if (b.code) faint else Color.Unspecified))
-        if (b.to.isEmpty()) append(b.says) else withLink(LinkAnnotation.Clickable("web", TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))) { open.openUri(if (b.to.startsWith("/")) Phone.site.address + b.to else b.to) }) { append(b.says) }; pop() } }
+        if (b.to.isEmpty()) append(b.says) else withLink(LinkAnnotation.Clickable("web", TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))) { val here = if (b.to.startsWith("/")) inside(b.to) else ""; if (here.isNotEmpty()) Way.open(Page.Site(here)) else open.openUri(if (b.to.startsWith("/")) Phone.site.address + b.to else b.to) }) { append(b.says) }; pop() } }
     @Composable fun Line(bits: List<Bit>, m: Modifier = Modifier, big: Float = 1f, weight: FontWeight? = null) = Text(remember(bits, link, faint) { rich(bits) }, m, color, size * big, fontWeight = weight, lineHeight = size * big * 1.4f, maxLines = if (short) 6 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
     Column(modifier) { all.forEachIndexed { i, p -> val top = Modifier.padding(top = if (i == 0) 0.dp else if (p.kind == Para.Kind.head) 12.dp else if (p.kind == Para.Kind.item) 5.dp else 2.dp); when (p.kind) {
         Para.Kind.words -> if (p.bits.isEmpty()) Spacer(Modifier.height(8.dp)) else Line(p.bits, top)
