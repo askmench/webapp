@@ -2316,6 +2316,7 @@ button.tdchip:hover { color: var(--ink); }
 .ga .gameta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 0; }
 .ga .gameta small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
 .ga .gameta a.skchip { text-decoration: none; }
+.ga .galeft { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
 .ga .gameta a.skchip:hover { background: var(--hover); }
 .ga .skchip.good { border-color: var(--green); color: var(--green); }
 .ga .skchip .ic, .ga .skchip i { width: 11px; height: 11px; font-size: 11px; }
