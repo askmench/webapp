@@ -13,9 +13,9 @@
 const bank = require('./7930782.words'), born = require('../born'), { dayNo, dayOf } = require('./7930787.pace');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const N = Number, line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), low = s => line(s).toLowerCase(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
-const MOST = require('../numbers')({ rows: 'RowsOfAStatementReadAtOnce', shown: 'LinesShownOfAStatement' }), BORN = 'StatementFiles', AT_ONCE = 200;
-// the fields a column may be said to hold, in the order they are offered: each by the key the model calls it, which is its entity's own (apps/3900164.pmsmodel.js)
-const FIELDS = ['TransactionDate', 'TransactionAmount', 'TransactionText', 'TransactionReservation', 'Currency', 'TransactionDetails', 'TransactionAccount', 'TransactionCategory', 'TransactionProperty', 'CheckInDate', 'CheckOutDate', 'TransactionTags', 'TransactionID'];
+const MOST = require('../numbers')({ rows: 'RowsOfAStatementReadAtOnce', shown: 'LinesShownOfAStatement', once: 'TransactionsOfAStatementWrittenAtOnce' }), BORN = 'StatementFiles';
+// the fields a column may be said to hold, each by the key the model calls it, which is its entity's own (apps/3900164.pmsmodel.js). Which of them are offered, in which order and by what name is the list @StatementColumns on Mench: the page asks that
+const FIELDS = Object.keys(require('./7930782.menus').StatementColumns).filter(k => k !== '_');
 
 /* ---------- pure: what a cell says ---------- */
 const real = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return m >= 1 && m <= 12 && t.getUTCMonth() === m - 1 && y > 1990 && y < 2100 ? t.toISOString().slice(0, 10) : ''; };
@@ -75,8 +75,6 @@ const adapter = () => ({ born: BORN, get who() { return Sx('SayStatementFiles1yy
 
 module.exports = ({ q, pub, pms, mench = require('../interactions'), log = () => {} }) => {
   const Say = text => new pub.Say(text), top = body => (Array.isArray(body.rows) ? body.rows : []).slice(0, MOST.rows).map(r => (Array.isArray(r) ? r.slice(0, 60).map(c => String(c ?? '').slice(0, 600)) : [])), titleOf = body => line(body.name).replace(/\.[A-Za-z0-9]{1,5}$/, '').slice(0, 80) || Sx('SayAFile', "A file");
-  // what each field is called on Mench, in the order they are offered
-  async function fields() { const at = await born.idsOf(q, FIELDS.map(k => 'PMS' + k)), rows = await mench.entities(q, { id: Object.values(at).map(N).filter(Boolean) }, `id, coalesce(nullif(name, ''), handle) AS name`); return FIELDS.map(k => ({ key: k, name: (rows.find(r => N(r.id) === N(at[('PMS' + k).toLowerCase()])) || {}).name })).filter(f => f.name); }
   // the spaces a file can be for: those the connections are shared with that bring in what this member looks after, the one with the most of it first
   const spacesOf = (all, held) => { const n = new Map(); for (const s of all.stays) for (const id of (s.l.own || [])) n.set(id, (n.get(id) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1]).map(([id]) => held.byId.get(id)).filter(Boolean).map(p => ({ h: p.handle, name: p.name || p.handle, id: N(p.id) })); };
   async function weighed(all, body) {
@@ -96,12 +94,12 @@ module.exports = ({ q, pub, pms, mench = require('../interactions'), log = () =>
       @param {{ name?: string, rows?: any[][], heads?: string[], map?: string[], payer?: string, space?: string, yes?: boolean }} body the first rows of the file alone (no `map`): which column is which. All of them, with the map: what came in. And `yes`: it is brought in, for that space,
       '' for whoever drops it alone. `payer`: who paid what the file says that of for no row */
   return async function file(site, me, all, held, body) {
-    const spaces = spacesOf(all, held); if (!body.map) { const rows = top(body); if (!rows.length) throw Say(Sx('SayThatFileHoldsNoRows', "That file holds no rows")); return { ok: true, ...look(rows), fields: await fields(), payers: bank.payers(), spaces: spaces.map(({ h, name }) => ({ h, name })), most: MOST.rows }; }
+    const spaces = spacesOf(all, held); if (!body.map) { const rows = top(body); if (!rows.length) throw Say(Sx('SayThatFileHoldsNoRows', "That file holds no rows")); return { ok: true, ...look(rows), payers: bank.payers(), spaces: spaces.map(({ h, name }) => ({ h, name })), most: MOST.rows }; }
     const w = await weighed(all, body); if (!body.yes) return { ok: true, ...told(w) };
     if (!w.came.length) throw Say(Sx('SayNoMoneyCameInByThatFile', "No money came in by that file")); const space = body.space ? spaces.find(s => low(s.h) === low(body.space)) : null; if (body.space && !space) throw Say(Sx('SayThatIsNoSpaceAFileCanBeFor', "That is no {space} a file can be for"));
     const own = async () => (await pms.overview(me, { of: 'PMSTransactions' })).find(c => c.own && c.adapter && low(c.adapter.born) === low(BORN) && (space ? (c.spaces || []).map(N).includes(space.id) : !(c.spaces || []).length)); let conn = await own();
     if (!conn) { const [app] = await mench.entities(q, { id: (await born.idsOf(q, [BORN]))[low(BORN)] }, 'handle'); await pms.connect(site, me, { pms: app && app.handle, spaces: space ? [space.h] : [], permissions: { PMSTransactions: 'read' } }); conn = await own(); } if (!conn) throw Say(Sx('SayThatCouldNotBeWrittenJustNowTryAgainInAMomen7gok', "That could not be written just now. Try again in a moment"));
-    const row = { made: 0, changed: 0, same: 0 }; for (let i = 0; i < w.came.length; i += AT_ONCE) { const r = await pms.take(conn.id, 'PMSTransactions', w.came.slice(i, i + AT_ONCE).map(bank.shape)); if (!r) throw Say(Sx('SayThatCouldNotBeWrittenJustNowTryAgainInAMomen7gok', "That could not be written just now. Try again in a moment")); for (const k of Object.keys(row)) row[k] += r[k] || 0; }
+    const row = { made: 0, changed: 0, same: 0 }; for (let i = 0; i < w.came.length; i += MOST.once) { const r = await pms.take(conn.id, 'PMSTransactions', w.came.slice(i, i + MOST.once).map(bank.shape)); if (!r) throw Say(Sx('SayThatCouldNotBeWrittenJustNowTryAgainInAMomen7gok', "That could not be written just now. Try again in a moment")); for (const k of Object.keys(row)) row[k] += r[k] || 0; }
     log('[reconcile] member ' + me.id + ' dropped a file: ' + w.came.length + ' transactions for connection ' + conn.id + ', ' + row.made + ' of them new'); return { ok: true, n: w.came.length, made: row.made, connection: conn.handle };
   };
 };

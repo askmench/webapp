@@ -17,6 +17,9 @@ module.exports = {
   ReconcileOrders: { oldest: 'ReconcileOrderOldest', newest: 'ReconcileOrderNewest', largest: 'ReconcileOrderLargest' },
   // what is said of a transaction, each a field of it (apps/3900164.pmsmodel.js)
   ReconcileColumns: { _: 'names', day: 'PMSTransactionDate', cents: 'PMSTransactionAmount', acct: 'PMSTransactionAccount', details: 'PMSTransactionDetails', category: 'PMSTransactionCategory', tags: 'PMSTransactionTags', code: 'PMSTransactionReservation', place: 'PMSTransactionProperty', tid: 'PMSTransactionID' },
+  // what a column of a statement somebody drops in can be said to hold, each a field of a transaction or of its reservation, by the key the model calls it (apps/7930782.file.js)
+  StatementColumns: { _: 'names', TransactionDate: 'PMSTransactionDate', TransactionAmount: 'PMSTransactionAmount', TransactionText: 'PMSTransactionText', TransactionReservation: 'PMSTransactionReservation', Currency: 'PMSCurrency', TransactionDetails: 'PMSTransactionDetails', TransactionAccount: 'PMSTransactionAccount',
+    TransactionCategory: 'PMSTransactionCategory', TransactionProperty: 'PMSTransactionProperty', CheckInDate: 'PMSCheckInDate', CheckOutDate: 'PMSCheckOutDate', TransactionTags: 'PMSTransactionTags', TransactionID: 'PMSTransactionID' },
   // what a payout rule says (apps/7949897.rules.js): where the money comes in, how many days after which day it is sent, how long it takes, how much may come off, and how often a part of it comes; or that none comes
   PayoutTerms: { _: 'server', bank: 'PayoutIntoTheBank', stripe: 'Stripe', booked: 'PayoutDaysAfterBooking', in: 'PayoutDaysAfterCheckIn', out: 'PayoutDaysAfterCheckOut', arrives: 'PayoutDaysToArrive', less: 'PayoutPercentOff', every: 'PayoutInPartsEvery', never: 'NoPayoutComes' },
 };

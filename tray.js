@@ -49,6 +49,10 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the last decisions of Cash Flow and of a dropped statement that the code made (apps/12779729.js, apps/7930782.file.js)
+    { handle: 'HomeownersArePaidByCheckOut', name: 'Homeowners Are Paid by Check-Out', cover: 'far fa-right-from-bracket', under: [['BillDays', 3]], bio: 'A rule that says on which day homeowners are paid and references this has them paid what the {reservations} that ended in the month before brought them. Without it, what those that began in it brought them.' },
+    { handle: 'StatementColumns', name: 'What a Column of a Statement Can Be', cover: 'far fa-table-columns', under: [['ReconciliationMenus', 12]], bio: 'What a column of a file that is dropped in {Payout Monitor} can be said to hold, in this order. Take one away, and it is offered no more.' },
+    { handle: 'TransactionsOfAStatementWrittenAtOnce', name: 'Transactions of a Statement Written at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 149, '200']], bio: 'How many transactions of a file that is dropped in {Payout Monitor} are written together.' },
     // what a described app can be told to do, and what it tells by itself (apps/3900164.does.js)
     { handle: 'ConnectorOne', name: 'One of Them Is At', cover: 'far fa-crosshairs', under: [['HowAConnectorWorks', 27]], bio: 'Where one row of a list is asked for by itself, under that list. Behind it: a path with id in double braces, then where in the answer it lies, a dot for the answer itself. What the {app} calls about is read so, and what was changed from here is read back so.' },
     { handle: 'ConnectorRowChanged', name: 'A Row Was Changed At', cover: 'far fa-clock-rotate-left', under: [['HowAConnectorWorks', 28]], bio: 'Where a row says when it was last changed, under its list. Behind it: what the {app} calls it. The {messages} of {a conversation} are then asked for only where it was written in since.' },
@@ -270,6 +274,8 @@ module.exports = {
     { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
   ],
   /** @type {any[][]} */ links: [
+    ['StatementColumns', 'PMSTransactionDate', 1], ['StatementColumns', 'PMSTransactionAmount', 2], ['StatementColumns', 'PMSTransactionText', 3], ['StatementColumns', 'PMSTransactionReservation', 4], ['StatementColumns', 'PMSCurrency', 5], ['StatementColumns', 'PMSTransactionDetails', 6], ['StatementColumns', 'PMSTransactionAccount', 7],
+    ['StatementColumns', 'PMSTransactionCategory', 8], ['StatementColumns', 'PMSTransactionProperty', 9], ['StatementColumns', 'PMSCheckInDate', 10], ['StatementColumns', 'PMSCheckOutDate', 11], ['StatementColumns', 'PMSTransactionTags', 12], ['StatementColumns', 'PMSTransactionID', 13],
     // the currency and the language of a space come down to the spaces under it (apps/5734145.js)
     ['SettingsThatComeDown', 'ProjectCurrency', 1], ['SettingsThatComeDown', 'ProjectLanguage', 2],
     ['AlertsLookedForAtOnce', 'AlertGuestWaits', 4],
@@ -331,6 +337,11 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // a week of Cash Flow begins on the day a member's calendar begins one with, and a rule says by which day of a stay its homeowner is paid
+    { intent: 'KnowWhenEachBillIsPaid', was: 'In a month that has no such day it is the last one.', now: 'In a month that has no such day it is the last one. A {space} can have them paid what the {reservations} that ended in the month before brought them: its own rule then references the {entity} that is called Homeowners Are Paid by Check-Out.', by: '' },
+    { handle: 'HomeownersArePaidOn', was: 'brought them.', now: 'brought them, or those that ended in it, where its rule says they are paid by check-out.' },
+    { intent: 'SeeWhatComesInAndGoesOut', was: '- The week with the least is marked.', now: '- A week begins on the day your {calendar} begins a week with. The week with the least is marked.' },
+    { intent: 'SeeWhatComesInAndGoesOut', was: '- Say on which day of a month you pay rent and homeowners.', now: '- Say on which day of a month you pay rent and homeowners. A line of the same {skill} has homeowners paid by the day a stay ended, and not by the day it began.' },
     // what an app an intent describes can be told to do is said in the words of these skills too, whichever app it is (apps/5699954.hosts.js)
     { intent: 'SeeWhatHoldsTheNightsOfAListing', was: 'Asked of the calendar of Guesty itself, so it is right to the minute.', now: 'Asked of the calendar of the {app} itself, so it is right to the minute.' },
     // About says what an app an intent describes can be told, and that an app starts a loop (apps/3900164.said.js, apps/3904406.news.js)

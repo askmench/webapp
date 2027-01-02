@@ -3,11 +3,11 @@
 /* Money is in cents and a day is a number (dayNo). What comes in or goes out is a move: { day, what: which of the numbers it is that the line of @LeftOfAWeek on Mench knows, cents, cur }, its amount above 0 but for what somebody planned
    themselves, which goes out where it is below. Whether a number is added or taken away is said by that line, and not here. */
 const { dayNo, dayOf } = require('./7930787.pace');
-const MONDAY = 4, N = Number;                                 // (day 4 is a Monday: days are counted from a Thursday)
+const N = Number;
 const parts = day => dayOf(day).split('-').map(N), at = (y, m, d) => dayNo(new Date(Date.UTC(y, m - 1, Math.min(d, new Date(Date.UTC(y, m, 0)).getUTCDate()))).toISOString().slice(0, 10));      // at: that day of a month, its last one where it has none such
 
-/** So many weeks from a day on: the first is what is left of the one it is in, the others begin on a Monday @param {number} today @param {number} n @returns {{ from: number, to: number }[]} */
-function weeksFrom(today, n) { const end = today + 6 - (((today - MONDAY) % 7) + 7) % 7; return Array.from({ length: n }, (_, i) => (i ? { from: end + 7 * i - 6, to: end + 7 * i } : { from: today, to: end })); }
+/** So many weeks from a day on: the first is what is left of the one it is in, the others begin on the weekday `first`: 0 for a Sunday, and 1, a Monday, where nobody says one (days are counted from a Thursday, so the weekday of one is 4 more) @param {number} today @param {number} n @param {number} [first] @returns {{ from: number, to: number }[]} */
+function weeksFrom(today, n, first = 1) { const end = today + 6 - (((today + 4 - first) % 7) + 7) % 7; return Array.from({ length: n }, (_, i) => (i ? { from: end + 7 * i - 6, to: end + 7 * i } : { from: today, to: end })); }
 /** The days from one to another on which that day of a month falls: [{ day, month: '2027-01' }] @param {number} nth @param {number} from @param {number} to */
 function monthly(nth, from, to) { const out = []; for (let [y, m] = parts(from); ; m === 12 ? (y++, m = 1) : m++) { const day = at(y, m, nth); if (day > to) return out; if (day >= from) out.push({ day, month: y + '-' + String(m).padStart(2, '0') }); } }
 /** That day of the month after the one a day is in @param {number} day @param {number} nth */

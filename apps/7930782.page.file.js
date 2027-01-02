@@ -25,7 +25,7 @@
       + '<div data-rftold' + (at.weighs && at.told ? ' class="rfwait" aria-busy="true"' : '') + '>' + (at.told ? rfTold(at.told) : '<p class="say" role="status">' + Hx('SayLookingWhatCameIn', "Looking what came in") + '</p>') + '</div>'
       + (at.payer || (at.told && at.told.n && !at.told.paid.length) ? fl('rfpayer', Tx('SayWhoPaidIt', "Who paid it"), '<select class="field" id="rfpayer"><option value="">' + Hx('SayTheFileDoesNotSay', "The file does not say") + '</option>' + at.payers.map(p => '<option' + (p === at.payer ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select>') : '')
       + '<details class="rfcols"' + (at.open ? ' open' : '') + '><summary>' + Hx('SayWhichColumnIsWhich', "Which column is which") + '</summary><ul class="plmap">' + at.map.map((k, i) => '<li' + (k ? '' : ' class="off"') + '><span><b>' + esc(head[i] || Tx('SayColumn1o62', "Column {}", n(i + 1))) + '</b><small>' + esc(String(first(i)).slice(0, 80)) + '</small></span><select class="field" data-rfas="' + i + '" aria-label="' + esc(head[i] || Tx('SayColumn1o62', "Column {}", n(i + 1))) + '"><option value="">' + Hx('SayLeaveItOut', "Leave it out") + '</option>'
-        + at.fields.map(f => '<option value="' + esc(f.key) + '"' + (f.key === k ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('') + '</select></li>').join('') + '</ul></details>'
+        + menuPairs('StatementColumns').map(([key, name]) => '<option value="' + esc(key) + '"' + (key === k ? ' selected' : '') + '>' + esc(name) + '</option>').join('') + '</select></li>').join('') + '</ul></details>'
       + (at.spaces.length ? fl('rfspace', Tx('SayWhoSeesWhatCameIn', "Who sees what came in"), '<select class="field" id="rfspace">' + at.spaces.map(s => '<option value="' + esc(s.h) + '"' + (rf.space === s.h ? ' selected' : '') + '>' + Hx('SayWhoeverRuns5c86', "Whoever runs {}", esc(s.name)) + '</option>').join('') + '<option value=""' + (rf.space === '' ? ' selected' : '') + '>' + Hx('SayOnlyI4itk', "Only I") + '</option></select>') : '');
   }
   function rfDraw() {
@@ -42,7 +42,7 @@
   // one sheet of it: the server says which row names the columns, and what each holds
   async function rfSheet(i) {
     const at = rf.at, seq = ++at.seq, r = await rnPost({ do: 'file', name: at.name, rows: at.sheets[i].rows.slice(0, 12) }); if (rf.at !== at || seq !== at.seq) return; if (!r.ok) { Object.assign(at, { busy: '', sheets: null, map: null }); rfDraw(); return sayIn($('dlg').querySelector('form'), r.error); }
-    Object.assign(at, { busy: '', told: null, sheet: i, head: r.head, map: r.map, fields: r.fields, payers: r.payers, spaces: r.spaces, most: r.most }); if (rf.space === undefined || (rf.space && !r.spaces.some(s => s.h === rf.space))) rf.space = r.spaces.length ? r.spaces[0].h : ''; rfWeigh();
+    Object.assign(at, { busy: '', told: null, sheet: i, head: r.head, map: r.map, payers: r.payers, spaces: r.spaces, most: r.most }); if (rf.space === undefined || (rf.space && !r.spaces.some(s => s.h === rf.space))) rf.space = r.spaces.length ? r.spaces[0].h : ''; rfWeigh();
   }
   async function rfRead(file) {
     const at = rf.at; if (!at || at.busy) return; const form = $('dlg').querySelector('form'), bad = text => { if (rf.at !== at) return; at.busy = ''; rfDraw(); sayIn(form, text); }; sayIn(form, ''); Object.assign(at, { busy: Tx('SayReading9m0g', "Reading {}", file.name), name: file.name, map: null, sheets: null, told: null, weighs: false, open: false, payer: '' }); rfDraw();
@@ -57,7 +57,7 @@
     rnDone(r.made ? (r.stays ? (r.stays === 1 ? Tx('SayPaymentsAreHereAnd1ReservationIsReconciledBy7fur', "{} payments are here, and 1 {reservation} is reconciled by them", n(r.made)) : Tx('SayPaymentsAreHereAndReservationsAreReconciledB96j2', "{} payments are here, and {} {reservations} are reconciled by them", n(r.made), n(r.stays))) : Tx('SayPaymentsAreHere6e55', "{} payments are here", n(r.made))) : Tx('SayAllOfThemWereHereAlready', "All of them were here already"));
   }
   let rfOpen = async file => {
-    const at = rf.at = { name: '', sheets: null, sheet: 0, head: -1, map: null, told: null, busy: '', seq: 0, weighs: false, open: false, going: false, spaces: [], fields: [], payers: [], payer: '', most: 0 }, d = dialog(Tx('SayPayoutsFromAFile', "Payouts from a file"), pic('StatementFiles', 'file-import'), '<div class="rfwin plwin"></div>' + dlgEnd(Tx('SayBringItIn', "Bring it in"))); dlgApp('Reconciliation'); d.classList.add('wide');
+    const at = rf.at = { name: '', sheets: null, sheet: 0, head: -1, map: null, told: null, busy: '', seq: 0, weighs: false, open: false, going: false, spaces: [], payers: [], payer: '', most: 0 }, d = dialog(Tx('SayPayoutsFromAFile', "Payouts from a file"), pic('StatementFiles', 'file-import'), '<div class="rfwin plwin"></div>' + dlgEnd(Tx('SayBringItIn', "Bring it in"))); dlgApp('Reconciliation'); d.classList.add('wide');
     const form = d.querySelector('form'); d.addEventListener('close', () => { if (rf.at === at) rf.at = null; }, { once: true }); form.addEventListener('submit', e => { e.preventDefault(); rfGo(form); }); rfDraw(); if (file) rfRead(file);
   };
   rfOpen = windowOnce(rfOpen);

@@ -1127,5 +1127,6 @@
  "CharactersOfAHomeInTheTitleOfATask": 40,
  "DaysACleaningMayTake": 14,
  "MinutesToAnswerAGuest": 60,
- "WantsNamedOfAHome": 3
+ "WantsNamedOfAHome": 3,
+  "TransactionsOfAStatementWrittenAtOnce": 200
 }
