@@ -11,7 +11,8 @@
      under    what was asked of them under one of their intents, the newest first, and `asked` the same under any of them, by one who asks or with one answer
      waits    what they have not answered yet: a line of At Work for each intent of theirs it stands under
      say      their yes, their no, or neither
-     put      asks them something under an intent of theirs, as `by`: the AI model that cannot decide, or the app
+     put      asks them something under an intent of theirs, as `by`: the AI model that cannot decide, or the app. With `refs` it references what it asks about, so Mench says which those were
+     said     whoever asked is told the moment they answer, where it has said how (`said`): a loop does at once what was asked for
      heard    what everybody said who was asked: Map(id → [{ id, handle, name, say, words, at }])
      told     the same in words, for an AI model that is shown them */
 const mench = require('../interactions'), pub = require('../publish'), spaces = require('../spaces'), W = require('./3904406.tiewords'), { ANSWERS } = require('../readers'), { onLists } = require('../listed'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
@@ -26,8 +27,9 @@ const below = body => { const lines = String(body || '').split('\n').filter(l =>
 const kept = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, MOST.words);
 
 /* q, pool, born     asks the database, a connection of its own to write an intent with, and the handles things were born with
-   Say, Refuse       what a refusal is thrown as */
-module.exports = ({ q, pool, born, Say = Error, Refuse = Error }) => {
+   Say, Refuse       what a refusal is thrown as
+   said              told of each yes and no, with the question: (site, me, { id, tag, of, by, say }). What it does is done after the answer is written, and never keeps the answer from being so */
+module.exports = ({ q, pool, born, Say = Error, Refuse = Error, said = null }) => {
   const at = async () => { const ids = await born.idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(ids[h.toLowerCase()]) || 0])); };
   /** What asks this member something, the newest first: [{ id, tag, by, up: what it stands under, of: the intent of theirs above it, time, link, say, words }] @param {any} me @param {number[] | null} [ids] of these alone */
   async function all(me, ids = null) {
@@ -73,14 +75,16 @@ module.exports = ({ q, pool, born, Say = Error, Refuse = Error }) => {
     const [p] = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await mench.intents(q, { named: tag }, 'id') : [], [x] = p ? await all(me, [N(p.id)]) : []; if (!x) throw new Say(Sx('SayThatIsNotThereToBeDecided', "That is not there to be decided"));
     if (want === x.say && words === x.words) return { ok: true, say: want, interactions: 0 };
     if (want) await mench.write(q, site.id, me.id, LISTED, { entity_in: N(me.id), entity_out: k[want], intent_in: x.id, intent_out: x.of || null, value: words || null, replaces: x.link || null }); else await mench.takeBack(q, site.id, me.id, x.link);
+    if (said && want) Promise.resolve().then(() => said(site, me, { id: x.id, tag: x.tag, of: x.of, by: x.by, say: want })).catch(e => console.error('[yesorno] what follows the ' + want + ' to #' + x.tag + ' was not done: ' + String(e && e.message).slice(0, 200)));
     return { ok: true, say: want, interactions: 1 };
   }
   /** Asks them something, unless the same was asked under that intent before → its hashtag, or '' @param {any} site @param {any} me who is to say
-      @param {{ by: number, of: number, under: string, title: string, text?: string, like?: (x: any) => boolean }} o by: who asks; of: the intent of theirs; under: the hashtag of what the question stands under, that intent or something under it; like: whether one that was asked is the same, where its title does not say so */
-  async function put(site, me, { by, of: its, under: tag, title, text = '', like }) {
+      @param {{ by: number, of: number, under: string, title: string, text?: string, like?: (x: any) => boolean, refs?: number[] }} o by: who asks; of: the intent of theirs; under: the hashtag of what the question stands under, that intent or something under it; like: whether one that was asked is the same, where its title does not say so;
+      refs: the entities it asks about, each referenced on a line of its own */
+  async function put(site, me, { by, of: its, under: tag, title, text = '', like, refs = [] }) {
     const k = await at(), head = inert(W.line(title, 200)), same = W.asked(head); if (!k.is || !k.yes || !k.no || !same || (await under(me, its)).some(like || (x => W.asked(x.title) === same))) return '';
-    const names = new Map((await mench.entities(q, { id: [N(me.id), k.is] }, 'id, handle')).map(u => [N(u.id), u.handle])), reply = (await pub.types(q)).byId.get(ANSWERS[0]); if (!reply || names.size < 2) return '';
-    const words = [head, inert(String(text || '').trim()), '', '@' + names.get(k.is), (reply.prefix || '') + reply.sign + tag, ';@' + names.get(N(me.id))].join('\n'); if (!pub.isLimited(await pub.parse(q, words))) return '';      // (a question is for whoever is asked, and for nobody else to read)
+    const about = [...new Set(refs.map(N))].filter(id => id && id !== k.is && id !== N(me.id)), names = new Map((await mench.entities(q, { id: [N(me.id), k.is, ...about] }, 'id, handle')).map(u => [N(u.id), u.handle])), reply = (await pub.types(q)).byId.get(ANSWERS[0]); if (!reply || !names.has(N(me.id)) || !names.has(k.is)) return '';
+    const words = [head, inert(String(text || '').trim()), '', ...about.filter(id => names.has(id)).map(id => '@' + names.get(id)), '@' + names.get(k.is), (reply.prefix || '') + reply.sign + tag, ';@' + names.get(N(me.id))].join('\n'); if (!pub.isLimited(await pub.parse(q, words))) return '';      // (a question is for whoever is asked, and for nobody else to read)
     return (await pub.publish(pool, q, { site, me: { id: by, admin: false }, text: words, trusted: true })).hashtag;
   }
   /** @param {number[]} ids */

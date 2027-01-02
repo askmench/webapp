@@ -1182,5 +1182,8 @@
  "CharactersOfAnEmailLookedAt": 2500,
  "DaysForAnEmailThatNamesNoDay": 2,
  "SecondsOfSoundAtOnce": 180,
- "CharactersOfACallRead": 200000
+ "CharactersOfACallRead": 200000,
+ "NamesAskedOfAtOnce": 10,
+ "QuestionsOfOlderWordsThatWait": 5,
+ "CharactersOfALineAboutAnOlderWord": 160
 }
