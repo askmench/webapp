@@ -76,11 +76,12 @@
       + (shared.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHereUntilWhoeverMadeTheConnecti7m4j', "{} may only be read here, until whoever made the {connection} lets it be changed: {}.", esc(called(shared)), esc(at(shared))) + '</span></p>' : '')
       + (read.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHere92f5', "{} may only be read here: {}.", esc(called(read)), esc(at(read))) + '</span></p>' : ''));
   }
-  // Save, with how many changes it sends; beside it how far what was sent has come, and what was not taken
+  // Save, with how many changes it sends; beside it how far what was sent has come, and what was not taken; and before them Audit Data (apps/3900242.page.audit.js), in every sheet but the one of ticks
   function edBar() {
     const bar = $('edsave'); if (!bar || !ed.data) return; const k = ed.now.size, waits = ed.waits, sum = s => waits.filter(w => w.state === s).reduce((t, w) => t + w.n, 0), way = sum('waiting'), bad = sum('refused'), asks = sum('asks'), pms = esc(edPMS());
     const stuck = [bad ? (bad === 1 ? Hx('Say1WasNotTaken7tye', "1 was not taken") : Hx('SayWereNotTaken417e', "{} were not taken", n(bad))) : '', asks ? (asks === 1 ? Hx('Say1AsksWhichValueStands1f23', "1 asks which value stands") : Hx('SayAskWhichValueStands5jn2', "{} ask which value stands", n(asks))) : ''].filter(Boolean).join(' · ');
     grSay(bar, '<span role="status">' + [way ? Hx('SayOnTheirWayStillToGo66nm', "On their way: {} still to go", '<b>' + n(way) + '</b>') : ed.done && !k && !stuck ? icon('check') + ' ' + Hx('SaySavedIn3ipv', "Saved in {}", pms) : '', stuck ? '<button type="button" class="linkish bad" data-edbad>' + stuck + '</button>' : ''].filter(Boolean).join(' · ') + '</span>' + grSteps()
+      + (edTicks() ? '' : '<button type="button" class="btn line small" data-edaudit title="' + Hx('SayAnAIModelOfYoursReadsWhatIsShownByYourAuditS3zfi', "{An AI model} of yours reads what is shown, by your audit {skills}") + '">' + pic('AuditData', 'list-check') + ' ' + esc(W('AuditData')) + '</button>')
       + (k ? '<button type="button" class="btn line small" data-edreview>' + Hx('SaySeeChanges', "See changes") + '</button>' : '') + '<button type="button" class="btn small" data-edsave' + (k && !ed.saving ? '' : ' disabled') + '>' + (ed.saving ? Hx('SaySaving9f5e', "Saving…") : !k ? Hx('SaySave', "Save") : k === 1 ? Hx('SaySave1Change9tac', "Save 1 change") : Hx('SaySaveChanges1hei', "Save {} changes", n(k))) + '</button>');
   }
   const edPMS = () => [...new Set(ed.data.connections.filter(c => c.may).map(c => c.pms))].join(', ');
@@ -156,7 +157,7 @@
   }
   document.addEventListener('click', e => {
     if (!e.target.closest || !document.querySelector('.edg')) return; const on = s => e.target.closest('[data-' + s + ']');
-    if (on('edsave')) return void edSave(); if (on('edreview')) return void edReview(); if (on('edbad')) return void edBad(); if (on('edgive')) return void edGive(); if (on('edcopy')) return void grCopy().then(done => { if (done) toast(gr.rows.length === 1 ? Tx('Say1ListingCopiedPasteItIntoASpreadsheetChangeI2n71', "1 {listing} copied. Paste it into a spreadsheet, change it there, and paste it back here") : Tx('SayListingsCopiedPasteThemIntoASpreadsheetChang5etm', "{} {listings} copied. Paste them into a spreadsheet, change them there, and paste them back here", n(gr.rows.length))); }); if (on('edevery')) { ed.every = !ed.every; return edDraw(); }
+    if (on('edsave')) return void edSave(); if (on('edaudit')) return void edAudit(); if (on('edreview')) return void edReview(); if (on('edbad')) return void edBad(); if (on('edgive')) return void edGive(); if (on('edcopy')) return void grCopy().then(done => { if (done) toast(gr.rows.length === 1 ? Tx('Say1ListingCopiedPasteItIntoASpreadsheetChangeI2n71', "1 {listing} copied. Paste it into a spreadsheet, change it there, and paste it back here") : Tx('SayListingsCopiedPasteThemIntoASpreadsheetChang5etm', "{} {listings} copied. Paste them into a spreadsheet, change them there, and paste them back here", n(gr.rows.length))); }); if (on('edevery')) { ed.every = !ed.every; return edDraw(); }
   });
   document.addEventListener('input', e => { const k = { edq: 'q', edqc: 'col' }[e.target.id]; if (!k) return; ed[k] = e.target.value; clearTimeout(ed.typed); ed.typed = setTimeout(edDraw, 150); });
   document.addEventListener('change', e => {
