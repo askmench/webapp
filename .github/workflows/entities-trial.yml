@@ -1,0 +1,46 @@
+# Tried on this branch alone, and never merged: the code of this branch, with a new Mench of Talk To Genie, a made-up Guesty and a new customer who opens every page (tools/newcustomer.js). What Mench is: https://mench.com/about
+name: entities-trial
+on:
+  push:
+    branches: [entities-trial]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: scratch
+          POSTGRES_DB: mench_new
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_new
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: load what mench.com gives out
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/genie.sql "https://mench.com/fork.sql?site=TalkToGenieAI"
+          RENDER_GIT_COMMIT=newer node tools/begin.js /tmp/genie.sql
+      - name: start it beside a Guesty in which everything is made up
+        run: |
+          SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &
+          MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3002 PMS_BASE_GUESTY=http://127.0.0.1:4320/v1 PMS_TOKEN_GUESTY=http://127.0.0.1:4320/oauth2/token PMS_HOOK_BASE=http://127.0.0.1:3002 nohup node server.js > /tmp/site.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log 2>/dev/null && break; sleep 1; done
+          grep -q "is listening on port" /tmp/site.log
+      - name: serve somebody new there
+        run: |
+          set +e
+          node tools/newcustomer.js http://127.0.0.1:3002 /tmp/site.log http://127.0.0.1:4320 talktogenie.ai; echo "ended with $?"
+          echo "=== what the site said of errors"; grep -iE "error|does not exist|not defined|cannot read" /tmp/site.log | cut -c1-400 | sort | uniq -c | sort -rn | head -60
+          echo "=== the end of it"; tail -n 40 /tmp/site.log | cut -c1-300
+          exit 0
