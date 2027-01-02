@@ -7,7 +7,7 @@ Report what is broken in a home, or what could be better there, and see it throu
 - Press what it is about: heating, hot water, Wi-Fi, a lock and so on, each that fits, or none. The report names each, so each of them lists every report about it (@ThingsThatBreak).
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
 - Say whether a guest broke it. Where Damage Claims was begun in Task Mapper, a task to claim it from them is made too.
-- Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
+- Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixProjects, due on that day.
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
 - What cannot wait is said at once to whoever an alert of that project names, by email, text, phone or Slack (Alerts: a report of a home cannot wait).

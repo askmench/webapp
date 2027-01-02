@@ -173,7 +173,7 @@ The administrators get one email as well when something fails, and one more once
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases @MenchTests
+#FindWhatFailsBeforeAnybodyElse @JobMenchTests @MenchTests
 
 ### Let a right given or taken back hold within the minute
 

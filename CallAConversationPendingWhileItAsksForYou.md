@@ -4,4 +4,4 @@ A task you were given, somebody who wants to join, a question of an AI model, a 
 
 - @ThingsThatAskForYou >= 1
 
-#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats

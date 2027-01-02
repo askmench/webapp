@@ -4,4 +4,4 @@ Most of what is written in the group of a project asks nobody in particular. Wha
 
 - @NamesYouThere >= 1
 
-#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithSpaces
+#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithProjects

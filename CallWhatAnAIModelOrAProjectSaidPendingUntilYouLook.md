@@ -5,4 +5,4 @@ An answer you asked for, and what is written to everybody in a project, asks for
 - @NotAnsweredYet >= 1
 - @NotLookedAtYet >= 1
 
-#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithSpaces
+#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithProjects

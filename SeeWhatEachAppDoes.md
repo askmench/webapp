@@ -516,7 +516,7 @@ An answer you asked for, and what is written to everybody in a project, asks for
 - @NotAnsweredYet >= 1
 - @NotLookedAtYet >= 1
 
-#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithSpaces
+#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithProjects
 
 ##### Call a message that names you pending until you answer it
 
@@ -524,7 +524,7 @@ Most of what is written in the group of a project asks nobody in particular. Wha
 
 - @NamesYouThere >= 1
 
-#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithSpaces
+#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithProjects
 
 ##### Call a conversation pending while something in it asks for you
 
@@ -532,7 +532,7 @@ A task you were given, somebody who wants to join, a question of an AI model, a 
 
 - @ThingsThatAskForYou >= 1
 
-#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ##### Call a conversation pending when somebody said so
 
@@ -540,7 +540,7 @@ Marked as pending or as unread by hand, or snoozed until a time that came, it wa
 
 - @SaidToBePending >= 1
 
-#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ##### Call a payout overdue once its time is up
 
@@ -2093,7 +2093,7 @@ Report what is broken in a home, or what could be better there, and see it throu
 - Press what it is about: heating, hot water, Wi-Fi, a lock and so on, each that fits, or none. The report names each, so each of them lists every report about it (@ThingsThatBreak).
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
 - Say whether a guest broke it. Where Damage Claims was begun in Task Mapper, a task to claim it from them is made too.
-- Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
+- Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixProjects, due on that day.
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
 - What cannot wait is said at once to whoever an alert of that project names, by email, text, phone or Slack (Alerts: a report of a home cannot wait).
@@ -2971,7 +2971,7 @@ The administrators get one email as well when something fails, and one more once
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases @MenchTests
+#FindWhatFailsBeforeAnybodyElse @JobMenchTests @MenchTests
 
 #### Let a right given or taken back hold within the minute
 

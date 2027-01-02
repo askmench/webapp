@@ -106,7 +106,7 @@ An answer you asked for, and what is written to everybody in a project, asks for
 - @NotAnsweredYet >= 1
 - @NotLookedAtYet >= 1
 
-#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithSpaces
+#CallWhatAnAIModelOrAProjectSaidPendingUntilYouLook @MessagesPending @AttentionRules @MessagesWithAI @MessagesWithProjects
 
 ## Call a message that names you pending until you answer it
 
@@ -114,7 +114,7 @@ Most of what is written in the group of a project asks nobody in particular. Wha
 
 - @NamesYouThere >= 1
 
-#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithSpaces
+#CallAMessageThatNamesYouPending @MessagesPending @AttentionRules @MessagesWithProjects
 
 ## Call a conversation pending while something in it asks for you
 
@@ -122,7 +122,7 @@ A task you were given, somebody who wants to join, a question of an AI model, a 
 
 - @ThingsThatAskForYou >= 1
 
-#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhileItAsksForYou @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @GuestReviews @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ## Call a conversation pending when somebody said so
 
@@ -130,7 +130,7 @@ Marked as pending or as unread by hand, or snoozed until a time that came, it wa
 
 - @SaidToBePending >= 1
 
-#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
 ## Call a payout overdue once its time is up
 

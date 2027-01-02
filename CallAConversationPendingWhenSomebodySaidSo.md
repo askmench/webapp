@@ -4,4 +4,4 @@ Marked as pending or as unread by hand, or snoozed until a time that came, it wa
 
 - @SaidToBePending >= 1
 
-#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
+#CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithProjects @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
