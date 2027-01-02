@@ -26,7 +26,7 @@ final class WalkTest: XCTestCase {
     private func press(_ tag: String, find first: Bool = false) { if first { find(tag) } else { wait(tag) }; on(tag).tap() }
     /// a card is opened by its title: a press on its photo shows that alone
     private func card(_ title: String) {
-        let tag = "card " + title, e = on(tag); wait(tag); var n = 0
+        let tag = "card " + title, e = on(tag); var n = 0; while !e.waitForExistence(timeout: 3) { if n == 12 { no(tag) }; n += 1; drag(up: false) }      // (a list goes on once its end is seen)
         while e.frame.minY < 90 || e.frame.maxY > app.frame.height - 130 { if n == 24 { no(tag) }; n += 1; drag(up: e.frame.minY < 90) }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
     }
     private func type(_ tag: String, _ text: String, find first: Bool = false) {
@@ -129,8 +129,8 @@ final class WalkTest: XCTestCase {
         shots = 140; anew("mench"); wait("slide A day in Vancouver", 40); sleep(2); seen("slide"); app.swipeUp(); settled("a film is next") { inFront("sound") }; sleep(3); seen("slide-film"); app.swipeUp(); settled("words are next") { holds("Four things every kitchen needs") }; sleep(1); seen("slide-words"); app.swipeUp(); wait("slide Green hills"); sleep(1); app.swipeLeft(); seen("slide-across")
         menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card A day in Vancouver"); seen("an-entity"); card("A day in Vancouver"); wait("does Start"); seen("an-intent")
 
-        on("does Start").tap(); wait("step A day in Vancouver"); sleep(1); seen("walk"); press("walk next"); wait("option With children"); sleep(1); XCTAssertFalse(on("walk next").isEnabled); seen("walk-choice"); on("option With children").tap(); sleep(1); seen("walk-chosen"); next("step The aquarium"); tap("walk back"); settled("the choice is in front again") { inFront("option Just me") }; on("option Just me").tap(); sleep(1); next("step The seawall"); seen("walk-other-way")
-        next("fill What may we call you?"); type("fill What may we call you?", "Ana"); seen("walk-words"); next("step How was it?"); next("step Have a good day"); next("walk done"); seen("walk-end"); XCTAssertTrue(did().isEmpty); on("walk done").tap()
+        on("does Start").tap(); wait("step A day in Vancouver"); sleep(1); seen("walk"); press("walk next"); wait("option With children"); sleep(1); settled("nothing leads on before something is chosen") { let all = front("walk next"); return !all.isEmpty && all.allSatisfy { !$0.isEnabled } }; seen("walk-choice"); on("option With children").tap(); sleep(1); seen("walk-chosen"); next("step The aquarium"); tap("walk back"); settled("the choice is in front again") { inFront("option Just me") }; on("option Just me").tap(); sleep(1); next("step The seawall"); seen("walk-other-way")
+        next("fill What may we call you?"); type("fill What may we call you?", "Ana"); seen("walk-words"); next("step How was it?"); next("step Have a good day"); next("walk done"); seen("walk-end"); XCTAssertTrue(did().isEmpty); on("walk done").tap(); wait("does Start"); sleep(1); back(); wait("card Green hills"); sleep(1); back()
 
         press("enter"); wait("contact"); seen("sign-in-over"); enters(); wait("you", 50); allow(); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver")
         settled("what was gone through goes with them", 60) { Set(did().filter { id($0["type"]) == 4559 }.map { id($0["intent_in"]) }).isSuperset(of: [3485200, 3485210, 3485213, 3485215, 3485216, 3485217]) }; XCTAssertEqual(did().first { id($0["intent_in"]) == 3485210 }.map(links)?.map { id($0["intent_out"]) }, [3485211]); XCTAssertEqual(did().first { id($0["intent_in"]) == 3485215 }.map(links)?.first?["value"] as? String, "Ana"); seen("walk-again"); tap("walk close")
@@ -144,7 +144,8 @@ final class WalkTest: XCTestCase {
     /// (of the steps of a tree the one before and the one after are there as well: the button is that of the one in front)
     private func tap(_ tag: String) { settled(tag + " is in front") { all(tag).contains { $0.isHittable } }; all(tag).first { $0.isHittable }?.tap() }
     private func all(_ tag: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: tag).allElementsBoundByIndex }
-    private func next(_ to: String) { tap("walk next"); settled(to + " comes") { all(to).contains { !$0.frame.isEmpty && $0.frame.midY > 0 && $0.frame.midY < app.frame.height } }; usleep(900_000) }
+    private func front(_ tag: String) -> [XCUIElement] { all(tag).filter { !$0.frame.isEmpty && $0.frame.midY > 0 && $0.frame.midY < app.frame.height } }
+    private func next(_ to: String) { tap("walk next"); settled(to + " comes") { !front(to).isEmpty }; usleep(900_000) }
 
     /// What the stores show of each app, as large as the phone has it (apps/<name>/store). Only a commit that names this walk makes them: tools/iphone.sh
     func testForTheStores() {
