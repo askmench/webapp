@@ -5,6 +5,8 @@
      is drawn from `ks`, since the page is drawn again each time Mench moves. */
   const ks = { data: null, pre: null, busy: '', said: '' };
   const ksLib = () => come('7694820.browser').then(() => window.MenchKnowledge, () => null);
+  // The words of a file, read here, for another app that makes something of them (late): { text, title }, or { why, says } where it was not read. most: how large it may be, in bytes
+  async function ksText(file, most) { const [lib, K] = await Promise.all([late('mdLib'), ksLib()]); if (!lib || !K) throw new Error('lib'); const r = await K.read(file, lib); return r.why ? { why: r.why, says: ksWhy(r.why, { most: { file: most } }) } : { text: r.text, title: r.title || file.name }; }
   // why a file was not read, in words
   const ksWhy = (why, d) => why === 'large' ? Tx('SayThatFileIsLargerThanMB1jg7', "That file is larger than {} MB", Math.round(d.most.file / 1048576))
     : why === 'locked' ? Tx('SayThatPDFIsLockedWithAPasswordSaveACopyWithout4s55', "That PDF is locked with a password. Save a copy without one, and add that")

@@ -88,8 +88,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, s
   }
   /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in Marketplace and in any menu, or
      a tab of the app in whose row of tabs it stands: every page there is (APP_VIEWS in page/start.js, read by pageparts.js), and Log Out, which the server answers. `inside`: a window, or a page of the intent or the entity it is opened
-     on (APP_OPEN, but for Tasks and Domains, which open on nothing too), the home page, and what keeps the files. What an app is, its description on Mench says */
-  const INSIDE = new Set([...Object.keys(APP_OPEN).filter(b => !['tasks', 'domains'].includes(b)), 'home', 'media']);
+     on (APP_OPEN, but for Tasks, Domains and Tree Map, which open on nothing too), the home page, and what keeps the files. What an app is, its description on Mench says */
+  const INSIDE = new Set([...Object.keys(APP_OPEN).filter(b => !['tasks', 'domains', 'treemap'].includes(b)), 'home', 'media']);
   const SCREENS = new Map([...[...pageparts.pages(), 'logout'].filter(b => !INSIDE.has(b)).map(b => [b, 'page']), ...[...INSIDE].map(b => [b, 'inside'])]);
   // An app this code draws nothing of has a page all the same where an intent on Mench says what it shows (apps/7938657.js), a tab where its entity stands among the tabs of another
   const howOf = b => { const how = SCREENS.get(b) || (sayings().has(b) ? 'page' : undefined); return how === 'page' && overOf(b) ? 'tab' : how; }, drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];

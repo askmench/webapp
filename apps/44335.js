@@ -6,9 +6,11 @@
    moves those lines and nothing else, and the line that says what the intent asks (@SingleChoice and the others, as Mench lists
    them under @HumanReplies). What a sentence names stays where it is. The words of an intent that is new are what was typed for it.
 
-   Nothing is written until the whole draft is published, and then all of it or none (server.js, writeTogether). Each intent the
+   No intent is written until the whole draft is published, and then all of it or none (server.js, writeTogether). Each intent the
    draft changes is written as its author would write it in the composer, under the same rules; one that changed since the tree was
-   opened stops the publish, and so does one that leads somewhere its words do not name, which a change of its words would take away. */
+   opened stops the publish, and so does one that leads somewhere its words do not name, which a change of its words would take away.
+   A tree can be new from its first intent on: then that one, `top`, is one of the new ones, and who reads it reads all of them.
+   Until it is published the draft waits on Mench (44335.drafts.js), and an AI model can write the first of it (44335.ai.js). */
 const Mench = require('../engine/mench.js'), mench = require('../interactions'), { may } = require('../rights');
 const ID = require('../ids'), N = Number;
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -102,6 +104,7 @@ module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within,
     const given = Object.entries(body && typeof body.made === 'object' && body.made || {});
     if (!Array.isArray(body && body.changes)) throw no();
     if (given.length + body.changes.length > MAY.drafted) throw new Say(Sx('SayThatIsTooManyAtOncePublishSomeOfThemFirst5og9', "That is too many at once. Publish some of them first"));
+    const top = body.top ? String(body.top) : ''; if (top && !given.some(([k]) => k === top)) throw no();
     for (const [key, x] of given) {
       const words = String((x && x.words) || '').replace(/\r\n?/g, '\n').trim();
       if (!words) throw new Say(Sx('SayEveryNewPartNeedsItsWords', "Every new part needs its words"));
@@ -113,17 +116,17 @@ module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within,
       if (changed.some(c => c.hashtag.toLowerCase() === hashtag.toLowerCase())) throw no();
       changed.push({ hashtag, v: String(x.v || ''), was: x.was.map(tagged), parts: parts(x.parts), form: form(x.form) });
     }
-    // every new part is under an intent the draft changes, itself or through other new ones: nothing is written that leads nowhere
+    // every new part is under the first intent of a new tree or one the draft changes, itself or through other new ones: nothing is written that leads nowhere
     const reached = new Set(), go = list => list.forEach(p => { if (typeof p === 'object' && !reached.has(p.new)) { if (!made.has(p.new)) throw no(); reached.add(p.new); go(made.get(p.new).parts); } });
-    changed.forEach(c => go(c.parts));
+    if (top) { if (seen.has(top)) throw no(); go([{ new: top }]); } changed.forEach(c => go(c.parts));
     if (reached.size !== made.size) throw no();
-    return { made, changed };
+    return { made, changed, top };
   }
 
   // The whole draft, written as one
   async function publish(site, me, body) {
-    const f = await known(), isForm = n => f.handles.has(String(n).toLowerCase()), { made, changed } = draft(body, f.handles);
-    if (!changed.length) return { ok: true, interactions: 0, made: [], changed: [] };
+    const f = await known(), isForm = n => f.handles.has(String(n).toLowerCase()), { made, changed, top } = draft(body, f.handles);
+    if (!changed.length && !top) return { ok: true, interactions: 0, made: [], changed: [] };
     const stale = tag => new Say(Sx('SayChangedSinceYouOpenedTheTreeOpenItAgainAndYo9ne1', "#{} changed since you opened the tree. Open it again, and your draft is kept", tag));
     const tags = new Set(), parents = [];
     for (const c of changed) {
@@ -168,9 +171,12 @@ module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within,
         const text = rebuild(p.text, { parts, form: p.form }, isForm);
         done.push(await one(text, { edit: String(p.id), hashtag: p.hashtag }));
       }
-      return { ok: true, interactions: done.reduce((n, r) => n + r.interactions, 0), made: done.filter(r => !r.edit).map(r => r.hashtag), changed: parents.map(p => p.hashtag) };
+      const root = top ? await add(top, body.only ? [';@' + N(me.id)] : []) : undefined;      // (a new tree is open to everybody, or kept to who wrote it, all of it alike)
+      return { ok: true, root, interactions: done.reduce((n, r) => n + r.interactions, 0), made: done.filter(r => !r.edit).map(r => r.hashtag), changed: parents.map(p => p.hashtag) };
     });
   }
-  return { page, publish };
+  /** A tree that is not there yet: what the builder needs to begin one */
+  const begin = async () => ({ ok: true, root: '*1', count: 0, forms: (await known()).list, most: MAY.choices, intents: [] });
+  return { page, begin, known, publish };
 };
 Object.assign(module.exports, { read, rebuild, compose });

@@ -29,6 +29,9 @@ if (process.env.MENCH_TEST_PG) test('what stands under an entity is gone through
     assert.deepStrictEqual(by.Canada.facts.map(f => [f.name, f.value, (f.to || []).map(x => x.handle)]), [['Population', '41651653', []], ['Continent', '', ['America']], ['Borders', '', ['France']]], 'and not what Slide leaves out');
     const a = await open('America'); assert.deepStrictEqual([a.of.says, a.total, names(a).slice(1).sort()], ['CountriesInIt', 3, ['Canada', 'France', 'Landmarks']]); assert.deepStrictEqual([await s.leads(U.America), await s.leads(U.Encyclopedia), await s.leads(U.France), await s.leads(U.Nina)], [true, true, false, false], 'so its page has a button for it');
 
+    await entity('Europe'); await put('Countries', 'Europe', { num: 9 }); for (let i = 1; i <= 12; i++) await put('Europe', 'Mark' + i); for (let i = 1; i <= 9; i++) { await entity('Land' + i); await put('Europe', 'Land' + i, { value: '@' + U.Continent }); } memory.forget(); const europe = async () => (await open('Europe')).rows[0].leads;
+    assert.deepStrictEqual(await europe(), { name: '', n: 12 }); await entity('Land10'); await put('Europe', 'Land10', { value: '@' + U.Continent }); assert.deepStrictEqual(await europe(), { name: 'CountriesInIt', n: 10 }, 'what facts say of ten or more comes before whoever joined it');
+
     // where a visitor stopped is said by their browser; where a member did, by what they saw in Slide, and in no other app
     const back = await open('Landmarks', { from: '@mark9' }); assert.deepStrictEqual([back.first, back.start, names(back)[back.start], back.total], [2, 6, undefined, 12].map((x, i) => (i === 2 ? names(back)[6] : x))); assert.strictEqual(back.first + back.start, 8, 'some of those before it come along');
     const me = { id: await entity('Maya') }, saw = (h, app) => q(`SELECT mench.append_via($1, $2, $3, $4, p_entity_in => $5, p_entity_out => $3)`, [app, site, me.id, ID.SEEN_ENTITY, U[h]]); assert.strictEqual((await open('Landmarks', {}, me)).start, 0); await saw('Mark3', U.slide); await saw('Mark8', U.Facts); await saw('France', U.slide);
@@ -36,7 +39,7 @@ if (process.env.MENCH_TEST_PG) test('what stands under an entity is gone through
 
     // what is offered once it is over: the trees of the site and other lists, never the one that is over, and not the same ones each time; lists on Mench itself alone
     covers = [{ hashtag: 'about' }, { hashtag: 'Camp' }]; const after = of => s.others({ id: site }, null, of), t = await after('#About'), l = await after('@landmarks'); assert.deepStrictEqual([t.trees.map(x => x.hashtag), t.lists.map(x => x.handle).sort(), l.trees.map(x => x.hashtag), l.lists.map(x => x.handle)], [['Camp'], ['Countries', 'Landmarks'], ['about'], ['Countries']]);
-    assert.deepStrictEqual((await s.others({ id: 99 }, null, '@landmarks')).lists, []); const list = Array.from({ length: 20 }, (_, i) => ({ handle: 'L' + i })); assert.notDeepStrictEqual(made.turned(list, 'a'), made.turned(list, 'b')); assert.deepStrictEqual(made.turned(list, 'a'), made.turned(list, 'a')); assert.deepStrictEqual((await s.home({ id: site })).lists.map(x => [x.handle, x.n]), [['Landmarks', 12], ['Countries', 3]]);
+    assert.deepStrictEqual((await s.others({ id: 99 }, null, '@landmarks')).lists, []); const list = Array.from({ length: 20 }, (_, i) => ({ handle: 'L' + i })); assert.notDeepStrictEqual(made.turned(list, 'a'), made.turned(list, 'b')); assert.deepStrictEqual(made.turned(list, 'a'), made.turned(list, 'a')); assert.deepStrictEqual((await s.home({ id: site })).lists.map(x => [x.handle, x.n]), [['Landmarks', 12], ['Countries', 4]]);
   } finally { await pool.end(); }
 });
 

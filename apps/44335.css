@@ -28,3 +28,6 @@
 .tbdpick { align-items: baseline; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tbdagain { padding: 8px 0; border-top: 1px solid var(--line); }
 .tbdchecks li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+/* The page a tree is begun on: what it is made from, and what waits there */
+.tbsfile { justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; cursor: pointer; }
+.tbshas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }

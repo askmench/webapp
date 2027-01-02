@@ -2350,7 +2350,7 @@ body.lit .pagebar i { background: #fff; }
 .agnew { border: 1px dashed var(--line); border-radius: 14px; padding: 4px 16px 16px; margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .agnew .sec { padding: 0; }
 .agnew .dlgbtns { position: static; margin: 0; padding: 0; border: 0; }
-.agnew .field { width: 100%; }
+.agnew .field { width: 100%; margin-left: 0; }
 .ksfrom { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 13px; min-width: 0; }
 .ksfrom span { overflow-wrap: anywhere; min-width: 0; }
 .ksfrom svg, .ksfrom i { width: 13px; height: 13px; font-size: 13px; flex: none; }

@@ -62,6 +62,12 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: the tree as its builder has it,
     await assert.rejects(at.publish(site, me, draft), /changed since you opened the tree/);
     assert.deepStrictEqual(await at.publish(site, me, { changes: [], made: {} }), { ok: true, interactions: 0, made: [], changed: [] });
     await assert.rejects(at.publish(site, me, { changes: [], made: { '*1': { words: 'Led to by nothing', parts: [] } } }), /not readable/);
+
+    // a tree that is new from its first intent on: read by everybody, or by whoever wrote it alone
+    const fresh = { top: '*1', changes: [], made: { '*1': { words: 'Which camera?', form: 'SingleChoice', parts: [{ new: '*2' }, 'Beach'] }, '*2': { words: 'A small one', form: '', parts: [] } } }, all = await at.publish(site, me, fresh), mine = await at.publish(site, me, { ...fresh, only: true });
+    assert.deepStrictEqual([await typed(all.root), all.made.length, all.changed, all.root === all.made[1]], ['Which camera?\n@SingleChoice\n#' + all.made[0] + '\n#Beach', 2, [], true]); assert.deepStrictEqual(await Promise.all([mine.root, mine.made[0]].map(async h => /\n;@Ann$/.test(await typed(h)))), [true, true], 'each of it is kept to them');
+    await assert.rejects(at.publish(site, me, { ...fresh, top: '*3' }), /not readable/); await assert.rejects(at.publish(site, me, { ...fresh, made: { ...fresh.made, '*2': { words: 'Goes round', form: '', parts: [{ new: '*1' }] } } }), /not readable/);
+    assert.deepStrictEqual(await at.begin(), { ok: true, root: '*1', count: 0, forms: (await at.known()).list, most: page.most, intents: [] });
     assert.deepStrictEqual((await run('SELECT * FROM mench.compare()')).filter(r => Number(r.held) !== Number(r.same)), []);
   } finally { await run('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 });

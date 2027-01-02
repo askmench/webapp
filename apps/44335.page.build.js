@@ -1,8 +1,10 @@
   /* The tree builder, in the window of Tree Map: the tree as an outline with only the open path shown, one intent under another. Of each,
      what it asks, its parts in their order, and new ones: written a line each, pasted as a list, or the #hashtag of an intent that is
-     there. Nothing is written until Publish, and then all of it at once (apps/44335.js). Until then the draft is kept while the page is
-     open: it is this page's, and goes with it */
-  let tbd = null, tbdHead = null; const tbdKept = new Map();      // { root, by: hashtag → as read, forms, most, more, draft: { made, changes, n }, path, typed: what stands in each add box, checks }; and the window's own title
+     there. No intent is written until Publish, and then all of it at once (apps/44335.js). Until then the draft waits on Mench, for its
+     writer alone and on every device of theirs (apps/44335.drafts.js): it is written a moment after the last change, as the window closes
+     and as the page goes. A tree can be new from its first intent on: that one is *1 in the draft */
+  let tbd = null, tbdHead = null;                           // { root, by: hashtag → as read, forms, most, more, draft: { made, changes, n }, id: its number on Mench, by$: who drafted it, only: who reads a new tree, path, typed: what stands in each add box, checks, saved: as it was written last }; and the window's own title
+  const tbdWrites = { timer: 0, going: Promise.resolve(), after: 3000 };
   const tbdSame = (a, b) => (a || []).join(' ').toLowerCase() === (b || []).join(' ').toLowerCase();
   const tbdMade = id => String(id).charAt(0) === '*';
   const tbdId = x => tbdMade(x) ? x : String(x).toLowerCase();
@@ -17,20 +19,22 @@
     const listed = new Set([...(p.parts || []).map(x => '#' + x), ...tbd.forms.map(f => '@' + f.handle)].map(x => x.toLowerCase()));
     return String(p.text || '').split('\n').filter(x => !listed.has(x.trim().toLowerCase())).join('\n').trim(); };
 
-  const tbdDrafted = d => Object.keys(d.made).length + Object.keys(d.changes).length > 0;
-  function tbdKeep() { if (tbdDrafted(tbd.draft)) tbdKept.set(tbd.root.toLowerCase(), tbd.draft); else tbdKept.delete(tbd.root.toLowerCase()); }
-  window.addEventListener('beforeunload', e => { if (tbdKept.size) { e.preventDefault(); e.returnValue = ''; } });      // (leaving the page would lose what is drafted)
+  const tbdNew = () => tbdMade(tbd.root);
+  const tbdKeep = () => { clearTimeout(tbdWrites.timer); tbdWrites.timer = setTimeout(tbdSend, tbdWrites.after); };
+  // Written on Mench where it is another than was written last. leaving: the page goes, so nobody waits for the answer
+  function tbdSend(leaving) {
+    clearTimeout(tbdWrites.timer); const t = tbd; if (!t || !t.draft) return tbdWrites.going;
+    const body = { root: t.root, made: t.draft.made, changes: Object.fromEntries(Object.entries(t.draft.changes).map(([k, c]) => [t.by.get(k).hashtag, { form: c.form, parts: c.parts }])) }, says = JSON.stringify(body); if (says === t.saved) return tbdWrites.going;
+    t.saved = says; if (leaving === true) { fetch('/api/treemap/keep', { method: 'POST', keepalive: true, headers: asked({ 'content-type': 'application/json', 'x-mench': '1' }), body: JSON.stringify({ ...body, id: t.id }) }).catch(() => {}); return tbdWrites.going; }
+    return tbdWrites.going = tbdWrites.going.then(async () => { const r = await post('/api/treemap/keep', { ...body, id: t.id }).catch(() => null); if (r && r.ok) t.id = r.id || t.id; else t.saved = ''; t.unkept = !(r && r.ok); if (tbd === t) tbdStatus(); });
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') tbdSend(true); }); addEventListener('pagehide', () => { tbdSend(true); });
   // What was drafted here before, set on the tree as it is now: a change of an intent that changed since is set aside and said
-  function tbdRead() {
-    const kept = tbdKept.get(tbd.root.toLowerCase()) || null;
-    const draft = { made: {}, changes: {}, n: (kept && kept.n) || 0 }, aside = [];
-    for (const [id, c] of Object.entries((kept && kept.changes) || {})) {
-      const p = tbd.by.get(id);
-      if (p && p.may && tbdSame(c.was, p.parts) && c.wasForm === (p.form || '')) draft.changes[id] = c; else aside.push(p ? p.hashtag : id);
-    }
-    const reach = list => list.forEach(k => { if (tbdMade(k) && kept.made && kept.made[k] && !draft.made[k]) { draft.made[k] = kept.made[k]; reach(kept.made[k].parts); } });
-    Object.values(draft.changes).forEach(c => reach(c.parts));
-    return { draft, aside };
+  function tbdRead(kept) {
+    const draft = { made: {}, changes: {}, n: 0 }, aside = []; if (!kept) return { draft, aside };
+    for (const [id, c] of Object.entries(kept.changes)) { const p = tbd.by.get(id); if (p && p.may && !c.stale) draft.changes[id] = { was: [...p.parts], wasForm: p.form || '', parts: c.parts, form: c.form }; else aside.push(c.hashtag); }
+    const reach = list => list.forEach(k => { if (tbdMade(k) && kept.made[k] && !draft.made[k]) { draft.made[k] = kept.made[k]; reach(kept.made[k].parts); } }); reach([tbd.root]); Object.values(draft.changes).forEach(c => reach(c.parts));
+    draft.n = Math.max(0, ...Object.keys(kept.made).map(k => Number(k.slice(1)))); return { draft, aside };
   }
   function tbdChange(id) {
     if (tbdMade(id)) return tbd.draft.made[id];
@@ -40,7 +44,7 @@
   // A change that says what was there already is no change, and a new part nothing leads to any more is let go
   function tbdTidy() {
     for (const [k, c] of Object.entries(tbd.draft.changes)) if (tbdSame(c.parts, c.was) && c.form === c.wasForm) delete tbd.draft.changes[k];
-    const met = new Set(), reach = list => list.forEach(x => { if (tbdMade(x) && !met.has(x) && tbd.draft.made[x]) { met.add(x); reach(tbd.draft.made[x].parts); } });
+    const met = new Set(), reach = list => list.forEach(x => { if (tbdMade(x) && !met.has(x) && tbd.draft.made[x]) { met.add(x); reach(tbd.draft.made[x].parts); } }); reach([tbd.root]);
     Object.values(tbd.draft.changes).forEach(c => reach(c.parts));
     for (const k of Object.keys(tbd.draft.made)) if (!met.has(k)) delete tbd.draft.made[k];
     tbdKeep();
@@ -61,28 +65,31 @@
     return true;
   }
 
-  // `back`: where the builder was before the composer was opened over an intent, to open there again
-  async function treeBuild(tag, back) {
-    const d = dialog(tbdHead ? tbdHead.name : W('TreeMap'), coverIcon(tbdHead ? tbdHead.cover : '', 'circle'), '<div data-tb><p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div>' + dlgEnd(''), {});
-    d.classList.add('wide'); d.dataset.tb = tag;
-    let t = null; try { t = await get('/api/treemap/build?intent=' + encodeURIComponent(tag)); } catch (e) { t = { ok: false, error: e.message }; }
-    const box = d.open && d.dataset.tb === tag && d.querySelector('[data-tb]'); if (!box) return;
+  // `back`: where the builder was before the composer was opened over an intent, to open there again. `id`: a draft by its number, which a tree that is not there yet has alone; neither: a new one, whose first intent says `words`
+  async function treeBuild(tag, back, id = 0, words = '') {
+    const d = dialog(tbdHead ? tbdHead.name : W('TreeMap'), coverIcon(tbdHead ? tbdHead.cover : '', 'circle'), '<div data-tb><p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div>' + dlgEnd(''), {}), on = tag || '*' + id;
+    d.classList.add('wide'); d.dataset.tb = on; if (!d.dataset.tbs) { d.dataset.tbs = '1'; d.addEventListener('close', () => { if (d.dataset.tb === undefined) return; delete d.dataset.tb; Promise.resolve(tbd && tbdSend()).then(() => { if (route()[0] === 'treemap' && !document.querySelector('dialog[open]')) render(); }); }); }
+    await tbdWrites.going; let t = null; try { t = await get('/api/treemap/build?' + (tag ? 'intent=' + encodeURIComponent(tag) : 'draft=' + (id || ''))); } catch (e) { t = { ok: false, error: e.message }; }
+    const box = d.open && d.dataset.tb === on && d.querySelector('[data-tb]'); if (!box) return;
     if (!t || !t.intents) { box.innerHTML = '<p class="say">' + esc((t && t.error) || Tx('SayNoLongerExists83fo', "#{} no longer exists.", tag)) + '</p>'; return; }
-    tbd = { root: t.root, by: new Map(t.intents.map(p => [p.hashtag.toLowerCase(), p])), forms: t.forms, most: t.most, more: t.more, path: [t.root.toLowerCase()], typed: {}, checks: null };
-    const { draft, aside } = tbdRead(); tbd.draft = draft; tbd.aside = aside;
-    if (back && back.path[0] === tbd.path[0]) { tbd.path = back.path.filter(id => tbdAt(id)); tbd.typed = back.typed; }
-    tbdKeep(); tbdDraw();
+    tbd = { root: t.root, by: new Map(t.intents.map(p => [p.hashtag.toLowerCase(), p])), forms: t.forms, most: t.most, more: t.more, path: [tbdId(t.root)], typed: {}, checks: null, id: t.draft ? t.draft.id : 0, by$: t.draft && t.draft.by, only: false, saved: '' };
+    const { draft, aside } = tbdRead(t.draft || (tbdNew() ? { made: { [t.root]: { words, form: '', parts: [] } }, changes: {} } : null)); tbd.draft = draft; tbd.aside = aside;
+    if (back && back.path[0] === tbd.path[0]) { tbd.path = back.path.filter(x => tbdAt(x)); tbd.typed = back.typed; }
+    if (!aside.length && t.draft) tbd.saved = JSON.stringify({ root: t.root, made: draft.made, changes: Object.fromEntries(Object.entries(draft.changes).map(([k, c]) => [tbd.by.get(k).hashtag, { form: c.form, parts: c.parts }])) });
+    tbdDraw();
   }
 
+  const tbdCounts = (c, m) => [c ? Tx('SayChanged1gge', "{} changed", n(c)) : '', m ? Tx('SayNew704c', "{} new", n(m)) : ''].filter(Boolean).join(', ');
   const tbdChanges = () => { const c = Object.keys(tbd.draft.changes).length, m = Object.keys(tbd.draft.made).length;
-    return !c && !m ? Hx('SayNothingIsDraftedOpenAPartToChangeItOrAddOne0v41', "Nothing is drafted. Open a part to change it, or add one.") : Hx('SayNotPublishedYetChangedNewKeptWhileThisPageIs8r3a', "Not published yet. {} changed, {} new. Kept while this page is open.", '' + n(c), '' + n(m)); };
+    return !c && !m ? Hx('SayNothingIsDraftedOpenAPartToChangeItOrAddOne0v41', "Nothing is drafted. Open a part to change it, or add one.") : (tbd.by$ ? Hx('SayDraftedBy851w', "Drafted by {}.", '<a class="u" href="/@' + esc(tbd.by$.handle) + '">' + esc(tbd.by$.name) + '</a>') + ' ' : '') + (tbd.unkept ? Hx('SayNotPublishedYetNotKeptYetEitherMenchDidNotAn1hrh', "Not published yet: {}. Not kept yet either, {Mench} did not answer.", esc(tbdCounts(c, m))) : Hx('SayNotPublishedYetKeptForYouAloneOnEveryDevice33hy', "Not published yet: {}. Kept for you alone, on every device.", esc(tbdCounts(c, m)))); };
+  const tbdStatus = () => { const s = $('dlg') && $('dlg').querySelector('[data-tb-status]'); if (s) s.innerHTML = tbdChanges(); };
   function tbdDraw(focus) {
     const box = $('dlg') && $('dlg').querySelector('[data-tb]'); if (!box || !tbd) return;
-    const drafted = Object.keys(tbd.draft.changes).length > 0;
+    const drafted = tbdNew() || Object.keys(tbd.draft.changes).length > 0;
     box.innerHTML = '<p class="say" data-tb-status>' + tbdChanges() + '</p>'
       + (tbd.aside && tbd.aside.length ? '<p class="say">' + Hx('SaySetAsideSinceTheyChanged38cz', "Set aside, since they changed: {}", tbd.aside.map(x => '#' + esc(x)).join(', ')) + '</p>' : '')
       + (tbd.more ? '<p class="say">' + Hx('SayTheTreeGoesOnPastWhatIsReadHereWhatIsPastItI51jx', "The tree goes on past what is read here. What is past it is changed by its own Edit.") + '</p>' : '')
-      + '<p class="treebtns tbdbtns"><button type="button" class="btn line small" data-tb-back>' + Hx('SayBackToTheTree', "Back to the tree") + '</button>'
+      + '<p class="treebtns tbdbtns">' + (tbdNew() ? '<select class="field" data-tb-only aria-label="' + esc(W('WhoCanReadIt')) + '">' + menuOpts('WhoCanReadIt', tbd.only ? '1' : '0') + '</select>' : '<button type="button" class="btn line small" data-tb-back>' + Hx('SayBackToTheTree', "Back to the tree") + '</button>')
       + '<button type="button" class="btn line small" data-tb-check>' + Hx('SayCheck', "Check") + '</button>'
       + '<button type="button" class="btn line small" data-tb-drop' + (drafted ? '' : ' disabled') + '>' + Hx('SayDiscardDraft', "Discard {draft}") + '</button>'
       + '<button type="button" class="btn small" data-tb-publish' + (drafted ? '' : ' disabled') + '>' + Hx('SayPublish', "Publish") + '</button></p>'
@@ -117,7 +124,8 @@
     const list = parts.length ? '<ul class="tbd">' + parts.map((x, i) => seen.includes(tbdId(x))
       ? '<li><p class="dim tbdagain">' + icon('redo') + ' #' + esc(x) + ' ' + Hx('SayIsAboveOnThisPath0tzl', "is above, on this path") + '</p></li>' : tbdItem(x, depth + 1, key, i, parts.length)).join('') + '</ul>' : '';
     const add = !may ? '' : '<div class="tbdadd"><textarea class="field" data-tb-add="' + esc(key) + '" rows="2" aria-label="' + Hx('SayAddParts', "Add parts") + '" placeholder="' + Hx('SayAddALineForEachNewPartOrTheHashtagOfOneThatI995q', "Add: a line for each new part, or the #hashtag of one that is there") + '">' + esc(tbd.typed[key] || '') + '</textarea>'
-      + '<div class="tbdsug" data-tb-sug></div><button type="button" class="btn line small" data-tb-addgo="' + esc(key) + '">' + icon('plus') + ' ' + Hx('SayAdd', "Add") + '</button></div>';
+      + '<div class="tbdsug" data-tb-sug></div><p class="treebtns tbdbtns"><button type="button" class="btn line small" data-tb-addgo="' + esc(key) + '">' + icon('plus') + ' ' + Hx('SayAdd', "Add") + '</button>'
+      + (ME.aiApps ? ' <button type="button" class="btn line small" data-tb-ai="' + esc(key) + '">' + icon('wand-magic-sparkles') + ' ' + Hx('SayHaveAIDraftThem6ue2', "Have AI {draft} them") + '</button>' : '') + '</p></div>';
     return '<div class="tbdbody' + (depth > 3 ? ' flat' : '') + '">' + words + asks + others + list + add + '</div>';
   }
 
@@ -154,15 +162,25 @@
     let open = 0;
     const count = list => list.forEach(x => { if (tbdMade(x) && d.made[x]) { open++; count(d.made[x].parts); } });
     for (const [k, c] of Object.entries(d.changes)) if (!tbd.by.get(k).limited) count(c.parts);
-    const who = !m ? '' : ' ' + (open === m ? Tx('SayEveryoneCanReadWhatIsNew6poh', "Everyone can read what is new.") : open ? Tx('SayEveryoneCanReadOfTheNewOnes7b8q', "Everyone can read {} of the new ones.", n(open)) : Tx('SayWhatIsNewIsReadByWhoeverReadsTheOneItStandsU8njc', "What is new is read by whoever reads the one it stands under."));
-    if (!(await sure(Tx('SayPublishThisDraft6iul', "Publish this {draft}?"), Tx('SayPublish', "Publish"), Tx('SayChangedAndNewWrittenAtOnce5obh', "{} changed and {} new, written at once.", n(changes.length), n(m)) + who + (out ? ' ' + Tx('SayTakenOutOfAListAndStillOnMench3xyo', "Taken out of a list, and still on {Mench}: {}.", n(out)) : ''), true))) return;
+    const who = !m ? '' : ' ' + (tbdNew() ? (tbd.only ? Tx('SayOnlyYouCanReadIt34xu', "Only you can read it.") : Tx('SayEveryoneCanReadIt3uig', "Everyone can read it.")) : open === m ? Tx('SayEveryoneCanReadWhatIsNew6poh', "Everyone can read what is new.") : open ? Tx('SayEveryoneCanReadOfTheNewOnes7b8q', "Everyone can read {} of the new ones.", n(open)) : Tx('SayWhatIsNewIsReadByWhoeverReadsTheOneItStandsU8njc', "What is new is read by whoever reads the one it stands under."));
+    if (!(await sure(Tx('SayPublishThisDraft6iul', "Publish this {draft}?"), Tx('SayPublish', "Publish"), Tx('SayWrittenAtOnce8x0g', "{}, written at once.", tbdCounts(changes.length, m)) + who + (out ? ' ' + Tx('SayTakenOutOfAListAndStillOnMench3xyo', "Taken out of a list, and still on {Mench}: {}.", n(out)) : ''), true))) return;
     btn.disabled = true;
-    let r = null; try { r = await post('/api/treemap/publish', { root: tbd.root, changes, made }); } catch (e) { r = { ok: false, error: e.message }; }
+    let r = null; try { clearTimeout(tbdWrites.timer); await tbdWrites.going; r = await post('/api/treemap/publish', { root: tbd.root, top: tbdNew() ? tbd.root : undefined, only: tbd.only, draft: tbd.id, changes, made }); } catch (e) { r = { ok: false, error: e.message }; }
     if (!r || !r.ok) { btn.disabled = false; const err = $('dlg') && $('dlg').querySelector('.err'); if (err) { err.textContent = (r && r.error) || Tx('SayTheServerDidNotAnswer', "The server did not answer"); err.hidden = false; err.scrollIntoView({ block: 'nearest' }); } return; }
-    tbdKept.delete(tbd.root.toLowerCase());
-    toast(Tx('SayPublished', "Published"), '/' + tbd.root, Tx('SayOpen', "Open"));
-    treeBuild(tbd.root);
+    const root = r.root || tbd.root, fresh = tbdNew(); tbd = null; if (fresh) { $('dlg').close(); toast(Tx('SayPublished', "Published")); return go('/' + root); }      // (a new tree opens on its page)
+    toast(Tx('SayPublished', "Published"), '/' + root, Tx('SayOpen', "Open"));
+    treeBuild(root);
   }
+
+  // An AI model of theirs drafts what comes under an intent: it is told the way to it, what stands there already and what was typed in the box. What it says joins the draft
+  async function tbdAsk(btn) {
+    const t = tbd, id = btn.dataset.tbAi, box = $('dlg').querySelector('[data-tb-add="' + CSS.escape(id) + '"]'), err = $('dlg').querySelector('.err'); err.hidden = true; btn.disabled = true; btn.innerHTML = icon('spinner') + ' ' + Hx('SayDrafting4lxm', "Drafting…");
+    const r = await post('/api/treemap/ai', { about: box ? box.value.trim() : '', under: { above: t.path.slice(0, t.path.indexOf(id) + 1).map(tbdTitle), beside: tbdParts(id).map(x => (tbdAt(x) ? tbdTitle(x) : x)) } }).catch(() => null); if (tbd !== t) return;
+    if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayTheServerDidNotAnswer', "The server did not answer"); err.hidden = false; return tbdDraw(); }
+    const c = tbdChange(id), at = new Map(Object.keys(r.made).map(k => [k, '*' + (++t.draft.n)])), to = k => at.get(k) || k; for (const [k, x] of Object.entries(r.made)) t.draft.made[to(k)] = { ...x, parts: x.parts.map(to) };
+    c.parts.push(...r.tops.map(to)); if (!c.form && r.form) c.form = r.form; delete t.typed[id]; t.checks = null; tbdTidy(); tbdDraw(); toast(tbdTook(r), '/' + r.intent, Tx('SayWhatItTook', "What it took"));
+  }
+  const tbdTook = r => r.cost ? Tx('SayDraftedByFor78nj', "Drafted by {} for ${}", r.by.name, r.cost < 0.01 ? '0.01' : r.cost.toFixed(2)) : Tx('SayDraftedBy8zov', "Drafted by {}", r.by.name);
 
   const tbdOn = () => { const d = $('dlg'); return d && tbd && d.dataset.tb !== undefined && d.querySelector('[data-tb]') ? d : null; };
   const tbdClean = () => { const d = $('dlg'); if (d) d.dataset.dirty = ''; };      // the draft is kept here: closing loses nothing, so nothing is asked
@@ -193,18 +211,19 @@
       const ta = b.closest('.tbdadd').querySelector('textarea'), rows = ta.value.split('\n'); rows[rows.length - 1] = '#' + b.dataset.tbPick;
       ta.value = rows.join('\n') + '\n'; tbd.typed[ta.dataset.tbAdd] = ta.value; b.parentNode.innerHTML = ''; return ta.focus();
     }
-    if (at('[data-tb-back]')) { delete $('dlg').dataset.tb; return treeMap(tbd.root, { name: W('TreeMap'), cover: '' }); }
+    if ((b = at('[data-tb-ai]'))) return tbdAsk(b);
+    if (at('[data-tb-back]')) { tbdSend(); delete $('dlg').dataset.tb; return treeMap(tbd.root, { name: W('TreeMap'), cover: '' }); }
     if (at('[data-tb-check]')) { tbd.checks = tbdCheck(); return tbdDraw('[data-tb-check]'); }
     if ((b = at('[data-tb-go]'))) { tbd.path = tbd.checks[Number(b.dataset.tbGo)].path.slice(); const k = tbd.path[tbd.path.length - 1]; return tbdDraw('[data-tb-open="' + CSS.escape(k) + '"]'); }
     if (at('[data-tb-drop]')) {
-      if (await sure(Tx('SayDiscardTheDraft2icc', "Discard the {draft}?"), Tx('SayDiscard', "Discard"), Tx('SayWhatWasDraftedAndNotPublishedIsGone7x7v', "What was drafted and not published is gone."))) { tbd.draft = { made: {}, changes: {}, n: 0 }; tbd.checks = null; tbdKeep(); tbdDraw(); }
+      if (await sure(Tx('SayDiscardTheDraft2icc', "Discard the {draft}?"), Tx('SayDiscard', "Discard"), Tx('SayWhatWasDraftedAndNotPublishedIsGone7x7v', "What was drafted and not published is gone."))) { tbd.draft = { made: {}, changes: {}, n: 0 }; tbd.checks = null; clearTimeout(tbdWrites.timer); if (!tbdNew()) { tbdSend(); return tbdDraw(); } const id = tbd.id; tbd = null; $('dlg').close(); await tbdWrites.going; if (id) await post('/api/treemap/drop', { id }).catch(() => {}); render(); }
       return;
     }
     if ((b = at('[data-tb-publish]'))) return tbdPublish(b);
     // Its words are changed where any intent's are: this window closes first, one at a time, and opens again where it was after
     if ((b = at('[data-tb-edit]'))) {
       const root = tbd.root, back = { path: tbd.path.slice(), typed: { ...tbd.typed } };
-      tbdKeep(); $('dlg').close();
+      $('dlg').close();
       await composer({ edit: b.dataset.tbEdit });
       const w = $('wr');
       if (w && w.open) w.addEventListener('close', () => treeBuild(root, back), { once: true }); else treeBuild(root, back);
@@ -217,7 +236,7 @@
   document.addEventListener('input', e => {
     if (!tbdOn()) return;
     const words = e.target.closest('[data-tb-words]'), add = e.target.closest('[data-tb-add]');
-    if (words) { tbd.draft.made[words.dataset.tbWords].words = words.value; tbdKeep(); tbd.checks = null; const s = $('dlg').querySelector('[data-tb-status]'); if (s) s.innerHTML = tbdChanges(); return tbdClean(); }
+    if (words) { tbd.draft.made[words.dataset.tbWords].words = words.value; tbdKeep(); tbd.checks = null; tbdStatus(); return tbdClean(); }
     if (!add) return;
     tbd.typed[add.dataset.tbAdd] = add.value; tbdClean();
     const last = add.value.split('\n').pop().trim(), sug = add.parentNode.querySelector('[data-tb-sug]'), mine = ++tbdSeq;
@@ -229,6 +248,7 @@
     }, 160);
   });
   document.addEventListener('change', e => {
+    if (tbdOn() && e.target.matches('[data-tb-only]')) { tbd.only = e.target.value === '1'; return tbdClean(); }
     const sel = tbdOn() && e.target.closest('[data-tb-form]'); if (!sel) return;
     const id = sel.dataset.tbForm; tbdChange(id).form = sel.value; tbdTidy(); tbd.checks = null; tbdClean(); tbdDraw('[data-tb-form="' + CSS.escape(id) + '"]');
   });

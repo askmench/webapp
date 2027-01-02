@@ -51,6 +51,7 @@
     "CountCopiesShared": { "name": "Copies you shared", "apps": "ShareResults" },
     "CountIntentsInTheArena": { "name": "Intents several models answered for you", "apps": "ModelArena" },
     "CountDistillations": { "name": "Distillations on your list", "apps": "Distill" },
+    "CountTreesBegun": { "name": "Trees you began and have not published", "apps": "TreeMap" },
     "CountDocumentsKnown": { "name": "Documents you added", "apps": "KnowledgeSources" },
     "CountCustomAgents": { "name": "Agents you made", "apps": "CustomAgents" },
     "CountDomains": { "name": "Your own domains, live or on their way", "apps": "Domains" },

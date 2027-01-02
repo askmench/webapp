@@ -12,7 +12,7 @@
      home(site)                             all of both: what there is to go through
      leads(id)                              whether there is something to go through under an entity that everybody knows: its page has a button for it (apps/5736774.js)
 
-   What it goes through is of one kind: what lies in a place (499 in Paris), what is in a list, or what one fact says of others, whichever has the most: the countries of a continent, what a company makes. So every one of them that everybody
+   What it goes through is of one kind: what lies in a place (499 in Paris), what is in a list, or what one fact says of others, whichever has the most: the countries of a continent, what a company makes. Who joined it comes last. So every one of them that everybody
    knows leads on to others.
 
    One of them on a slide: { handle, name, cover, bio, where, facts, follows, leads: { name: what it goes through under it, as the other end of that fact is called, n: how many }, wrote: the newest intents about it that this reader may
@@ -43,8 +43,9 @@ module.exports = ({ q, home, page, readable, cards, viewless, covers, imported }
       const id = N(u.id), has = (/** @type {number} */ type) => N((u.stats || {})[type]) || 0; if (!lists.has(id) && u.known === null) continue;
       if (lists.has(id)) out.set(id, { kind: INCLUDE, n: has(INCLUDE) }); else if (has(LOCATE_ENTITY) >= PLACE) out.set(id, { kind: LOCATE_ENTITY, n: has(LOCATE_ENTITY) }); else if (has(INCLUDE) || has(LOCATE_ENTITY)) ask.push(id);
     }
+    const much = (/** @type {{ kind: any, n: any }} */ x) => N(x.n) + (N(x.kind) !== INCLUDE && N(x.n) >= PLACE ? 1e9 : 0);      // what facts say of ten or more is meant before whoever joined it: the 52 countries of Europe before its 81 members
     for (const r of ask.length ? await mench.links(q, { entity_in: ask, entity_out: mench.SOME, entity_type: [INCLUDE, LOCATE_ENTITY], alone: true, by: '1, 2' }, `l.entity_in AS id, CASE WHEN ${(await facts.ties(q)).is('l')} THEN substr(l.value, 2)::bigint ELSE l.entity_type END AS kind, count(*) AS n`) : []) {
-      const id = N(r.id), f = by.get('@' + r.kind), had = out.get(id); if ((!f || f.other) && (!had || N(r.n) > had.n)) out.set(id, { kind: N(r.kind), n: N(r.n) });      // (a fact that is called nothing from its other end, such as a border, leads back to where one came from)
+      const id = N(r.id), f = by.get('@' + r.kind), had = out.get(id); if ((!f || f.other) && (!had || much(r) > much(had))) out.set(id, { kind: N(r.kind), n: N(r.n) });      // (a fact that is called nothing from its other end, such as a border, leads back to where one came from)
     }
     return out;
   }

@@ -347,9 +347,10 @@ the panel before the setting is added */
 .wkept p { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
 .wkept ul { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; }
 .wkept li { display: flex; align-items: center; gap: 4px; }
-.wkept [data-kpgo] { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; border-radius: 8px; text-align: left; }
-.wkept [data-kpgo]:hover { background: var(--hover); }
+.wkept [data-kpgo], .wkept [data-kptree] { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; border-radius: 8px; text-align: left; }
+.wkept [data-kpgo]:hover, .wkept [data-kptree]:hover { background: var(--hover); }
 .wkept b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
 .wkept small { flex: none; font-size: 13px; color: var(--muted); }
 .wkept .ins { color: var(--muted); }
+.wkicon { flex: none; align-self: center; width: 16px; height: 16px; overflow: hidden; }
 .wkept .ins .ic, .wkept .ins i { width: 13px; height: 13px; font-size: 13px; }

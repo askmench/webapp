@@ -89,6 +89,7 @@ const TRIES = x => {
     WebsiteVerifying: [as => as.post('/api/website', { domain: word() + '.example.com' })],
     // what they write
     LeftMenuEditing: [as => as.post('/api/pins', { intent: x.intent, on: true })], Publishing: page('mayusenewbutton'),
+    TreeBuilding: [as => as.post('/api/treemap/keep', { root: '*1', changes: {}, made: { '*1': { words: 'A tree ' + word(), form: '', parts: [] } } })],
     EntityMaking: [as => as.post('/api/manage/entity', { name: 'A Thing ' + word() })], ListSending: [as => as.post('/api/tolist', { do: 'send', intent: x.intent, list: as.handle, by: '' })],
     // the whole site
     EntityEditing: [as => as.post('/api/manage/entity/' + x.thing.id, { name: 'Renamed ' + word(), handle: x.thing.handle, cover: x.thing.cover, bio: '' })],

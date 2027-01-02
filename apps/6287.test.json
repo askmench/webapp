@@ -98,6 +98,7 @@
 },
 "AppPageReads": {
 "chromeextension": "ext/browsers",
+"treemap": "treemap/drafts",
 "operations": "app/fix",
 "skill": "skills",
 "backgroundview": "background",

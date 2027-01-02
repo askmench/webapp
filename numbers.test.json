@@ -1048,5 +1048,8 @@
   "FactsOnASlide": 6,
   "NamesOfAFactOnASlide": 3,
   "IntentsOnASlide": 3,
-  "OfferedAtTheEnd": 4
+  "OfferedAtTheEnd": 4,
+  "TreesDraftedAnHour": 15,
+  "IntentsAnAIDrafts": 40,
+  "CharactersAboutATree": 2000
 }
