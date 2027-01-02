@@ -90,7 +90,7 @@
   const waitFor = name => (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
-    closeDd();
+    closeDd(); waitNoMore();
     // Every page is an app, and arriving at one is a view of it: written to Mench once per arrival, with the entity
     // or the intent the page opened on. Drawing the same page again (Mench moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
@@ -106,7 +106,7 @@
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
     // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
-    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) return own; heard = said; }
+    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) { waits.read = Date.now(); waitAnew(); return own; } heard = said; }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = waitFor(name); tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     else if (!drawnPage) setTimeout(() => { if (mine === turn && !drawnPage && !$('main').firstChild) { $('main').innerHTML = waitFor(name); tabsDrawn(); } }, 250);      // (the first page of a visit, where what it shows is a while on its way)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
@@ -122,6 +122,6 @@
       watchMore(); shownOver(began);
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; if (mine === turn) { drawnPage = page; $('main').innerHTML = e.lacks ? (APP_VIEWS[name] ? appHead(APP_VIEWS[name]) : head(SITE.name)) + notGiven(e.lacks.power) : head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
-    finally { if (mine === turn) { render.where = location.pathname + location.search; if (going) pageBar(false); } }      // (a page may have put its own address right)
+    finally { if (mine === turn) { render.where = location.pathname + location.search; if (going) pageBar(false); waits.read = Date.now(); waitAnew(); } }      // (a page may have put its own address right)
   }
 

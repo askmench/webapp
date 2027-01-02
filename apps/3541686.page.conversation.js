@@ -119,8 +119,8 @@
      runs through; a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen here. Both are asked for side by side, but where its row in the list says that it
      is of a kind nobody answers from here. (`how`: get, or ask where it is read ahead) */
   async function inThreadRead(tag, before, only, how) {
-    const answers = kind => ['PMSTexts', 'PMSWhatsApp', 'Conversations'].includes(kind), asks = () => how('/api/msg/thread?thread=' + encodeURIComponent(tag)).catch(() => null), row = msgSide.rows.get(tag), soon = !row || answers(row.kind) ? asks() : null;
-    const r = await how('/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    const answers = kind => ['PMSTexts', 'PMSWhatsApp', 'Conversations'].includes(kind), way = '/api/msg/thread?thread=' + encodeURIComponent(tag), asks = () => how(way).catch(() => null), row = msgSide.rows.get(tag), soon = !row || answers(row.kind) ? asks() : null;
+    const said = '/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }), r = await how(said);
     if (r && r.view) return { view: r.view };      // (the hashtag of a view: that tab)
     if (!r || !r.ok) {
       const who = how === get && await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && who.ok) return ownRead(tag, before, only, how);      // (a chat, by an address from before a person stood there with their @)
@@ -129,7 +129,7 @@
     const key = 'in:' + r.tag, [a, again] = await Promise.all([answers(r.kind) ? soon || asks() : null, inTr.key === key && inTr.to ? how('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null) : null]);
     if (again && again.ok && inTr.key === key && inTr.to) inTr.map = again.messages || {};
     const lock = { who: [Tx('SayWhoeverMade2r0l', "whoever made {}", (r.readers || [])[0] || r.source.name)], in: (r.readers || []).slice(1) };      // who can read it, said at each of its lines
-    return { key, r: { ...r, a, lock, items: r.items.map(x => (x.type === 'act' ? { ...x, lock } : x)) }, before, only, html: inThreadHtml };
+    return { key, r: { ...r, a, lock, items: r.items.map(x => (x.type === 'act' ? { ...x, lock } : x)) }, before, only, html: inThreadHtml, from: [said, ...(a ? [way] : [])] };
   }
   function inThreadHtml(r, { key, before }) {
     const a = r.a, can = (a && a.ok && a.can) || {}, ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inWay.way) ? inWay.way : ways.length ? ways[0].key : '';
@@ -331,9 +331,9 @@
   /* A conversation of the member's own, with a person, a few people, an AI model, a space or an app: what was said in bubbles, the reader's own on the right, and what was done between
      them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
   async function ownRead(who, before, only, how) {
-    const r = await how('/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    const said = '/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }), r = await how(said);
     if (!r || !r.ok) return { says: '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment.")) };
-    return { key: r.tag.replace(/@/g, ''), r, before, only, html: ownHtml };
+    return { key: r.tag.replace(/@/g, ''), r, before, only, html: ownHtml, from: [said] };
   }
   function ownHtml(r, { key, before, only }) {
     const group = r.with.length > 1, ai = r.kind === 'ai', self = r.kind === 'self', one = r.with[0] || ME, handle = esc(one.handle), many = group || r.space, beside = r.between;      // (beside: what others wrote to each other, read by whoever runs their space)

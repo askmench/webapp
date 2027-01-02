@@ -45,14 +45,14 @@ async function look(q) {
 const PIN = /^\/@?[a-z0-9_]{1,80}$/;
 /* How the counting goes about its work, in milliseconds: how long an answer waits for what is still being counted; for how long after a change some of what
    the numbers are read from is itself kept as it was (the conversations, what a connection brought in); and a minute. How many are counted side by side. And how
-   long a number rests for each millisecond it took to count: after what the member did themselves, and after what was written about them, which a connection
-   may do a thousand times in a row */
-const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60;
+   long a number rests for each millisecond it took to count: after what the member did themselves, where an open page waits for it (`others`), and after what was
+   written about them, which a connection may do a thousand times in a row */
+const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, SOONER = 12, TOLD = 60;
 
 /* readers: { [the handle a count was born with]: async (site, me, { day }) => number | { n, made } | null }, given by the server, which knows where each number lives; one with
-   `share` gives a share of a hundred, one with `dollars` a sum in US dollars, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
+   `share` gives a share of a hundred, one with `dollars` a sum in US dollars, one with `seen` changes when a message is seen, and one with `soon` says what somebody has to do, and is followed by an open page as what waits for them is. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
    `said` { keys, count } the apps whose page is said on Mench (apps/7938657.js): how many each lists. pulse: what Mench's pulse is now (apps/4341.pulse.js).
-   Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Mench Tests asks (lacks), when they last did something or
+   Gives { read, others, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), and what it waits for (others), what Mench Tests asks (lacks), when they last did something or
    something was done about them (mark, which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw
    something not everyone may read (saw: a message), and whom new interactions are by or about (touched), of those it has numbers of (watched). */
 module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = READY } = {}) => {
@@ -63,8 +63,8 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
   /* What stands behind an entry, by the key its page asks with (the handle its app was born with, or where a pin leads): { id: what is counted, once for all the
      apps that show it, kind: 'new' what waits, 'total' how many, 'share' in percent, 'dollars' in US dollars, count, seen }, or null where it has no number */
   function number(k) {
-    const c = lists.of.get(k), f = c && how.get(c.born); if (f) return { id: c.born, kind: f.share ? 'share' : f.dollars ? 'dollars' : c.kind, seen: f.seen, count: (site, me, day) => f(site, me, { day }) };
-    if (PIN.test(k)) return readers.pin ? { id: k, kind: 'new', seen: true, count: (site, me) => readers.pin(site, me, { of: k.slice(1) }) } : null;
+    const c = lists.of.get(k), f = c && how.get(c.born); if (f) return { id: c.born, kind: f.share ? 'share' : f.dollars ? 'dollars' : c.kind, seen: f.seen, soon: f.soon || c.kind === 'new', count: (site, me, day) => f(site, me, { day }) };
+    if (PIN.test(k)) return readers.pin ? { id: k, kind: 'new', seen: true, soon: true, count: (site, me) => readers.pin(site, me, { of: k.slice(1) }) } : null;
     return listed().includes(k) ? { id: '~' + k, kind: 'total', count: (site, me) => readers.said.count(me, k) } : null;
   }
 
@@ -73,24 +73,26 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
        at once                    something was written since by them elsewhere, about them, or about an intent of theirs: a message, a task given to them, their
                                   own loop. One that takes long to count rests longer (TOLD)
        a few seconds later        it was counted right after such a change, when what it is read from may still have been kept as it was
-       after KEPT.number          anything else was written since. It may be one of theirs all the same: a booking a connection brought in, a task somebody else finished
+       soon                       anything else was written since, where an open page waits for it and it says what waits for them or what they have to do: a guest who wrote, a task somebody else finished. It rests too (SOONER)
+       after KEPT.number          the same, of any other number
        after a minute             nothing was: what changes with the clock alone, an event that is over */
-  function due(m, a, x) {
+  function due(m, a, x, soon = false) {
     if (x.from === undefined) return 0;
     const wrote = a.seen ? Math.max(m.wrote, m.saw) : m.wrote, last = Math.max(wrote, m.touched); let at = x.from + (x.v === null ? Math.min(MINUTE, KEPT.number) : MINUTE);      // (one that could not be read is tried again sooner)
     if (beat.at + SETTLES > x.from) at = Math.min(at, Math.max(x.from + KEPT.number, beat.at + SETTLES));
+    if (soon && a.soon && beat.at > x.from) at = Math.min(at, x.from + x.took * SOONER);
     if (last + SETTLES > x.from) at = Math.min(at, wrote >= x.from ? x.from + x.took * OWN : m.touched >= x.from ? x.from + x.took * TOLD : last + SETTLES);
     return at;
   }
 
-  // `said`: the mark of the words the page holds already, for what each number is. `whole`: whoever asks waits for every number, however long one takes (At Work)
-  async function read(site, me, asked, day, { said = '', whole = false } = {}) {
+  // `said`: the mark of the words the page holds already, for what each number is. `whole`: whoever asks waits for every number, however long one takes (At Work). `soon`: for an open page that waits
+  async function read(site, me, asked, day, { said = '', whole = false, soon = false } = {}) {
     if (!me) return { counts: {} };
     const want = [...new Set(String(asked || '').toLowerCase().split(',').map(s => s.trim()))].map(k => [k, number(k)]).filter(([, a]) => a).slice(0, 120), m = of(me.id), t = now(); m.used = t; if (pulse() !== beat.v) Object.assign(beat, { v: pulse(), at: beat.v === null ? 0 : t });
     if (m.nums.size > 400) m.nums.clear();
     const nums = new Map(want.map(([, a]) => { const key = site.id + '|' + (day || '') + '|' + a.id; let x = m.nums.get(key); if (!x) m.nums.set(key, x = { v: undefined, from: undefined, took: 0, run: null, began: 0 }); return [a.id, { a, x }]; })), each = [...nums.values()];
     // what is due is counted a few side by side, the quickest first, and whoever asks meanwhile waits for the same count
-    const queue = each.filter(({ a, x }) => !x.run && due(m, a, x) <= t).sort((p, q) => p.x.took - q.x.took).map(({ a, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(a, x); x.run = null; done(); }; });
+    const queue = each.filter(({ a, x }) => !x.run && due(m, a, x, soon) <= t).sort((p, q) => p.x.took - q.x.took).map(({ a, x }) => { let done; x.began = t; x.run = new Promise(r => { done = r; }); return async () => { await count(a, x); x.run = null; done(); }; });
     async function count(a, x) {
       const from = now(); let v = null; try { v = await a.count(site, me, day); } catch (e) { v = null; } const { n, made } = v && typeof v === 'object' ? v : { n: v, made: undefined };
       Object.assign(x, { from, took: now() - from, v: Number.isFinite(n) && n >= 0 ? Math.round(n) : null, made });
@@ -103,13 +105,18 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
     return { counts: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.v]).filter(([, v]) => v !== undefined)), made: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.made]).filter(([, m]) => m)), kinds: Object.fromEntries(want.map(([k, a]) => [k, a.kind])), ...(said === v ? {} : { said: v, means: words() }),
       late: late$.length ? late$ : undefined, mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...each.map(({ a, x }) => x.run ? (now() - x.began) / 2 : due(m, a, x) - now())))) };
   }
+  /** whether one of these numbers is another by now than the page shows that asks: { tasks: 4 }. Of those that say what waits for its reader, or what they have to do (an open page that waits, apps/4341.live.js) @param {any} site @param {any} me @param {Record<string, number>} nums @param {string} day */
+  async function others(site, me, nums, day) {
+    const keys = Object.keys(nums).filter(k => (number(k) || {}).soon); if (!keys.length) return false;
+    const { counts } = await read(site, me, keys.join(), day, { whole: true, soon: true }); return keys.some(k => Number.isFinite(counts[k]) && counts[k] !== nums[k]);
+  }
   // what stands in the lists and this server cannot count, and of these pages the ones that say neither what their number is nor that they have none
   const lacks = pages => ({ counts: lists.counts.size, unknown: [...lists.counts.values()].filter(c => !how.has(c.born)).map(c => c.handle), silent: pages.filter(p => !number(p) && !lists.none.has(p)) });
   const mark = id => { const m = members.get(id); return m ? Math.max(m.wrote, m.saw, m.touched) : 0; };
   const wrote = me => { const m = members.get(me.id); if (m) m.wrote = now(); }, saw = me => { const m = members.get(me.id); if (m) m.saw = now(); };
   const touched = ids => { for (const [id, m] of members) if (!ids || ids.includes(id)) m.touched = now(); };
   const watched = () => [...members].filter(([, m]) => now() - m.used < MINUTE * 2).map(([id]) => id);
-  return { read, lacks, mark, wrote, saw, touched, watched };
+  return { read, others, lacks, mark, wrote, saw, touched, watched };
 };
 const as = how => f => Object.assign(f, how);
-Object.assign(module.exports, { look, LISTS, share: as({ share: true }), dollars: as({ dollars: true }), seen: as({ seen: true }) });
+Object.assign(module.exports, { look, LISTS, share: as({ share: true }), dollars: as({ dollars: true }), seen: as({ seen: true }), soon: as({ soon: true }) });

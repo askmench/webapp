@@ -49,7 +49,7 @@ if (process.env.DATABASE_URL) {
   pool = heard(new Pool({ connectionString: url, max: 8, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 }));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every interaction says the app it was written through (apps/6287.layer.js).
-  applayer.track(pool, { wrote, stood: () => { beat.at = 0; } });
+  applayer.track(pool, { wrote, stood: () => { beat.at = 0; openPages.moved(); } });
   // What a page reads goes through six connections of its own, and the database stops a question there after thirty seconds.
   // Else a few counts that run for hours could hold every connection there is, and the site would answer nobody. What is
   // written, and what works by itself, never waits for a page's question now, and no page waits longer than that for
@@ -221,6 +221,8 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 // It moves with every interaction (apps/4341.pulse.js): what a page lists of intents is read again when it moves. What the new interactions are
 // about is told to the memory, which drops what they touch.
 const { beat, pulse, told: settled } = require('./apps/4341.pulse')({ q: ask, on: () => !!pool, naming: (names, ask) => refs.naming(names, ask), touched: (names, wrote) => { kept.touched(names, wrote); menuCount.touched(names && [...names, ...wrote]); engine.touched(names); }, saw: ids => kept.saw(ids), changed: about => { born.told(about); kept.changed(about); limits.look(q).catch(e => console.error('[limits] what a type of link does was not read again: ' + quiet(e))); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); follow(); } });
+// An open page that says what it shows asks once, and waits until something of that is another (apps/4341.live.js)
+const openPages = require('./apps/4341.live')({ pulse, stopping: () => !!stopping.at });
 // What is read without anybody waiting for it: who is an administrator, where files are kept, which sites are spaces. Each is made of entities and the links between them, so looking at it again
 // costs nothing where none of its own changed. A request that comes with a change waits for it (fresh)
 let following = Promise.resolve();
@@ -458,15 +460,15 @@ async function genieCommission() {
 // The number beside each entry of the left menu (apps/7950527.js): how each thing it can count is counted, under the handle its entity was born with. Which app shows which is
 // said on Mench (@MenuNumbers), and what each counts stands in its name and its description there. Nothing here is kept for longer than a few seconds: how long
 // a number stands, and what makes it be counted again, is said there once for all of them
-const menuNumbers = require('./apps/7950527'), { share, dollars, seen: withSeen } = menuNumbers;      // `share`: a share of a hundred, shown in percent; `dollars`: a sum in US dollars; `seen`: one that a message seen changes
+const menuNumbers = require('./apps/7950527'), { share, dollars, seen: withSeen, soon: toDo } = menuNumbers;      // `share`: a share of a hundred, shown in percent; `dollars`: a sum in US dollars; `seen`: one that a message seen changes; `soon`: what somebody has to do, which an open page follows
 const menuCount = menuNumbers({
   CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)), CountWhatWaitsForYou: async (site, me, { day }) => atWork.waiting(site, me, day),
   CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; }, CountGenieTestsFailed: async (site, me) => { const r = genieHealth.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
   CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.entity_creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
-  CountTasksOpen: async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
-    const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; },
+  CountTasksOpen: toDo(async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
+    const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; }),
   CountApps: async (site, me) => appStore.count(site, me),
   CountAgentsConnected: async (site, me) => { const r = await agents.list(me, ''); return (r && r.agents ? r.agents : []).filter(a => (a.key && a.key.on) || (a.connections && a.connections.length)).length; },
   CountIntentsWritten: async (site, me) => Number((await mench.intents(q, { entity_creator: me.id }, 'count(*)::int AS n'))[0].n),
@@ -487,7 +489,7 @@ const menuCount = menuNumbers({
   CountCheckoutsToLookAt: async (site, me) => taskMapper.count(site, me), CountWhatNeedsYouToday: async (site, me) => todayApp.count(site, me), CountGoalsBehind: async (site, me) => (await goals.count(me)) || null, CountReservationsWithoutAUnit: async (site, me) => (await unassign.count(me)) || null, CountMappings: async (site, me) => mapping.count(me), CountListingChanges: async (site, me) => listingEditor.count(me), CountListingTags: async (site, me) => portfolio.counts(me, 'tags'), CountWhatIsKnownOfHomes: share(async (site, me) => homeFile.count(me)), CountHowGoodListingsAre: share(async (site, me) => studio.count(me)), CountHowOftenGenieIsRight: share(async (site, me) => scorecard.count(me)), CountGuestsWithStepsLeft: async (site, me) => guestStay.count(me), CountUpsellsThatWait: async (site, me) => upsells.count(me), CountGuestsWhoNeedCare: async (site, me) => guestCare.count(me), CountGuestsWithNoWayIn: async (site, me) => access.count(me), CountHomeOwners: async (site, me) => owners.count(me),
   CountFactsProposed: async (site, me) => (await factCheck.count(me)) || null, CountLinesWaiting: async (site, me) => ctxServer.count(me), CountCopiesShared: async (site, me) => shareApp.count(me), CountIntentsInTheArena: async (site, me) => arenaApp.count(me), CountDistillations: async (site, me) => distillApp.count(me), CountTreesBegun: async (site, me) => treeDrafts.count(me),
   CountDocumentsKnown: async (site, me) => knowledge.count(me), CountCustomAgents: async (site, me) => ai.agents.count(me),
-  CountReportsOpen: async (site, me) => (await Promise.all([saidApps.count(me, 'fix'), saidApps.count(me, 'supplyorders'), expenses.open(me), inventory.open(me), payroll.open(me)])).reduce((a, n) => a + (n || 0), 0),      // (what its tabs say, together)
+  CountReportsOpen: toDo(async (site, me) => (await Promise.all([saidApps.count(me, 'fix'), saidApps.count(me, 'supplyorders'), expenses.open(me), inventory.open(me), payroll.open(me)])).reduce((a, n) => a + (n || 0), 0)),      // (what its tabs say, together)
   CountExpenses: async (site, me) => expenses.open(me), CountPeopleOnPayroll: async (site, me) => payroll.open(me), CountItemsInStock: async (site, me) => inventory.count(me), CountListingsRented: async (site, me) => directRentals.count(me), CountPriceChanges: async (site, me) => pace.count(me),
   CountGenieAnswers: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // no number rather than a menu that waits, while the properties are still being read after a start
   CountSkillsInForce: async (site, me) => appStore.knows(site, me), CountLoops: async (site, me) => (await loopLinks(rights.may(me, 'MayManageLoops') ? null : me.id)).length,
@@ -3381,20 +3383,21 @@ function squeeze(req, buf, quality) {
   if (/\bgzip\b/.test(take)) return new Promise(ok => zlib.gzip(buf, { level: quality > 6 ? 9 : 6 }, (e, out) => ok(e ? [buf, ''] : [out, 'gzip'])));
   return Promise.resolve([buf, '']);
 }
+const tagOf = buf => 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
+// what an answer says where it wears such pictures: null where it wears none, which is nearly always
+const covered = body => { const held = coversIn(body, []); return !held.length ? null : coverUrls([...new Set(held.map(([, ref]) => ref.slice(1).toLowerCase()))]).then(() => { for (const [o, ref] of held) { o.coverRef = ref; o.cover = (coverMemo.get(ref.slice(1).toLowerCase()) || {}).url || ''; } }).catch(() => {}); };
 const json = (res, code, body) => {
   const send = () => {
     const req = res.req, buf = Buffer.from(JSON.stringify(body)), head = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', 'x-powered-by': PLATFORM, vary: 'Accept-Encoding, Cookie' }, took = (reader.getStore() || {}).took;
     if (took) { const say = line => console.log(line); head['server-timing'] = took.says(); if (req.headers['x-timing'] === 'plan') took.plan(ask, say); took.code(say).catch(e => console.error('[code] ' + quiet(e))); }
     if (code === 200 && req && req.method === 'GET' && !req.headers['x-asked']) {      // (an answer to typed words is kept by no browser)
-      const tag = 'W/"' + crypto.createHash('sha1').update(buf).digest('base64url').slice(0, 22) + '"';
+      const tag = tagOf(buf);
       head.etag = tag;
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); return res.end(); }
     } else head['cache-control'] = 'no-store';
     squeeze(req, buf, 4).then(([out, enc]) => { if (enc) head['content-encoding'] = enc; head['content-length'] = out.length; res.writeHead(code, head); res.end(out); });
   };
-  const held = code === 200 ? coversIn(body, []) : [];
-  if (!held.length) return send();
-  coverUrls([...new Set(held.map(([, ref]) => ref.slice(1).toLowerCase()))]).then(() => { for (const [o, ref] of held) { o.coverRef = ref; o.cover = (coverMemo.get(ref.slice(1).toLowerCase()) || {}).url || ''; } }).catch(() => {}).then(send);
+  const wears = code === 200 ? covered(body) : null; return wears ? void wears.then(send) : send();
 };
 // The gateway calls the site's own addresses, on this same server, as the member a key belongs to. Who that is travels
 // as a ticket: a random word kept here for a few seconds, taken once, and only from a request that came from this
@@ -3952,6 +3955,12 @@ async function readAt(path, site, me, arg, req) {
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
 }
+/* The mark of what an address answers this member now, as json() gives it with the answer: for an open page that waits until it is another (apps/4341.live.js). Worked out once, and again only after something it was made of was
+   written, by them or about them, or about anything it names (memory.js). It goes through the connections of a page that is read, and never through those every page waits for. */
+const seesAt = (site, me, path) => made('what ' + [me.id, site.id, (me.powers || []).length, path].join(' ') + ' says', async () => {
+  const u = new URL(path, 'http://x/'), [status, out] = await reading.run('page', () => readAt(u.pathname.slice(5), site, me, k => u.searchParams.get(k), { headers: {}, socket: {}, url: path })).catch(() => [0, null]);
+  if (status !== 200 || !out || out.file) return ''; await covered(out); return tagOf(Buffer.from(JSON.stringify(out)));
+}, { of: [me.id] });
 const stripe = work => Promise.resolve(work).catch(e => { throw e && e.kind ? new pub.Say(String(e.message || '').slice(0, 300)) : e; });      // what Stripe said, in its own words
 const whereAsked = req => { const host = String(req.headers.host || '').toLowerCase().replace(/[^a-z0-9.:-]/g, '').slice(0, 80) || HOME.host; return (/^(localhost|127\.)/.test(host) ? 'http://' : 'https://') + host; };
 async function signingIn(work, res) {
@@ -4161,7 +4170,10 @@ const serve = async (req, res) => {
     // and lists (legend), so the page reads that again only when it holds another, and when the member last did something, here or
     // on another device (apps/7950527.js), so the numbers of their left menu follow everywhere
     if (url === '/api/pulse') { const me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, await siteFor(req)) : null;
-      return json(res, 200, { v: beat.v, l: pool && state.mench ? ((await legend().catch(() => null)) || {}).mark || '' : '', n: me ? menuCount.mark(me.id) : 0 }); }
+      const named = async () => (pool && state.mench ? ((await legend().catch(() => null)) || {}).mark || '' : ''), shows = me && state.mench ? openPages.asked(req.headers['x-mench-shows']) : null; if (!shows) return json(res, 200, { v: beat.v, l: await named(), n: me ? menuCount.mark(me.id) : 0 });
+      // (one that says what it shows is answered once some of it is another: apps/4341.live.js. Each look at it is a page of its own, or it would be told what it was told before)
+      const site = await siteFor(req); me.looks = true; await spaces.ready(me.id).catch(() => {});
+      return json(res, 200, await reader.run({ me, lists: null, all: rights.may(me, 'MayOpenLimitedIntents') }, () => openPages.open(shows, { wait: u.searchParams.get('wait'), gone: left(req), mark: () => menuCount.mark(me.id), named, reads: path => kept.page(() => seesAt(site, me, path)), counts: (nums, day) => menuCount.others(site, me, nums, day) }))); }
     const site = await siteFor(req);
     if (site && pool && state.mench && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await leftMenus.ofSite(site).catch(e => { console.error('[menu] ' + quiet(e)); return {}; });      // the left menu of this site, where it has one of its own
     if (site && pool && state.mench && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).then(async d => ({ ...d, colors: await made('the colors of ' + site.id, () => colors.own(q, site.id)) })).catch(() => null);                                 // the fonts and the size this site chose in its own profile

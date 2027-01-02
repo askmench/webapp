@@ -61,6 +61,11 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const w = world(); await w.ask(); w.v = 'moved'; assert.strictEqual(await w.ask(3000), 1); assert.strictEqual(await w.ask(16000), 1); assert.strictEqual(await w.ask(1100), 2);
     const x = world(); await x.ask(); assert.strictEqual(await x.ask(59000), 1); assert.strictEqual(await x.ask(1100), 2);
   });
+  await test('what waits for the member is counted as soon as anybody wrote anything, and a page that waits for it hears when it is another number', async () => {
+    let k = 4, asked = 0; const w = world({ CountConversationsWaiting: async () => { asked++; w.t += 2; return k; } }), hears = (nums = { messages: 4 }) => w.mc.others(site, me, nums, day); assert.strictEqual(await hears(), false); w.t += 1000; assert.strictEqual(await hears(), false); assert.strictEqual(asked, 1, 'nobody wrote anything');
+    w.v = 'moved'; k = 5; assert.strictEqual(await hears(), true); assert.strictEqual(asked, 2); assert.strictEqual(await hears({ messages: 5 }), false); assert.strictEqual(asked, 2); w.v = 'again'; w.t += 10; assert.strictEqual(await hears({ messages: 5 }), false); assert.strictEqual(asked, 2, 'it rests as long as twelve countings'); w.t += 20; k = 6; assert.strictEqual(await hears({ messages: 5 }), true);
+    assert.strictEqual(await hears({ saved: 99 }), false, 'how many there are is nothing anybody waits for'); const todo = world({ CountIntentsSaved: menucount.soon(async () => 7) }); assert.strictEqual(await todo.mc.others(site, me, { saved: 6 }, day), true, 'but what they have to do is, whichever list it stands in'); assert.strictEqual(w.n, 0); assert.strictEqual(await hears({}), false);
+  });
   await test('one that takes long keeps no other waiting: the page is told when to ask again, and At Work waits for all of them', async () => {
     let go; const mc = menucount({ CountIntentsSaved: async () => 3, CountTasksOpen: () => new Promise(r => { go = () => r(7); }) }, { ready: 25 }), first = await mc.read(site, me, 'saved,tasks', day);
     assert.deepStrictEqual([first.counts, first.late], [{ saved: 3 }, ['tasks']], 'the one that is still being counted is said to be'); assert.ok(first.again >= 240 && first.again < 5000, String(first.again)); const whole = mc.read(site, me, 'saved,tasks', day, { whole: true }); go();

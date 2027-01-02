@@ -2,7 +2,7 @@
   /* ---------- the number beside each entry of the left menu (apps/7950527.js) ----------
      The server says what each entry counts, by the handle its app was born with; the page asks for the entries it drew and draws each number at
      the entry's right edge (on the icon's corner when the menu is folded; in a phone's bar only what is new). It asks as a page is drawn, at once
-     after whatever it writes (post, page/start.js), and as soon as Mench moved, which it hears within five seconds (sync, page/current.js): the
+     after whatever it writes (post, page/start.js), and as soon as Mench moved, which it hears within a second or within five (sync, page/current.js): the
      server counts again only what may have changed, and says when to ask once more. So no number waits for the page to be loaded again. Every number is the same gray. A 0 is not shown, beside an entry
      or a tab: a number is there where there is something. A number that could not be read shows nothing. A large number is
      shortened, whole where the pointer rests. `kinds` says what each is: 'new' what waits, 'total' how many there are, 'share' a share of a hundred, in
@@ -13,6 +13,8 @@
   let menuNumsGot = numsNone(), menuNumsWho = 0;
   const numNow = k => { const g = menuNumsGot, v = g.counts[k]; return Number.isFinite(v) ? undone.reduce((sum, c) => sum + (c.counts && c.counts[k] && (!c.told || c.told > (g.at[k] || 0)) ? c.counts[k] : 0), v) : v; };
   const nums = { busy: false, more: false, next: 0, mark: 0, first: 0 };      // asked for just now; asked for again meanwhile; the clock for the next time; when the member last did something, as the server knew it when it last answered, and when it first did
+  // these numbers as the server gave them last: a page that waits says them, and hears once one of what its member has to do is another (page/current.js). None while they are asked for
+  const numsWaiting = () => (nums.busy ? {} : Object.fromEntries([...new Set([...document.querySelectorAll('[data-mkey]')].map(a => a.dataset.mkey))].filter(k => Number.isFinite(menuNumsGot.counts[k])).map(k => [k, menuNumsGot.counts[k]])));
   const partNums = {};                                       // the numbers of the tabs that are parts of the app in front (page/start.js), as its page read them last: { a tab's key: its number }
   function menuPaint() {
     const g = menuNumsGot, says = (el, what, v) => { if (el[what] === v) return; el[what] = v; if (el.closest('#main .apptabs')) wider = true; }; let wider = false;      // (only what is another one is written: this follows every press)
@@ -43,7 +45,7 @@
     nums.next = setTimeout(() => { if (!document.hidden) menuNums(); }, nums.more ? Math.min(1000, Date.now() - at) : (r && r.again) || 60000);
     if (!r || !r.counts || !ME || ME.id !== who) return;
     Object.assign(menuNumsGot.counts, r.counts); for (const k of Object.keys(r.counts)) if (!(r.late || []).includes(k)) menuNumsGot.at[k] = at; Object.assign(menuNumsGot.kinds, r.kinds || {}); Object.assign(menuNumsGot.made, r.made || {}); if (r.means) Object.assign(menuNumsGot, { means: r.means, said: r.said });
-    menuPaint(); nums.mark = r.mark || 0; nums.first = nums.first || nums.mark; footAgain();
+    menuPaint(); nums.mark = r.mark || 0; nums.first = nums.first || nums.mark; footAgain(); waitNums();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) menuNums(); });      // back at a page that was out of sight
   // the page was just drawn: each tab of its app, and whatever else on it says one of these numbers, says it, the ones known at once and the rest once they are asked for

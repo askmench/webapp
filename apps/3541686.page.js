@@ -273,4 +273,5 @@
     sideDraw(true); if (talk.t && talk.on === talk.t.key) talkDraw(); else if (msgSide.main !== msgSide.shown) talkInto(cols.querySelector('.mmain'), msgSide.main, talk.t ? talk.t.key : '');
     return true;
   }
-  Object.assign(views.messages, { beside: msgOpen, patch: msgPatch, lays: true });      // asked by the page around it as it is drawn, and drawn again (page/inview.js, page/current.js); `lays`: what was changed here is laid over what it reads, and what somebody writes in stays theirs
+  // (`shows`: the list, and the open conversation by the addresses it was read from)
+  Object.assign(views.messages, { beside: msgOpen, patch: msgPatch, lays: true, shows: () => [inboxUrl(), ...((talk.t && talk.t.from) || [])] });      // asked by the page around it as it is drawn, and drawn again (page/inview.js, page/current.js); `lays`: what was changed here is laid over what it reads, and what somebody writes in stays theirs

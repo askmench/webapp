@@ -282,4 +282,4 @@
   }
 
   // (read again, it draws what changed in place, with what was changed here since the reading began laid over it: page/current.js. With a menu of a task open, or the window of a new one, it is not drawn again under that)
-  views.tasks = tasksView; Object.assign(tasksView, { beside: tasksBeside, patch: () => { if (!document.querySelector('#main > .tasks')) return false; tasksShow(); return true; }, lays: true }); holds.push(() => !!(tk.menu || tk.pop || $('tadd')));
+  views.tasks = tasksView; Object.assign(tasksView, { beside: tasksBeside, patch: () => { if (!document.querySelector('#main > .tasks')) return false; tasksShow(); return true; }, lays: true, shows: () => ['/api/tasks', '/api/spaces'] }); holds.push(() => !!(tk.menu || tk.pop || $('tadd')));

@@ -5,7 +5,13 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. Which apps are left as they stand is Mench's to say (CURRENT, page/start.js): a page somebody types on, and a list its own filters and switches read again, since
-     a sync writes often, and a whole list should not be read again each time. */
+     a sync writes often, and a whole list should not be read again each time.
+
+     The page of a member asks once, and the question waits at the server until there is something new (apps/4341.live.js). What others do stands so within a second on a page that says what it shows: views[name].shows gives the addresses
+     it is made of, and a window over it says its own (overs, page/start.js). It is asked with the mark of each answer the page has, and answered once one of them is another; only that is read again then, and the whole page once a
+     minute, for what the server cannot tell. A page that does not say what it is made of is answered once anything was written, after five seconds at the soonest. The numbers of the left menu that say what its member has to do are
+     waited for on every page. It asks again as soon as what is new was read, and rests twice as long as that reading took. Whoever is not signed in asks every five seconds, and so does a page where something could not be read again
+     yet since somebody is busy on it, or whose answer has no mark (typed words: question, page/start.js). */
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -25,20 +31,43 @@
     $('main').prepend(b);
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-fresh]')) { window.scrollTo(0, 0); render(); } });
+  const WAITS = 20, AGAIN = 60000, waits = { ctl: null, run: null, soon: 0, read: 0, nums: '' };      // how many seconds a question waits, and after how many milliseconds a page that waits is read again all the same; the question that waits now, and the whole of it with what follows; when the page was read last; and the numbers of the left menu it was asked about
+  const showsOf = () => { const v = ME && views[route()[0]]; return (v && v.shows && v.shows()) || []; }, overShows = f => (f.shows && f.shows()) || [], showsNow = () => { const own = showsOf(); return own.length ? [...new Set([...own, ...overs.flatMap(overShows)])] : []; };
+  // Nobody waits for it any more: the page is another, or is to be read again now
+  const waitNoMore = () => { if (waits.ctl) waits.ctl.abort(); }, waitSoon = ms => { clearTimeout(waits.soon); waits.soon = setTimeout(sync, ms); };
+  // ...and it is asked anew, about what stands on the page by now. `path`: an address that answered otherwise, where it is one of these
+  function waitAnew(path) { if (!ME || (path && !showsNow().includes(path))) return; waitNoMore(); waitSoon(200); }
+  const waitNums = () => { if (waits.ctl && waits.nums !== JSON.stringify(numsWaiting())) waitAnew(); };      // (they were counted anew while it waits)
+  async function pulseWaits(shows) {
+    const ctl = waits.ctl = new AbortController(), says = { v: pulseSeen, n: nums.mark, l: LEGEND.mark, day: pfToday(), shows, nums: numsWaiting() }; waits.nums = JSON.stringify(says.nums);
+    try { const r = await fetch('/api/pulse?wait=' + WAITS, { headers: asked({ accept: 'application/json', 'x-mench-shows': plainly(JSON.stringify(says)) }), signal: ctl.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { if (waits.ctl === ctl) waits.ctl = null; }
+  }
   async function sync() {
-    if (document.hidden || syncing) return;
-    syncing = true;
-    try {
-      const p = await ask('/api/pulse');
+    if (document.hidden) return;
+    if (waits.ctl) { if (!stale) return; waitNoMore(); await waits.run; }      // it waits for what is new: what is to be read now is not waited for
+    if (!syncing) return waits.run = synced();
+  }
+  async function synced() {
+    syncing = true; const from = Date.now(), had = new Map(showsNow().map(path => [path, marks.get(path)])), w = { waited: !!ME && !!pulseSeen && !stale && [...had.values()].every(Boolean), shows: [...had], anew: [], news: false, over: [], took: 0 };
+    try { await syncOnce(w); } catch (e) { /* the next beat tries again */ }
+    await Promise.all(w.over).catch(() => {}); syncing = false; if (!w.p || !w.waited || stale || w.anew.some(path => marks.get(path) === had.get(path) && showsNow().includes(path))) return;      // (somebody is busy on the page or in the window over it: with the next beat)
+    const took = Date.now() - from; if (w.news || took > 1000) waitSoon(w.news ? Math.min(4000, Math.max(300, w.took * 2)) : 0);      // (an answer that came at once and says nothing new, as from a server that is about to go, is not asked for again at once)
+  }
+  async function syncOnce(w) {
+      const { waited } = w, says = w.shows.length > 0, p = w.p = await (waited ? pulseWaits(w.shows) : ask('/api/pulse'));      // says: what it shows, so that the server tells it what of that is another
       if (!p) return;
-      const did = (p.n || 0) !== nums.mark; if ((pulseSeen && p.v !== pulseSeen) || did) menuNums();      // Mench moved, or its member did something on another device (page/menucount.js)
+      const did = (p.n || 0) !== nums.mark, moved = !!pulseSeen && p.v !== pulseSeen; if (waited) w.anew = p.anew || []; w.news = did || !!p.nums || w.anew.length > 0 || (moved && !says);
+      if (did || (waited ? p.nums : moved)) menuNums();        // Mench moved, or its member did something on another device (page/menucount.js)
       // What things are called and the menus and lists made of them (LEGEND) carry a mark; the pulse repeats the mark of the
       // server's reading. They are read again only when the two differ: an intent, a reply or a view moves the pulse and leaves
       // the mark as it is, so a page asks for its menus again when one of them changed and at no other time.
       const named = !!p.l && p.l !== LEGEND.mark;
       if (!pulseSeen) { pulseSeen = p.v; if (!named) return; stale = true; }
-      else if (p.v !== pulseSeen) { pulseSeen = p.v; stale = true; if (!pressed) for (const f of overs) f(); }
-      else if (named || (did && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
+      else if (waited && says ? w.anew.length || (moved && Date.now() - waits.read > AGAIN) : moved) {
+        pulseSeen = p.v; const own = showsOf(); if (!w.anew.length || w.anew.some(path => own.includes(path))) stale = true;      // (what only a window over the page shows is read for that window alone)
+        if (!pressed) for (const f of overs) if (!w.anew.length || !f.shows || overShows(f).some(path => w.anew.includes(path))) w.over.push(f());
+      } else if (named || (did && !(waited && says) && route()[0] === 'messages')) stale = true;      // (what they read or marked as done on another device, the list of Messages says here too)
+      pulseSeen = p.v;
       if (!stale || pressed || window.getSelection().toString() || holds.some(f => f() === 'over')) return;     // nothing new, or someone is busy, or the page is out of sight under a walk: the next beat tries again
       const [name, arg] = route(), mine = turn;
       const [site, me, legend] = await Promise.all([ask('/site.json'), ask('/api/me'), named || p.l === undefined ? ask('/api/legend?menus=1') : null]);      // (a server that says no mark is asked as before)
@@ -63,7 +92,7 @@
       let html, after;
       try { html = await (await viewAt(name))(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
       if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
-      stale = false;
+      stale = false; waits.read = Date.now(); w.took = waits.read - began;
       if (!(views[name] && views[name].lays) && changedSince(began)) { stale = true; return; }      // (something was changed here that this reading may not know of: a page that does not lay it over what it reads, page/atonce.js, waits for the next one)
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
       if (pressed || holds.some(f => f()) || window.getSelection().toString()) { stale = true; return; }      // (something was taken in hand while the page was read)
@@ -72,9 +101,8 @@
       read = said.join('\n'); grown = false;
       if (after) after();
       watchMore();
-    } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
   }
-  function syncNow() { stale = true; if (syncing) setTimeout(syncNow, 200); else sync(); }      // now, and not with the next beat
+  function syncNow() { stale = true; if (syncing && !waits.ctl) setTimeout(syncNow, 200); else sync(); }      // now, and not with the next beat
   setInterval(sync, 5000);
   window.addEventListener('pageshow', async e => {
     if (!e.persisted) return;

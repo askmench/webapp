@@ -10,10 +10,10 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
 function page(entries, bar, tabs) {
   const p = { asked: [], timers: [], foot: 0, heard: {} }, box = k => ({ hidden: true, textContent: '', classList: { toggle() {} }, setAttribute() {}, k }), nav = entries.map(k => { const b = { ...box(k), closest: () => null }; return { dataset: { mkey: k }, b, querySelector: () => b, closest: s => (bar && s === '#tabbar' ? {} : null) }; });
   const document = { hidden: false, addEventListener: (ev, f) => { p.heard[ev] = f; }, querySelector: () => null, querySelectorAll: s => s === '[data-mkey]' || (tabs && s === '#main [data-mkey]') ? nav : tabs && s === '#main .apptabs [data-part]' ? row : [] }, row = ((tabs || {}).parts || []).map(k => ({ ...box(k), dataset: { part: k }, closest: () => null })); p.brought = [];
-  const has = { document, undone: p.undone = [], ME: { id: 1 }, pfToday: () => '2026-12-10', W: x => x, Tx: (h, t, ...v) => v.join(' '), urlOf: x => '/' + x, n: x => Number(x).toLocaleString('en-US'), shortNum: x => x > 9999 ? Math.round(x / 1000) + 'K' : String(x), footAgain: () => { p.foot++; },
+  const has = { document, undone: p.undone = [], ME: { id: 1 }, pfToday: () => '2026-12-10', W: x => x, Tx: (h, t, ...v) => v.join(' '), urlOf: x => '/' + x, n: x => Number(x).toLocaleString('en-US'), shortNum: x => x > 9999 ? Math.round(x / 1000) + 'K' : String(x), footAgain: () => { p.foot++; }, waitNums: () => { p.told = p.numsWaiting(); },
     overOf: () => (tabs || {}).over || '', route: () => ['here'], bring: async (what, quiet) => { p.brought.push(what + (quiet ? ' quietly' : '')); }, late: async (what, ...a) => tabs.reads(p.partNums, ...a),
     ask: url => new Promise(r => p.asked.push({ url, answer: async o => { r(o); await wait(); } })), setTimeout: (f, ms) => { p.timers.push({ f, ms }); return p.timers.length; }, clearTimeout: id => { if (id) p.timers[id - 1].off = true; } };
-  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, menuPaint, nums, tabsDrawn, partNums };')(...Object.values(has)), { document, titles: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.title])), shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
+  Object.assign(p, new Function(...Object.keys(has), src + '\nreturn { menuNums, menuPaint, nums, tabsDrawn, partNums, numsWaiting };')(...Object.values(has)), { document, titles: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.title])), shows: () => Object.fromEntries(nav.map(a => [a.dataset.mkey, a.b.hidden ? null : a.b.textContent])), last: () => p.timers[p.timers.length - 1] }); return p;
 }
 
 (async () => {
@@ -31,6 +31,10 @@ function page(entries, bar, tabs) {
   await test('what was changed here is counted at once, on top of a number that was asked for before the server had it', async () => {
     const p = page(['tasks']), done = { counts: { tasks: -1 }, told: 0 }; p.menuNums(); await p.asked[0].answer({ counts: { tasks: 12 }, kinds: {}, again: 60000 }); p.undone.push(done); p.menuPaint(); assert.deepStrictEqual(p.shows(), { tasks: '11' });
     p.menuNums(); await p.asked[1].answer({ counts: { tasks: 12 }, kinds: {}, again: 60000 }); assert.deepStrictEqual(p.shows(), { tasks: '11' }, 'the server does not know of it yet'); done.told = Date.now() + 5; p.menuPaint(); assert.deepStrictEqual(p.shows(), { tasks: '11' }); done.told = 1; p.menuNums(); await p.asked[2].answer({ counts: { tasks: 11 }, kinds: {}, again: 60000 }); assert.deepStrictEqual(p.shows(), { tasks: '11' }, 'and now it does');
+  });
+  await test('a page that waits says the numbers it has as the server gave them, none while they are asked for, and waits anew once they came', async () => {
+    const p = page(['tasks', 'messages', 'stats']); p.undone.push({ counts: { tasks: -1 }, told: 0 }); p.menuNums(); assert.deepStrictEqual(p.numsWaiting(), {}); await p.asked[0].answer({ counts: { tasks: 12, messages: 3 }, kinds: { messages: 'new' }, again: 60000 });
+    assert.deepStrictEqual(p.told, { tasks: 12, messages: 3 }, 'not what was changed here since, which the server counts for itself'); p.menuNums(); assert.deepStrictEqual(p.numsWaiting(), {});
   });
   await test('one question at a time: what is written meanwhile is asked about as soon as that one is answered', async () => {
     const p = page(['saved']); p.menuNums(); p.menuNums(); p.menuNums(); assert.strictEqual(p.asked.length, 1); await p.asked[0].answer({ counts: { saved: 1 }, kinds: {}, again: 60000 });

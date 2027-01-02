@@ -24,6 +24,7 @@
     return d;
   }
   // It opens at once, on what the list says of the task, and the rest of it comes as it is read
+  const taskFrom = tag => '/api/tasks/' + encodeURIComponent(tag);
   async function taskOpen(tag) {
     const d = taskWin(), again = d.open && low(tk.open) === low(tag);
     tk.open = tag;
@@ -34,7 +35,7 @@
     }
     const named = await tagSoon(tag); if (tk.open !== tag) return; if (named !== tag) { if (!named) return d.close(); tk.open = tag = named; if (route()[0] === 'tasks') history.replaceState(null, '', taskHref(tag)); }
     if (!again && !ME.loginAs) post('/api/seen', { intent: tag }).catch(() => {});      // (who opened it is told to whoever runs its project, 3897375.opened.js: not where an administrator is signed in as them)
-    const at = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
+    const at = Date.now(), t = await ask(taskFrom(tag));
     if (tk.open !== tag || !d.open || (again && (!t || (tk.own && tk.own.at > at)))) return;      // (one that did not come, or comes after a later one, changes nothing)
     tk.own = t && t.hashtag && !t.locked && !t.preparing ? { r: t, at } : null; tk.cur = null; tasksMake();
     taskDraw(tk.cur || t, tag, again); if (tk.tab === 'history') taskPast();
@@ -58,7 +59,7 @@
     return taskOpen(tag);
   }
   // what others do shows in an open window as it happens, but not under somebody who presses, writes or selects there
-  overs.push(() => { const d = $('tdlg'), on = document.activeElement; if (!d || !d.open || !tk.cur || tk.menu || tk.pop || String(window.getSelection()) || (d.contains(on) && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName) && !on.matches('.tckbox, [data-tcomment] textarea'))) return; taskOpen(tk.open); });
+  overs.push(Object.assign(() => { const d = $('tdlg'), on = document.activeElement; if (!d || !d.open || !tk.cur || tk.menu || tk.pop || String(window.getSelection()) || (d.contains(on) && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName) && !on.matches('.tckbox, [data-tcomment] textarea'))) return; return taskOpen(tk.open); }, { shows: () => { const d = $('tdlg'); return d && d.open && tk.open ? [taskFrom(tk.open)] : []; } }));
 
   const taskHead = (ic, title, more = '') => '<div class="wrhead"><h2>' + ic + '<span>' + esc(title) + '</span></h2><span class="tends">' + more + '<button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></span></div>';
   const closeOnly = (title, line) => taskHead(icon('list-check'), title) + '<div class="tbody">' + empty(title, line) + '</div>';

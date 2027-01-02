@@ -212,10 +212,12 @@
   // whether what a page opened on is pinned in the left menu of whoever reads: its number there counts from this opening on (apps/7950527.js)
   const isPin = on => { const bare = x => String(x || '').replace(/^[@#]/, '').toLowerCase(), list = (ME && ME.menu && ME.menu.list) || (typeof SITE === 'object' && SITE && SITE.menu && SITE.menu.list) || []; return list.some(x => x.pin && (on.intent ? x.pin === 'intent' && bare(x.hashtag) === bare(on.intent) : x.pin === 'entity' && bare(x.handle) === bare(on.entity))); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
+  // The mark of what each address answered last, as the server gives it with the answer: what a page that waits says it shows (page/current.js, which hears of each that is another)
+  const marks = new Map(), marked = (path, r) => { const tag = (r.headers && r.headers.get('etag')) || '', was = marks.get(path); marks.delete(path); marks.set(path, tag); if (marks.size > 60) marks.delete(marks.keys().next().value); if (was !== tag) waitAnew(path); };
   const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });
     if (!r.ok && r.status !== 404) { const no = await r.json().catch(() => ({})); throw Object.assign(new Error(no.error || Tx('SayTheServerDidNotAnswer', "The server did not answer")), { lacks: no.lacks }); }
-    const text = r.ok ? await r.text() : 'null'; if (heard) heard.push(path + ' ' + text); return text;
+    const text = r.ok ? await r.text() : 'null'; marked(path, r); if (heard) heard.push(path + ' ' + text); return text;
   };
   const get = async path => JSON.parse(await readText(path));
   // The address a profile is read at, from the page's own address (views.entity) or from a link's. (soon: without the numbers that take long to count, which the page asks for once it is drawn)
@@ -259,12 +261,12 @@
     if (path) earlyWait = setTimeout(() => { if (a.matches(':hover')) earlyAsk(path); }, 80);      // resting on it, not passing over it
   });
   document.addEventListener('touchstart', e => { const path = earlyOf(e.target.closest && e.target.closest('a[href]')); if (path) earlyAsk(path); }, { passive: true });
-  const ask = async path => { try { const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) }); return r.ok ? await r.json() : null; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
+  const ask = async path => { try { const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) }), got = r.ok ? await r.json() : null; if (got) marked(path, r); return got; } catch (e) { return null; } };   // a plain question that is never part of a view's reading
   const n = x => Number(x || 0).toLocaleString();
 
   let ready = null;                                         // what a view wants done once its HTML is on the page
   let live = 0;                                             // the timer of a page that reads itself again; stopped on every navigation
   /* What an app's page asks of the page around it, said by the app as its code comes (page/bring.js), since the shared code names no app's own: `beats`, what a page that reads itself again (live) does each time,
      and at once when it is looked at again; `leaving`, what is done as a page is left or drawn again; `holds`, whether something of the app is in hand now (a menu that is open), so the page is not drawn again under it;
-     `backs`, what is closed by the way back; `overs`, what is read again, as soon as something on Mench changed, of a window that stands over the page */
+     `backs`, what is closed by the way back; `overs`, what is read again, as soon as something on Mench changed, of a window that stands over the page (`shows`: the addresses it is made of, page/current.js) */
   const beats = new Map(), leaving = [], holds = [], backs = [], overs = [], beat = () => { const again = beats.get(route()[0]); if (again) again(); };

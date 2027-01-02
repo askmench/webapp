@@ -20,7 +20,7 @@
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return meKeep(); if (live) beat(); sync(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { waitNoMore(); return meKeep(); } if (live) beat(); sync(); });
   window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); backs.forEach(f => f()); render(); });
 
   const fromSnap = () => { if (/^#(compose|keep|lead)=/.test(location.hash)) late('snapFromHash'); };      // an intent started by Mench for Chrome (apps/7722704.page.snap.js)
