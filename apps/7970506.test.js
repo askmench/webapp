@@ -5,12 +5,12 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), ma
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 
 // a tree of its own: the pitch, a board with two groups and what nobody asked before, one app, the rules
-const NOW = new Map([['board', 'requests'], ['signed', 'signed'], ['heard', 'hears'], ['small', 'small'], ['try', 'tries'], ['apps1', 'menu'], ['plugs', 'connects']]);
-const face = name => ({ handle: name, name, cover: 'far fa-' + name.toLowerCase() }), ENTITIES = { board: face('Board'), signed: face('Signed'), heard: face('Heard'), small: face('Small'), try: face('Try'), apps1: face('Apps1'), plugs: face('Plugs'), inbox: face('Inbox'), booked: face('Booked'), rules: face('Rules'), airbnb: face('Airbnb'), other: face('Other') };
+const NOW = new Map([['board', 'requests'], ['signed', 'signed'], ['heard', 'hears'], ['small', 'small'], ['try', 'tries'], ['apps1', 'menu'], ['plugs', 'connects'], ['seen', 'demo']]);
+const face = name => ({ handle: name, name, cover: 'far fa-' + name.toLowerCase() }), ENTITIES = { board: face('Board'), signed: face('Signed'), heard: face('Heard'), small: face('Small'), try: face('Try'), apps1: face('Apps1'), plugs: face('Plugs'), inbox: face('Inbox'), booked: face('Booked'), rules: face('Rules'), airbnb: face('Airbnb'), other: face('Other'), seen: face('Seen') };
 const SMALL = 'a, an, the, is, are, was, be, to, of, in, on, at, it, i, we, you, your, my, our, me, us, do, does, can, could, would, will, there, this, that, what, how, where, when, any, some, if, get, got, need, please, okay, or, and, for, with, from, here, now, home, room';      // as a tree lists them
 const I = (hashtag, parent, title, ...lines) => ({ hashtag, parent, title, text: lines.join('\n') });
 const DOC = { root: 'Pitch', entities: ENTITIES, intents: [
-  I('Pitch', '', 'Ask once. It gets done.', 'All of it, and not a part.', '', '#Watch', '#Menu #Plug'), I('Watch', 'Pitch', 'Watch', '@Board', 'Pick one.', '@Small ' + SMALL),
+  I('Pitch', '', 'Ask once. It gets done.', 'All of it, and not a part.', '@Seen Look around first', '', '#Watch', '#Menu #Plug'), I('Watch', 'Pitch', 'Watch', '@Board', 'Pick one.', '@Small ' + SMALL),
   I('Before', 'Watch', 'Before they come'), I('Early', 'Before', 'Can we check in early?', '@Airbnb Sam, a day before', '"Could we get in at 1 pm?"', '@Booked Nobody sleeps there.', '@Inbox Yes, from 1 pm.', '@Signed Maya reads it and sends it.', '@Booked The booking says 1 pm.', '@Heard early check in, earlier, is the room ready, come at noon'),
   I('Dog', 'Before', 'Can I bring my dog?', '@Airbnb Mei', '"We would love to bring our dog."', '@Inbox Yes, for a fee.', '@Signed Maya reads it.', '@Heard pets, a cat'),
   I('Inside', 'Watch', 'In the home'), I('Water', 'Inside', 'Water is leaking', '@Airbnb Sam', '"There is water coming through the ceiling!!"', '@Rules A person, at once.', '@Inbox How to turn it off.', '@Signed Theo calls him.', '@Heard a leak, a flood, a burst pipe'),
@@ -30,6 +30,7 @@ function page(d) {
   await test('a line that is a part draws the branch, one that opens with an app is a step, and the marks mean more: who checked, further words, what there is to try', () => {
     const t = drawn(DOC, NOW), of = tag => t.intents.find(p => p.tag === tag); assert.deepStrictEqual([t.root, of('Watch').part, of('Menu').part, of('Pitch').part, of('Hidden')], ['Pitch', 'requests', 'menu', undefined, undefined]);
     assert.deepStrictEqual([of('Watch').lines, of('Pitch').lines], [[['', 'Pick one.']], [['', 'All of it, and not a part.']]], 'the part itself is no line, nor is what only leads on');
+    assert.deepStrictEqual([of('Pitch').demo, of('Menu').demo], ['Look around first', undefined], 'what stands on the button to the demo, where a line says so');
     assert.deepStrictEqual([of('Dog').lines, of('Dog').hears], [[['airbnb', 'Mei'], ['', '"We would love to bring our dog."'], ['inbox', 'Yes, for a fee.'], ['!', 'Maya reads it.']], 'pets, a cat']);
     assert.deepStrictEqual([of('Answer').lines, of('Answer').tries], [[['inbox', ''], ['', 'One list for all of them.']], { says: 'Press a message.', lines: [['airbnb', 'Nora: How do we get in?'], ['airbnb', 'Mei: Could we bring our dog?'], ['', 'And nothing else.']] }]);
     assert.deepStrictEqual([Object.keys(t.entities).sort(), t.names.requests, t.names.tries.name], [['airbnb', 'booked', 'inbox', 'other', 'rules'], { name: 'Board', cover: 'far fa-board' }, 'Try'], 'only the entities a line opens with are sent, and what a part is called');

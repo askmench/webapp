@@ -12,6 +12,10 @@ test('what the demo is made of is read out of the tables of three intents, and a
   is(says.asks, [{ when: 'before', says: 'May we come early?', answer: 'From noon.' }]); is(says.thinks, [{ stars: 5, says: 'Spotless.' }]); is(reads([undefined, '', null], {}).homes, []);
 });
 
+test('the two ways out of it are left to the server: the page would look for an intent of that name', () => {
+  const links = [...fs.readFileSync(path.join(__dirname, '7970506.page.demo.js'), 'utf8').matchAll(/<a [^>]*href="(\/demo[^"]*)"[^>]*>/g)]; is(links.map(l => [l[1], / target="_self"/.test(l[0])]), [['/demo/leave?join', true], ['/demo/leave', true]]); assert.match(fs.readFileSync(path.join(__dirname, '../page/current.js'), 'utf8'), /href\.startsWith\('\/'\) && !a\.target/);
+});
+
 test('it is made once, opens for whoever comes, changes nothing, and gives everybody back who they were', { skip: !url }, async () => {
   const { lookup, named } = require('../publish'), { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows, born = require('../born'), memory = require('../memory'), spaces = require('../spaces'); spaces.stub([]);
   try {
