@@ -6,6 +6,7 @@
      tasks         a new task, and what is changed of one there is: its state, who it is given to, when it is due, a comment
      a message     to somebody they share a project with, or to the group of one
      a lead        somebody they would like to win
+     an amount     that will come in or go out besides, planned in Cash Flow as its member plans one there (apps/12779729.js): kept to a project they run, or to them alone
      a report      of a home they look after: something is broken there, or runs out. It is written with the form of Request Fix or Order Supply, and goes to whoever takes care of that home
      of an agent   (apps/7694826.js) what it should know and work with from now on, for this member alone; and a loop, in which it does something for them again and again
      work          that takes several tasks and days (apps/3897375.agents.js): each task for a person or an agent, the whole of it the agent's, which looks how it stands until it is done
@@ -26,6 +27,8 @@ const N = Number, many = (v, most) => inert(String(v ?? '').replace(/\r\n?/g, '\
 const dayOf = v => { const [d] = /^\d{4}-\d{2}-\d{2}/.exec(String(v ?? '').trim()) || ['']; return d && !isNaN(Date.parse(d)) ? d : ''; };
 const STATES = { pending: 'Pending', working: 'Working', finished: 'Finished', done: 'Finished', cancelled: 'Cancelled', canceled: 'Cancelled' }, LEADS = { teammate: 'TeamUsers', homeowner: 'HomeOwners', guest: 'Guests' }, GUIDES = { rule: 'RulesThatAreSkills', skill: 'Skill' }, REPORTS = { broken: 'fix', fix: 'fix', supplies: 'supplyorders', supply: 'supplyorders' };
 const plus = (lines, sign = '+') => lines.filter(Boolean).map(l => sign + l);
+// how often something planned in Cash Flow comes again, by what that app calls each (apps/12779729.menus.js)
+const OFTEN = Object.keys(require('./12779729.menus').PlannedEvery).filter(k => k !== '_');
 /** The words of a loop, as its member's own intent has them. `skill`: the handle skills go by, for one that is not to run the moment it is written, but when its time comes. Pure @param {{ name: string, does: string, when: string, loops: string, agent?: string, me: string, skill?: string }} x */
 const loopText = x => [one(inert(x.name), 120), '', x.does, '', ...(x.skill ? ['@' + x.skill] : []), '@' + x.loops + ' ' + x.when, ...(x.agent ? ['@' + x.agent] : []), ';@' + x.me].join('\n');
 /** The words an agent is given for one member: how it should work, what it works with and what for, and the skills it has. Pure
@@ -36,7 +39,7 @@ const agentText = x => [one(inert(x.title), 120), '', x.says, ...(x.uses.length 
 const aboutText = x => [x.title, ...(x.says ? ['', x.says] : []), '', ...x.refs.map(h => '@' + h), ';@' + x.reads].join('\n');
 
 /* q                    asks the database
-   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, report, publish, known, work, goal, adopt, take }, each (site, me, body)
+   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, plan, report, publish, known, work, goal, adopt, take }, each (site, me, body)
    agents               the agents a member may ask whom a name means: named(me, words) → [{ id, handle, name }]
    tasks                the tasks of a member, as their page lists them: list(site, me)
    names(...borns)      the handles these go by today, by the ones they were born with: { born in small letters: handle }
@@ -90,6 +93,16 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
         const called = values.name || values.place || values.link || values.email || values.phone; return { on: p ? p.name : '', with: { do: 'add', kind, space: p ? p.handle : '', values }, says: Sx('SayAddTheLead954u', "Add the {lead} {}", one(called, 140)), shows: [{ path: p ? p.name : '', what: 'change', lines: plus(Object.values(values).flatMap(v => String(v).split('\n'))) }] };
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.lead(site, me, w)); return { said: r.made ? '' : Sx('SayThatLeadWasThereAlready', "That {lead} was there already"), address: '/' + r.lead }; } },
+
+    { key: 'plan_amount', is: 'PlanAnAmountOnceApproved', takes: ['title', 'amount', 'way', 'on', 'currency', 'every?', 'space?'],
+      plan: async (client, g, { me }) => {
+        const title = one(inert(g.title), 120), amount = String(g.amount ?? '').trim(), way = low(g.way), on = dayOf(g.on), cur = String(g.currency ?? '').trim().toUpperCase(), every = low(g.every) || 'once';
+        if (title.length < 3) refuse(Sx('SaySayWhatItIs', "Say what it is")); if (!/^\d[\d,]*(\.\d{1,2})?$/.test(amount) || !(Number(amount.replace(/,/g, '')) > 0)) refuse(Sx('SayWriteTheAmountAs1200Or1200501fcw', "Write the amount as 1200 or 1,200.50")); if (!['in', 'out'].includes(way)) refuse(Sx('SaySayWhichWayItGoesInOrOut5x1p', "Say which way it goes: in or out"));
+        if (!on) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26")); if (!/^[A-Z]{3}$/.test(cur)) refuse(Sx('SaySayItsCurrencySuchAsCAD6hte', "Say its currency, such as CAD")); if (!OFTEN.includes(every)) refuse(Sx('SaySayHowOftenItComes65pv', "Say how often it comes: {}", OFTEN.join(', ')));
+        const p = given(g.space) ? await projectOf(me, g.space) : null, sum = (way === 'out' ? '−' : '+') + amount + ' ' + cur;
+        return { on: p ? p.name : '', with: { title, out: way === 'out', amount, cur, on, every, space: p ? p.handle : '' }, says: Sx('SayPlanInCashFlow89mr', "Plan {} in {Cash Flow}: {}", title, sum), shows: [{ path: p ? p.name : '', what: 'change', lines: plus([title, sum, on, every === 'once' ? '' : every]) }] };
+      },
+      run: async (client, w, { me, site }) => { const r = await as(() => doors.plan(site, me, w)); return at(r.hashtag); } },
 
     { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', soon: true, takes: ['what', 'home', 'words', 'when?'],
       plan: async (client, g, { me }) => {

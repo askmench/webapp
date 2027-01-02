@@ -26,6 +26,7 @@
   "MoveAProjectOnceApproved": "workspaces Changes",
   "StartAProjectOnceApproved": "workspaces Changes",
   "AddALeadOnceApproved": "Leads Changes",
+  "PlanAnAmountOnceApproved": "CashFlow Changes",
   "ReportSomethingOfAHomeOnceApproved": "fix supplyorders Changes",
   "StartALoopOfAnAgentOnceApproved": "loops customagents Changes",
   "BeginWorkThatTakesDaysOnceApproved": "tasks customagents Changes",
