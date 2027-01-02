@@ -137,8 +137,6 @@ module.exports = {
     { handle: 'DaysAnAnswerIsOffered', name: 'Days an Earlier Answer Is Offered', cover: 'far fa-calendar-clock', under: [['AskingLimits', 71, '90']], bio: 'For how many days an answer is shown to whoever asks {an AI model} the same again.' },
     { handle: 'HoursALookedUpAnswerIsOffered', name: 'Hours an Answer That Was Looked Up Is Offered', cover: 'far fa-hourglass-half', under: [['AskingLimits', 72, '1']], bio: 'For how many hours an answer is shown to whoever asks the same again, where something was looked up for it that changes by itself, such as who arrives today.' },
     { handle: 'CharactersShownOfAnEarlierAnswer', name: 'Characters Shown of an Earlier Answer', cover: 'far fa-text-width', under: [['AskingLimits', 73, '600']], bio: 'How much of an earlier answer is shown before the same is asked again. All of it is a press away.' },
-    // who opened a task (apps/3897375.opened.js)
-    { handle: 'OpenedBy', name: 'Opened By', cover: 'far fa-eye', bio: 'Who opened {a task}, and when they last did. Whoever wrote it and runs its {space} reads it in the window of the {task}, and an eye on the faces in the list says that everybody it is given to has opened it.' },
     // what the nightly check left in the code (apps/3904406.codecheck.js)
     { handle: 'StillInTheCode', name: 'Still in the Code', cover: 'far fa-code', bio: 'What {a loop} that references @@CodeCheck wrote of a part of the code that still holds something itself, and how many things. Once the {AI model} is told more than it was then, that part is read again.' },
     // how many of the trees somebody saved are on their phone without a signal (apps/44172.onphone.js)
@@ -372,8 +370,6 @@ module.exports = {
     { intent: 'SeeWhatAnAIModelIsTold', was: '- Optimize Context has a model of yours shorten,', now: '- All there is to know of an app stands at one address: the address of its {entity} with .md after it, such as mench.com/@tasks.md. What it does, what it goes by and what was decided about it, what is open on it, what changed last. Open it, copy it, and give it to any AI. What is kept to you stands in it only while you are signed in, and says so.\n- Optimize Context has a model of yours shorten,' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
-    // who opened a task (apps/3897375.opened.js)
-    { intent: 'GiveWorkAndSeeItDone', was: 'A pen beside the title changes it, for whoever may.', now: 'A pen beside the title changes it, for whoever may.\n- In the window of {a task} that you wrote in {a space} you run stands who opened it, and when they last did. In the list an eye on the faces says that everybody who has it opened it.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)

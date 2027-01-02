@@ -10,7 +10,7 @@ is(written({ words: 'Press the boiler twice. It jumps back on.\n\nIf it does not
 // what is offered says something: five words or more that ask nothing, without the lines that only reference
 is(['Done', 'All good, thank you!', 'Where is the key to the garage?', 'The vacuum is in the garage\n@S1', '@S1\n;@Cleaners'].map(tells), ['', '', '', 'The vacuum is in the garage', '']);
 // a review holds the fields of the connection that brought it in, and is titled by it: what is left is what the guest wrote
-is([guestSaid('4 out of 10 · Airbnb review\n@GuestReviews 12\n@Rating 4\n\nGood place\nThe shower was cold.'), guestSaid('The shower was cold')], ['Good place\nThe shower was cold.', 'The shower was cold']);
+is([guestSaid('4 out of 10 · Airbnb review\n@GuestReviews 12\n@Rating 4\n\n[← 2027-01-01 05:44 UTC · Guest · Airbnb review]\nGood place\nThe shower was cold.'), guestSaid('The shower was cold')], ['Good place\nThe shower was cold.', 'The shower was cold']);
 // beside a task its name is said once
 is(shown({ name: 'Press it twice', how: 'Press it twice. It jumps back on.' }), { name: 'Press it twice', says: 'It jumps back on.' }); is(shown({ name: 'The hot water needs…', how: 'The hot water needs five minutes' }), { name: 'The hot water needs five minutes' });
 is(shown({ name: 'Bins', when: 'On Mondays', how: 'To the road by 7.' }), { name: 'Bins', says: 'On Mondays\nTo the road by 7.' }); is(shown({ name: 'Bins' }), { name: 'Bins', says: undefined });

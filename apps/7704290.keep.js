@@ -37,8 +37,8 @@ function tells(text) {
   const words = String(text || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').trim(); return !/[?？]\s*$/.test(words) && (words.match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || []).length > 4 ? words : '';
 }
 
-/** What a guest wrote in what a connection brought in, such as a review: without the fields it holds and its title, which are the connection's. Pure @param {string} text */
-function guestSaid(text) { const all = String(text || '').split('\n'), words = all.filter(l => !REF_LINE.test(l)); return (words.length < all.length ? words.slice(1) : words).join('\n').trim(); }
+/** What a guest wrote in what a connection brought in, such as a review: without the fields it holds, its title and the line that says when and from where it came (3900164.pmsimport.js), which are the connection's. Pure @param {string} text */
+function guestSaid(text) { const all = String(text || '').split('\n'), words = all.filter(l => !REF_LINE.test(l) && !/^\[[←→•] .*\]$/.test(l)); return (words.length < all.length ? words.slice(1) : words).join('\n').trim(); }
 
 /** A skill as it is shown beside a task: { name, says: what it says below that, without saying its name once more }. A name that was cut short gives way to the whole of it. Pure @param {{ name: string, when?: string, how?: string }} s */
 function shown({ name, when = '', how = '' }) {
