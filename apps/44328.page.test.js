@@ -41,4 +41,19 @@ test('a dozen walks are kept, the last ones; one that never went on is not; and 
   for (const k of keys) w.fxForget(k.toUpperCase()); assert.deepStrictEqual(w.store, {});
   assert.deepStrictEqual({ ...world({ kept: { 'mench.walk': '{broken' } }).fxWalks() }, {}, 'what cannot be read is nothing');
 });
+test('a page a visitor opens is told once, a few at a time and as the walk is left; of a member, the form of an app, a list and the end, nothing', () => {
+  const sent = [], timers = [], fx = { data: { root: 'Top', signed: false }, path: [{ tag: 'Top' }], done: false, told: new Set(), tells: [], telling: 0 }; let app = null;
+  const at = vm.runInNewContext(cut('  const FX_TELLS = ', "  /* A visitor's walk is kept in their own browser") + ';({ fxCount, fxTell })',
+    { fx, fxCur: () => fx.path[fx.path.length - 1], fxApp: () => app, post: (to, body, how) => { sent.push([to, body.tree, body.pages.join(' '), how && how.keepalive ? 'as it is left' : '']); return Promise.resolve({ ok: true }); }, setTimeout: (f, ms) => timers.push([f, ms]), clearTimeout: () => {}, Set });
+  const go = tag => { fx.path.push({ tag }); at.fxCount(); };
+  at.fxCount(); go('Ask'); go('Tent'); fx.path.pop(); at.fxCount(); go('Tent'); assert.deepStrictEqual(sent, [], 'not before it has been quiet for a moment'); assert.strictEqual(timers[timers.length - 1][1], 4000);
+  timers.pop()[0](); assert.deepStrictEqual(sent, [['/api/opened', 'Top', 'Top Ask Tent', '']], 'each once, however often it is gone back to'); at.fxTell(); assert.strictEqual(sent.length, 1, 'and nothing twice');
+  go('Pegs'); at.fxTell({ keepalive: true }); assert.deepStrictEqual(sent[1], ['/api/opened', 'Top', 'Pegs', 'as it is left']);
+  fx.done = true; go('Wind'); fx.done = false; fx.data.signed = true; go('Van'); fx.data.signed = false; fx.data.list = true; go('Water'); fx.data.list = false; fx.data.visit = true; go('Rest'); fx.data.visit = false; app = {}; go('Pick'); app = null; at.fxTell(); assert.strictEqual(sent.length, 2);
+  fx.data = null; at.fxCount(); at.fxTell(); assert.strictEqual(sent.length, 2, 'a walk that is closed tells nothing');
+});
+test('the tree map is opened with the hashtag first and what it is called second, wherever it is opened from', () => {
+  for (const file of ['44328.page.js', '6287.page.js']) { const calls = [...fs.readFileSync(path.join(__dirname, file), 'utf8').matchAll(/late\('treeMap', ([^,)]+)/g)].map(m => m[1].trim()); assert.ok(calls.length && calls.every(x => !x.startsWith('{')), file + ': ' + calls.join(' | ')); }
+  assert.ok(/async function treeMap\(tag, entry\)/.test(fs.readFileSync(path.join(__dirname, '44335.page.js'), 'utf8')));
+});
 console.log('walk: ' + passed + ' tests passed');

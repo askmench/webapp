@@ -631,7 +631,7 @@
   }
   // back from PayPal's own page: what waited for the payment is read again
   document.addEventListener('visibilitychange', () => { if (!document.hidden && fx.box && fx.box.open && fx.data && !fx.done && fxIntent(fxCur().tag).wait) fxPaid(true); });
-  document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); late('treeMap', { name: W('TreeMap'), cover: '' }, b.dataset.seq); } }, true);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-seq]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); late('treeMap', b.dataset.seq, { name: W('TreeMap'), cover: '' }); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
   holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open && !(fx.look.back && fx.look.back())) fxShut(); });      // the page under a walk is out of sight, and the way back closes the walk

@@ -261,7 +261,7 @@
     const p = ain.got.intent ? ain.got.intent.hashtag : '', u = ain.got.entity ? ain.got.entity.handle : '';
     const to = String(x.open).replace('{intent}', plainly(p)).replace('{entity}', plainly(u)).replace(/\{(Followers|Followings)\}/, (m, k) => encodeURIComponent(H(k)));
     const d = $('dlg'); if (d && d.open) d.close();
-    if (to.startsWith('map:')) return late('treeMap', { name: x.name, cover: x.cover }, p);
+    if (to.startsWith('map:')) return late('treeMap', p, { name: x.name, cover: x.cover });
     if (to.startsWith('ask:')) return composer({ reply: p, text: '@' + x.handle + ' ' });
     // the windows that write an intent or an entity are apps: each opens as its window, over the page
     if (to === 'new:intent') return composer();
