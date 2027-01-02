@@ -59,7 +59,7 @@ module.exports = ({ q, pool, pub, manage, asks, went, choose, sheet, most }) => 
         if (cell && cell !== 1 && (cell.own || cell.s)) throw not(); if (x.was !== undefined && (c.is === 'marks' ? (N(x.was) ? '✓' : '') : String(x.was)) !== (c.is === 'marks' ? (now ? '✓' : '') : now)) throw new Say(Sx('SayItSaysSomethingElseByNow40fy', "It says something else by now: {}", now || '–')); if (to === now) continue;
         if (c.kind === 'entity') await place(site, me, r, id, to);
         else if (c.options) {
-          const want = to.split(/\s+·\s+|\n|\t/).map(t => t.trim()).filter(Boolean).map(t => { const o = c.options.find((/** @type {any} */ o) => o[1].toLowerCase() === t.toLowerCase()); if (!o) throw new Say(Sx('SayIsNoChoiceOf8ke5', "{} is no choice of {}", t, c.title)); return N(o[0]); });
+          const want = to.split(/\s+·\s+|\n|\t/).map(t => t.trim()).filter(Boolean).map(t => { const [o, other] = c.options.filter((/** @type {any} */ o) => o[1].toLowerCase() === t.toLowerCase()); if (other) throw new Say(Sx('SayTwoChoicesOfAreCalledGiveOneOfThemAnotherNam52x9', "Two choices of {} are called {}. Give one of them another name first", c.title, t)); if (!o) throw new Say(Sx('SayIsNoChoiceOf8ke5', "{} is no choice of {}", t, c.title)); return N(o[0]); });
           if (want.length > 1 && !c.many) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on")); await chosen(site, me, r, id, [...new Set(want)], c.options.map((/** @type {any} */ o) => N(o[0])), before.id);
         } else await answer(site, me, r, id, ((marks.get(String(id)) || {}).inputs || ['text'])[0], to, before.id);
       } catch (e) { if (!(e instanceof Say || e instanceof Refuse)) throw e; nos.push({ m: x.m, k: x.k, no: e.message }); }

@@ -7,12 +7,13 @@
      who may ask     they themselves (an agent of theirs writes as them), whoever writes under an intent of theirs (a loop, and the AI model it asked), and whoever is in a project with them. What anybody else writes asks nothing of them
      once            what was asked under an intent, whether it was answered or not, is not asked there again
 
-     of       which of these intents ask one member something, and what they said: Map(id → { kind: 'yesno', say: 'yes' | 'no', words })
+     of       which of these intents ask for a yes or a no: Map(id → { kind: 'yesno', say: 'yes' | 'no', words, of }), with what the others said who were asked too. Who reads it and was not asked, which the one who asks is, has `none` and what each said
      under    what was asked of them under one of their intents, the newest first, and `asked` the same under any of them, by one who asks or with one answer
      waits    what they have not answered yet: a line of At Work for each intent of theirs it stands under
      say      their yes, their no, or neither
      put      asks them something under an intent of theirs, as `by`: the AI model that cannot decide, or the app
-     told     how such questions stand, for an AI model that is shown them */
+     heard    what everybody said who was asked: Map(id → [{ id, handle, name, say, words, at }])
+     told     the same in words, for an AI model that is shown them */
 const mench = require('../interactions'), pub = require('../publish'), spaces = require('../spaces'), W = require('./3904406.tiewords'), { ANSWERS } = require('../readers'), { onLists } = require('../listed'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { MENTION, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
@@ -48,8 +49,10 @@ module.exports = ({ q, pool, born, Say = Error, Refuse = Error }) => {
   const stands = x => ({ kind: 'yesno', say: x.say || undefined, words: x.words || undefined }), line = x => ({ hashtag: x.tag, title: x.title, text: x.text || undefined, at: new Date(x.time).getTime(), left: stands(x) });
   /** Most intents ask nothing, and their words say so: only those that name @YesOrNo are looked up @param {any} me @param {{ id: number, text: string }[]} list */
   async function of(me, list) {
-    const k = await at(), names = new RegExp('(?:^|\\n)[ \\t]*@' + k.is + '[ \\t\\r]*(?:\\n|$)'), ids = !me || !me.id || me.viaKey || !k.is ? [] : list.filter(x => names.test(x.text)).map(x => N(x.id));
-    return new Map((ids.length ? await all(me, ids) : []).map(x => [x.id, stands(x)]));
+    const k = await at(), names = new RegExp('(?:^|\\n)[ \\t]*@' + k.is + '[ \\t\\r]*(?:\\n|$)'), ids = !me || !me.id || !k.is ? [] : list.filter(x => names.test(x.text)).map(x => N(x.id)); if (!ids.length) return new Map();
+    const mine = new Map(me.viaKey ? [] : (await all(me, ids)).map(x => [x.id, stands(x)])), every = await heard(ids), out = new Map();
+    for (const id of ids) { const its = mine.get(id), others = (every.get(id) || []).filter(x => me.viaKey || x.id !== N(me.id)); if (its || others.length) out.set(id, { ...(its || { kind: 'yesno', none: true }), of: others.length ? others : undefined }); }
+    return out;
   }
   /** @param {any} me @param {{ of?: number, by?: number, say?: string }} [which] */
   const asked = async (me, which = {}) => read((await all(me)).filter(x => Object.entries(which).every(([k, v]) => x[k] === v)));
@@ -80,16 +83,21 @@ module.exports = ({ q, pool, born, Say = Error, Refuse = Error }) => {
     const words = [head, inert(String(text || '').trim()), '', '@' + names.get(k.is), (reply.prefix || '') + reply.sign + tag, ';@' + names.get(N(me.id))].join('\n'); if (!pub.isLimited(await pub.parse(q, words))) return '';      // (a question is for whoever is asked, and for nobody else to read)
     return (await pub.publish(pool, q, { site, me: { id: by, admin: false }, text: words, trusted: true })).hashtag;
   }
-  /** Map(id → a line: whose yes or no it waits for, or what they said and when) @param {number[]} ids */
-  async function told(ids) {
+  /** @param {number[]} ids */
+  async function heard(ids) {
     const k = await at(), out = new Map(); if (!ids.length || !k.is || !k.yes || !k.no) return out;
-    for (const r of await q(`SELECT p.id, u.handle, s.entity_out AS say, s.value AS words, i.time FROM mench.active_links m JOIN mench.active_intents p ON p.id = m.intent_in JOIN mench.active_links w ON w.intent_in = p.id AND w.entity_type = ${INCLUDES_ANY} AND w.entity_out IS NULL AND w.intent_out IS NULL JOIN mench.active_entities u ON u.id = w.entity_in
+    for (const r of await q(`SELECT p.id, u.id AS who, u.handle, u.name, s.entity_out AS say, s.value AS words, i.time FROM mench.active_links m JOIN mench.active_intents p ON p.id = m.intent_in JOIN mench.active_links w ON w.intent_in = p.id AND w.entity_type = ${INCLUDES_ANY} AND w.entity_out IS NULL AND w.intent_out IS NULL JOIN mench.active_entities u ON u.id = w.entity_in
         LEFT JOIN mench.active_links s ON s.intent_in = p.id AND s.entity_in = u.id AND ${onLists('s', '$3::bigint[]')} LEFT JOIN mench.interactions i ON i.id = s.id
       WHERE m.entity_in = $1 AND ${bare('m')} AND p.id = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND ${bare('t')}) ORDER BY p.id, s.id`, [k.is, ids.map(N), [k.yes, k.no], k.todo])) {
-      const day = r.time ? new Date(r.time).toISOString().slice(0, 10) : '', said = !r.say ? Sx('SayItWaitsForTheYesOrNoOf0rav', "It waits for the yes or no of @{}", r.handle) : N(r.say) === k.yes ? Sx('SaySaidYesToItOn4m6d', "@{} said yes to it on {}", r.handle, day) : Sx('SaySaidNoToItOn0qld', "@{} said no to it on {}", r.handle, day);
-      out.set(N(r.id), { line: [(out.get(N(r.id)) || {}).line, said + (r.words ? ': ' + inert(r.words) : '')].filter(Boolean).join('. ') }); }
+      const list = out.get(N(r.id)) || out.set(N(r.id), []).get(N(r.id)), x = { id: N(r.who), handle: r.handle, name: r.name || r.handle, say: !r.say ? '' : N(r.say) === k.yes ? 'yes' : 'no', words: r.words || undefined, at: r.time || undefined }, had = list.findIndex(y => y.id === x.id);
+      if (had < 0) list.push(x); else list[had] = x; }      // (of two, the newer one holds)
     return out;
   }
-  return { of, asked, under, shown, waits, say, put, told };
+  /** Map(id → a line: whose yes or no it waits for, or what they said and when) @param {number[]} ids */
+  async function told(ids) {
+    const line$ = x => { const day = x.at ? new Date(x.at).toISOString().slice(0, 10) : ''; return (!x.say ? Sx('SayItWaitsForTheYesOrNoOf0rav', "It waits for the yes or no of @{}", x.handle) : x.say === 'yes' ? Sx('SaySaidYesToItOn4m6d', "@{} said yes to it on {}", x.handle, day) : Sx('SaySaidNoToItOn0qld', "@{} said no to it on {}", x.handle, day)) + (x.words ? ': ' + inert(x.words) : ''); };
+    return new Map([...await heard(ids)].map(([id, list]) => [id, { line: list.map(line$).join('. ') }]));
+  }
+  return { of, asked, under, shown, waits, say, put, heard, told };
 };
 Object.assign(module.exports, { BORN, below });

@@ -30,6 +30,7 @@ const entityOf = (u, c) => u && u.handle ? { handle: u.handle, url: c.where + '/
   counts: u.counts ? { followers: num(u.counts.followers), following: num(u.counts.following), intents: num(u.counts.intents) } : undefined } : null;
 const intentOf = (p, c) => p && p.hashtag ? { hashtag: p.hashtag, url: c.where + '/' + p.hashtag, title: p.title || '', text: p.text || '', time: p.time || null,
   author: p.author && p.author.handle ? { handle: p.author.handle, name: p.author.name || '' } : null, private: !!p.limited,
+  yes_or_no: p.left && p.left.of ? p.left.of.map(x => ({ handle: x.handle, said: x.say || null, words: x.words || undefined, at: x.at || undefined })) : undefined,      // (what each said whom it asks for a yes or a no: apps/7756197.js)
   counts: p.counts ? { views: num(p.counts.views), replies: num(p.counts.replies), likes: num(p.counts.likes), saves: num(p.counts.saves), reposts: num(p.counts.reposts), leads_to: num(p.counts.next) } : undefined } : null;
 // A row of a list that is not a list of intents. Most are links: the number of the link, its type by the name Mench
 // gives it, when it was written, and what it joins (an entity, an intent, or one of each). `from` is the intent a link between

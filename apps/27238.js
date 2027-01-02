@@ -48,7 +48,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     if (!(await signsIn(id))) throw new pub.Say(Sx('SayIsNotAMemberWhoSignsInSoNobodyCanSignInAsThe7qll', "@{} is not {a member} who signs in, so nobody can sign in as them", u.handle));
     if (body.confirmed !== true) throw new pub.Say(Sx('SaySigningInAsAnotherMemberIsConfirmedFirst', "Signing in as another {member} is confirmed first"));
     console.log('[loginas] member ' + me.id + ' (@' + me.handle + ') signed in as member ' + id + ' (@' + u.handle + ') on ' + site.host);
-    await loginAsRecord(site, me.id, id, 'in');
+    if (!(await loginAsRecord(site, me.id, id, 'in'))) throw new pub.Say(Sx('SayThatCouldNotBeWrittenDownOnMenchSoYouStaySig13kd', "That could not be written down on {Mench}, so you stay signed in as yourself. Try again"));      // (nobody is somebody else unseen)
     return { ok: true, handle: u.handle, cookie: await session.begin(id, site), back: await backCookie(me.id, id) };
   }
   // Back to me, and a record of each takeover:
@@ -74,9 +74,8 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   }
   async function loginAsRecord(site, by, as, said) {
     const what = await born.idOf(q, 'LoginAsTakeover').catch(() => 0);
-    if (!what || !pool) return;
-    await together(pool, run => mench.write(run, site.id, by, SEEN, { entity_in: as, entity_out: by, value: '@' + what + ' ' + said }))
-      .catch(e => console.error('[loginas] the takeover was not written on Mench: ' + quiet(e)));
+    if (!what || !pool) return false;
+    return together(pool, run => mench.write(run, site.id, by, SEEN, { entity_in: as, entity_out: by, value: '@' + what + ' ' + said })).then(() => true, e => { console.error('[loginas] the takeover was not written on Mench: ' + quiet(e)); return false; });
   }
   async function loginAsBack(site, req, me) {
     const back = await backOf(site, req, me);

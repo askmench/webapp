@@ -35,7 +35,7 @@ const BULK_ENTRIES = {
 const BULK_ALSO = { entities: [[ID.DELETE_ENTITY, 'removeEntity']], intents: [[ID.DELETE_INTENT, 'removeIntent']], links: [[ID.UNLINK, 'unlink']] };
 const MAY = require('../numbers')({ name: 'CharactersInAName', value: 'CharactersInAValue', address: 'CharactersInTheAddressOfAWebPage', many: 'ChangedInBulkAtOnce', copied: 'LinksCopiedAtOnce', removed: 'LinksTakenBackAtOnce', typed: 'LinksThatAskForTheName', about: 'CharactersInADescription' });                                            // the most one bulk action takes
 const CONTACT = [ID.EMAIL, ID.PHONE];                                // @EmailAddress, @Phone: a member's contact, written when they sign in or sign up
-const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in the server's settings; nothing is written here
+const SECRET = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];                 // fields that once held service secrets. Those live in a connection, locked; nothing is written here
 const OWN = new Set([DROPDOWNS, DOMAINS, ...CONTACT, ...SECRET, ...Object.keys(WHERE).map(Number), ...Object.keys(DOES).map(Number), ...Object.keys(BULK_ENTRIES).map(Number), ...Object.values(BULK_LISTS)]);   // the entities this file finds by id
 
 const ICON = /^(?=.*(?:^| )fa-[a-z0-9-]+(?: |$))[A-Za-z0-9_ -]{1,80}$/;      // a picture kept as icon classes
@@ -338,7 +338,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
       if (N(other.id) === N(focus.id)) throw new Say(Sx('SayAnEntityIsNotPlacedUnderItself', "{An entity} is not placed under itself"));
       const upper = side === 'above' ? other : focus, lower = side === 'above' ? focus : other; await placing(run, me, upper.id, lower.id);
       if (CONTACT.includes(N(upper.id))) throw new Say(Sx('SayAContactIsAddedByTheMemberWhenTheySignInOrSi5jq1', "A contact is added by the {member}, when they sign in or sign up"));
-      if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayServiceSecretsAreKeptInTheServersSettingsNot84gs', "Service secrets are kept in the server's settings, not on {Mench}"));
+      if (SECRET.includes(N(upper.id)) && value) throw new Say(Sx('SayTheSecretOfAServiceBelongsInAConnectionWhere4j9e', "The secret of {a service} belongs in {a connection}, where it is locked. It is not written here"));
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (apps/7660794.js)
       // a fact that names an entity ties the two of them, whichever way it was typed (apps/5736774.facts.js). One may stand under another by several, and by one that is none
       // So may it in a list that says several things of one entity, each by itself (onebyone.js)
@@ -465,8 +465,8 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   }
 
   /* ---------- many at once ---------- */
-  // One action on up to 200 entities, intents or links. Each is changed on its own, by the same rules as one at a time, so one
-  // that cannot be changed is left as it was and named in the answer with the reason. Administrators only.
+  // One action on many entities, intents or links (MAY.many of them). Each is changed on its own, by the same rules as one at a time, so one
+  // that cannot be changed is left as it was and named in the answer with the reason. For whoever may do that to one of them.
   async function bulk(site, me, body) {
     const kind = ['entities', 'intents', 'links'].includes(body.on) ? body.on : null, action = N(body.action);
     const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map(x => String(x).replace(/^[@#]/, '')).filter(x => (kind === 'links' ? /^\d{1,18}$/ : /^[A-Za-z0-9]{1,55}$/).test(x)))];      // entities by handle, intents by hashtag, links by id
@@ -498,7 +498,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
           if (entry.does === 'removeEntity') r = await removeEntity(site, me, uid, { confirm: name });
           else if (entry.does === 'under') r = await addLink(site, me, { of: uid, side: 'above', who: '@' + other.handle });
           else if (entry.does === 'notUnder') {
-            const links = (await mench.links(q, { entity_in: other.id, entity_out: u.id, alone: true }, 'id')).map(x => x.id);
+            const links = (await mench.links(q, { entity_type: INCLUDE, entity_in: other.id, entity_out: u.id, alone: true }, 'id')).map(x => x.id);      // (what places it there, and no other link between the two: one that keeps it out stays)
             if (!links.length) { out.same++; continue; }
             r = { interactions: 0 }; for (const l of links) r.interactions += (await unlink(site, me, l)).interactions;
           }

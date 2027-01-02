@@ -30,7 +30,7 @@
 //   POST /v1/checkout/sessions                         mode=setup, customer, payment_method_types[]=card, success_url, cancel_url → { id, url }
 //   GET  /v1/checkout/sessions/{id}?expand[]=setup_intent  { status, customer, setup_intent: { status, payment_method } }
 //   GET  /v1/charges/{id}
-//   GET  /v1/disputes?limit=100&created[gte]=&expand[]=data.charge   { data: [{ id, amount, currency, created, livemode, reason, status, evidence_details: { due_by }, charge: a payment }], has_more }; status: needs_response, under_review, won,
+//   GET  /v1/disputes?expand[]=data.charge&created[gte]=&limit=100   { data: [{ id, amount, currency, created, livemode, reason, status, evidence_details: { due_by }, charge: a payment }], has_more }; status: needs_response, under_review, won,
 //                                                      lost or prevented, warning_… while the bank only inquires, appeal_… where it is fought on
 //   GET  /v1/payment_intents?customer=&created[gte]&limit=100   { data: [{ id, status, payment_method, metadata }] }, the newest first
 //   POST /v1/payment_intents                           amount, currency, customer, payment_method, off_session, confirm → { id, status }
@@ -105,6 +105,8 @@ function on(a, { now = Date.now } = {}) {
       try { return (await client.ask(method, client.root + path, {}, undefined, method === 'GET' || !!once, { ...(body ? { form: form(body) } : {}), ...(once ? { headers: { 'idempotency-key': once } } : {}) })).data; }
       catch (e) { throw e instanceof PmsError ? told(e) : e; }
     }
+    // all of a list, a hundred at a time, until it ends or one of them is what is looked for
+    const every = async (path, found = () => false) => { const out = []; for (let next = ''; ;) { const r = await call('GET', path + '&limit=100' + (next ? '&starting_after=' + encodeURIComponent(next) : '')), rows = (r && r.data) || []; out.push(...rows); if (!r || !r.has_more || !rows.length || rows.some(found) || out.length >= 2000) return out; next = rows[rows.length - 1].id; } };
     // ...and one about what is paid by the month, where a key that may not do that is told what it needs
     const byMonth = (...a) => call(...a).catch(e => { throw e instanceof PmsError && e.status === 403 ? new PmsError(Sx('SayThisStripeKeyMayNotTakePaymentsByTheMonthARe1f9k', "This {Stripe} key may not take payments by the month. A restricted key needs Prices, Products, Checkout Sessions and Subscriptions set to Write"), { kind: 'refused', path: e.path, status: 403 }) : e; });
     return { ...client,
@@ -118,7 +120,7 @@ function on(a, { now = Date.now } = {}) {
       // one charge, off the session, of a card kept at Stripe. `once`: the key Stripe takes it once by
       charge: ({ amount, currency, customer, pm, description, invoice, once }) => call('POST', '/v1/payment_intents', { amount, currency: String(currency).toLowerCase(), customer, payment_method: pm, off_session: 'true', confirm: 'true', description, metadata: { mench_invoice: String(invoice || '') } }, once),
       // the payment a customer made for one invoice, where one was taken: asked before it is charged, since the answer to an earlier try may have been lost on its way
-      paymentOf: async (customer, invoice, from) => ((await call('GET', '/v1/payment_intents?limit=100&customer=' + encodeURIComponent(customer) + '&created%5Bgte%5D=' + from)).data || []).find(p => p && p.status === 'succeeded' && p.metadata && p.metadata.mench_invoice === invoice) || null,
+      paymentOf: async (customer, invoice, from) => { const paid = p => !!p && p.status === 'succeeded' && !!p.metadata && p.metadata.mench_invoice === invoice; return (await every('/v1/payment_intents?customer=' + encodeURIComponent(customer) + '&created%5Bgte%5D=' + from, paid)).find(paid) || null; },
       /* what somebody pays for on Stripe's own page, with their card only held there: nothing is taken before `take`. `cents`: in hundredths; `what`: what it is, for them and for the statement; `minutes`: how long that page stands; `meta`: kept with it. { id, url } */
       hold: ({ cents, currency, what, minutes, back, away, meta }) => { const name = text(what); return call('POST', '/v1/checkout/sessions', { mode: 'payment', payment_method_types: ['card'], submit_type: 'book', line_items: { 0: { quantity: 1, price_data: { currency: String(currency).toLowerCase(), unit_amount: unitsOf(cents, currency), product_data: { name } } } },
         payment_intent_data: { capture_method: 'manual', description: name, metadata: meta }, metadata: meta, expires_at: Math.floor(now() / 1000) + Math.max(30, Math.min(1439, N(minutes) || 30)) * 60, success_url: back, cancel_url: away }); },
@@ -138,7 +140,7 @@ function on(a, { now = Date.now } = {}) {
       chargeOf: id => call('GET', '/v1/charges/' + encodeURIComponent(id)),
       // the payments somebody disputed at their bank since a moment, in seconds, each with the payment in it (apps/20326.disputes.js). It asks for more of the key than the payments do
       disputes: async since => {
-        const out = []; try { for (let next = ''; ;) { const r = await call('GET', '/v1/disputes?limit=100&expand%5B%5D=data.charge&created%5Bgte%5D=' + since + (next ? '&starting_after=' + encodeURIComponent(next) : '')), rows = (r && r.data) || []; out.push(...rows); if (!r || !r.has_more || !rows.length || out.length >= 2000) return out; next = rows[rows.length - 1].id; } }
+        try { return await every('/v1/disputes?expand%5B%5D=data.charge&created%5Bgte%5D=' + since); }
         catch (e) { throw e instanceof PmsError && e.status === 403 ? new PmsError(Sx('SayThisStripeKeyMayNotReadDisputesARestrictedKe8jrx', "This {Stripe} key may not read disputes. A restricted key needs Disputes and Charges set to Read"), { kind: 'refused', path: e.path, status: 403 }) : e; }
       },
       mode: /^(sk|rk)_test_/.test(key) ? 'test' : 'live' };      // what the key is: test keys move no money

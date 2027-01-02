@@ -51,6 +51,10 @@ function at(list, status = 200) {
     assert.deepStrictEqual([await c.disputes(1700000000), asked], [D, [['/v1/disputes', 'data.charge', '1700000000', undefined], ['/v1/disputes', 'data.charge', '1700000000', 'du_2']]]);
     await assert.rejects(open(async () => ({ status: 403, headers: {}, data: { error: { message: 'no' } } })).disputes(1), e => e instanceof PmsError && e.kind === 'refused' && /may not read disputes/.test(e.message));
   });
+  await test('a payment made for an invoice is found however many the customer made since, so nobody is charged twice', async () => {
+    const pages = { '': ['a', 'b'], b: ['c', 'due'], due: ['z'] }, asked = [], c = open(async url => { const u = new URL(url), after = u.searchParams.get('starting_after') || ''; asked.push(after); return { status: 200, headers: {}, data: { has_more: after !== 'due', data: pages[after].map(id => ({ id, status: id === 'z' ? 'canceled' : 'succeeded', metadata: { mench_invoice: id === 'due' || id === 'z' ? '7' : id } })) } }; });
+    assert.deepStrictEqual([(await c.paymentOf('cus_1', '7', 5)).id, asked], ['due', ['', 'b']]); asked.length = 0; assert.deepStrictEqual([await c.paymentOf('cus_1', '8', 5), asked], [null, ['', 'b', 'due']]);
+  });
   await test('a key that may not read payments says what it needs', async () => { const s = at([C('c1')], 403); await assert.rejects(s.kind.read(s.client, s.ctx), e => e instanceof PmsError && e.kind === 'refused' && /may not read payments/.test(e.message)); });
   await test('its account is read with what it is called, and a card that is refused says so in Stripe\'s own words', async () => {
     const s = at([]), acct = await s.a.account(s.client), kind = s.a.kinds.find(k => k.born === 'PMSAccount'); assert.deepStrictEqual([acct.id, acct.name, kind.shape(acct.raw).fields], ['acct_1', 'Homes', { AccountName: 'Homes', AccountEmail: 'a@homes.test', AccountCurrency: 'CAD', AccountCountry: 'CA' }]); assert.deepStrictEqual([s.a.pace, s.a.hosts, s.a.before], [{ PMSTransactions: 240, PMSAccount: 1440 }, ['api.stripe.com'], ['api.stripe.com']]);

@@ -7,11 +7,13 @@
      locked    its bytes are read, kept anew as a locked file, and read back: only where they are the same is anything changed
      then      each entity that stood for the open file stands for the locked one (a new version of it, different in nothing else), and the open file is deleted for good
 
-   Asked by whoever may change any entity and open every limited intent, who is shown which first (`which`), and says how many there are when it is done (`lock`). */
+   Asked by whoever may change any entity and open every limited intent, who is shown which first (`which`), and says with `markOf` that it is those very files when it is done (`lock`). */
 const mench = require('../interactions'), together = require('../together'), crypto = require('crypto'), { may } = require('../rights');
 const Sx = require('../say');
 const { ENTITY, MENTION, INCLUDE } = require('../ids'), N = Number;
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+/** What tells one list of files from any other @param {{ name: string }[]} files */
+const markOf = files => sha(files.map(f => f.name).sort().join('\n')).slice(0, 16);
 
 /* kinds: what a file can be, by the numbers of the entities that say it; limits: the types of link that limit an intent; media: apps/12524.js; sealing(): how a file is locked; base(site): where the site hands its files out */
 module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, log = () => {} }) => {
@@ -29,9 +31,9 @@ module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, l
     }
     return out;
   }
-  /** @param {{ id: number }} site @param {any} me @param {any} files how many there are, as whoever asks was shown */
-  async function lock(site, me, files) {
-    const all = await which(me); if (N(files) !== all.length) throw new Say(Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now") + ': ' + all.length);
+  /** @param {{ id: number }} site @param {any} me @param {any} mark of the files that whoever asks was shown */
+  async function lock(site, me, mark) {
+    const all = await which(me); if (String(mark || '') !== markOf(all)) throw new Say(Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now") + ': ' + all.length);
     const to = await base(site), how = await sealing(); let done = 0; const left = [];
     for (const f of all) try {
       const got = await media.read(f.url, media.LIMIT[/\.(mp4|mov|webm)$/.test(f.name) ? 'video' : 'photo']); if (!got || !got.bytes) { left.push(f.of[0].handle); continue; }
@@ -53,3 +55,4 @@ module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, l
   }
   return { which, lock };
 };
+module.exports.markOf = markOf;

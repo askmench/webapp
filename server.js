@@ -3612,7 +3612,7 @@ const DOORS = new Map(Object.entries({
     'treemap/publish': (site, me, body) => asApp('TreeMap', () => treeBuild.publish(site, me, body)),      // a tree built in Tree Map, its draft written as one
     keys: keysDo, connect: agentAnswered, pins: (site, me, body) => leftMenus.pin(site, me, body),      // an intent, an entity or an app, pinned in the member's own left menu or unpinned
     leftmenu: async (site, me, body) => { const at = await menuSite(site, body.site); return body.as ? leftMenus.seen(at, me, body) : leftMenus.save(at, me, body); },      // a left menu, saved or reset: a member's own, a space's or a site's; or, with `as`, what somebody would have with it
-    'media/lock': (site, me, body) => locking.lock(site, me, body.files),
+    'media/lock': (site, me, body) => locking.lock(site, me, body.mark),
     'intents/field': (site, me, body) => asApp('IdeaEditor', () => fields.change(site, me, body)),      // one line of an intent changed where it stands: a day, a number, a choice, a setting on or off (apps/4592.js)
     vault: (site, me, body) => vaultDo(site, me, body),
     'spaces/decided': (site, me, body) => decisions.keep(site, me, body),      // what a project decided, or what is still open in it, said by one press (apps/7880042.js)
@@ -3809,7 +3809,7 @@ const READS = new Map(Object.entries({
     dayplan: (site, me, arg) => dayPlan.page(site, me, arg('day') || ''),      // who goes where on a day (apps/11663436.js)
     superpowers: async (site, me) => { const [all, more, its, open] = await Promise.all([rights.list(me), yeses.page(me), powerSkills.listed(me), openTo.list()]); return { ok: true, ...all, powers: all.powers.map(p => (its.has(p.id) ? { ...p, skills: its.get(p.id) } : p)), ...more, open }; },      // who holds each superpower, who may take each key action (rights.js), the skills that come with them (apps/10957.skills.js), and whom everything else is open to (apps/10957.js)
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
-    'media/open': async (site, me) => ({ ok: true, files: (await locking.which(me)).map(f => ({ of: f.of.map(u => u.handle), shows: f.shows })) }),      // the photos and videos limited intents alone show, that are kept open (apps/12524.lock.js)
+    'media/open': async (site, me) => { const files = await locking.which(me); return { ok: true, mark: require('./apps/12524.lock').markOf(files), files: files.map(f => ({ of: f.of.map(u => u.handle), shows: f.shows })) }; },      // the photos and videos limited intents alone show, that are kept open (apps/12524.lock.js)
     'intents/lacks': (site, me, arg) => told(fields.lacks(site, me, arg('of'))),      // the fields an intent does not have yet, for whoever may give it one (apps/4592.js)
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way).then(r => saidTasks.told(me, r, 'hashtag')).then(r => remembers.told(me, r, 'hashtag')); },

@@ -113,7 +113,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
     const lasts = await lasting(), care = caring(r), calls = r.stays.map(s => ({ s, call: callDue(s, r.kinds, MAY.long) })).filter(x => x.call).sort((a, b) => a.s.in.localeCompare(b.s.in) || (a.s.listing?.t || '').localeCompare(b.s.listing?.t || '')), missing = r.stays.map(s => ({ s, left: reviewLeft(s, lasts, MAY.ask) })).filter(x => x.left !== null).sort((a, b) => a.left - b.left || a.s.out.localeCompare(b.s.out));
     const words = await wordsOf([...care, ...calls.map(x => x.s), ...missing.map(x => x.s)]), made = r.stays.flatMap(s => s.notes.filter(x => isCall(x) && x.day === s.day));
     return { ok: true, kinds: r.kinds, long: MAY.long, ask: MAY.ask, late: r.late, spaces: r.spaces.length, care: care.map(s => line(s, words, { why: s.why.map(x => ({ ...x, at: iso(x.at) })) })), calls: calls.map(({ s, call }) => line(s, words, { call })), missing: missing.map(({ s, left }) => line(s, words, { left, writes: within(me, 'MayAnswerGuests', s.space) || undefined, hard: s.told.length > 0 || s.notes.some(x => x.kind === 'care') || undefined })),
-      today: { calls: made.length, reached: made.filter(heard).length }, changed: { ...compare(r.stays.filter(s => s.out <= s.day), MAY.enough), days: MAY.over } };
+      today: { calls: made.length, reached: made.filter(heard).length }, changed: { ...compare(r.stays.filter(s => s.out <= s.day && s.out > plus(s.day, -MAY.over)), MAY.enough), days: MAY.over } };
   }
   // the number beside it: how many guests need somebody now
   async function count(me) { if (!me || me.viaKey) return null; const r = await soon(read(me), 9000); return r && !r.none ? r.stays.filter(s => s.why.length).length : null; }

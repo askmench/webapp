@@ -34,12 +34,12 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
   const runs = (p, who, home) => { const { runs: all } = spaces.stand(p, N(who)); return home.at.some(id => all.has(N(id))); };
   // may this member make a new one: whoever runs the space the home is in, or was given that there
   const renews = (p, me, home) => { const how = spaces.stand(p, N(me.id)); return home.at.some(id => inside(me, RENEWS, how, id)); };
-  // the mark of the newest code of each of these homes, said by somebody who runs its space, or who was given that there as they said it: { id of a listing → mark }. `rows`: [{ id, home }]
+  // the mark of the newest code of each of these homes, said by somebody who ran its space as they said it, or was given that there, whether or not they do today: a code that was replaced opens nothing ever again: { id of a listing → mark }. `rows`: [{ id, home }]
   async function marksOf(rows) {
     const at = SAYS.id('anew'), p = await spaces.now(), of = new Map(rows.map(r => [N(r.id), r.home])), out = new Map(), could = new Map(); if (!at || !rows.length) return out;
     for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: [...of.keys()], alone: true }, 'l.entity_out, l.entity_creator AS creator, l.value', 'l.id')) {
       const home = of.get(N(l.entity_out)); let by = runs(p, l.creator, home);
-      for (const id of by ? [] : home.at.map(N)) { if (!could.has(id)) could.set(id, await byThen(RENEWS, id)); by = by || could.get(id)(l.creator, l.id); } if (by) out.set(N(l.entity_out), String(l.value || ''));
+      for (const id of by ? [] : home.at.map(N)) { if (!could.has(id)) could.set(id, await Promise.all([spaces.ran(id), byThen(RENEWS, id)])); by = by || could.get(id).some(then => then(l.creator, l.id)); } if (by) out.set(N(l.entity_out), String(l.value || ''));
     }
     return out;
   }
