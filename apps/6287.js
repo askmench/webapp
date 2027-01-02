@@ -18,7 +18,7 @@ const born = require('../born'), listOrder = require('../listorder'), pub = requ
 const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY, SEEN_APP } = require('../ids'), LATELY = require('../numbers')({ days: 'DaysAViewIsInUse' });
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
-const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('./7748583');
+const { opens, shutApp, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('./7748583');
 const { for$, isRef, leftOut } = require('../listed'), code = require('./6287.code'), pageparts = require('../pageparts'), fits = require('./12761238');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, shuts = async () => new Set() }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on Mench (apps/7938657.js); shuts: the apps with nothing for whoever is not signed in (server.js)
@@ -131,7 +131,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, s
   const FREE = new Set(['login', 'logout', 'me', 'apps', 'manage', 'intents', 'intent', 'entity', 'search', 'tree', 'context', 'pms', 'loginas/back', 'tasks/checkoutsync', 'tasks/checkoutsetup', 'phone/site', 'phone/read', 'phone/write']);
   const callOf = path => { const first = path.split('/')[0]; return (FREE.has(path) || FREE.has(first) ? [] : [stand.calls.get(path), stand.calls.get(first), first]).find(b => b && (SCREENS.has(b) || sayings().has(b))) || ''; }, readsOf = b => stand.reads.get(b) || '', listsOf = b => stand.lists.has(b) ? [stand.lists.get(b), stand.rows.get(b) || 'rows'] : null;
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
-  const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
+  const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? shutApp(me, b) : '');
   // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
   const hasPage = (b, alone) => (howOf(b) === 'page' || (!alone && howOf(b) === 'tab')) && isOpen(b);
   // Every app Mench lists under @apps that is no connector, each with where it stands here: what Marketplace and the left menus choose from

@@ -20,7 +20,7 @@
     document.title = W('LoginAs') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await laGet();
-    if (!r || !r.ok) return appHead('LoginAs') + empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "{Login As} is not open to you"), (r && r.error) || '');
+    if (!r || !r.ok) return appHead('LoginAs') + (r && r.lacks ? notGiven(r.lacks.power) : empty(Tx('SayLoginAsIsNotOpenToYou1z3w', "{Login As} is not open to you"), (r && r.error) || ''));
     return appHead('LoginAs', '<b class="hnum">' + n(r.total) + '</b>') + '<div class="la"><p class="sample">' + Hx('SaySignOutOfYourOwnAccountAndInAsAnotherMemberT6h53', "Sign out of your own account and in as another {member}, to try the {site} as they see it and act on their behalf. You are asked first. To come back, press Back to me at the top of their {profile}. {Members} who hold the {superpower} of {Ideation} are not listed.") + '</p>'
       + await byLinkList() + '<div class="tfind">' + icon('search') + '<input type="search" class="field" id="laq" value="' + esc(la.q) + '" placeholder="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" aria-label="' + Hx('SaySearchMembersByNameOrHandle', "Search {members} by name or {handle}") + '" autocomplete="off"></div>'
       + '<div id="laout">' + laList(r) + '</div></div>';

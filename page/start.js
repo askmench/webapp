@@ -212,7 +212,7 @@
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
   const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });
-    if (!r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
+    if (!r.ok && r.status !== 404) { const no = await r.json().catch(() => ({})); throw Object.assign(new Error(no.error || Tx('SayTheServerDidNotAnswer', "The server did not answer")), { lacks: no.lacks }); }
     const text = r.ok ? await r.text() : 'null'; if (heard) heard.push(path + ' ' + text); return text;
   };
   const get = async path => JSON.parse(await readText(path));

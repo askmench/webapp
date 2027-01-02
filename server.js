@@ -3732,7 +3732,7 @@ const ownName = (first, rest) => (first === 'app' && rest.length ? 'app/' + said
 async function through(door, req, res, site, me) {
   const why = await closed('Do', ownName(door.name, door.rest), door.who, me, req), json415 = !why && !/application\/json/.test(req.headers['content-type'] || '');
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
-  const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no }); }
+  const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no, lacks: await yeses.lacking(me) }); }
   if (STILL.has(door.name)) res.setHeader('x-mench-still', '1');      // (its page need not ask for the numbers of the left menu again: post, page/start.js)
   const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), at = [door.name, ...door.rest].join('/'), run = () => Promise.resolve(door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) }));
   if (me && FIRST_STEP.has(at)) rights.looking(me, FIRST_STEP.get(at)(body && typeof body === 'object' ? body : {}));
@@ -3905,7 +3905,7 @@ async function readAt(path, site, me, arg, req) {
   if (read.who === 'known' && !me) return [401, { ok: false, error: Sx('SaySignInFirst', "Sign in first") }];
   if ((read.who === 'member' && !me) || (read.who === 'here' && !onSite(me))) return [200, { signin: true }];
   const kept = await closed('See', exact ? path : ownName(first, rest), read.who === 'known' ? 'member' : read.who, me, { headers: {} }); if (kept) return kept[0] === 401 && read.who !== 'known' ? [200, { signin: true }] : [kept[0], { ok: false, error: kept[1] }];
-  const no = appShut(me, appAt(path)); if (no) return [403, { ok: false, error: no }];
+  const no = appShut(me, appAt(path)); if (no) return [403, { ok: false, error: no, lacks: await yeses.lacking(me) }];
   const out = await read.run(site, me, arg, exact ? [] : rest, req);
   return out === undefined ? none : out === null ? [404, { error: Sx('SayNotFound', "Not found") }] : [200, out];
 }

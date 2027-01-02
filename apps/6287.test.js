@@ -22,7 +22,7 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     const b = world({ payroll: ['appstoregroupswaiting'], tasks: ['appstoregroupslive'] }); await b.lookApps(); assert.ok(!b.hasPage('payroll') && b.hasPage('tasks')); for (const who of [null, me, admin]) assert.match(b.shutTo(who, 'payroll'), /closed for now/); assert.strictEqual(b.shutTo(me, 'tasks'), '');
   });
   await test('an app under a superpower does nothing for whoever was not given it', async () => {
-    const a = world({ history: ['superpowerofideation'] }); await a.lookApps(); assert.match(a.shutTo(me, 'history'), /were given that/); assert.deepStrictEqual([a.shutTo(given, 'history'), a.shutTo(admin, 'history'), a.shutTo(null, 'history'), a.shutTo(me, '')], ['', '', '', '']);
+    const a = world({ history: ['superpowerofideation'] }); await a.lookApps(); assert.match(a.shutTo(me, 'history'), /were given that/); assert.strictEqual(me.lacks.app, 'history', 'and what is missing can be asked for'); delete me.lacks; assert.deepStrictEqual([a.shutTo(given, 'history'), a.shutTo(admin, 'history'), a.shutTo(null, 'history'), a.shutTo(me, '')], ['', '', '', '']);
   });
   await test('Marketplace says of each app what its own description says, and shows members the ones they may open', async () => {
     const a = world({ history: ['superpowerofideation'], domains: ['appstoregroupstoretire'] }); await a.lookApps(); const seen = async who => (await a.apps({}, who)).apps.map(x => [x.handle, x.status, x.about, x.href]);
