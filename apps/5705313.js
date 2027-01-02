@@ -102,11 +102,11 @@ const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/
 const ID = require('../ids'), { NEXT, INTENT, MENTION, REPLY, LOCATE_ENTITY: LIES } = ID;
 // The lists a fork takes along with everything in them, by the handles they were born with. The code names such a list and reads the rest from Mench, so a new one is added here: the apps and the connectors of a group, the fields
 // of a profile a connection fills in, the stages something goes through, the menus and the choices in them, the tests, the words, the days and the months, the fonts, the emoji, the prices and versions of the AI models, what is heard or done
-// when something happens, whom a thing of the site is open to, the lists of the numbers the site decides by (numbers.js), the superpowers (rights.js), the colors, which a sheet names as var(--blue)
+// when something happens, whom a thing of the site is open to, the lists of the numbers the site decides by (numbers.js), the superpowers (rights.js), the colors, which a sheet names as var(--blue), the formats a file can be of (apps/12524.facts.js)
 const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|connectors|profile|price|stages)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|agentgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|appindustries'
   + '|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface|emojigroups|quickreactions|animalicons|when|opento|notifications|messagesdates|messagessnooze|calendar(weekstarts|timeformat|daystartsat)'
   + '|months$|daysoftheweek|daysinshort|timezones|countries$|currencies$|howfarback|scorecarddays|pacepickupdays|payoutdaysback|intentkinds|skillfacts|things?$|rating(patterns)?$|genietells|agentreturns|agentthatwelcomes|chromefeatures|foldedmenus'
-  + '|leftmenuframefold|listingsarefoundby|roomtypesofawholehome|appsthatbecameanother|wherenothingwaschosen|teamroles|geniehomemenus|lawauthorities|superpowers$|colors$)');
+  + '|leftmenuframefold|listingsarefoundby|roomtypesofawholehome|appsthatbecameanother|wherenothingwaschosen|teamroles|geniehomemenus|lawauthorities|superpowers$|colors$|mediaformat)');
 /* What an app reads by a mark: the open intents of whoever runs Mench that reference one of these: the law of short-term rentals, what guests want, the rules of Genie, and the page of an app that has no code of its own. So do the agents
    everybody may ask, each of which is told the intents that reference it and @Skill (`agents`) */
 const MARKS = ['GenieLaw', 'GuestWants', 'GenieRules', 'AppPage'], SKILL = 'Skill', AGENTS = 'AgentGroups';

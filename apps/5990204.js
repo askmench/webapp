@@ -44,7 +44,7 @@ const KEEPS = ['Agreements'], COLLECTS = [...OPENS, ...KEEPS], keyOf = h => Stri
 const FOLDERS = [['users', 'entities'], ['posts', 'intents'], ['media', 'files'], ['Credentials', 'credentials'], ...COLLECTS.map(h => [h, keyOf(h)])];      // the member's credentials too
 const N = Number;
 
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, maySheet = async () => false, created = async () => ({ entities: 0, intents: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which an intent references to be a form
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KIND, TITLE, maySheet = async () => false, created = async () => ({ entities: 0, intents: 0, rows: [] }), data = async () => ({ n: 0, rows: [] }), credentials = async () => 0, agreements = async () => null, START = 0, said = async () => new Map(), log = () => {} }) => {      // data: the files of a member's imports that are kept (apps/7663199.js)      // START: the id of @Start, which an intent references to be a form
   const { Refuse } = pub;
   async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
@@ -149,6 +149,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf(r.grp), handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     const place = r => BigInt(r.place || r.id); rows.sort((a, b) => (place(b) > place(a) ? 1 : place(b) < place(a) ? -1 : 0));
     const page = rows.slice(0, most);
+    // what is known of a file, in one line: by the facts it says itself by (apps/12524.facts.js), and of one that says none, the first line of its description
+    const lines = await said(page.filter(r => r.kind === 'file').map(r => r.id)); for (const r of page) if (r.kind === 'file' && lines.get(r.id)) r.about = lines.get(r.id);
     return { ok: true, tab: one ? one.key : onFiles ? 'files' : onCreds ? 'credentials' : made, tabs, total: tabs.reduce((s, t) => s + t.n, 0) - ownForms - (signs ? signs.own : 0) - (N(kept.n) || 0), rows: page, more: page.length && (rows.length > most || (mineToo && own.more)) ? String(place(page[page.length - 1])) : null };
   }
   const total = async me => { const d = await mine(me, { n: 1 }); return d.total; };

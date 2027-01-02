@@ -274,12 +274,13 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     }
     try {
       const [kind, type] = KINDS[ext];
-      let wide = 0, high = 0;
+      let wide = 0, high = 0, length = 0;
       if (kind === 'photo') { const clean = await cleanPhoto(tmp, ext); size = clean.length; [wide, high] = sizeOf(clean, ext); }
+      else ({ wide, high, length } = await measure(tmp));
       const sha = await hashOf(tmp), name = sha + '.' + ext;
       await keep(tmp, name, type, size);
       const url = await isOpen(name) ? publicUrl(name) : base + '/' + name;
-      return { ok: true, url, kind, type, bytes: size, name, sha, wide, high };
+      return { ok: true, url, kind, type, bytes: size, name, sha, wide, high, length };
     } catch (e) {
       if (e instanceof Refuse) throw e;
       log('[media] not kept: ' + (e.name || 'Error') + (e.$metadata ? ' (' + e.$metadata.httpStatusCode + ')' : ''));
@@ -404,6 +405,17 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     await fs.promises.writeFile(src, bytes, { mode: 0o600 });
     try { return await work(src, base); } finally { fs.promises.readdir(os.tmpdir()).then(names => names.filter(n => n.startsWith(path.basename(base))).forEach(n => fs.unlink(path.join(os.tmpdir(), n), () => {}))).catch(() => {}); }
   }
+  // How long a film or a sound is, in seconds, and how wide and high a film is as it is shown: what ffmpeg says of the file, where the server has it. Zeros where it has not, or says nothing
+  const measured = said => { const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(said), v = /Stream #[^\n]*Video:[^\n]*?[ ,](\d{2,5})x(\d{2,5})[ ,\n]/.exec(said), turned = /rotation of -?(?:90|270)(?:\.0+)? degrees|rotate\s*:\s*(?:90|270)\b/.test(said);
+    const [w, h] = v ? [Number(v[1]), Number(v[2])] : [0, 0]; return { length: d ? Math.round((Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3])) * 100) / 100 : 0, wide: turned ? h : w, high: turned ? w : h }; };
+  async function measure(file) { return (await hasFfmpeg()) ? measured((await run(['-hide_banner', '-i', file], 15000)).err) : { length: 0, wide: 0, high: 0 }; }
+  // How many bytes a file that is kept here is, by its name: 0 where it is not there, or cannot be asked
+  async function weighs(name) {
+    if (!isOn() || !NAME.test(name || '')) return 0;
+    if (dir) return ((await fs.promises.stat(path.join(dir, name)).catch(() => null)) || { size: 0 }).size;
+    const { HeadObjectCommand } = require('@aws-sdk/client-s3');
+    try { return Number((await client().send(new HeadObjectCommand({ Bucket: at().bucket, Key: prefix + name }))).ContentLength) || 0; } catch (e) { return 0; }
+  }
   // a photo as a JPEG no wider or taller than `side` pixels
   async function shrink(bytes, ext, side = 1568) {
     if (!(await hasFfmpeg())) return null;
@@ -454,5 +466,5 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
-  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, measured, weighs, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };

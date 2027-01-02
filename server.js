@@ -2357,7 +2357,7 @@ const media = require('./apps/12524.js')({ log: line => console.log(line), store
 const copies = require('./apps/7880109')({ pool, store: media.apart, keys, compare: async run => { await openByTheirWords(run).catch(e => console.error('[refs] who may read what was not looked through: ' + quiet(e))); return { ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }; }, log: line => console.log(line), code: () => BUILD });      // a locked copy of all of Mench, every night, in that bucket
 const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
 // Every photo and video is an entity on Mench. The entity is listed under @Image or @Video, its cover is the file's
-// address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
+// address, and links from the fields Mench has for it say what the file is, down to the SHA-256 of its bytes (apps/12524.facts.js). An intent shows a file by
 // referencing that entity, never by holding the file's address. The same bytes sent again, by anyone, are the same entity:
 // the file's name is its hash, so its address is the same, and the entity with that cover is found instead of written.
 const FILE_KIND = { photo: ID.IMAGE, video: ID.VIDEO, audio: ID.AUDIO };   // @Image, @Video and @Audio (a voice note), and `document`, a PDF (@PDFDocument), found by the handle it was born with
@@ -2442,7 +2442,7 @@ function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was
 }
 // Drive (apps/5990204.js): a member's files and the sheets, documents and presentations they opened of an intent
 const maySheet = async (me, p) => !!me && !!p && (Number(p.creator) === me.id || readsPrivate(me) || !!(await tasks.adminOf(me, p).catch(() => false)));      // whose sheet a member may open: of an intent they wrote or administer, and any for whoever may read private values
-const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startEntity, maySheet, log: m => console.log(m) });
+const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, FILE_KIND, TITLE, credentials: async me => (await vaultList(me)).total, data: (me, before, n) => myData.files(me, before, n), agreements: (me, o) => agreements.folder(me, o), created: (me, before, n, only) => createdBy(me, before, n, { only, noFiles: true }), START: T.startEntity, maySheet, said: ids => fileFacts.about(ids), log: m => console.log(m) });
 const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
@@ -2859,7 +2859,8 @@ const genieBillingRates = require('./apps/5733853.billing');                 // 
 const genieBilling = require('./apps/5733853')({ pool, q, pub, pms, portfolio, can: id => rights.can(id, 'MayManageBilling'), log: m => console.log(m), moved: () => { beat.at = 0; } });
 // All Models, the index of every model: what is known of each version, read daily from Artificial Analysis and Arena
 const models = require('./apps/3895802')({ q, pool, keys, ai, Say: pub.Say, log: m => console.log(m) });
-const sizeSaid = b => b >= 1048576 ? Sx('SayMB2heh', "{} MB", (b / 1048576).toFixed(1)) : Sx('SayKB6buq', "{} KB", Math.max(1, Math.round(b / 1024)));
+// What is known of a file is said by facts of its own, each a link from the field Mench has for it: its format, bytes, width and height, length, and the SHA-256 of its bytes (apps/12524.facts.js)
+const fileFacts = require('./apps/12524.facts')({ q, write: change => together(pool, change), idsOf: born.idsOf, under: entities.under, kinds: () => Object.values(FILE_KIND), weighs: name => media.weighs(name), log: line => console.log(line) });
 async function fileEntity(site, me, kept) {
   return together(pool, async run => {                       // (two people who send the same file at once still make one entity)
     const [had] = await mench.entities(run, { cover: kept.url, if: IS_FILE() }, 'u.id, u.handle', 'u.id', 1);
@@ -2868,10 +2869,11 @@ async function fileEntity(site, me, kept) {
     if (!group) throw new Error('Mench has no entity ' + FILE_KIND[kept.kind]);
     let handle = '', len = 12;
     do { handle = group.handle + kept.sha.slice(0, len); len += 4; } while (len <= 64 && (await mench.entities(run, { named: handle }, '1')).length);
-    const about = kept.sealed ? Sx('SayKeptEncryptedItOpensOnlyForThoseWhoMayReadAn37k4', "{}, kept encrypted: it opens only for those who may read {an intent} that shows it", kept.type)
-      : [kept.type, kept.wide ? kept.wide + ' \u00d7 ' + kept.high : '', sizeSaid(kept.bytes)].filter(Boolean).join(', ') + '\n' + Sx('SaySHA256550n', "SHA-256 {}", kept.sha);
-    const id = await mench.write(run, site.id, me.id, ID.ENTITY, { value: '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + '\n' + about });
+    // (a locked file says that it is locked, and nothing of its bytes; any other leaves its description free, and says what is known of it by facts)
+    const about = kept.sealed ? '\n' + Sx('SayKeptEncryptedItOpensOnlyForThoseWhoMayReadAn37k4', "{}, kept encrypted: it opens only for those who may read {an intent} that shows it", kept.type) : '';
+    const id = await mench.write(run, site.id, me.id, ID.ENTITY, { value: '@' + handle + '\n' + kept.url + '\n' + group.name + ' ' + kept.sha.slice(0, 8) + about });
     await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: FILE_KIND[kept.kind], entity_out: id });
+    if (!kept.sealed) await mench.writeAll(run, site.id, me.id, await fileFacts.lines(Number(id), kept));
     return { id: Number(id), handle, created: true };
   });
 }
@@ -3184,7 +3186,7 @@ jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () =
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (apps/7880109.js)
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (apps/7937350.js)
-jobs.add({ key: 'JobPagesOpened', app: 'DiscoveryTree', run: async () => { const n = await pagesOpened.keep(); return n ? n + (n === 1 ? ' page' : ' pages') + ' that visitors opened, counted' : ''; } });      // what each server counted since it last wrote: each adds its own (apps/44328.opened.js)
+jobs.add({ key: 'JobPagesOpened', app: 'tree', run: async () => { const n = await pagesOpened.keep(); return n ? n + (n === 1 ? ' page' : ' pages') + ' that visitors opened, counted' : ''; } });      // what each server counted since it last wrote: each adds its own (apps/44328.opened.js)
 jobs.add({ key: 'JobMeasureDatabase', app: 'BackgroundView', single: true, run: ({ by }) => weighDatabase(!!by) });      // once a week, at night; at once where an administrator asks for it (db/measure.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
@@ -3274,6 +3276,8 @@ async function start() {
     // whom a lead is about is an entity of their own (apps/5699101.who.js): written now for the ones that have none yet, and once more for what the server before this one wrote meanwhile
     for (const ms of [0, 120000]) setTimeout(() => asApp('People', () => leads.settle(HOME)).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     // what one link said several of, in a list that says each by itself (onebyone.js). Once more for what the server before this one wrote meanwhile
+    // the files that said what they are in a sentence of their description say it by facts, some at each start, until none is left (apps/12524.facts.js)
+    for (const ms of [0, 120000]) setTimeout(() => asApp('BackgroundView', () => fileFacts.sweep({ site: HOME.id })).then(n => { if (n) { beat.at = 0; console.log('[media] ' + n + ' files say what they are by facts now'); } }).catch(failed('media', 'what is known of the files was left in their descriptions: ')), ms);
     for (const ms of [0, 120000]) setTimeout(() => asApp('BackgroundView', () => oneByOne.sweep({ q, pool, site: HOME.id })).then(n => { if (n) { beat.at = 0; kept.forget(); console.log('[links] ' + n + ' that said several things say each by itself now'); } }).catch(failed('links', 'what said several things was left as it was: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
