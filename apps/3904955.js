@@ -56,6 +56,7 @@ const N = Number;
 const { clip, pass, fail, waits, ago, list, shell, Later } = require('./3904955.says');
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
+const MOST = require('../numbers')({ chatDays: 'DaysOfWorkAChatIsHeldTo', chatHours: 'HoursAChatMayWorkBeforeWritingItDown' });
 const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000], stuck: 'SecondsOfAStuckQuestion', open: ['MinutesAWriteMayStandOpen', 60], taken: ['PercentOfConnectionsThatAreALot', 0.01],
   lost: 'TextsThatMayBeLost', memory: ['PercentOfMemoryThatIsALot', 0.01], held: 'MillisecondsAServerMayBeHeld', average: 'MillisecondsAServerMayBeHeldOnAverage', failed: 'FailedAnswersThatAreMany', share: ['PercentOfFailedAnswers', 0.01] });                                        // how long a server may take to start before what waits for its start is a failure
 // the background jobs as they stand, read once in a run
@@ -404,6 +405,14 @@ const RUN = {
   async TestErrorsQuiet(x) {
     const again = await x.errors();
     return again.length ? fail(again.map(e => Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind)).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainWithinTheLastDay', "No error came again and again within the last day"));
+  },
+  // A chat that builds Mench keeps what it knows on Mench, so that another one goes on where it stopped (https://mench.com/KeepWhatYourChatKnowsOnMench). One that worked lately and wrote none of it down since is named here.
+  // It is nobody's fault and that chat's to do: the case waits, and fails nothing
+  async TestChatsKeepTheirMemory(x) {
+    const all = await x.chats(), now = x.now(), DAY = 86400000, since = (/** @type {any} */ t) => (t ? now - new Date(t).getTime() : Infinity);
+    const worked = all.filter(c => since(c.active) < MOST.chatDays * DAY), behind = worked.filter(c => !c.knows || new Date(c.active).getTime() - new Date(c.knows).getTime() > MOST.chatHours * 3600000);
+    return behind.length ? waits(Sx('SayOfTheChatsThatWorkedInTheLastDaysDidNotWrite4uuq', "{} of the {} chats that worked in the last {} days did not write down what they know since: {}", behind.length, worked.length, MOST.chatDays, list(behind.map(c => c.name))))
+      : pass(Sx('SayAllChatsThatWorkedInTheLastDaysWroteDownWhat764b', "All {} chats that worked in the last {} days wrote down what they know", worked.length, MOST.chatDays));
   },
   async TestServerSteady(x) {
     const starts = await x.starts(), now = x.now(), code = x.code(), HOUR = 3600000;

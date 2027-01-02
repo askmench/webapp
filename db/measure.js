@@ -93,12 +93,14 @@ async function measure(run) {
   return out;
 }
 /** What Mench weighs, in a few numbers, for the line the server writes of it each week (JobMeasureDatabase, server.js): bytes in all, of the tables, of the indexes and of what the database keeps in memory;
-    every interaction and those of seven days; and how many questions that were asked twenty times or more take over a second each time (null where the database does not count its questions) @param {Run} run */
+    every interaction and those of seven days; and how many questions that were asked twenty times or more take over a second each time (null where the database does not count its questions), with the day
+    that count began. Then the count begins anew, so that each week's is of the code of that week: questions of code that is long gone stood in it for good otherwise @param {Run} run */
 async function weigh(run) {
   const [d] = await run(`SELECT pg_database_size(current_database()) AS bytes, (SELECT setting::bigint * 8192 FROM pg_settings WHERE name = 'shared_buffers') AS memory`), tables = (await run(ASK.tables)).map(numbers);
   const [w] = await run(`SELECT count(*) AS n FROM mench.interactions WHERE time > now() - interval '7 days'`), all = tables.find(t => t.name === 'interactions');
   await run('CREATE EXTENSION IF NOT EXISTS pg_stat_statements').catch(() => {});
   const [slow] = await run(`SELECT count(*) AS n, coalesce(max(s.mean_exec_time), 0) AS worst FROM pg_stat_statements s JOIN pg_database b ON b.oid = s.dbid WHERE b.datname = current_database() AND s.calls >= 20 AND s.mean_exec_time > 1000`).catch(() => [null]);
-  return { bytes: N(d.bytes), memory: N(d.memory), tables: tables.reduce((a, t) => a + N(t.bytes), 0), indexes: tables.reduce((a, t) => a + N(t.indexes), 0), interactions: all ? N(all.rows) : 0, week: N(w.n), slow: slow ? N(slow.n) : null, worst: slow ? N(slow.worst) : 0 };
+  const [began] = slow ? await run('SELECT stats_reset AS at FROM pg_stat_statements_info').catch(() => [null]) : [null]; if (slow) await run('SELECT pg_stat_statements_reset()').catch(() => {});
+  return { since: began && began.at ? new Date(began.at).toISOString().slice(0, 10) : '', bytes: N(d.bytes), memory: N(d.memory), tables: tables.reduce((a, t) => a + N(t.bytes), 0), indexes: tables.reduce((a, t) => a + N(t.indexes), 0), interactions: all ? N(all.rows) : 0, week: N(w.n), slow: slow ? N(slow.n) : null, worst: slow ? N(slow.worst) : 0 };
 }
 module.exports = { compare, measure, weigh, slowly, SLOWLY };

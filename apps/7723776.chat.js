@@ -41,3 +41,12 @@ module.exports = ({ q, makers, reads, names, split, standing, comesTo, updates }
   }
   return { is, parts };
 };
+/** Each chat with when something last named it (a step it took, a note, what it was asked) and when it last wrote down what it knows, for the case of Mench Tests that holds the two against each other
+    @returns {Promise<any[]>} each { handle, name, active, knows }, the two as times or null */
+const kept = async (/** @type {Mench.Query} */ q) => {
+  const at = await idsOf(q, ['ClaudeChats', 'WhatAChatKnows']), chats = N(at.claudechats), knows = N(at.whatachatknows); if (!chats || !knows) return [];
+  const named = `FROM mench.active_links a JOIN mench.interactions c ON c.id = a.id WHERE a.entity_in = u.id AND a.entity_type = ${MENTION} AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL`;
+  return mench.links(q, { with: { u: 'entity_out' }, entity_in: chats, entity_type: INCLUDE, alone: true, given: { knows } },
+    `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT max(c.time) ${named}) AS active, (SELECT max(c.time) ${named} AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = a.intent_in AND k.entity_in = :knows AND k.entity_type = ${MENTION})) AS knows`, 'u.handle');
+};
+Object.assign(module.exports, { kept });

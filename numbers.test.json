@@ -1097,5 +1097,12 @@
   "WeeksOfCashFlow": 13,
   "PayrollsAGuessIsOf": 3,
   "LargestPlannedAmount": 10000000,
-  "DaysBeforeBookingsAreGuessed": 28
+  "DaysBeforeBookingsAreGuessed": 28,
+ "HourNightWorkBegins": 10,
+ "HoursOfNightWork": 3,
+ "DaysBetweenWeighingTheDatabase": 7,
+ "DaysBetweenTidyingTheIndexes": 28,
+ "DaysOfWorkAChatIsHeldTo": 7,
+ "HoursAChatMayWorkBeforeWritingItDown": 12,
+ "SecondsWhatIsBroughtInStepsAside": 3
 }

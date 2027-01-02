@@ -84,6 +84,9 @@ if (process.env.DATABASE_URL) {
   applayer.track(answerPool);
 }
 const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time was asked for (apps/6172865.timed.js)
+const STEPS = require('./numbers')({ aside: ['SecondsWhatIsBroughtInStepsAside', 1000] }), bringing = new (require('node:async_hooks').AsyncLocalStorage)();                     // true while an address that brings a great deal in is carried out: what it writes lets people go first (together.js)
+const BRINGS = new Set(['entities/many', 'entities/tie', 'law/many', 'pms/apps', 'pms/skills', 'mydata/bring']);
+together.polite({ late: () => reading.getStore() === 'behind' || !!bringing.getStore(), aside: () => STEPS.aside });
 const behind = work => reading.run('behind', work);          // work nobody waits for: what it reads goes through two connections of its own
 const asOne = a => (Array.isArray(a) && a.length > 50 && a.every(Number.isSafeInteger) ? '{' + a.join(',') + '}' : a);      // (a long list of numbers as the database reads it: left to its driver each is quoted by itself, and some lists have thirty thousand)
 const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : { first: firstPool, page: pagePool, own: ownPool, behind: behindPool }[reading.getStore()] || workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
@@ -2154,6 +2157,7 @@ const healthOf = require('./apps/3904955'), testWorld = {
   menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),
   numbers: async () => { for (const load of Object.values(require('./apps/3901682.pages').PARTS)) load(); return numbers.look(q); },      // the numbers the site decides by: how many Mench holds, and which it holds no more (numbers.js). A page of a phone app is loaded once a phone asks for it, and goes by numbers too
   whose: () => whoseCode.both(q, appStore.screens()),           // whose each file of the code is, and which app has none (apps/6287.code.js)
+  chats: async () => require('./apps/7723776.chat').kept(q),      // each chat that builds Mench: when it last did something, and when it last wrote down what it knows
   linksSay: async () => linksSay.look(q),                     // what links say by naming an entity: how many the code names, and which Mench does not hold (named.js)
   copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with Mench (apps/7880109.js)
   importer: () => pms.health(),      // is the model whole, when were connections last looked at, does an import stand stopped
@@ -3123,20 +3127,23 @@ const catalogue = require('./apps/3900164.catalogue')({ q, pool, home: () => HOM
 const adds = require('./apps/6287.adds')({ q, pool, pub, asks: rights.asks, once: me => mayMakeEntities.once(me), ai: { resolve: me => ai.resolveModel(me, ''), aside: (...a) => ai.aside(...a) }, catalogue, call: require('./outbound').call, media, LIMITS, tell: (id, what) => phone.tell(id, what),
   tellAll: async (what, does) => { for (const id of await rights.who(does === 'connector' ? 'MayApproveConnectors' : 'MayPlaceEntities')) { phone.tell(Number(id), what); await writeTo(id, { kind: 'requests', subject: what.title, text: what.body + '\n\n' + hostOf(HOME) + what.to }); } },
   at: () => pathOf('apps'), changed: () => { beat.at = 0; }, log: line => console.log('[adds] ' + line) });
-// The indexes of the database, made again one by one: once a month, in the small hours, or now
+// What the server keeps for the night, and how many days lie between two times of it: both as Mench has them (@HourNightWorkBegins, @HoursOfNightWork and a number of days for each work)
+const NIGHT = require('./numbers')({ from: 'HourNightWorkBegins', hours: 'HoursOfNightWork', weigh: 'DaysBetweenWeighingTheDatabase', tidy: 'DaysBetweenTidyingTheIndexes' });
+const nightly = async (key, days) => { const [was] = await ownLoops.runs(key, 1); return (new Date().getUTCHours() - NIGHT.from + 24) % 24 < NIGHT.hours && !(was && Date.now() - new Date(was.at).getTime() < (days - 0.5) * 86400000); };
+// The indexes of the database, made again one by one: every so many days, at night, or now
 async function tidyIndexes(asked) {
-  const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobTidyIndexes', 1), MB = n => Math.round(n / 1048576).toLocaleString('en');
-  if (!asked && (hour < 10 || hour > 12 || (was && Date.now() - new Date(was.at).getTime() < 28 * 86400000))) return '';
+  const MB = n => Math.round(n / 1048576).toLocaleString('en');
+  if (!asked && !await nightly('JobTidyIndexes', NIGHT.tidy)) return '';
   const r = await require('./db/keep').tidy(pool, line => console.log('[jobs] ' + line));
   return { said: Sx('SayIndexesWereMadeAgainMBInPlaceOfMB0rz9', "{} indexes were made again: {} MB in place of {} MB", r.n, MB(r.after), MB(r.before)), keep: true };
 }
 // What the database weighs and how fast it grows, said once a week in the small hours, or now: so that it is seen long before it is too much for one database (db/measure.js)
 async function weighDatabase(asked) {
-  const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobMeasureDatabase', 1), MB = n => Math.round(n / 1048576).toLocaleString('en'), many = n => Number(n).toLocaleString('en');
-  if (!asked && (hour < 10 || hour > 12 || (was && Date.now() - new Date(was.at).getTime() < 6.5 * 86400000))) return '';
+  const MB = n => Math.round(n / 1048576).toLocaleString('en'), many = n => Number(n).toLocaleString('en');
+  if (!asked && !await nightly('JobMeasureDatabase', NIGHT.weigh)) return '';
   const measures = require('./db/measure'), w = await measures.slowly(pool, measures.weigh);
   return { said: Sx('SayTheDatabaseWeighsMBMBOfItInteractionsAndWhat9by3', "The database weighs {} MB: {} MB of it {interactions} and what stands of them, {} MB their indexes. It keeps {} MB in memory. {} {interactions} in all, {} of them in the last seven days.", MB(w.bytes), MB(w.tables), MB(w.indexes), MB(w.memory), many(w.interactions), many(w.week))
-    + (w.slow === null ? '' : ' ' + (w.slow ? Sx('SayQuestionsToItTakeMoreThanASecondEachTimeTheS53pq', "{} questions to it take more than a second each time, the slowest {} seconds.", many(w.slow), (w.worst / 1000).toFixed(1)) : Sx('SayNoQuestionToItTakesMoreThanASecondEachTime5s1p', "No question to it takes more than a second each time."))), keep: true };
+    + (w.slow === null ? '' : ' ' + (w.slow ? Sx('SayQuestionsToItTakeMoreThanASecondEachTimeTheS53pq', "{} questions to it take more than a second each time, the slowest {} seconds.", many(w.slow), (w.worst / 1000).toFixed(1)) : Sx('SayNoQuestionToItTakesMoreThanASecondEachTime5s1p', "No question to it takes more than a second each time.")) + (w.since ? ' ' + Sx('SayCountedSinceAndAnewFromNow3e1g', "Counted since {}, and anew from now.", w.since) : '')), keep: true };
 }
 const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: ownLoops.paused, pace: ownLoops.pace, record: (j, e, by) => (state.mench ? asApp('Loops', () => ownLoops.record(j, e, by)) : undefined) });
 // (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
@@ -3751,7 +3758,7 @@ async function through(door, req, res, site, me) {
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
   const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no, lacks: await yeses.lacking(me) }); }
   if (STILL.has(door.name)) res.setHeader('x-mench-still', '1');      // (its page need not ask for the numbers of the left menu again: post, page/start.js)
-  const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), at = [door.name, ...door.rest].join('/'), run = () => Promise.resolve(door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) }));
+  const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), at = [door.name, ...door.rest].join('/'), carry = () => Promise.resolve(door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) })), run = () => (BRINGS.has(door.name) ? bringing.run(true, carry) : carry());
   if (me && FIRST_STEP.has(at)) rights.looking(me, FIRST_STEP.get(at)(body && typeof body === 'object' ? body : {}));
   // what was refused for lack of a superpower: where they hold it with a yes first it waits for that, and else the answer says which one is missing, so that it can be asked for (apps/10957.asks.js)
   const does = async () => {
