@@ -31,7 +31,7 @@ const Mench = require('../engine/mench.js'), harness = require('./5705434'), ent
 const { inert } = /** @type {any} */ (require('./7663199')), { FORM_SETTINGS, MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids'), { isRef } = require('../listed');
 const N = Number, MOST = require('../numbers')({ words: 'CharactersOfAStepToldToTheNext', named: 'ValuesAStepChanges', runs: 'RunsOfAWorkflowShown' });
 const skill = require('../skills').reads({ DoOneStepOfAWorkflow: { needs: 'words', may: 'workflow, title, member, total, n, step', lists: { done: 'n?, step?, title?, by?, answer, task?, state?, message?, changed?, words' } } });
-const BORN = { flow: 'aiworkflow', run: 'workflowrun', waits: 'atworkstateswaitsforyou', now: 'atworkstatesunderway', done: 'atworkstatesdone', closed: 'cancelled', loops: 'loops', api: 'api', due: 'duedate', start: 'startafter' };
+const BORN = { flow: 'aiworkflow', run: 'workflowrun', waits: 'atworkstateswaitsforyou', now: 'atworkstatesunderway', done: 'atworkstatesdone', closed: 'workflowrunstopped', was: 'cancelled', loops: 'loops', api: 'api', due: 'duedate', start: 'startafter' };
 const DOES = /** @type {Record<string, string>} */ ({ makeatask: 'task', sendamessage: 'message', changeavalue: 'value', waitforayes: 'yes' });      // what a step can do, by the handle its entity was born with
 
 /* ---------- pure ---------- */
@@ -67,7 +67,8 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const resting = new Map();                                 // those that wait for a task to be done: run → the task
   const at = async () => { const ids = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(ids[h]) || 0])); };
   const kinds = () => memory.made('what a step of a workflow does', async () => new Map((((await entities.tree(q, 'WorkflowSteps', 1)) || {}).kids || []).filter((/** @type {any} */ k) => DOES[k.born]).map((/** @type {any} */ k) => [k.id, DOES[k.born]])));
-  const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed].filter(Boolean);
+  // (a run that was stopped stands on a list of its own. Those stopped before it had one stand on the list of cancelled tasks still, and are read there: `was`)
+  const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed, t.was].filter(Boolean);
   const mine = (/** @type {any} */ me) => { if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const named = async (/** @type {string} */ text) => pub.named(String(text), await pub.lookup(q, [text], []));
   const RUN = (/** @type {any} */ t) => ({ entity_type: LISTED, entity_out: states(t), intent_in: mench.SOME, intent_out: mench.SOME });      // the links that say how a run stands
@@ -96,7 +97,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   }
   /** How it stands from now on, in place of how it stood: 0 where somebody else said so meanwhile @param {any} site @param {any} me @param {any} r @param {string} state */
   const stands = async (site, me, r, state, why = '') => { const t = await at(); return write(async (/** @type {any} */ run) => { const [now] = await mench.links(run, { ...RUN(t), entity_in: me.id, intent_out: r.w.id, if: '(l.id = :run OR l.num = :run)', given: { run: r.id } }, 'l.id', 'l.id DESC', 1); if (N((now || {}).id || 0) !== r.link) return 0;
-    return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state], intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, replaces: r.link }); }); };
+    return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: t[state] || (state === 'closed' && t.was), intent_in: r.input.id, intent_out: r.w.id, num: r.id, value: String(why).slice(0, 400) || null, replaces: r.link }); }); };
   /** What came of a step: a link for each @param {any} site @param {any} me @param {any} r @param {any} s @param {any[]} rows */
   const noted = async (site, me, r, s, rows) => { const t = await at(); return write((/** @type {any} */ run) => mench.writeAll(run, site.id, me.id, rows.map(c => ({ type: LISTED, entity_in: me.id, entity_out: t.run, intent_in: s.id, num: r.id, ...c })))); };
   const told = (/** @type {any} */ me, /** @type {any} */ r, /** @type {string} */ title, body = '') => { if (tell && Date.now() - ((going.get(r.id) || {}).looked || 0) > 5000) Promise.resolve(tell(me, { title, body, to: '/' + r.input.hashtag, tag: 'flow' + r.id })).catch(() => {}); };

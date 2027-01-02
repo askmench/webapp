@@ -3,22 +3,24 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
-     waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), the steps and questions an answer left to them (apps/7880038.left.js), which of two holds that cannot both (apps/3904406.holds.js), what they wrote and were to be asked about by now (apps/7723776.until.js), what a loop, an agent or somebody they work with asks them, to be answered with yes or no (apps/7756197.js), what somebody proposes for an intent or an agent of theirs (apps/7775451.offers.js), the skills that wait for their yes, and what their people wrote that may be worth keeping as one (apps/7704290.js, apps/7704290.keep.js), an answer that broke off, a question whose
+     waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), the steps and questions an answer left to them (apps/7880038.left.js), which of two holds that cannot both (apps/3904406.holds.js), what they wrote and were to be asked about by now (apps/7723776.until.js), what a loop, an agent or somebody they work with asks them, to be answered with yes or no (apps/7756197.js), what somebody proposes for an intent or an agent of theirs (apps/7775451.offers.js), how many things wait in each app placed under @AppsThatWaitInAtWork, the skills that wait for their yes, and what their people wrote that may be worth keeping as one (apps/7704290.js, apps/7704290.keep.js), an answer that broke off, a question whose
               price waits for a yes (apps/3467924.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
-              not signed (apps/7660434.js), and how many things wait in an app of their own (apps/7950527.js)
+              not signed (apps/7660434.js) (apps/7950527.js counts them)
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
-const SLOW = 400, N = Number, WAITS_IN = ['genieai', 'contextserver', 'factcheck'];
-const mench = require('../interactions');
+const SLOW = 400, N = Number;
+const mench = require('../interactions'), entities = require('../entities'), { made } = require('../memory');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 
 /** @param {any} at */
-module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offers = async () => [], lefts = async () => [], clashes = async () => [], checks = async () => [], questions = async () => [], skills = async () => ({ waits: 0, worth: 0, to: '' }), loops, underWay, counts, log = () => {} }) => {
+module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offers = async () => [], lefts = async () => [], clashes = async () => [], checks = async () => [], questions = async () => [], skills = async () => ({ waits: 0, worth: 0, to: '' }), loops, underWay, counts, waitsIn = null, log = () => {} }) => {
   /** Everything at work for a member: { waits, now, failed, done }, each a list of lines, what is newest first. A line of `waits` that is `soft` only offers something: it stands last, and is not counted
       @param {any} site @param {any} me @param {string} [day] @param {boolean} [counted] it is asked for its number alone */
+  // the apps whose number of waiting things is a line here: what stands under @AppsThatWaitInAtWork, each by the handle it was born with
+  waitsIn = waitsIn || (() => made('the apps that wait in At Work', async () => (((await entities.tree(q, 'AppsThatWaitInAtWork', 1)) || {}).kids || []).map((/** @type {any} */ k) => k.born.toLowerCase()).filter(Boolean)));
   async function of(site, me, day = '', counted = false) {
-    if (!me || !me.id || me.viaKey) return null;
+    if (!me || !me.id || me.viaKey) return null; const WAITS_IN = await waitsIn().catch(() => []);
     /** @template T @param {string} what @param {() => Promise<T>} read @returns {Promise<T | null>} */
     const began = Date.now(), slow = (/** @type {string} */ what, /** @type {number} */ since) => { const ms = Date.now() - since; if (ms > SLOW) log('[work] ' + what + ' took ' + ms + ' ms'); };      // (what keeps the page waiting is said in the server's log, by what it is and never whose)
     const read = (what, read) => read().finally(() => slow(what, began)).catch(e => { log('[work] ' + what + ' could not be read: ' + String((e && e.message) || e).slice(0, 160)); return null; });

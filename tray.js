@@ -47,6 +47,11 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a run of a workflow that was stopped, and an AI job that was left, stand on lists of their own, apart from cancelled tasks (apps/5706747.js, apps/7888390.js)
+    { handle: 'WorkflowRunStopped', name: 'Workflow Run Stopped', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list a run of a workflow stands on once it was stopped, or could not go on. One stopped earlier stands among the cancelled {tasks} still.' },
+    { handle: 'AIJobLeft', name: 'AI Job Left', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list the plan of an AI job stands on once whoever asked for it left it. One left earlier stands among the cancelled {tasks} still.' },
+    // which apps say in At Work how many things wait in them (apps/7887041.js)
+    { handle: 'AppsThatWaitInAtWork', name: 'Apps That Wait in At Work', cover: 'far fa-hourglass-half', under: [['Menus']], named: 'AtWork', bio: 'The {apps} whose number of waiting things is a line of {At Work}, in this order. Place {an app} here, and what waits in it shows there too, where it has such a number.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
@@ -163,6 +168,8 @@ module.exports = {
 
   ],
   /** @type {any[][]} */ links: [
+    // the three that stood typed in apps/7887041.js
+    ['AppsThatWaitInAtWork', 'GenieAI', 1], ['AppsThatWaitInAtWork', 'ContextServer', 2], ['AppsThatWaitInAtWork', 'FactCheck', 3],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands

@@ -32,7 +32,7 @@ async function whole(url) {
   const until = async f => { for (let i = 0; i < 600; i++) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 5)); } throw new Error('it did not come'); };
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '..', 'db/schema.sql'), 'utf8')); require('../born').forget(); require('../skills').stub();
-    for (const h of ['Me', 'Else', 'Ann', 'Crew', 'Luna', 'AIWorkflow', 'WorkflowRun', 'AtWorkStatesWaitsForYou', 'AtWorkStatesUnderWay', 'AtWorkStatesDone', 'Cancelled', 'Loops', 'API', 'DueDate', 'StartAfter', 'WorkflowSteps', 'MakeATask', 'SendAMessage', 'ChangeAValue', 'WaitForAYes', 'Home', 'Fee', 'Todo']) await entity(h);
+    for (const h of ['Me', 'Else', 'Ann', 'Crew', 'Luna', 'AIWorkflow', 'WorkflowRun', 'AtWorkStatesWaitsForYou', 'AtWorkStatesUnderWay', 'AtWorkStatesDone', 'Cancelled', 'WorkflowRunStopped', 'Loops', 'API', 'DueDate', 'StartAfter', 'WorkflowSteps', 'MakeATask', 'SendAMessage', 'ChangeAValue', 'WaitForAYes', 'Home', 'Fee', 'Todo']) await entity(h);
     for (const h of ['MakeATask', 'SendAMessage', 'ChangeAValue', 'WaitForAYes']) await add(1, 4230, { ui: U.WorkflowSteps, uo: U[h] }); await add(1, 4230, { ui: require('../ids').FORM_SETTINGS, uo: U.Fee });
     require('../spaces').stub([{ id: U.Crew, handle: 'Crew', name: 'Crew' }]); require('../zones').stub({ site: 'America/Vancouver' });
     const me = { id: U.Me, handle: 'Me' }, site = { id: 1 }, asked = [], made = [], told = [], values = new Map([[U.Home, '120']]), state = new Map(); let fails = false, halted = false, hold = null, pms, nth = 0;
@@ -73,7 +73,7 @@ async function whole(url) {
     // a task that is waited for: the run goes on once it is finished, whoever finished it, and ends where it is cancelled
     await flowOf('Five', [['Clean', 'Clean it\n@MakeATask +@Ann\n@WaitForAYes'], ['After', 'Say how it went']]); asked.length = 0; id = await run('Five'); await until(() => flow.resting.has(id)); assert.deepStrictEqual([(await flow.due()).length, (await flow.read(me, id)).state, (await flow.shown(site, me, await flow.read(me, id))).rests], [0, 'now', true]);
     state.set(made[made.length - 1].id, 'Finished'); assert.deepStrictEqual((await flow.due()).map(x => [x.member, x.run]), [[U.Me, id]]); await flow.begin(site, me, id); r = await stands(id, 'done'); assert.match(asked[0].said, /Finished/);
-    id = await run('Five'); await until(() => flow.resting.has(id)); state.set(made[made.length - 1].id, 'Cancelled'); await flow.begin(site, me, id); r = await stands(id, 'closed'); assert.match(r.why, /cancelled/);
+    id = await run('Five'); await until(() => flow.resting.has(id)); state.set(made[made.length - 1].id, 'Cancelled'); await flow.begin(site, me, id); r = await stands(id, 'closed'); assert.match(r.why, /cancelled/); assert.deepStrictEqual((await q('SELECT entity_out FROM mench.active_links WHERE entity_type = 3112531 AND num = $1 AND entity_out = ANY($2::bigint[])', [id, [U.WorkflowRunStopped, U.Cancelled]])).map(x => N(x.entity_out)), [U.WorkflowRunStopped], 'on the list of runs that were stopped, and not among cancelled tasks');
     id = await run('Five'); await until(() => flow.resting.has(id)); await flow.act(site, me, { run: id, do: 'yes' }); await stands(id, 'done');      // its member says that it goes on without it
 
     // a step whose words somebody else wrote does nothing by itself, nor does any in a workflow somebody else changed

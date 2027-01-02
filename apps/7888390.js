@@ -27,7 +27,7 @@ const N = Number, MOST = require('../numbers')({ steps: 'StepsOfAJob', dollars: 
 const skill = require('../skills').reads({
   DoOneStepOfAJob: { needs: 'plan, member, n, total', lists: { done: 'n, step, title, answer, words', said: 'words' } },
   AnswerOnceEveryStepIsDone: { needs: 'plan, member, total', lists: { done: 'n, step, title, answer, words', said: 'words' } } });
-const BORN = { job: 'aijob', waits: 'atworkstateswaitsforyou', now: 'atworkstatesunderway', done: 'atworkstatesdone', closed: 'cancelled', failed: 'failedanswer', step: 'steptotake', why: 'whyajobwaits' };
+const BORN = { job: 'aijob', waits: 'atworkstateswaitsforyou', now: 'atworkstatesunderway', done: 'atworkstatesdone', closed: 'aijobleft', was: 'cancelled', failed: 'failedanswer', step: 'steptotake', why: 'whyajobwaits' };
 
 /* ---------- pure ---------- */
 /** the value of a job's link: { limit, why }, `why` where one from before says it there too @param {any} v */
@@ -50,7 +50,8 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   // the intent x is a plan of this member's: it references @AIJob and replies to an intent of theirs, and to nobody else's (what came of a job replies to the plan too, and what came of a step to that step)
   const PLAN = (/** @type {string} */ x, /** @type {any} */ t, /** @type {any} */ me) => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = ${x}.id AND k.entity_in = ${N(t.job)} AND k.entity_out IS NULL AND k.intent_out IS NULL)
       AND EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_intents o ON o.id = r.intent_out WHERE r.intent_in = ${x}.id AND r.entity_type = ${REPLY} AND ${ONE('r')} HAVING bool_and(o.entity_creator = ${N(me.id)}))`;
-  const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed].filter(Boolean);
+  // (a job that was left stands on a list of its own. Those left before it had one stand on the list of cancelled tasks still, and are read there: `was`)
+  const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed, t.was].filter(Boolean);
   const STANDS = (/** @type {any} */ t, /** @type {any} */ me, /** @type {string} */ plan) => `SELECT l.id, l.entity_out, l.num, l.value, (SELECT w.value FROM mench.active_links w WHERE w.entity_type = ${LISTED} AND w.entity_out = ${t.why || 0} AND w.intent_out = l.intent_out AND w.entity_in = l.entity_in AND w.intent_in IS NULL ORDER BY w.id + 0 DESC LIMIT 1) AS why
       FROM mench.active_links l WHERE l.entity_type = ${LISTED} AND l.entity_out IN (${states(t).join(', ')}) AND l.intent_out = ${plan} AND l.entity_in = ${N(me.id)} AND l.intent_in IS NULL ORDER BY l.id + 0 DESC LIMIT 1`;
 
@@ -87,7 +88,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
 
   // How it stands from now on, in place of how it stood
   async function stands(site, me, j, state, limit, why = '') {
-    const t = await at(), to = t[state]; if (!to) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
+    const t = await at(), to = t[state] || (state === 'closed' && t.was); if (!to) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     return write(async run => { const [now] = await mench.links(run, { entity_type: LISTED, entity_out: states(t), intent_out: j.id, entity_in: me.id, intent_in: mench.NONE }, 'id', 'id + 0 DESC', 1); if (N((now || {}).id || 0) !== j.link) return 0;      // it changed meanwhile: whoever changed it holds
       if (t.why) await mench.facts(run, site.id, me.id, [{ type: LISTED, entity_in: me.id, entity_out: t.why, intent_out: j.id, value: why, off: !why }]);
       return mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: to, intent_out: j.id, num: Math.floor((j.began || Date.now()) / 60000), value: String(limit), replaces: j.link || null }); });
