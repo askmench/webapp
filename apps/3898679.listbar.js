@@ -158,12 +158,12 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
     const link = async w => { const [l] = await mench.links(q, { entity_type: t.id, ...w }, 'l.id', 'l.id DESC', 1); return l ? String(l.id) : undefined; }, none = mench.NONE;
     if (L.kind === 'follows') {
       if (!title && L.by === 'above' && N(row.id) === N(me.id) && PRESS[t.id]) { await social.act(site, me, { verb: PRESS[t.id], entity: x.name, on: true }); return { ok: true, name: x.name, link: await link({ entity_in: x.id, entity_out: me.id, alone: true }) }; }
-      const done = await as('EntityEditor', () => manage.addLink(site, maker, { of: row.id, side: L.by, who: title || '@' + x.name, type: t.id, value: says, cover })); return { ok: true, name: done.handle, link: done.link, made: done.created || undefined };
+      const done = await as('SourceEditor', () => manage.addLink(site, maker, { of: row.id, side: L.by, who: title || '@' + x.name, type: t.id, value: says, cover })); return { ok: true, name: done.handle, link: done.link, made: done.created || undefined };
     }
     // pinned to a site: its home page opens on it. Everybody reads that page, so nothing stands there that is kept to some
     if (L.by === 'home') {
       if (x && !x.open) throw new Say(Sx('SayIsKeptToSomeAndEverybodyReadsTheHomePageOfAS26uh', "#{} is kept to some, and everybody reads the home page of {a site}", x.name)); if (x && (await here(at, t, [N(x.id)])).size) throw new Say(Sx('SayIsHereAlready7a5w', "{} is here already", '#' + x.name));
-      const p = x || await as('NewIdea', () => write(site, me, { text: title })), id = await as('EntityEditor', () => mench.write(q, site.id, me.id, PIN, { entity_in: row.id, intent_out: N(p.id) })); return { ok: true, name: p.hashtag || p.name, made: !x || undefined, link: String(id) };
+      const p = x || await as('NewIdea', () => write(site, me, { text: title })), id = await as('SourceEditor', () => mench.write(q, site.id, me.id, PIN, { entity_in: row.id, intent_out: N(p.id) })); return { ok: true, name: p.hashtag || p.name, made: !x || undefined, link: String(id) };
     }
     // a line in the words of an intent: of this one, or of the one that is picked, which names what this page is of. A new intent opens with its title, and has that line under it
     const mine = own(L, t.id), text = mine ? { intent: page$, id: N(row.id) } : { intent: title ? '' : x.name, id: x ? N(x.id) : 0 }, names = mine ? { name: x ? x.name : '', id: x ? N(x.id) : 0, called: x && x.called } : { name: page$, id: N(row.id), called: kind === 'entity' ? row.name || row.handle : '' }, entity = t.mark.slice(-1) === '@';

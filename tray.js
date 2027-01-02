@@ -351,8 +351,7 @@ module.exports = {
     ['WhereATaskIsOpened', 'tasks', 1], ['WhereATaskIsOpened', 'Post', 2], ['WhereATaskIsOpened', 'API', 3], ['WhereACheckIsYourOwn', 'tasks', 1], ['WhereACheckIsYourOwn', 'API', 2],
     // what makes tasks by itself, in the order of the window behind the gear of Tasks (apps/3897375.makers.js)
     ['WhatMakesTasks', 'CheckoutCleaningSync', 1], ['WhatMakesTasks', 'InspectionTasks', 2], ['WhatMakesTasks', 'LongStayCleanings', 3], ['WhatMakesTasks', 'DamageClaims', 4], ['WhatMakesTasks', 'Unassigned', 5], ['WhatMakesTasks', 'Fix', 6], ['WhatMakesTasks', 'SupplyOrders', 7],
-    ['WhatMakesTasks', 'Expenses', 8], ['WhatMakesTasks', 'Inventory', 9], ['WhatMakesTasks', 'Reviews', 10], ['WhatMakesTasks', 'ChannelTask', 11], ['WhatMakesTasks', 'PayoutTasks', 12], ['WhatMakesTasks', 'DisputeTasks', 13], ['WhatMakesTasks', 'TestCases', 14], ['WhatMakesTasks', 'DrawnFilms', 15],
-    ['WhatMakesTasks', 'Expenses', 8], ['WhatMakesTasks', 'Inventory', 9], ['WhatMakesTasks', 'Channels', 10], ['WhatMakesTasks', 'ChannelTask', 11], ['WhatMakesTasks', 'PayoutTasks', 12], ['WhatMakesTasks', 'DisputeTasks', 13], ['WhatMakesTasks', 'TestCases', 14],
+    ['WhatMakesTasks', 'Expenses', 8], ['WhatMakesTasks', 'Inventory', 9], ['WhatMakesTasks', 'Channels', 10], ['WhatMakesTasks', 'ChannelTask', 11], ['WhatMakesTasks', 'PayoutTasks', 12], ['WhatMakesTasks', 'DisputeTasks', 13], ['WhatMakesTasks', 'TestCases', 14], ['WhatMakesTasks', 'DrawnFilms', 15],
     // the three that stood typed in apps/7887041.js
     ['AppsThatWaitInAtWork', 'GenieAI', 1], ['AppsThatWaitInAtWork', 'ContextServer', 2], ['AppsThatWaitInAtWork', 'FactCheck', 3],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
