@@ -152,6 +152,8 @@
     const o = gr.open, f = $('edin'); if (!o) return; gr.open = null; const v = f.value; f.value = ''; f.classList.remove('on'); f.removeAttribute('style');
     if (keep) grPut(all ? grEach(grSpan()).map(([r, i]) => [r, i, v]) : [[o.r, o.i, v]]); else grSel(); if (dy || dx) grMove(dy, dx);
   }
+  // What is still being typed, in the cell or in the field over the sheet, is put into its cell: for a page about to show another sheet in the place of this one, which is where it would land otherwise
+  function grSettle() { const bar = $('edfx'); if (bar && gr.bar) bar.blur(); grShut(true); }
   function grMove(dy, dx, grow, far) {
     const s = grSpan(); if (!s) return grPick(0, 0); const y = grow ? s.ty : s.y, x = grow ? s.tx : s.x; grPick(far && dy ? (dy > 0 ? gr.rows.length - 1 : 0) : y + dy, far && dx ? (dx > 0 ? gr.cols.length - 1 : 0) : x + dx, grow);
   }

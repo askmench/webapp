@@ -127,5 +127,11 @@ let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; }
     let keys = null; new Function('narrows', 'PK_KEYS', 'ed', 'menuSay', 'grSort', 'edDraw', 'edAgain', 'edSheet', cut("  narrows('listingeditor'", '  function edReady('))((view, on) => { keys = on.keys; }, { genie: { base: 'on' }, pms: { is: () => true } }, {}, () => '', () => ({}), () => {}, () => {}, null);
     assert.deepStrictEqual([keys.genie.base, keys.pms.base, typeof keys.pms.is], ['on', 'active', 'function'], 'so its address says the PMS filter only where it is another one');
   });
+  await test('what is still being typed is put into its cell before another sheet is taken, so it never lands in a cell of that one', () => {
+    const at = src.indexOf('    if (ed.data) grSettle();'), next = src.indexOf('    edTake(r, asked)'); assert.ok(at > 0 && next > at && !/\n/.test(src.slice(at, next).trim()), 'right before the next sheet is taken, and only where a sheet was open');
+    const grid = fs.readFileSync(path.join(__dirname, '13790.page.grid.js'), 'utf8'), a = grid.indexOf('  function grSettle() {'), went = [], bar = { blur: () => { went.push('the field over the sheet'); gr.bar = null; } }, gr = { bar: null };
+    const grSettle = new Function('$', 'gr', 'grShut', grid.slice(a, grid.indexOf('\n', a)) + ' return grSettle;')(id => (id === 'edfx' ? bar : null), gr, keep => went.push('the field in the cell ' + keep));
+    gr.bar = { r: 1, i: 1 }; grSettle(); assert.deepStrictEqual(went, ['the field over the sheet', 'the field in the cell true']); went.length = 0; grSettle(); assert.deepStrictEqual(went, ['the field in the cell true'], 'nothing is typed into the field over the sheet');
+  });
   console.log('Editor: ' + passed + ' tests passed');
 })();
