@@ -129,8 +129,9 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
   });
   await test('which of them act for a member is a list on Mench', async () => {
     assert.strictEqual(await dir.acts(14), false, 'before Mench holds that list none does');
-    const q = async (sql, args) => (/ AS live\b/.test(sql) ? [{ born: 'appsthatactforamember', id: 30, live: true }] : /l\.entity_out AS id/.test(sql) ? (args.includes(30) ? [{ id: 14 }] : []) : rows), these = L.directory({ q, home: 10, include: 4230 });
+    const q = async (sql, args) => (/ AS live\b/.test(sql) ? [{ born: 'appsthatactforamember', id: 30, live: true }] : /l\.entity_out AS id/.test(sql) ? (args.includes(30) ? [{ id: 14, value: 'Claude' }] : []) : rows), these = L.directory({ q, home: 10, include: 4230 });
     assert.deepStrictEqual(await Promise.all([14, '14', 12, 0, null].map(these.acts)), [true, true, false, false, false]);
+    const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0 Safari/537.36'; assert.deepStrictEqual(await Promise.all([MAC.replace('Chrome', 'Claude/20.1 Chrome'), 'Claude/20.1', MAC, 'NotClaude/2', 'Claude', '', undefined].map(these.looks)), [true, true, false, false, false, false, false], 'and how the browser it looks at pages with calls itself'); assert.strictEqual(await dir.looks('Claude/20.1'), false);
   });
   await test('the app of a request: what its page says, or else the page it came from', async () => {
     const req = (app, referer) => ({ headers: { ...(app === undefined ? {} : { 'x-mench-app': app }), ...(referer ? { referer } : {}) } });

@@ -169,7 +169,7 @@ When a signed-in member opens a profile or an intent's page, the visit is writte
 | `@ViewIntent` View Intent | the member on the intent (`entity_in` the member, `intent_in` the intent) |
 | `@ViewApp` View App | the member placed under the app (`entity_in` the app, `entity_out` the member) |
 
-The same profile or intent opened again within half an hour is the same visit. A member's own profile, a glance, and a visitor write nothing. View Intent counts among an intent's views, as Mench lists it under `@Views`. View Entity is kept out of the lists of who is above and under an entity.
+The same profile or intent opened again within half an hour is the same visit. A member's own profile, a glance, a visitor, and an AI agent that looks at pages in a browser of its own (`docs/site.md`, An app that acts for a member) write nothing. View Intent counts among an intent's views, as Mench lists it under `@Views`. View Entity is kept out of the lists of who is above and under an entity.
 
 **Every load is a view of its app**. Each time a page arrives, or a window that is an app opens, the member's View App is written (`POST /api/seen` with `load`): once a load, so a page opened twice is two, and drawing the same page again is none. What the member opened there is the View Entity or View Intent above, by the rule of a visit. A member can so have viewed an intent, an entity, an app, or any of these at once, and each of those interactions says in its own `app` which app it was seen in: an intent read in the feed is a View Intent through Feed, the same intent on its own page a View Intent through Intent. The pages the server draws itself (Logout, JSON) write theirs on the server. View App is under `@HiddenLinks`, so History leaves it out until asked.
 

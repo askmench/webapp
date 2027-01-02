@@ -2458,7 +2458,7 @@ const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, 
 // ...and how often each page of a tree was opened by people who are not signed in: counted here, and written on Mench by the site itself (apps/44328.opened.js)
 const pagesOpened = require('./apps/44328.opened')({ q, write: change => together(pool, change), walk: (site, tag) => api.discover(site, tag, null), list: () => born.idOf(q, 'OpenedByVisitors').catch(() => 0), log: line => console.log(line) });
 const brokenPages = require('./apps/3904955.broke')({ came: errors.came, app: h => appDir.find(h) });      // what breaks on a page, on anybody's phone or computer
-const slowOpenings = require('./apps/3904955.slow')({ q, write: change => together(pool, change), site: () => HOME.id, app: h => appDir.find(h), as: work => asApp('TestCases', work) });      // how long the apps take to open for whoever uses them
+const slowOpenings = require('./apps/3904955.slow')({ q, write: change => together(pool, change), site: () => HOME.id, app: h => appDir.find(h), byAgent: agent => appDir.looks(agent), as: work => asApp('TestCases', work) });      // how long the apps take to open for whoever uses them
 const slides = require('./apps/44172')({ q, home: () => HOME.id, page: (...a) => api.entity(...a), readable: me => READABLE(me), viewless: (kind, ids) => viewless(kind, ids), covers: async site => (site.covers ? covers.of(site) : []), imported: h => IMPORTED.test(h),      // Slide: what stands under an entity, gone through one at a time
   cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`), { lean: true }) });
 const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether, opened: (root, ids) => pagesOpened.of(root, ids) });      // a tree read with what each intent asks, and a draft of it written as one
@@ -4109,7 +4109,8 @@ async function sendMessage(site, me, body) {
 }
 // a member opened a profile or an intent: written as View Entity or View Intent. `load`: the page or the window arrived, which is a view of its app
 // every time (View App); what it opened on is a view by the rule of a visit. Each interaction says the app in hand, the one it was seen in
-async function seen(site, me, body) {
+async function seen(site, me, body, x) {
+  if (x && await appDir.looks(x.req.headers['user-agent'])) return { ok: true, interactions: 0 };      // (an AI agent opened it in a browser of its own, and not the member)
   const done = body.entity || body.intent || !body.load ? await social.seen(site, me, body) : { ok: true, interactions: 0 };
   // an intent opened as a sheet, a document or a presentation is kept in the member's Drive, and shows that shortcut under it from then on (apps/5990204.js).
   // Written through that app, and on its own: a view that cannot be written never keeps it from being remembered.

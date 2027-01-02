@@ -14,13 +14,13 @@ const mench = require('../interactions'), born = require('../born'), often = req
 const N = Number, LONGEST = 60000, MAY = require('../numbers')({ ms: 'MillisecondsAnAppMayTakeToOpen', days: 'DaysOfOpeningsLookedAt', few: 'OpeningsUntilAnAppIsJudged', share: 'ShareOfOpeningsInTime', address: 'SlowPagesHeardFromOneAddressAnHour' });      // LONGEST: what took a minute was left open, and nobody waited for it
 /** @typedef {{ id: number, handle: string, name: string, opened: number, late: number, first: number, share: number, half: number, on: string }} Opened      late: how many of them were slow, `first` of these as the first page of a visit; share: how many of a hundred stood in time; half: what half of the slow ones took at the most, in milliseconds; on: the kind of device most of these were on */
 
-/** site(): the number of the site itself. app: the number of an app, by the handle it was born with, or 0. as(work): the work as the app Mench Tests, which writes them
-    @param {{ q: Mench.Query, write: (work: (run: Mench.Query) => Promise<any>) => Promise<any>, site: () => number, app: (born: string) => Promise<any>, as?: (work: () => Promise<any>) => Promise<any>, now?: () => number }} at */
-const openings = ({ q, write, site, app, as = work => work(), now = Date.now }) => {
+/** site(): the number of the site itself. app: the number of an app, by the handle it was born with, or 0. byAgent(agent): whether that is the browser of an AI agent, which makes nobody wait (apps/6287.layer.js). as(work): the work as the app Mench Tests, which writes them
+    @param {{ q: Mench.Query, write: (work: (run: Mench.Query) => Promise<any>) => Promise<any>, site: () => number, app: (born: string) => Promise<any>, byAgent?: (agent: any) => Promise<boolean>, as?: (work: () => Promise<any>) => Promise<any>, now?: () => number }} at */
+const openings = ({ q, write, site, app, byAgent = async () => false, as = work => work(), now = Date.now }) => {
   const hears = often(() => MAY.address, { now }), lists = async () => { const at = await born.idsOf(q, ['SlowOpenings', 'SlowFirstPages']); return { later: N(at.slowopenings) || 0, first: N(at.slowfirstpages) || 0 }; };
   /** POST /api/slow { app, ms, first, touch }: an app took long to open. It answers the same whatever becomes of it @param {any} body @param {{ from: string, agent?: any }} by */
   async function told(body, { from, agent }) {
-    const ms = Math.round(N(body.ms)), k = await lists(); if (!(ms > MAY.ms) || ms > LONGEST || !k.later || !k.first || !hears(from)) return { ok: true };
+    const ms = Math.round(N(body.ms)), k = await lists(); if (!(ms > MAY.ms) || ms > LONGEST || !k.later || !k.first || !hears(from) || await byAgent(agent)) return { ok: true };
     const id = body.app ? N(await app(String(body.app).slice(0, 60)).catch(() => 0)) || 0 : 0; if (!id) return { ok: true };
     await as(() => write(run => mench.write(run, site(), site(), INCLUDE, { entity_in: body.first === true ? k.first : k.later, entity_out: id, num: ms, value: ON.say(deviceOf(agent, body.touch === true)) }))); return { ok: true };
   }

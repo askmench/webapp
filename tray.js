@@ -380,6 +380,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
+    // how the browser an agent looks at pages with calls itself: what it opens there is no look of the member's (apps/6287.layer.js)
+    ['AppsThatActForAMember', 'ClaudeCode', 1, 1, 'Claude'],
     ['UpcomingAmounts', 'UpcomingAmountsHomeownerPayout', 2, 6],
     ['UpcomingAmounts', 'UpcomingAmountsCleaningFee', 3, 4],
     ['UpcomingAmounts', 'UpcomingAmountsTaxes', 4, 3],
@@ -403,6 +405,7 @@ module.exports = {
     { intent: 'KeepEveryLicenseRight', was: '- See at one press what has no license, what expires soon, what has expired, and what guests cannot see.', now: '- See at one press what has no {license}, what expires soon, what has expired, and what {guests} cannot see.\n- Press the head of a column to put the {listings} in its order: pressed once, Expires shows first what ended or ends soonest.' },
     // (said again, in the words it reads in today)
     { handle: 'SpacesThatShowTheirPeople', was: 'Without this, only whoever opens it reads its list of members.', now: 'Without this, only whoever opens {a space} reads its list of {members}, and only whoever runs a list reads who stands on it.' },
+    { handle: 'AppsThatActForAMember', was: 'whichever page or window of the site it went through.', now: 'whichever page or window of the site it went through. The {link} that places it here says how the browser it looks at pages with calls itself, such as Claude. What is opened in that one counts as seen by nobody, and nobody waited for it.' },
     // Custom Fields is a table of homes, whose cells are changed where they stand (apps/7938657.homes.js)
     { intent: 'CompareEveryCustomField', was: '- A link on each line opens the fields of that listing in your PMS, where they are changed.', now: '- Rest the pointer on a value to read all of it and to see when it was written. Press it to change it: it goes to your {PMS} and is read back from there, as from {Editor}. A cell that is empty is filled in the same way.\n- A link on each line opens the fields of that {listing} in your {PMS}.' },
     { intent: 'CustomFieldsOpenFieldInPMS', by: '', was: 'Leads to the place in your PMS where a field is changed.', now: 'Leads to the fields of {a listing} in your {PMS}. What a field says is changed on this page too, by a press on it.' },

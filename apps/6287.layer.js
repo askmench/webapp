@@ -98,8 +98,8 @@ function directory({ q, home, include }) {
   const read = () => made('the apps, by name', async () => {
     const rows = await mench.entities(q, { if: '(u.id = :home OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :home AND l.entity_out = u.id AND l.entity_type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { home, include } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born`, 'u.id');
     const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' })), act = await bornAs(q, ACTING);
-    const acts = new Set((act ? await mench.links(q, { entity_in: act, entity_type: include, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id)));
-    return { acts, born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
+    const its = act ? await mench.links(q, { entity_in: act, entity_type: include, alone: true }, 'l.entity_out AS id, l.value') : [], acts = new Set(its.map(r => N(r.id))), browsers = its.map(r => String(r.value || '').trim()).filter(Boolean);
+    return { acts, browsers, born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
   });
   // An app by a name, or by its id: its id, or 0 when that is not an app. The code names an app by the handle it was born
   // with (a renamed app is still found), so that is looked at first; an address names it by the handle it has today
@@ -112,6 +112,8 @@ function directory({ q, home, include }) {
   }
   // whether an app acts for its member: all that a request of it does is its doing
   const acts = async app => (await read()).acts.has(N(app));
+  // whether this is the browser such an app looks at pages with, which says so with every request ('Claude/20.1 Chrome/156'): the link that places the app in the list says how it calls itself. What is opened there was looked at by nobody
+  const looks = async agent => { const says = ' ' + String(agent || ''); return says.length > 1 && (await read()).browsers.some(b => says.includes(' ' + b + '/')); };
   // The app a request came from. What the page says first (the app in front: a window over a page is the window's).
   // Failing that, the page it was sent from: an app's address is its handle, a profile's starts with @, any other is an
   // intent's hashtag, and the home page has none. `named`: what those three are called, by the handles they were born with.
@@ -125,7 +127,7 @@ function directory({ q, home, include }) {
     if (first[0] === '@') return find(named.profile || 'profile');
     return (await find(first, true)) || find(named.intent || 'post');
   }
-  return { read, find, acts, ofRequest };
+  return { read, find, acts, looks, ofRequest };
 }
 
 module.exports = { as, enter, now, acting, when, moment, mine, stands, stamp, track, through, writes, directory };
