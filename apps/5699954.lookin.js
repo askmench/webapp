@@ -13,7 +13,7 @@
 const spaces = require('../spaces');
 const Sx = require('../say');
 const warns = require('./7949897');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { meant } = require('./7697939');      // (meant: what is looked up by words is found by what means the same too)
 const MOST = require('../numbers')({ rows: 'RecordsLookedUpAtOnce', nights: 'NightsLookedUpAtOnce' });
 const N = Number, DAY = 86400000;
 const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
@@ -42,7 +42,7 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
       return { today: now, by, from, to, ...bare({ ...some(rows.map(booking)), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
     } },
     { key: 'listings', is: 'SeeWhichListingsThereAre', takes: ['words?', 'all?'], run: async ({ me }, g) => {
-      const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || fits(g.words, l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t)));
+      const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || meant.fits(g.words, [l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t].flat(3).filter(Boolean).join(' '))));
       return some(rows.map(l => bare({ name: l.t, title: l.full, part_of: l.parent && l.parent.t, units: l.units || undefined, where: l.where, built: l.type, kind: l.ptype, bedrooms: l.beds, bathrooms: l.baths, sleeps: l.guests, base_price: l.price ? l.price + ' ' + l.cur : '', channels: l.ch, tags: l.tags, active: l.active === false ? false : undefined, listed: l.listed === false ? false : undefined })));
     } },
     { key: 'free_nights', is: 'SeeWhichNightsAreFree', takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
@@ -66,7 +66,7 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
     } },
     { key: 'tasks', is: 'SeeWhatIsToBeDone', takes: ['state?', 'words?', 'of?', 'from?', 'to?'], run: async ({ me, site }, g) => {
       const now = await today(), got = await tasks.list(site, me), state = String(g.state || 'open').trim().toLowerCase(), from = dayOf(g.from), to = dayOf(g.to);
-      const rows = (got.tasks || []).filter(t => !t.archived && (state === 'all' || (state === 'open' ? !t.done : state === 'done' ? !!t.done : String(t.state).toLowerCase() === state)) && (!g.words || fits(g.words, t.title, t.space && t.space.name)) && (!g.of || fits(g.of, (t.people || []).map(p => [p.name, p.handle])))
+      const rows = (got.tasks || []).filter(t => !t.archived && (state === 'all' || (state === 'open' ? !t.done : state === 'done' ? !!t.done : String(t.state).toLowerCase() === state)) && (!g.words || meant.fits(g.words, [t.title, t.space && t.space.name].filter(Boolean).join(' '))) && (!g.of || fits(g.of, (t.people || []).map(p => [p.name, p.handle])))
         && (!from || (t.due && dayOf(t.due.date || t.due) >= from)) && (!to || (t.due && dayOf(t.due.date || t.due) <= to)));
       const due = t => dayOf((t.due && t.due.date) || t.due) || '9999'; rows.sort((a, b) => due(a).localeCompare(due(b)));
       return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < warns.lateBefore(now) ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };

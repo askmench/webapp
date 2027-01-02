@@ -22,6 +22,8 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 .sread { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .sread .via code { margin-right: 3px; }
 .sread .via.bad { text-decoration: line-through; opacity: .7; }
+.sread .via.also { display: block; padding: 2px 10px; border-radius: 12px; line-height: 1.5; text-decoration: none; }
+.sread .via.also:hover, .sread .via.also:focus-visible { border-color: var(--yellow); }
 @media (max-width: 560px) { .sguide li { grid-template-columns: 1fr; gap: 3px; } }
 
 /* An app among the search results: at its address, with a slash */

@@ -56,10 +56,11 @@ function titleTag(title) {
 }
 // One word in its forms (train, trained, training) is one word here
 const stem = w => { let k = w.toLowerCase(); if (k.length > 5 && k.endsWith('ing')) k = k.slice(0, -3); else if (k.length > 4 && k.endsWith('ed')) k = k.slice(0, -2); else if (k.endsWith('ies')) k = k.slice(0, -3) + 'y'; else if (k.length > 3 && k.endsWith('s') && !k.endsWith('ss')) k = k.slice(0, -1); return k.replace(/e$/, ''); };
+const meant = require('./7256.meant')(stem);                 // words that mean the same are one word as well: furnace, heater, heating
 /** The words of a text, each once and in one form, without those that say little: what a question and an intent are compared by (apps/7723776.context.js) @param {string} text */
 function keysOf(text) {
   const { little } = lists();
-  return new Set((plain(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(w => (w.length > 2 || !/^[a-z0-9]+$/.test(w)) && !little.has(w)).map(stem));
+  return new Set(meant.keys(plain(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], w => (w.length > 2 || !/^[a-z0-9]+$/.test(w)) && !little.has(w)));
 }
 // The three words a whole intent keeps coming back to, in the order it first uses them: what names an intent whose title does not
 // (a picture, words in another alphabet), and what finds the entities and intents an AI may refer to
@@ -84,4 +85,4 @@ function nameOf(text, title) {
 /** What an intent is called where there is one line for it: by its hashtag, or by its title where the hashtag says nothing of it, being made at random: for an intent
     kept to some (publish.js), or by the platform before this one @param {string} tag @param {string} [title] */
 const calledBy = (tag, title) => (title && /^(?:S[0-9a-f]{14}|(?=[a-z]*\d)[a-z0-9]{8})$/.test(tag) ? title : '#' + tag);
-module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY, calledBy };
+module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY, calledBy, meant };

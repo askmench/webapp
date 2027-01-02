@@ -4,6 +4,7 @@
 const mench = require('../interactions'); const { may } = require('../rights');
 const { LISTED_INTENT: LISTED, MENCH } = require('../ids');
 const crypto = require('crypto');
+const { meant } = require('./7697939');                       // words that mean the same, as Mench says it (apps/7256.meant.js)
 const born = require('../born'), pub = require('../publish'), facts = require('./5736774.facts'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.marks');      // (MARK: a member's own mark on a conversation)
 
 // The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
@@ -115,6 +116,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       return { sql: parts.length ? ' AND ' + parts.map(x => '(' + x + ')').join(' AND ') : '', args };
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
+    const same = phrases.length ? null : meant.query(words), wq = same ? same.query : '', wn = same ? same.names : '';      // what was typed in other words that mean the same: below what holds it as it was typed. What stands between quotation marks is meant to the letter
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
     const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.active_intents c WHERE c.entity_creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
@@ -151,17 +153,19 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         return rows.map(r => { const x = says.get(String(r.id)); return { ...r, tier: x.just ? 95 : 79, matched: { field: field ? field.name : '', value: x.says } }; }); };
       // a photo or a video is found by what it shows, for whoever may see it, and says so
       const pictured = async () => { const sees = noU || !long ? '' : await photoLines.holds('u', 1); if (!sees) return []; const rows = await entities(sees, '58', 'u.id DESC', 12, [tq]), says = await photoLines.told(rows.map(r => Number(r.id))); return rows.map(r => ({ ...r, matched: says.get(Number(r.id)) })); };
-      const [ua, ub, uc, pa, pb, pc, ud, ue] = await Promise.all([
+      const [ua, ub, uc, pa, pb, pc, ud, ue, uf, ug, pd, pe] = await Promise.all([
         noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, known, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
         noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, known, length(u.handle), u.id', nU + 6, [tq]),
         noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, known, u.id', 12, [tq]),
         noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled(), pictured()]);
+        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled(), pictured(),
+        noU || !wn ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '45', 'intents DESC, known, length(u.handle), u.id', nU + 6, [wn]), noU || !wq ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '24', 'intents DESC, known, u.id', 12, [wq]),
+        noP || !wn ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '45', [wn]), noP || !wq ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '24', [wq])]); if (same) Object.assign(out, { also: same.also, alsoBy: meant.at() });      // (said on the page, with the intent that says so)
       lap('names');
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
-      out.entities = [...ua, ...ub, ...uc, ...ud, ...ue]; out.intents = [...pa, ...pb, ...pc];
+      out.entities = [...ua, ...ub, ...uc, ...ud, ...ue, ...uf, ...ug]; out.intents = [...pa, ...pb, ...pc, ...pd, ...pe];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
       if (byValues) {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
@@ -223,7 +227,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (full) { const cs = await countsSoon, none = await viewless('entity', out.entities.map(u => u.id)); out.entities = out.entities.map(u => ({ ...u, counts: cs.get(u.id), view: none.has(Number(u.id)) ? false : undefined })); }      // on the search page an entity shows its counts, as an intent does
     lap('cards');
     const lit = [...new Set([...(s.match(/[\p{L}\p{N}]+/gu) || []), ...phrases.flatMap(x => x.match(/[\p{L}\p{N}]+/gu) || [])])];
-    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of lit) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
+    const snip = body => { const low = body.toLowerCase(); let at = -1; for (const w of [...lit, ...(out.also || []).flatMap(x => x.words)]) { const i = low.search(new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u')); if (i >= 0 && (at < 0 || i < at)) at = i; }
       return at < 0 ? '' : (at > 40 ? '…' : '') + body.slice(Math.max(0, at - 40), at + 90).replace(/\s+/g, ' ').trim() + (at + 90 < body.length ? '…' : ''); };
     out.intents = full ? cards : cards.map(c => ({ id: c.id, hashtag: c.hashtag, title: c.title, limited: c.limited, author: { handle: c.author.handle, name: c.author.name },
       snippet: lit.every(w => (c.title + ' ' + c.hashtag).toLowerCase().includes(w)) ? '' : snip(c.text) || (c.matched ? (c.matched.field ? c.matched.field + ': ' : '') + c.matched.value : '') }));

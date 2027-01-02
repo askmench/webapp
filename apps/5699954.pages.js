@@ -4,14 +4,14 @@
    file. Each is asked at the address the page itself is made of (`page`, server.js), so nothing here opens what its member could not open there, and what an app is closed to stays closed.
 
      said in words    a page is made of short names and cents: here each thing is called what it is, and an amount is written with its currency
-     narrowed         `words` keeps the lines that hold them; the most there may be at once is a number on Mench, and how many were left out is said
+     narrowed         `words` keeps the lines that hold them, or what means the same (apps/7256.meant.js); the most there may be at once is a number on Mench, and how many were left out is said
      never told       how somebody is reached (an email, a phone) and whatever lets somebody in (a door code, the wifi's), by the words of #KnowWhatLetsSomebodyIn. That it is there, and where, is said
      what it is for   is a skill of its own on Mench, as of every other action (`is`: the hashtag it was born with)
 
    Which apps each is of is what that skill references, and an agent looks only into those its own intents name (apps/7694826.store.js). One whose skill references @InEveryAnswer any answer may use */
 const Sx = require('../say');
 const { PmsError } = require('./43017');
-const { letsIn } = require('./3541686.assistant');
+const { letsIn } = require('./3541686.assistant'), { meant } = require('./7697939');
 const MOST = require('../numbers')({ rows: 'RecordsLookedUpAtOnce', shown: 'CharactersFoundByAnAction' });
 const N = Number, DAY = 86400000;
 const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
@@ -54,7 +54,7 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), before 
   }
   // one look at a page: `ask` says what its address is given, `head` what is said over the lines, `rows` the lines, and `row` one of them, in words. What is typed as `words` is looked for in what a line says, but where the page looks for it itself (`finds`)
   const look = ({ path, finds = false, ask = () => ({}), head = () => ({}), rows = d => d.rows, row = r => r, sort = null, ...spec }) => ({ ...spec, run: async ({ me, site }, g) => {
-    const d = await read(me, site, path, ask(g)); let list = (rows(d, g) || []).map(r => bare(row(r, d, g))); if (sort) list.sort(sort); if (g.words && !finds && spec.takes.includes('words?')) list = list.filter(r => fits(g.words, Object.values(r).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v))));
+    const d = await read(me, site, path, ask(g)); let list = (rows(d, g) || []).map(r => bare(row(r, d, g))); if (sort) list.sort(sort); if (g.words && !finds && spec.takes.includes('words?')) list = list.filter(r => meant.fits(g.words, Object.values(r).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v)).join(' ')));
     return { ...bare(head(d, g)), ...some(list) };
   } });
 
@@ -154,7 +154,7 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), before 
     // the agent that does a piece of work: of those whose name, group or line hold a word of it, the ones that fit best. A word that few of them hold says more than one that many do
     { key: 'agents', is: 'FindTheAgentThatDoesIt', takes: ['words?', 'group?'], run: async ({ me }, g) => {
       const { groups, list } = await agents(me), named = new Map(groups.map(x => [x.handle, x.name])), of = String(g.group || '').trim().replace(/^@/, '').toLowerCase(), asked = [...new Set(words(g.words))];
-      const near = list.filter(a => !of || String(a.group || '').toLowerCase() === of || String(named.get(a.group) || '').toLowerCase() === of).map(a => ({ a, says: words([a.name, a.about, named.get(a.group)].join(' ')) })), has = (x, w) => x.says.some(h => h.startsWith(w) || (h.length > 3 && w.startsWith(h))), many = new Map(asked.map(w => [w, near.filter(x => has(x, w)).length]));
+      const near = list.filter(a => !of || String(a.group || '').toLowerCase() === of || String(named.get(a.group) || '').toLowerCase() === of).map(a => ({ a, says: words([a.name, a.about, named.get(a.group)].join(' ')) })), has = (x, w) => x.says.some(h => h.startsWith(w) || (h.length > 3 && w.startsWith(h))) || meant.fits(w, x.says.join(' ')), many = new Map(asked.map(w => [w, near.filter(x => has(x, w)).length]));
       const all = near.map(x => ({ a: x.a, n: asked.reduce((t, w) => t + (has(x, w) ? 1 / N(many.get(w)) : 0), 0) })).sort((x, y) => y.n - x.n), fit = asked.length ? all.filter(x => x.n > 0 && x.n >= all[0].n / 3) : all;
       return { ...some(fit.map(({ a }) => bare({ agent: '@' + a.handle, name: a.name, does: short(a.about, 200), group: named.get(a.group) }))), ...(!asked.length && !of ? { groups: groups.map(x => x.name + ' (@' + x.handle + ')') } : {}) };
     } },

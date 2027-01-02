@@ -18,7 +18,7 @@
 const mench = require('../interactions'), born = require('../born'), spaces = require('../spaces'), given = require('../given'), zones = require('../zones'), { ANSWERS } = require('../readers');
 const Sx = require('../say');
 const { ENTITY, INTENT, REMOVAL, INCLUDE, BLOCK, LOCATE_ENTITY: LIES, NEXT, LISTED_INTENT: LISTED } = require('../ids');
-const { turned, saysOf } = require('./3897375.log'), { refuse, low, one, words, fits } = require('./5699954.named');
+const { turned, saysOf } = require('./3897375.log'), { refuse, low, one } = require('./5699954.named'), { meant } = require('./7697939');
 const MOST = require('../numbers')({ rows: 'RecordsLookedUpAtOnce', read: 'InteractionsLookedThrough', alike: 'ChangesAlikeToldOneByOne', text: 'CharactersToldOfAChange' });
 const N = Number, SOON = 5000, HOUR = 3600000, ms = t => +new Date(t);
 const BETWEEN = [INCLUDE, BLOCK, LIES];      // the links between two entities that say something changed
@@ -134,7 +134,7 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
     const known = a => every || ((a.by === N(me.id) || a.rows.some(r => [r.x.e, r.x.o].some(id => id === N(me.id) || opens(id)))) && a.rows.every(r => [r.x.e, r.x.o].every(id => { const t = held.byId.get(id); return !t || t.shows || opens(id); })));
     const told = []; for (const a of acts.reverse()) {
       const did = a.intent ? toIntent(a) : known(a) ? toEntity(a) : null; if (!did) continue; const w = zones.dayIn(zone, a.at) + ' ' + zones.timeIn(zone, a.at).slice(0, 5), line = bare({ when: w, by: call(a.by) || Sx('SaySomebodyWhoWasErased4eot', "somebody who was erased"), ...did, through: name(a.app) });
-      if (g.words && !fits(g.words, Object.values(line).flat().filter(v => typeof v === 'string').join(' '))) continue; told.push({ at: a.at, kind: [a.by, a.app, Object.keys(line)].join(), line });
+      if (g.words && !meant.fits(g.words, Object.values(line).flat().filter(v => typeof v === 'string').join(' '))) continue; told.push({ at: a.at, kind: [a.by, a.app, Object.keys(line)].join(), line });
     }
     const out = gathered(told, MOST.alike);
     return { ...bare({ time_zone: zone, today: z.day, from: since, to: until }), found: told.length, rows: out.slice(0, MOST.rows), ...bare({ left_out: Math.max(0, out.length - MOST.rows) || undefined, older_ones_not_read: piles.some(ids => ids.length >= MOST.read) }) };

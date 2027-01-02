@@ -8,9 +8,11 @@
      what was written  by the index every search on Mench goes by (active_intents_text_search, db/schema.sql), and then read through: the words themselves, and not the line that says how a message came, nor the numbers by which
                        an intent names others. Where a word is in so many messages that reading them all would take long (@MessagesASearchReads), the index has the last word
 
+   A word that means the same as others, as Mench says it (apps/7256.meant.js), is found by any of them: "furnace" finds the message in which a guest wrote that the heating is off.
+
    Whoever is not told how the other side is reached finds nobody by it: the line that says who wrote a message is looked through only for whoever is told (@MayReadContacts). */
 const mench = require('../interactions'), listOrder = require('../listorder'), { SAYS } = require('../db/keep');
-const { INCLUDE, REPLY } = require('../ids');
+const { INCLUDE, REPLY } = require('../ids'), { meant } = /** @type {any} */ (require('./7697939'));
 const N = Number, MOST = require('../numbers')({ read: 'MessagesASearchReads', typed: 'CharactersInASearchOfMessages' });
 const SHORT = 3, WORDS = 6, BEFORE = 16;      // from how many letters on a word may be the beginning of another; how many words are looked for; and how much is shown before what was found: a word or two, so that it stands in a narrow list too
 const plain = (/** @type {any} */ s) => /^[ -~]*$/.test(String(s));
@@ -23,7 +25,7 @@ const cleaned = typed => String(typed || '').replace(/[\u2060\u200b]/g, '').repl
 const begins = (/** @type {string} */ w) => w.length >= SHORT || !plain(w);
 /** Where each of these words stands in a text, or null where one does not. Pure @param {string} text @param {string[]} words @returns {number[] | null} */
 function found(text, words) {
-  const low = String(text || '').toLowerCase(), at = words.map(w => { const m = new RegExp('(?<![\\p{L}\\p{N}])' + w.replace(/[.+*?^${}()|[\]\\/]/g, '\\$&') + (begins(w) ? '' : '(?![\\p{L}\\p{N}])'), 'u').exec(low); return m ? m.index : -1; });
+  const low = String(text || '').toLowerCase(), END = '(?![\\p{L}\\p{N}])', ways = meant.also(words), at = words.map((w, i) => { const same = ways[i].map((/** @type {string[][]} */ way) => way.map(w => '(?:' + w.join('|') + ')').join('[^\\p{L}\\p{N}]+')), m = new RegExp('(?<![\\p{L}\\p{N}])(?:' + w.replace(/[.+*?^${}()|[\]\\/]/g, '\\$&') + (begins(w) ? '' : END) + (same.length ? '|(?:' + same.join('|') + ')' + END : '') + ')', 'u').exec(low); return m ? m.index : -1; });
   return at.includes(-1) ? null : at;
 }
 /** The part of a text in which these words stand, on one line, as the list shows it. Pure @param {string} text @param {string[]} words @param {number} most */
@@ -32,7 +34,7 @@ function around(text, words, most) {
   return (from ? '… ' : '') + t.slice(from, from + most) + (from + most < t.length ? ' …' : '');
 }
 /** The same as the index is asked, which keeps the sign of a number with it (+1 778…). Pure @param {string[]} words */
-const asked = words => words.map(w => { const as = (/** @type {string} */ x) => "'" + x + "'" + (begins(w) ? ':*' : ''); return /^\d+$/.test(w) ? '(' + [w, '+' + w, '-' + w].map(as).join(' | ') + ')' : as(w); }).join(' & ');
+const asked = words => { const ways = meant.also(words); return words.map((w, i) => { const as = (/** @type {string} */ x) => "'" + x + "'" + (begins(w) ? ':*' : ''); const same = ways[i]; return /^\d+$/.test(w) ? '(' + [w, '+' + w, '-' + w].map(as).join(' | ') + ')' : same.length ? '(' + [as(w), ...same.map(meant.one)].join(' | ') + ')' : as(w); }).join(' & '); };
 // an intent of the member's own as somebody reads it: without what it references by number, and without the lines in which an AI model's answer says what it took, or that say for which of its words an entity stands
 const bare = (/** @type {any} */ body) => String(body || '').replace(/^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?:[ \t]+(?:[\d.,:%-]+|"[^"\n]*"))?[ \t]*$/gm, '').replace(/[-+!?:;.,|=_~^*]?[@#]\d+/g, ' ');
 

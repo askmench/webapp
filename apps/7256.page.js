@@ -72,6 +72,8 @@
   // intents; xTail is what follows them: the next page, pressed by itself (AUTO_MORE), or, at the end, how many were found in
   // all.
   const xFound = r => (r.apps || []).length + r.entities.length + r.intents.length;
+  // the words a result is marked for: what was typed, and what means the same as it, as a whole word in any of its forms (apps/7256.meant.js)
+  const xWords = (t, r) => [...wordsOf(t), ...(r.also || []).flatMap(x => x.words.map(w => (w.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join('[^\\p{L}\\p{N}]+') + '(?:s|es|ed|ing)?(?![\\p{L}\\p{N}])'))];
   const xTail = (t, r, shown) => r.more && (r.more.u || r.more.p)
     ? '<button type="button" class="pmsmorebtn xmore" data-xmore data-q="' + esc(t) + '" data-uf="' + esc(String(r.next.u)) + '" data-pf="' + esc(String(r.next.p)) + '" data-sid="' + esc(String(r.next.sid || '')) + '" data-n="' + shown + '">' + Hx('SayLoadingMore4lxg', "Loading more…") + '</button>'
     : shown ? '<p class="xend" role="status">' + (r.deepest ? Hx('SayTheFirstResultsAreShownAddWordsOrAMarkToNarr6z9q', "The first {} results are shown. Add words or a mark to narrow the search and see the rest.", n(shown))
@@ -92,16 +94,17 @@
     const had = { u: new Set([...res.querySelectorAll('[data-xu]')].map(x => x.dataset.xu.toLowerCase())), p: new Set([...res.querySelectorAll('[data-xp]')].map(x => x.dataset.xp.toLowerCase())) };
     r.entities = r.entities.filter(u => !had.u.has(u.handle.toLowerCase())); r.intents = r.intents.filter(p => !had.p.has(String(p.hashtag).toLowerCase())); r.apps = [];
     const shown = Number(b.dataset.n || 0) + xFound(r);
-    b.insertAdjacentHTML('beforebegin', xPage(r, wordsOf(t)));
+    b.insertAdjacentHTML('beforebegin', xPage(r, xWords(t, r)));
     if (!xFound(r) && r.more && (r.more.u || r.more.p) && Number(b.dataset.empty || 0) >= 2) r.more = { u: false, p: false };      // pages that bring nothing new: the end
     b.outerHTML = xTail(t, r, shown).replace('data-xmore ', 'data-xmore data-empty="' + (xFound(r) ? 0 : Number(b.dataset.empty || 0) + 1) + '" ');
   });
   async function exploreHtml(text) {
     const t = String(text || '').trim();
     if (searchIdle(t)) return searchGuide();
-    const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = wordsOf(t), tm = r.terms || { phrases: [], minus: [], marks: [] };
+    const r = await get('/api/search?full=1&q=' + encodeURIComponent(t)), words = xWords(t, r), tm = r.terms || { phrases: [], minus: [], marks: [] };
     // how the search was read, when it was more than words
     const chips = [...tm.phrases.map(x => '<span class="via">' + Hx('SayExactly2z4e', "exactly “{}”", esc(x)) + '</span>'), ...tm.minus.map(x => '<span class="via">' + Hx('SayWithout9tkc', "without {}", esc(x)) + '</span>'),
+      ...(r.also || []).map(x => '<a class="via also" href="/' + esc(r.alsoBy) + '" title="' + Hx('SaySeeWhichWordsMeanTheSame', "See which words mean the same") + '">' + Hx('SayOr6hra', "{} or {}", '<b>' + esc(x.typed) + '</b>', esc(x.words.join(', '))) + '</a>'),
       ...tm.marks.map(x => '<span class="via' + (x.found && x.type ? '' : ' bad') + '"><code>' + esc(x.mark) + '</code>' + esc(x.name) + (x.type ? ' · ' + esc(x.type) : '') + (x.found ? '' : ' ' + Hx('SayNotFound3huq', "· not found")) + '</span>')].join('');
     const lost = tm.marks.find(x => !x.found || !x.type);
     return (chips ? '<div class="sread" aria-label="' + Hx('SayHowThisSearchWasRead', "How this search was read") + '">' + chips + '</div>' : '')

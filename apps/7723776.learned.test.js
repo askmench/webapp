@@ -1,8 +1,8 @@
 // What somebody said to an AI model that is worth remembering (apps/7723776.learned.js). Run: node --test apps/7723776.learned.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG what is kept is written on a real Mench. What Mench is, in full: https://mench.com/about
 'use strict';
-const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), skills = require('../skills'); skills.stub();
-const L = require('./7723776.learned'), doing = require('./5699954.doing');
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), skills = require('../skills');
+const L = require('./7723776.learned'), doing = require('./5699954.doing'); skills.stub();      // (after what is tested has said which skills it reads)
 
 test('two sentences say the same in the same words, and a no or another number makes another sentence', () => {
   assert.deepStrictEqual([L.alike('Check-in at the Beach House is at 4', 'check-in at the beach house is at 4.'), L.alike('The lift stops on Mondays', 'On Mondays the lift stops'), L.alike('Guests may bring dogs', 'Guests may not bring dogs'), L.alike('Check-in is at 4', 'Check-in is at 5'), L.alike('', '')], [true, true, false, false, false]);

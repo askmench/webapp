@@ -1,8 +1,8 @@
 // What a member declined, told to every AI model they ask (apps/5699954.declined.js). Run: node --test apps/5699954.declined.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const test = require('node:test'), assert = require('node:assert'), skills = require('../skills'); skills.stub();
-const D = require('./5699954.declined'), { facts } = require('../facts'), DAY = 86400000, at = Date.parse('2027-01-02T20:00:00Z');
+const test = require('node:test'), assert = require('node:assert'), skills = require('../skills');
+const D = require('./5699954.declined'), { facts } = require('../facts'), DAY = 86400000, at = Date.parse('2027-01-02T20:00:00Z'); skills.stub();      // (after what is tested has said which skills it reads)
 const was = (n, says, more = {}) => ({ answer: 900 + n, conn: 1, n: 1, by: 7, at: at - n * DAY, says, tells: 70, tool: 'write_task', about: '', with: facts({ text: says }), changes: [], until: '', state: 'declined', said: '', rule: 0, ...more });
 const rows = [was(0, 'Write the task Order soap'), was(1, 'Set the base price of Harbour House to 180', { said: 'We never go under 200' }), was(2, 'Write the task Paint the fence'), was(3, 'Write a message to Ann about towels')];
 
