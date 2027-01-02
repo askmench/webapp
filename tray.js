@@ -399,6 +399,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // the photos and files of an email show in Messages (apps/3904529.js, apps/3541686.files.js)
+    { handle: 'GoogleWorkspace', was: ', a thread at a time, and is read in …', now: ', a thread at a time, with the photos, videos and PDFs that came with it, and is read in {Messages}.' },
     // the sizes of text and the corners go by a name, as colors do (apps/3898679.sizes.js)
     { intent: 'DrawInAColorOfMench', by: '', was: '- On the server, where there is no sheet (an email)', now: '- How large text is and how round a corner goes the same way: `font-size: var(--t-small)` is the size under @TextSizes that is called so, `border-radius: var(--r-card)` the corner under @CornerSizes, and no sheet writes either in pixels. `node tools/sizes.js --fix` puts the nearest name where one does.\n- On the server, where there is no sheet (an email)' },
     // Licenses is put in the order of any of its columns (apps/7676676.page.js)

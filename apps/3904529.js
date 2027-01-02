@@ -15,6 +15,8 @@
 //   how far back      the member says when connecting: a day, a week or a month. Threads with mail since then are read
 //   new mail          asked for once a minute (apps/3900164.js): the threads with mail since the last look are read again, and
 //                     only the emails Mench lacks are written
+//   its files         the photos and files of an email are fetched as it is read and kept locked (apps/3541686.files.js): whoever may read the email sees them in
+//                     Messages. What cannot be kept (too large, or of a kind no browser shows) stays a line that counts it, and is to be seen in the mailbox
 //   an email          its sender is found on Mench by their address (apps/3900164.pmsimport.js): a guest a PMS connection brought
 //                     in who writes to the mailbox is the same entity. What the mailbox itself sent is the connection's own
 //                     intent, and names whom it was sent to. Drafts are not read; spam and the bin are not listed
@@ -63,16 +65,17 @@ function unquoted(text) {
   return lines.join('\n');
 }
 const tidy = t => String(t || '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-// The words of a message: its plain part where it has one, otherwise its web page read as words; and how many files it carries.
+// The words of a message: its plain part where it has one, otherwise its web page read as words; how many files it carries, and where each
+// lies (`sent`): what Google calls it in its message, or its bytes where the message holds them itself; how large it says it is, and of what kind (its type, and how its name ends).
 function wordsOf(m) {
-  let plain = '', html = '', files = 0;
+  let plain = '', html = ''; const sent = [];
   const walk = p => { if (!p || typeof p !== 'object') return;
-    if (p.filename) { files++; return; }
+    if (p.filename) { const b = p.body || {}; sent.push({ ...(b.attachmentId ? { of: String((m && m.id) || ''), at: String(b.attachmentId) } : { data: String(b.data || '') }), size: N(b.size) || 0, type: String(p.mimeType || '').toLowerCase(), ext: ((/\.([a-z0-9]{1,5})$/i.exec(String(p.filename)) || [])[1] || '').toLowerCase() }); return; }
     const type = String(p.mimeType || '').toLowerCase(), data = p.body && p.body.data;
     if (data && type === 'text/plain' && !plain) plain = decode(data, charsetOf(p)); else if (data && type === 'text/html' && !html) html = decode(data, charsetOf(p));
     for (const x of Array.isArray(p.parts) ? p.parts : []) walk(x); };
   walk(m && m.payload);
-  return { text: tidy(plain ? unquoted(plain) : fromHtml(html)) || tidy(String((m && m.snippet) || '')), files };
+  return { text: tidy(plain ? unquoted(plain) : fromHtml(html)) || tidy(String((m && m.snippet) || '')), files: sent.length, sent };
 }
 const stamped = ms => { const d = new Date(N(ms)); return isNaN(d) ? '' : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'; };
 const said = a => a ? (a.name ? a.name + ' <' + a.email + '>' : a.email) : '';
@@ -84,7 +87,7 @@ function thread(raw, mailbox) {
   const one = m => {
     const from = addresses(headerOf(m, 'from'))[0] || null, to = [...addresses(headerOf(m, 'to')), ...addresses(headerOf(m, 'cc'))].filter(a => a.email !== own);
     const out = (Array.isArray(m.labelIds) && m.labelIds.includes('SENT')) || (!!from && from.email === own), w = wordsOf(m);
-    return { id: m.id, at: N(m.internalDate) || undefined, side: out ? 'out' : 'in', from: out || !from ? null : { email: from.email, name: from.name }, to: out ? to.slice(0, 8).map(a => ({ email: a.email, name: a.name })) : [],
+    return { id: m.id, at: N(m.internalDate) || undefined, side: out ? 'out' : 'in', files: w.sent, from: out || !from ? null : { email: from.email, name: from.name }, to: out ? to.slice(0, 8).map(a => ({ email: a.email, name: a.name })) : [],
       text: '[' + [stamped(m.internalDate), out ? (whom => to.length > 1 ? Sx('SayToAndMore6wot', "To {} and {} more", whom, to.length - 1) : Sx('SayTo4wrm', "To {}", whom))(said(to[0]) || Sx('SayNobodyNamed91m7', "nobody named")) : said(from) || Sx('SaySenderNotNamed', "Sender not named"), Sx('SayEmail', "Email")].filter(Boolean).join(' · ') + ']\n'
         + (w.text || Sx('SayNoWords4xjg', "(no words)")) + (!w.files ? '' : '\n' + (w.files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", w.files))) };
   };
@@ -96,7 +99,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const { asks, looksRight, signin, issue, line, does } = google({ ...given, now, base, scope: SCOPE, who: 'Gmail', api: 'Gmail API' });
   // A way to ask one mailbox. `lane` names it; `token` reads it; `renew` gives a new token when Google stops taking this one.
   function open(at) {
-    const { ask: get, spent } = line(at);
+    const { ask: get, bytes, spent } = line(at);
     // every thread with mail since a second, a page at a time: [{ id, historyId }]
     async function* threadsSince(second, most = Infinity) {
       let page = '', n = 0;
@@ -110,6 +113,9 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
     return { get, threadsSince, thread: id => get('/users/me/threads/' + encodeURIComponent(id), { format: 'full' }), profile: () => get('/users/me/profile'), spent,
       send: (raw, threadId) => get('/users/me/messages/send', {}, { raw, ...(threadId ? { threadId } : {}) }),
       messages: (words, most) => get('/users/me/messages', { q: words, maxResults: most }),
+      // a file of a message, as bytes. Google hands it written out in letters, a third longer than it is: no more than that is read of one that may be `most` bytes
+      file: async (message, id, most) => { const raw = await bytes('/users/me/messages/' + encodeURIComponent(message) + '/attachments/' + encodeURIComponent(id), {}, Math.ceil(most * 4 / 3) + 4096); let got = null;
+        try { got = JSON.parse(raw.toString('utf8')); } catch (e) { /* not what Google hands a file as */ } return got && got.data ? Buffer.from(String(got.data), 'base64url') : null; },
     };
   }
   // Which mailbox the sign-in opens: its address is its id.
@@ -145,6 +151,14 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   // New mail: the threads with a message since a second. Asked once a minute for a mailbox that is live.
   // Each with the stamp Google's list gives it, so one that reads as it did at the last look is not asked for again.
   const poll = { every: 60000, mail: true, changed: async (c, second) => { const out = new Map(); for await (const page of c.threadsSince(second, 300)) for (const t of page.rows) out.set(String(t.id), String(t.historyId || '')); return [...out].map(([id, stamp]) => ({ id, stamp })); } };
+
+  // The photos and files that came with emails, as bytes and in their order, for Messages to keep and show (apps/3541686.files.js). null for one larger than may be
+  // kept (`most` bytes), and for one Google no longer gives: what a message calls its files holds for a while only, so they are asked for as the message is read
+  const files = async (c, all, { most = Infinity } = {}) => { const out = [];
+    for (const f of all || []) { let got = null;
+      if (f && !(f.size > most)) try { got = f.at ? await c.file(f.of, f.at, most) : f.data ? Buffer.from(f.data, 'base64url') : null; } catch (e) { if (!(e instanceof PmsError) || (e.kind !== 'missing' && e.kind !== 'large')) throw e; }
+      out.push(got && got.length && got.length <= most ? { bytes: got } : null); }
+    return out; };
 
   // What an AI app may do through the mailbox (apps/5699954.js): find and read mail at once, and propose an email, which is sent only
   // once the member approves it on the answer. Read and write for emails is what lets one be proposed.
@@ -194,7 +208,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   // what the model is told the connection holds: the mailbox it is
   const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
-  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, does, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
+  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, does, back: [1, 7, 30], open, account, kinds, one, poll, sends, files, acts, holds,
     get steps() { return [Sx('SayInGoogleCloudInsideYourWorkspaceOrganization3t22', "In {Google} Cloud, inside your Workspace organization, make a project, switch the {Gmail} API on, and set the consent screen to Internal"), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith23vk', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret.")]; },
     get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows Mench
 };

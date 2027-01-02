@@ -16,6 +16,9 @@ const req = (body, headers = {}) => Object.assign(Readable.from([body]), { heade
   ok('a file is known by its first bytes', media.sniff(jpeg) === 'jpg' && media.sniff(Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex')) === 'png' && media.sniff(Buffer.from('GIF89a......', 'latin1')) === 'gif'
     && media.sniff(Buffer.from('RIFF\0\0\0\0WEBPVP8 ', 'latin1')) === 'webp' && media.sniff(Buffer.from('\0\0\0\x18ftypmp42\0\0\0\0', 'latin1')) === 'mp4' && media.sniff(Buffer.from('\0\0\0\x14ftypqt  \0\0\0\0', 'latin1')) === 'mov'
     && media.sniff(Buffer.from('1a45dfa3010000000000001f', 'hex')) === 'webm' && media.sniff(Buffer.from('\0\0\0\x18ftypheic\0\0\0\0', 'latin1')) === 'heic');
+  ok('a file that says what it is, by its type or by how its name ends, is known to be of a kind that is kept or not, before it is fetched: a PDF only where one may be',
+    [['image/jpeg', ''], ['IMAGE/PNG; name="a.png"', ''], ['application/octet-stream', 'JPEG'], ['video/quicktime', 'mov'], ['', 'webp']].every(([t, e]) => media.saysKept(t, e))
+    && [['application/msword', 'doc'], ['text/calendar', 'ics'], ['application/zip', 'zip'], ['image/heic', 'heic'], ['', ''], ['application/pdf', 'pdf']].every(([t, e]) => !media.saysKept(t, e)) && media.saysKept('application/pdf', '', true) && media.saysKept('', 'pdf', true) && !media.saysKept('application/zip', 'zip', true));
   ok('and nothing else is taken for one: a page, a script, a drawing that can run code', [Buffer.from('<!doctype html><html>'), Buffer.from('<svg xmlns="http://www.w3.org/2000/svg">'), Buffer.from('#!/bin/sh\nrm -rf /tmp/x'), Buffer.from('%PDF-1.7 ......')].every(b => media.sniff(b) === null));
   const clean = media.cleanJpeg(jpeg), text = clean.toString('latin1');
   ok('a JPEG is kept without where it was taken, what took it, or anything written beside it', !/GPS|49\.2827|xmpmeta|Shot on|a comment/.test(text));

@@ -25,6 +25,9 @@ const DATA = { zip: ['data', 'application/zip'], json: ['data', 'application/jso
 // A document: the receipt of an expense, as a PDF. Taken only where the sender says that it may be one (takeSealed), and kept only sealed. Nothing here opens it or draws it: the browser of whoever may read it does.
 const PAPER = { pdf: ['document', 'application/pdf'] };
 const kindOf = ext => KINDS[ext] || DATA[ext] || PAPER[ext], limitOf = ext => LIMIT[PAPER[ext] ? 'photo' : KINDS[ext][0]];
+/** Whether a file that says this of itself may be one this site keeps: by its type, or by how its name ends. Asked before a file is fetched from somewhere else; what it is, is read from its bytes once they are here (sniff)
+    @param {string} type @param {string} ext @param {boolean} [paper] a PDF as well */
+const saysKept = (type, ext, paper = false) => { const t = String(type || '').split(';')[0].trim().toLowerCase(), e = String(ext || '').toLowerCase().replace(/^jpeg$/, 'jpg'), all = { ...KINDS, ...(paper ? PAPER : {}) }; return !!all[e] || Object.values(all).some(k => k[1] === t); };
 // what such a file is, by its first bytes: a .zip opens with PK and a .json with a bracket or a brace
 const sniffData = b => (b.length >= 4 && b.readUInt32BE(0) === 0x504B0304 ? 'zip' : /^[\[{]/.test(b.toString('utf8', 0, Math.min(b.length, 64)).replace(/^\ufeff/, '').trimStart()) ? 'json' : null);
 const NAME = /^[0-9a-f]{64}\.(jpg|png|gif|webp|mp4|mov|webm|weba|m4a|ogg)$/;
@@ -493,6 +496,6 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
-  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, pieces, hasFfmpeg, measured, weighs, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, saysKept, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, pieces, hasFfmpeg, measured, weighs, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };
 Object.assign(module.exports, { quietIn, cutsOf });

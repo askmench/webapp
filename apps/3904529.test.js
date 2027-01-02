@@ -32,13 +32,14 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
   });
 
   await test('the words of a message: its plain part first, a web page read as words, attachments counted, the snippet when there is nothing else', () => {
-    assert.deepStrictEqual(gmailOf.wordsOf(mail('m1', 1, 'a@b.co', 'c@d.co', 'Hello\r\n\r\n\r\n\r\nthere  ')), { text: 'Hello\n\nthere', files: 0 });
+    assert.deepStrictEqual(gmailOf.wordsOf(mail('m1', 1, 'a@b.co', 'c@d.co', 'Hello\r\n\r\n\r\n\r\nthere  ')), { text: 'Hello\n\nthere', files: 0, sent: [] });
     const html = { payload: { mimeType: 'text/html', body: { data: b64('<html><head><style>p{}</style></head><body><p>Hi &amp; welcome</p><div>Second&nbsp;line<br>third</div><div class="gmail_quote">On … wrote:<blockquote>old</blockquote></div></body></html>') } } };
-    assert.deepStrictEqual(gmailOf.wordsOf(html), { text: 'Hi & welcome\nSecond line\nthird', files: 0 });
-    const withFile = mail('m2', 1, 'a@b.co', 'c@d.co', 'See attached', { parts: [{ mimeType: 'multipart/alternative', parts: [{ mimeType: 'text/plain', body: { data: b64('See attached') } }] }, { mimeType: 'application/pdf', filename: 'invoice.pdf', body: { attachmentId: 'x' } }] });
-    assert.deepStrictEqual(gmailOf.wordsOf(withFile), { text: 'See attached', files: 1 });
-    assert.deepStrictEqual(gmailOf.wordsOf({ snippet: 'Only this', payload: { mimeType: 'multipart/mixed', parts: [] } }), { text: 'Only this', files: 0 });
-    assert.deepStrictEqual(gmailOf.wordsOf(null), { text: '', files: 0 });
+    assert.deepStrictEqual(gmailOf.wordsOf(html), { text: 'Hi & welcome\nSecond line\nthird', files: 0, sent: [] });
+    const withFile = mail('m2', 1, 'a@b.co', 'c@d.co', 'See attached', { parts: [{ mimeType: 'multipart/alternative', parts: [{ mimeType: 'text/plain', body: { data: b64('See attached') } }] }, { mimeType: 'application/pdf', filename: 'invoice.pdf', body: { attachmentId: 'x', size: 812 } }, { mimeType: 'image/png', filename: 'dot.png', body: { data: b64('dot'), size: 3 } }] });
+    // each file it carries: what Google calls it in this message, or its bytes where the message holds them itself
+    assert.deepStrictEqual(gmailOf.wordsOf(withFile), { text: 'See attached', files: 2, sent: [{ of: 'm2', at: 'x', size: 812, type: 'application/pdf', ext: 'pdf' }, { data: b64('dot'), size: 3, type: 'image/png', ext: 'png' }] });
+    assert.deepStrictEqual(gmailOf.wordsOf({ snippet: 'Only this', payload: { mimeType: 'multipart/mixed', parts: [] } }), { text: 'Only this', files: 0, sent: [] });
+    assert.deepStrictEqual(gmailOf.wordsOf(null), { text: '', files: 0, sent: [] });
     // a part says which character set its bytes are in; a web page's entities are read, one it does not know is left as it is
     const latin = Buffer.from('Tr\xe8s bien, \xe0 bient\xf4t', 'latin1').toString('base64url');
     assert.strictEqual(gmailOf.wordsOf({ payload: { mimeType: 'text/plain', headers: [{ name: 'Content-Type', value: 'text/plain; charset="ISO-8859-1"' }], body: { data: latin } } }).text, 'Très bien, à bientôt');
@@ -51,7 +52,7 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
       mail('m2', 1765200060000, 'Office <office@stays.test>', 'Ann Guest <ann@stays.test>', 'Yes, 2pm works.\n\nOn Tue, Ann Guest <ann@stays.test> wrote:\n> Can we come early?', { labels: ['SENT'], cc: 'owner@stays.test, office@stays.test' }),
       mail('m1', 1765200000000, '"Ann Guest" <Ann@stays.test>', 'office@stays.test', 'Can we come early?'),
       mail('m3', 1765200120000, 'office@stays.test', 'ann@stays.test', 'not sent yet', { labels: ['DRAFT'] }),
-      mail('m4', 1765200180000, 'ann@stays.test', 'office@stays.test', 'Great', { parts: [{ mimeType: 'text/plain', body: { data: b64('Great') } }, { mimeType: 'image/png', filename: 'a.png', body: {} }, { mimeType: 'image/png', filename: 'b.png', body: {} }] })] };
+      mail('m4', 1765200180000, 'ann@stays.test', 'office@stays.test', 'Great', { parts: [{ mimeType: 'text/plain', body: { data: b64('Great') } }, { mimeType: 'image/png', filename: 'a.png', body: { attachmentId: 'A1', size: 40 } }, { mimeType: 'image/png', filename: 'b.png', body: {} }] })] };
     const t = gmailOf.thread(raw, 'Office@Stays.test');
     assert.strictEqual(t.id, 't1'); assert.strictEqual(t.title, 'Early check-in?'); assert.strictEqual(t.stamp, '9001');
     assert.deepStrictEqual(t.msgs.map(m => [m.id, m.side, m.at]), [['m1', 'in', 1765200000000], ['m2', 'out', 1765200060000], ['m4', 'in', 1765200180000]]);
@@ -62,6 +63,8 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     assert.deepStrictEqual(t.msgs[1].to, [{ email: 'ann@stays.test', name: 'Ann Guest' }, { email: 'owner@stays.test', name: '' }]);
     assert.strictEqual(t.msgs[1].text, '[2025-12-08 13:21 UTC · To Ann Guest <ann@stays.test> and 1 more · Email]\nYes, 2pm works.');
     assert.ok(t.msgs[2].text.endsWith('Great\n(2 attachments)'));
+    // where its files lie goes with each message, for whoever fetches them; nothing of it is among the words
+    assert.deepStrictEqual([t.msgs[0].files, t.msgs[2].files], [[], [{ of: 'm4', at: 'A1', size: 40, type: 'image/png', ext: 'png' }, { data: '', size: 0, type: 'image/png', ext: 'png' }]]);
     // a thread of drafts alone is nothing; one with no subject says so; mail from the mailbox to itself is its own
     assert.strictEqual(gmailOf.thread({ id: 't2', messages: [mail('d', 1, 'office@stays.test', 'x@y.co', 'draft', { labels: ['DRAFT'] })] }, 'office@stays.test'), null);
     assert.strictEqual(gmailOf.thread({ id: 't3', messages: [mail('n', 5, 'x@y.co', 'office@stays.test', 'hi', { subject: '' })] }, 'office@stays.test').title, '(no subject)');
@@ -135,6 +138,17 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     // one that was deleted between the list and the read is passed over when listing; read on its own it says so
     await assert.rejects(() => g.one.PMSEmails(c, ctx, 't9'), e => e instanceof PmsError && e.kind === 'missing');
     assert.ok(c.spent().requests > 5);
+  });
+
+  await test('the files of an email are handed over as bytes, in their order: none larger than may be kept is read, and one Google no longer gives is left out', async () => {
+    const png = Buffer.from('\x89PNG a made-up picture', 'latin1'), asked = [], page = o => ({ ok: true, status: 200, body: [Buffer.from(JSON.stringify(o))], text: async () => JSON.stringify(o) });
+    const g = gmailOf({ fetch: async url => { const u = new URL(url), id = u.pathname.split('/').pop(); asked.push(u.pathname.replace(/^.*\/users\/me/, ''));
+      return id === 'A1' ? page({ size: png.length, data: png.toString('base64url') }) : id === 'BIG' ? page({ size: 9, data: 'x'.repeat(9000) }) : { ok: false, status: 404, text: async () => '{}' }; }, gap: 0, sleep: async () => {} });
+    const c = g.open({ lane: 'f', token: 't' }), got = await g.files(c, [{ of: 'm4', at: 'A1', size: png.length }, { of: 'm4', at: 'HUGE', size: 5000 }, { of: 'm4', at: 'GONE', size: 10 }, { data: b64('dot'), size: 3 }, { data: '', size: 0 }, { of: 'm4', at: 'BIG', size: 9 }, null], { most: 1000 });
+    assert.deepStrictEqual(got.map(f => (f ? String(f.bytes) : null)), [String(png), null, null, 'dot', null, null, null]);
+    assert.deepStrictEqual(asked, ['/messages/m4/attachments/A1', '/messages/m4/attachments/GONE', '/messages/m4/attachments/BIG']);      // one that says it is too large is not asked for; one that is larger than it said is not read to its end
+    const g2 = gmailOf({ fetch: async () => ({ ok: false, status: 401, text: async () => '{}' }), gap: 0, sleep: async () => {} });      // a sign-in that ended is said, and not passed over as a file that is gone
+    await assert.rejects(() => g2.files(g2.open({ lane: 'g', token: 't' }), [{ of: 'm', at: 'A', size: 1 }], { most: 10 }), e => e instanceof PmsError && e.kind === 'pair');
   });
 
   await test('a mailbox Google will not open says what to do about it', async () => {

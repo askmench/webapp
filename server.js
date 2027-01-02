@@ -2812,7 +2812,7 @@ pms.engine.onInbound(e => { sets.after('WhenAGuestWrites', { heard: e }); });
 const appNews = require('./apps/3904406.news')({ q, engine: pms.engine, readBy: id => pms.readBy(id), looked: () => privateFields(), hidden: r => hiddenValue(r) });
 pms.engine.onNews(e => { for (const x of appNews.split(e)) if (x.made) sets.after('WhenAnAppBringsSomethingNew', { news: x }); else sets.after('WhenAnAppChangesSomething', { news: x }); });
 // The photos and files that come with the messages of a connection (apps/3541686.files.js)
-const sentFiles = require('./apps/3541686.files')({ q, pms, among: ids => filesOn(ids), keep: (site, by, bytes) => keepBytes(site, by, bytes, true, true), siteOf: async id => (await loadSites()).find(s => Number(s.id) === id) || HOME, log: line => console.log(line), moved: () => { beat.at = 0; } }); pms.engine.onFiles(e => { sentFiles.brought(e); });
+const sentFiles = require('./apps/3541686.files')({ q, pms, among: ids => filesOn(ids), keep: (site, by, bytes) => keepBytes(site, by, bytes, true, true), kept: f => media.saysKept(f.type, f.ext, true), siteOf: async id => (await loadSites()).find(s => Number(s.id) === id) || HOME, log: line => console.log(line), moved: () => { beat.at = 0; } }); pms.engine.onFiles(e => { sentFiles.brought(e); });
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
 // references it, with a task for the administrators of each one's space
 const inventory = require('./apps/7929284')({ q, pool, pub, portfolio, homes, tasks, born, freeHandle, iconFor, write: (site, me, text) => writeIntent(site, me, { text }, { formed: true }), asks: me => forms.says(me, 'InventoryReport'), log: m => console.log(m) });      // Inventory
