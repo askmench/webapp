@@ -154,6 +154,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - Press New message, the plus beside the name, and your teammates are offered, one press from a chat.
 - So are the agents. Write to one, or to an AI model, as you would to a person: it goes on from what you said last, knows what you talked about before, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
+- Ask an AI model what was asked before, and the answer that is there already stands over the box, with its day. Take it, or ask anew: nothing is spent before you choose.
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
@@ -189,6 +190,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 What others did stands in Messages, in your conversation with each of them. What is being done for you stands in an app of its own, @AtWork. Both are read from what is on Mench already.
 
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
+- Skills that wait for your yes stand there too, and last how many things people wrote under the tasks of your homes that may be worth keeping as a skill. One press leads to them.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
@@ -327,3 +329,22 @@ Nothing is written over on Mench, so every page can be seen as it was. Press As 
 What everybody knows, such as a country or a company, any member sees as it was. A listing or anything else a connection brought in, whoever reads that connection. Everything else, whoever may change it.
 
 #SeeAnyPageAsItWas @AsItWas
+
+## See any day on one page
+
+Every change on Mench keeps its moment, so any day can be read again. Open Day by Day, and go from day to day, or choose one.
+
+- What you asked for in the chats that build Mench, in your own words.
+- What you said yes and no to, with your words, and the decisions you wrote down.
+- What went live, where you run Mench.
+- What each of your loops did, how often it ran and what it cost.
+- What you finished.
+- What came that day and waits for you still. You can answer it right there.
+
+Each line leads to what it is about, and what you may no longer read is left out. Nothing is written for it and no AI model is asked, so it costs nothing. The day stands in the address.
+
+Ask an AI model about a day, such as what did I decide last Friday, and it reads the same page. The email of your day leads to the day before.
+
+Which parts there are and their order is a list on Mench: @DayShows.
+
+#SeeAnyDayOnOnePage @DayByDay
