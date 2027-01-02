@@ -170,6 +170,7 @@ module.exports = {
     { handle: 'FactCheck', name: 'Fact Check', cover: 'far fa-clipboard-check', bio: 'Whether what {Mench} says of the world is true and whole. What people and {AI models} propose waits here for a yes, each list says how complete it is, and a {loop} holds the facts against Wikidata every week.' },
     { handle: 'ProposedFacts', name: 'Proposed Facts', cover: 'far fa-lightbulb', bio: 'What somebody, {an AI model} or the weekly check would have {an entity} say, or stand under: a fact, a {link} or a picture. It waits until whoever runs the {entity} says yes or no, and holds for nobody before that.' },
     { handle: 'DeclinedFacts', name: 'Declined Facts', cover: 'far fa-circle-xmark', bio: 'What was proposed for {an entity} and got a no. It is not proposed again.' },
+    { handle: 'LookedUpInVain', name: 'Looked Up in Vain', cover: 'far fa-magnifying-glass-minus', bio: 'What {an AI model} looked up for {an entity} and did not find, or where the {entity} is its own answer, as Spotify is who makes Spotify. It is not looked up again until this is taken away.' },
     { handle: 'FactsChecked', name: 'Facts Checked', cover: 'far fa-calendar-check', bio: 'How far the facts of the world are held against Wikidata: the last {entity} that was looked at for its number, and the day this round began.' },
     { handle: 'FactCheckMenus', name: '{Fact Check} menus', cover: 'far fa-clipboard-check', under: [['Menus']], named: 'FactCheck', bio: 'What {Fact Check} keeps, and what its page lists.' },
     { handle: 'FactCheckViews', name: 'Parts of {Fact Check}', cover: 'far fa-table-columns', under: [['FactCheckMenus', 1]], named: 'FactCheck', bio: 'What {Fact Check} shows, each part a press away, in this order.' },
@@ -178,6 +179,7 @@ module.exports = {
     { handle: 'WhereItSaysSo', name: 'Where It Says So', cover: 'far fa-link', under: [['FactCheckMenus', 5]], named: 'FactCheck', bio: 'The page on the web that says what is proposed for {an entity}. The number of its link is that proposal.' },
     { handle: 'FactsOnAPage', name: 'Facts on a Page', cover: 'far fa-clipboard-check', under: [['IntentLimits', 92, '50']], bio: 'How many of what waits for a yes or a no {Fact Check} shows at a time, and one press takes.' },
     { handle: 'FactsLookedUpAtOnce', name: 'Facts Looked Up at Once', cover: 'far fa-magnifying-glass', under: [['AnswerLimits', 91, '25']], bio: 'For how many that lack a fact {an AI model} looks it up in one go, the best known first.' },
+    { handle: 'FactsLookedUpForAPage', name: 'Facts Looked Up for a Page', cover: 'far fa-magnifying-glass', under: [['AnswerLimits', 92, '200']], bio: 'For how many that lack a fact {an AI model} looks it up after one press, at the most. It stops before that once a page of what it found waits for a yes.' },
     { handle: 'FieldsOfAListShown', name: 'Facts of a List Shown', cover: 'far fa-list-check', under: [['PageLimits', 91, '12']], bio: 'How many of the facts that a list says most are named on its line in {Fact Check}.' },
     { handle: 'FactsCheckedAtOnce', name: 'Facts Checked at Once', cover: 'far fa-calendar-check', under: [['ServerLimits', 91, '600']], bio: 'How many {entities} one turn of the weekly check holds against Wikidata.' },
     { handle: 'ShareANumberMayMove', name: 'Share a Number May Move', cover: 'far fa-percent', under: [['ServerLimits', 92, '40']], bio: 'By how many percent a number, such as a population, may have moved at Wikidata to be brought up to date by itself. One that moved further may be a slip, and stays as it is.' },
@@ -216,12 +218,12 @@ module.exports = {
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // Fact Check: what it keeps, where it stands, and the entry of an entity that proposes what it should say (apps/12518957.js)
-    ['FactCheckMenus', 'ProposedFacts', 2], ['FactCheckMenus', 'DeclinedFacts', 3], ['FactCheckMenus', 'FactsChecked', 4], ['apps', 'FactCheck'], ['AppsOfMench', 'FactCheck', 11], ['InputsNothing', 'FactCheck'], ['RequireMemberApps', 'FactCheck'], ['AppsThatKeepThemselvesCurrent', 'FactCheck'],
+    ['FactCheckMenus', 'ProposedFacts', 2], ['FactCheckMenus', 'DeclinedFacts', 3], ['FactCheckMenus', 'FactsChecked', 4], ['FactCheckMenus', 'LookedUpInVain', 6], ['apps', 'FactCheck'], ['AppsOfMench', 'FactCheck', 11], ['InputsNothing', 'FactCheck'], ['RequireMemberApps', 'FactCheck'], ['AppsThatKeepThemselvesCurrent', 'FactCheck'],
     ['CountFactsProposed', 'FactCheck', 1], [ID.ENTITY_DROPDOWN, 'ProposeAChange', 33],
     // the address a question by the links is asked at is Search's, and its lists stand with those of Entities (apps/7256.links.js)
     ['AppAddresses', 'search', 40, 'asklinks'], ['SourcesMenus', 'QuestionsByLinks', 6], ['SourcesMenus', 'WaysAFactIsAsked', 7], ['SourcesMenus', 'AskedBesideFacts', 8], ['SourcesMenus', 'AskedOfGuests', 9], ['SourcesMenus', 'AskedOfHomes', 10],
     // what is only proposed stands in no list of an entity, and no AI model is told it as though it held
-    ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
+    ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'LookedUpInVain'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -233,7 +235,7 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
-    ['ServerLimits', 'ShareANumberMayMove', 92, 92, '40'],      // (from 20: in five or ten years a small town may well grow by a third)
+    ['ServerLimits', 'ShareANumberMayMove', 92, 92, '40'],      // (from 20: in five or ten years a small town may well grow by a third),
     // a run that did a part of its work stands between one that did all of it and one that did none
     ['LoopViewKinds', 'LoopViewsTrouble', 4, 5], ['LoopViewKinds', 'LoopViewsNone', 5, 6], ['LoopViewKinds', 'LoopViewsUnderWay', 6, 7], ['LoopViewKinds', 'LoopViewsCutOff', 7, 8],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
@@ -269,6 +271,7 @@ module.exports = {
     { handle: 'AppMenu', was: 'A site with none has no phone app.', now: 'A site with none has no phone app. Said of a company, it is what whoever works there finds in the phone app of a site that is there for many companies, such as @TalkToGenieAI.' },
     // a part that is said only where there is something to say is written with if and end (skills.js)
     { intent: 'LookUpWhatIsMissing', by: '', was: '[[about: What it says: {{about}}\n]]', now: '{{if about}}\nWhat it says: {{about}}\n{{end}}' },
+    { intent: 'LookUpWhatIsMissing', by: '', was: 'one name, one number, one address. A number is written plainly,', now: 'one name, one number, one address. A name is written as people say it, without Inc., Ltd or GmbH: Microsoft. Where the thing is its own answer, as Spotify is who makes Spotify, write = in its place, with the page that says so. A number is written plainly,' },
     // Search finds things by their other names, and by what their links say (apps/7256.links.js, 5736774.facts.js)
     { intent: 'FindItByAWordOrANumber', was: '- When almost nothing is found, names spelled nearly the same are offered.', now: '- It knows what something is called besides: NYC and Big Apple lead to New York City, Persian to Farsi, YVR to the airport of Vancouver.\n- Ask by the links, beside the box, asks what a word cannot say: which {guests} of this week come from where Spanish is spoken, which homes have an airport within 10 km, in which countries Spanish is official. Choose a list and what has to be said of each, and the answer says of every one why it is there. {An AI model} that answers you asks the same way.\n- When almost nothing is found, names spelled nearly the same are offered.' },
     // what is near each home is told to guests (apps/11256405.js)
