@@ -172,7 +172,7 @@ const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WAR
 const KNOWN = require('../numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
 const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce', offered: 'ChoicesOfAConnection', lanes: 'HomesInACalendar' });
 const ROWS = require('../numbers')({ tags: 'SpacesNamedInARow', people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
-module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () => [], tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () => [], tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -501,48 +501,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     for (const l of fields.length ? await mench.links(q, { entity_type: INCLUDE, entity_in: fields.map(f => f.id), entity_out: [o.id, ...(p ? [p.id] : [])], entity_creator: st.keepers, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC') : []) { const at = N(l.entity_out) + ':' + N(l.entity_in); if (!got.has(at)) got.set(at, String(l.value).trim()); }
     return { title: titleOf(o) || o.handle, says: fields.map(f => ({ name: f.name, says: got.get(o.id + ':' + N(f.id)) || (p && got.get(p.id + ':' + N(f.id))) || '' })).filter(x => x.says) };
   }
-  /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
-     each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
-     cell: the newest value Mench holds for that field on that listing, written by a connection that keeps it, with when
-     it was written; where a room holds none and its multi-unit does, the multi-unit's, marked as its (the checkout sync
-     reads a room's cleaning fields so). null while the listings are still being read. */
-  async function customGrid(me) {
-    const { r, st } = await begin(me);
-    if (!st) return { ok: true, none: true, fields: [], rows: [] };
-    if (!(await ensure(st, ['listings'], 8000))) return waiting(st);
-    const E = await engine.ids(), list = N(E.kind.get('ListingCustomFields')), live = liveOf(st, await genieOf(st));
-    const connOf = k => r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k));
-    // the fields, each once, with the name each connection's PMS gives it (the second line of its mark)
-    const fields = new Map();
-    if (list) for (const m of await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, entity_creator: st.keepers, alone: true }, `l.entity_out AS id, l.entity_creator AS creator, l.value, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')) {
-      const f = fields.get(N(m.id)) || fields.set(N(m.id), { id: N(m.id), h: m.handle, name: String(m.name), as: [] }).get(N(m.id));
-      const c = connOf(N(m.creator)), said = String(m.value || '').split('\n')[1] || '';
-      if (c && !f.as.some(x => x.conn === c.handle)) f.as.push({ conn: c.handle, name: said.trim() });
-    }
-    const lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id)), parents = new Set();
-    for (const o of lists) { const p = parentOf(st, o); if (p) parents.add(p.id); }
-    // the newest value of each field on each listing, as its connections wrote it
-    const got = new Map(), ids = [...fields.keys()], objIds = [...new Set([...lists.map(o => o.id), ...lists.map(o => (parentOf(st, o) || {}).id).filter(Boolean)])];
-    if (ids.length && objIds.length) for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: ids, entity_out: objIds, entity_creator: st.keepers, value: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id DESC')) {
-      const key = N(l.entity_out) + ':' + N(l.entity_in);
-      if (!got.has(key) && String(l.value).trim() !== '') got.set(key, { v: String(l.value), at: l.at });
-    }
-    const cols = [...fields.values()];
-    const rows = lists.map(o => {
-      const p = parentOf(st, o);
-      const cells = cols.map(f => { const own = got.get(o.id + ':' + f.id); if (own) return own; const up = p ? got.get(p.id + ':' + f.id) : null; return up ? { v: up.v, at: up.at, up: 1 } : null; });
-      return { id: o.id, h: o.handle, t: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o), cells };
-    });
-    // each listing's custom fields at its PMS, a press away
-    const at = listingPages ? await listingPages(me, 'ListingCustomFields', rows.map(x => x.id)).catch(() => new Map()) : new Map();
-    for (const x of rows) { const pg = at.get(x.id); if (pg) x.pms = { url: pg.url, name: pg.pms, own: pg.own || undefined }; delete x.id; }
-    const cmp = (a, b) => listOrder.titles(String(a), String(b));
-    rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));
-    // each field with how many listings hold a value of their own in it: the fullest first
-    const filled = cols.map((f, i) => rows.filter(x => x.cells[i] && !x.cells[i].up).length);
-    const order = cols.map((f, i) => i).sort((a, b) => filled[b] - filled[a] || cmp(cols[a].name, cols[b].name));
-    return { ok: true, fields: order.map(i => ({ h: cols[i].h, name: cols[i].name, as: cols[i].as, n: filled[i] })), rows: rows.map(x => ({ ...x, cells: order.map(i => x.cells[i]) })),
-      connections: r.conns.filter(c => cols.some(f => f.as.some(a => a.conn === c.handle))).map(c => ({ handle: c.handle, name: c.name })) };      // the connections that brought custom fields in, not every one the member has
+  /* The homes a table of an app is of (apps/7938657.homes.js): every listing Genie is on for that this member reads, a multi-unit before its units, each { id, h, t, multi: others are units of it, pid and parent: the multi-unit it is a unit of, src: the
+     connections that keep it }; `keepers`, whose values they read of them, and `conns`, those connections. { none } with nothing to read, and what is read so far (`loading`) while the listings still are */
+  async function homesOn(me) {
+    const { r, st } = await begin(me); if (!st) return { none: true, rows: [] }; if (!(await ensure(st, ['listings'], 8000))) return { ...waiting(st), rows: [] };
+    const live = liveOf(st, await genieOf(st)), lists = [...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id)), over = new Map(lists.map(o => [o.id, parentOf(st, o)])), parents = new Set([...over.values()].filter(Boolean).map(p => p.id)), by = (a, b) => listOrder.titles(String(a), String(b));
+    return { keepers: st.keepers, conns: r.conns.map(c => ({ ids: [c.id, ...(c.kin || [])].map(N), handle: c.handle, name: c.name })),
+      rows: lists.map(o => { const p = over.get(o.id); return { id: o.id, h: o.handle, t: titleOf(o) || o.handle, pid: p ? p.id : 0, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, src: sources(r, o) }; })
+        .sort((a, b) => by(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || by(a.t, b.t)) };
   }
   /* Expenses and Supply Orders: every listing Genie is on for that the member reads, a multi-unit before its rooms, each
      with what it is found by. `conns`, the connections of the space it is for (ids, their kin included): only the listings
@@ -2140,7 +2106,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
     if (!st) return 0;
-    if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing
     if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license
     if (what === 'reservations') { if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null; return aheadNow(st, liveOf(st, await genieOf(st)), day(opts.day) || await siteDay()).length; }
     // Multi Calendar: the guests staying now, checked in on or before today and leaving after it, in a confirmed reservation of a
@@ -2362,7 +2327,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const all = await Promise.all(shut.map(async x => { const but = x.but.map(k => N(E.kind.get(k))).filter(Boolean); return { fields: new Set(x.keys.map(k => N(E.field.get(k))).filter(Boolean)), of: new Set(x.of), free: new Set((but.length ? await mench.links(q, { entity_in: but, entity_creator: x.of, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out') : []).map(l => N(l.entity_out))) }; }));
     return { far, keepers: r.keepers, told: (field, by, about) => !all.some(x => x.fields.has(N(field)) && x.of.has(N(by)) && !x.free.has(N(about))), sql: (l = 'l') => all.map(x => ` AND NOT (${l}.entity_in = ANY(${list(x.fields)}) AND ${l}.entity_creator = ANY(${list(x.of)}) AND coalesce(${l}.entity_out, 0) <> ALL(${list(x.free)}))`).join('') };
   }
-  return { warm, mayChange, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, arrivals, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, lineage, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, mayChange, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, homesOn, genieChoices, wholeOf, genieFacts, genieTells, genieStays, arrivals, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, lineage, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, beside: besideOf, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

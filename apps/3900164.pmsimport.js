@@ -516,6 +516,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       choices: choices.map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover })).sort((a, b) => listOrder.names(a.name, b.name))
     };
   }
+  // The fields of a kind that these connections have, each with what its PMS calls it: [{ id: its entity, by: the connection, name }], in the order they came
+  const calledBy = async (born, conns) => { const list = (await ids()).kind.get(born); return list && conns.length ? (await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_creator: conns, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.entity_creator AS creator, l.value', 'l.id')).map(r => ({ id: N(r.id), by: N(r.creator), name: markOf(r.value).name })) : []; };
   // The fields of one kind that a connection has: [{ id: as its PMS knows it, entity, type }]
   async function fieldsHeld(connId, born) {
     const at = await ids(), list = at.kind.get(born), marks = list ? (await marksOf(list, connId)).map(r => ({ id: markOf(r.value).id, entity: N(r.id) })).filter(x => x.id) : [];
@@ -1701,7 +1703,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.active_links m WHERE m.entity_in = $2 AND m.entity_type = $4 AND m.entity_creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
-  return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { idsHeld, calledBy, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
     attach, onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; }, onFiles: fn => { filesBy = typeof fn === 'function' ? fn : null; }, onNews: fn => { newsBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;

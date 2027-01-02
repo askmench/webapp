@@ -5,6 +5,7 @@
      @AppPage @FarmAnimals
      @AppEntities @Animals                                    what stands under that entity, a line each. Several lists are one
      @AppColumns @Weight How heavy, @LivesOn, @Diet, @Pets     what is said of each, a column each, called what the entity is called, or by the words after it
+     @AppEntities @GenieActivated                             the homes of whoever looks, which connections brought in: a table of its own (7938657.homes.js)
 
    How a column is read follows from what its entity is on Mench, and nothing says it a second time:
 
@@ -37,8 +38,9 @@ const CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, co
 /* seen(u, me), brought(u)   as SQL: whether the entity `u` is a file this reader may see; whether a connection brought it in
    secret()                  whether what a link says is private, of a link
    links                     a link between two entities by hand: add, set, out (apps/31912.js)
-   propose(site, me, …)      what waits for a yes (apps/12518957.js) */
-module.exports = ({ q, Say, Refuse, seen = () => 'true', brought = () => 'false', secret = async () => () => false, links = null, propose = null }) => {
+   propose(site, me, …)      what waits for a yes (apps/12518957.js)
+   homes                     the same five of a table of homes (7938657.homes.js) */
+module.exports = ({ q, Say, Refuse, seen = () => 'true', brought = () => 'false', secret = async () => () => false, links = null, propose = null, homes = null }) => {
   // which of these say a fact that names another entity, what type of data each holds, and what they say of the things in this list: something by their value (true), or only that it stands there (false)
   const told = (ids, lists) => made('what these fields say: ' + [...ids].sort((a, b) => a - b).join() + ' of ' + lists.join(), async () => {
     const [names, its, kinds, several] = ids.length ? await Promise.all([
@@ -66,6 +68,7 @@ module.exports = ({ q, Say, Refuse, seen = () => 'true', brought = () => 'false'
   const one = (c, more = '') => `v.entity_out = u.id AND v.entity_type = ${INCLUDE} AND ${PLAIN('v')} AND ${c.how === 'names' ? `v.value = '@${c.id}' AND v.value ~ '^@[0-9]+$'` : `v.entity_in = ANY('{${(c.how === 'picks' ? c.options.map(o => o.id) : [c.id]).join(',')}}'::bigint[])`}${more}`;      // (the links `v` that say a column of the entity `u`)
   /* A page of it */
   async function page(me, d, { q: typed = '', only = {}, sort: by$ = '', at = 0 } = {}) {
+    if (homes && await homes.is(d)) return homes.page(me, d);
     const sort = String(by$ || ''), lists = listsOf(d), cols = await columns(d.columns, lists), given = { lists }, words = String(typed || '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, SHOWS.words), put = (k, v) => { given[k] = v; return ':' + k; }, hides = await secret(), open = cols.filter(c => !hides(OF(c.id)));
     const fits = [...words.map((w, i) => SAID(open, put('w' + i, LIKE(w)))), ...open.map((c, i) => { const v = String(only[c.key] || ''); if (!v) return ''; const w = put('o' + i, v.toLowerCase());
       return c.how === 'picks' || c.how === 'names' ? `EXISTS (SELECT 1 FROM mench.active_links v JOIN mench.active_entities n ON n.id = v.entity_in WHERE ${one(c, ` AND lower(coalesce(nullif(n.name, ''), n.handle)) = ${w}`)})` : c.how === 'by' ? `EXISTS (SELECT 1 FROM mench.active_entities n WHERE n.id = u.entity_creator AND lower(coalesce(nullif(n.name, ''), n.handle)) = ${w})` : c.how === 'on' ? `EXISTS (SELECT 1 FROM mench.active_links v WHERE ${one(c)})` : ''; })].filter(Boolean);
@@ -95,12 +98,13 @@ module.exports = ({ q, Say, Refuse, seen = () => 'true', brought = () => 'false'
     const [sql, args] = said(`SELECT coalesce(nullif(n.name, ''), n.handle) AS name, count(DISTINCT u.id) AS n FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out JOIN mench.active_links v ON ${one(c)} JOIN mench.active_entities n ON n.id = v.entity_in WHERE ${await holds(me)} GROUP BY 1 ORDER BY 2 DESC LIMIT 60`, { lists: listsOf(d) });
     const rows = (await made('what ' + c.key + ' can be narrowed to: ' + sql + listsOf(d).join(), () => q(sql, args), { lasts: 300000 })).map(r => r.name), at = new Map((c.options || []).map((o, i) => [o.name, i])); return c.options ? rows.sort((a, b) => (at.get(a) ?? 1e6) - (at.get(b) ?? 1e6)) : rows.sort((a, b) => a.localeCompare(b));
   }
-  async function count(me, d) { const lists = listsOf(d); if (!lists.length) return 0; const [sql, args] = said(`SELECT count(DISTINCT l.entity_out) AS n FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE ${await holds(me)}`, { lists }); return N((await made('how many a list holds: ' + sql + lists.join(), () => q(sql, args), { lasts: 60000 }))[0].n); }
+  async function count(me, d) { if (homes && await homes.is(d)) return homes.count(me); const lists = listsOf(d); if (!lists.length) return 0; const [sql, args] = said(`SELECT count(DISTINCT l.entity_out) AS n FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE ${await holds(me)}`, { lists }); return N((await made('how many a list holds: ' + sql + lists.join(), () => q(sql, args), { lasts: 60000 }))[0].n); }
 
   /* ---------- changed where it stands ---------- */
   const entity = async h => { const s = low(h), [u] = s ? await mench.entities(q, /^\d{1,18}$/.test(s) ? { id: s } : { named: s }, CARD + ', u.entity_creator AS creator') : []; return u || null; };
   /* What a cell says from now on: `to` is words, a number, a day or an address, whom it names (@Ottawa, or several), which of its choices, '1' for a list it stands in; and '' takes out what it says */
   async function set(site, me, d, { of, key, to }) {
+    if (homes && await homes.is(d)) return homes.set(site, me, d, { of, key, to });
     if (!me || me.viaKey) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); const u = await entity(of), [c] = (await columns(d.columns, listsOf(d))).filter(x => x.key === key); if (!u || !c || c.how === 'by' || c.how === 'at') throw new Say(Sx('SayThatIsNoLongerThere', "That is no longer there"));
     if (!(await mench.links(q, { entity_in: listsOf(d), entity_out: N(u.id), entity_type: INCLUDE, alone: true }, '1', '', 1)).length) throw new Say(Sx('SayThatIsNoLongerThere', "That is no longer there"));
     const words = String(to ?? '').replace(/\r/g, '').trim().slice(0, SHOWS.value), its = (await mench.links(q, { entity_out: N(u.id), entity_type: INCLUDE, alone: true, if: c.how === 'names' ? 'l.value = :tag' : 'l.entity_in = ANY(:near::bigint[])', given: c.how === 'names' ? { tag: c.key } : { near: c.how === 'picks' ? c.options.map(o => o.id) : [c.id] } }, 'l.id, l.entity_in, l.value, l.num, l.entity_type AS type', 'l.num, l.id')).filter(l => c.how !== 'says' || !/^@\d+$/.test(String(l.value || '')));
@@ -127,12 +131,15 @@ module.exports = ({ q, Say, Refuse, seen = () => 'true', brought = () => 'false'
   async function add(site, me, d, who) { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); const [list] = listsOf(d); return links.add(site, me, { of: String(list), side: 'under', who: String(who || '') }); }
   /** What the entities of a list say, the most said first: the fields, the facts that name another, and the lists of choices, each with how many say it */
   async function fields(me, list) {
-    const u = await entity(list); if (!u) throw new Say(Sx('SayThereIsNo0o05', "There is no {}", String(list || '').slice(0, 80))); const d = { rows: [{ sign: '@', id: N(u.id) }], columns: [] }, hides = await secret(), [sql, args] = said(`SELECT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE ${await holds(me)} ORDER BY ${UNDER('l')} LIMIT 400`, { lists: [N(u.id)] }), ids = (await q(sql, args)).map(r => N(r.id));      // (of the first of them: the rest say the same kinds of things)
+    const u = await entity(list); if (!u) throw new Say(Sx('SayThereIsNo0o05', "There is no {}", String(list || '').slice(0, 80))); const d = { rows: [{ sign: '@', id: N(u.id) }], columns: [] }; if (homes && await homes.is(d)) return { list: { handle: u.handle, name: u.name, cover: u.cover }, ...await homes.fields(me) };
+    const hides = await secret(), [sql, args] = said(`SELECT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE ${await holds(me)} ORDER BY ${UNDER('l')} LIMIT 400`, { lists: [N(u.id)] }), ids = (await q(sql, args)).map(r => N(r.id));      // (of the first of them: the rest say the same kinds of things)
     const its = ids.length ? await mench.links(q, { entity_out: ids, entity_in: { not: [N(u.id)] }, entity_type: INCLUDE, alone: true, by: '1, 2' }, `l.entity_in AS id, CASE WHEN l.value ~ '^@[0-9]+$' THEN substr(l.value, 2)::bigint END AS tie, count(DISTINCT l.entity_out) AS n, bool_or(coalesce(l.value, '') <> '') AS says`) : [], n = new Map(), plus = (id, k) => n.set(id, Math.min(ids.length, (n.get(id) || 0) + N(k)));
     for (const r of its) plus(N(r.tie) || N(r.id), r.n);
     const lists = its.filter(r => !N(r.tie) && !r.says).map(r => N(r.id)), over = lists.length ? await mench.links(q, { entity_out: lists, entity_in: mench.SOME, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out') : []; for (const l of over) plus(N(l.entity_in), (its.find(r => N(r.id) === N(l.entity_out) && !N(r.tie)) || { n: 0 }).n);      // (what several of them stand under stands itself under what they are the choices of)
     const some = [...n].filter(([id, k]) => id !== N(u.id) && k >= Math.max(1, ids.length / 20) && !hides(OF(id))).sort((a, b) => b[1] - a[1]).slice(0, 60), cols = await columns(some.map(([id]) => ({ sign: '@', id, words: '' })), [N(u.id)]), choices$ = new Set(cols.flatMap(c => (c.options || []).map(o => o.id)));
     return { ok: true, list: { handle: u.handle, name: u.name, cover: u.cover }, total: await count(me, d), fields: cols.filter(c => c.how !== 'on' || (n.get(c.id) < ids.length && !choices$.has(c.id))).sort((a, b) => Number(a.how === 'on') - Number(b.how === 'on')).map(c => ({ handle: c.handle, name: c.name, how: c.how, n: n.get(c.id) })).slice(0, SHOWS.fields * 2) };      // (a list all of them stand in says nothing of any, and one that is a choice of a column stands there)
   }
-  return { columns, page, count, set, add, fields };
+  /** The entity that stands for the homes of whoever asks, by its handle, where they have any: what a new app can be a table of */
+  const homesOf = async me => (homes && await homes.count(me).catch(() => 0) ? ((await mench.entities(q, { id: await homes.on() }, 'handle'))[0] || {}).handle : undefined);
+  return { columns, page, count, set, add, fields, homesOf };
 };

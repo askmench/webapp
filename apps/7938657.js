@@ -415,7 +415,9 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
 
   /* ---------- a new one ---------- */
   /** GET /api/app: what the window that makes a new app needs (?list=Countries: what the entities of a list say, for one that shows a list). `lists`: whether an app can show one; `kinds`: the categories one that is for everybody stands in; `yes`: whether it is there at once, or waits for one @param {any} me */
-  const offers = async (me, of$ = '') => { needs(me, 'MayMakeApps'); if (of$ && grid) return grid.fields(me, of$); return { ok: true, lists: !!grid && N((await at()).appentities) > 0, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, kinds: (await offer.kinds()).map(g => ({ handle: g.handle, name: g.name })), yes: await offer.yes(me), spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
+  /** Of a table of homes, how many of its columns say something of one of them: the number beside Custom Fields @param {any} me @param {string} handle @returns {Promise<number | null>} */
+  async function full(me, handle) { const d = await of(handle); if (!d || !d.rows.length || !grid || !me || (await opens(d, me)) === null) return null; const r = await grid.page(me, d); return r.loading ? null : r.columns.filter((/** @type {any} */ c) => c.n).length; }
+  const offers = async (me, of$ = '') => { needs(me, 'MayMakeApps'); if (of$ && grid) return grid.fields(me, of$); return { ok: true, lists: !!grid && N((await at()).appentities) > 0, homes: grid ? await grid.homesOf(me) : undefined, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, kinds: (await offer.kinds()).map(g => ({ handle: g.handle, name: g.name })), yes: await offer.yes(me), spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
   /** POST /api/app { make: { name, handle, cover, about, title, space, group, fields: [{ name, kind, optional, options }] } }: a new app, as whoever makes it (@MayMakeApps), all of it or none: its entity, placed under @apps;
       an intent for each thing its form asks; and the one that says what its page shows. It lists the intents that reference it. With `list` and `columns`, by their handles, it shows what stands under that entity instead, and has no form. `space`: it is for that space alone. For everybody it stands in `group`, a kind of apps, or waits for a yes to that @param {any} site @param {any} me @param {any} said */
   async function make(site, me, said = {}) {
@@ -471,6 +473,6 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, spacesFor, takes, add, count, latest, form, asked, open, closed, written, schedule, offers, make };
+  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, spacesFor, takes, add, count, latest, form, asked, open, closed, written, schedule, offers, full, make };
 };
 require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, listedBy, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

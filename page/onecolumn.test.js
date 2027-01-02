@@ -14,8 +14,9 @@ test('a page is one column beside the menu, as wide as Mench says and no wider, 
 });
 // how wide the page of an app is, is Mench's to say (@AppsAsWideAsTheWindow, @AppsWithAWiderPage and @AppsThatAreASheet): here as it said so
 const said = require('../apps/6287')({ ai: {} }).tabsNow();
+// (home has no name of its own, and the page of Custom Fields is said on Mench: apps/7938657.js)
 test('every page that has more room is a page there is, and is of one kind', () => {
-  const views = new Set([...read('page/start.js').matchAll(/const (?:APP_VIEWS|PART_VIEWS) = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/\w+: '(\w+)'/g)].map(x => x[1].toLowerCase())).concat('home')), wider = [...said.wide, ...said.full, ...said.sheets];
+  const views = new Set([...read('page/start.js').matchAll(/const (?:APP_VIEWS|PART_VIEWS) = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/\w+: '(\w+)'/g)].map(x => x[1].toLowerCase())).concat('home', 'customfields')), wider = [...said.wide, ...said.full, ...said.sheets];
   assert.deepStrictEqual(wider.filter(v => !views.has(v)), []); assert.strictEqual(new Set(wider).size, wider.length);
 });
 test('two tabs stand on the line of the name, and those of an app Mench lists for it, and what begins something new right beside the name', () => {

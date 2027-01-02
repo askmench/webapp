@@ -69,3 +69,45 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
 .stack .saptab td[data-how=state] { order: 1; margin-left: auto; }
 .stack .saptab td[data-how=does] { order: 3; flex: 1 1 100%; padding-top: 5px; }
 .stack .saptab td:not(:first-child, [data-how=state], [data-how=does])::before { content: attr(data-name) ' '; color: var(--muted); }
+/* a table of homes, or of any list with many columns (salTight, apps/7938657.page.list.js) */
+.salempties { margin: 0; padding: 0 16px 10px; }
+.sap .saptab td.up, .sap .saptab td.up a { color: var(--muted); font-style: italic; }
+.sap .saptab tr.salunit td:first-child { padding-left: 30px; font-weight: 500; }
+.sap .saptab td[data-how=said] > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+@media (min-width: 691px) { .sap .saptab td:first-child { min-width: 170px; } }
+.saltw { overflow: visible; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.saltw.wide { overflow-x: auto; }
+.saltw.wide .saltight thead th { top: 0; }
+.saltight { border-collapse: separate; border-spacing: 0; font-size: 12.5px; line-height: 1.35; white-space: nowrap; }
+.saltight th, .saltight td { padding: 4px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
+.saltight thead th { position: sticky; top: var(--saltop, 0px); z-index: 2; font-weight: 600; vertical-align: bottom; }
+.saltight thead th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.saltight thead th small { color: var(--muted); font-weight: 500; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.saltight .salord { margin-left: 4px; font-style: normal; color: var(--blue); }
+.saltight .sall { position: sticky; left: 0; z-index: 1; min-width: 150px; max-width: 210px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--line); }
+.saltight thead th.sall { z-index: 3; }
+.saltight tbody .sall a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.saltight tbody .sall a:hover { color: var(--blue); text-decoration: underline; }
+.saltight .salunit .sall { padding-left: 20px; }
+.saltight .salunit .sall a { font-weight: 500; }
+/* a column: narrow and fixed, what it is called on its side, reading upward */
+.saltight thead th.salh { width: 25px; min-width: 25px; max-width: 25px; padding: 8px 0; text-align: center; }
+.saltight thead th.salh button span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; }
+.saltight thead th.salh small { font-size: 11px; }
+.saltight thead th.hot, .saltight thead th:hover { background: var(--soft); color: var(--blue); }
+.saltight .salc { width: 25px; min-width: 25px; max-width: 25px; padding: 0; text-align: center; vertical-align: middle; background: color-mix(in srgb, var(--blue) 9%, var(--bg)); cursor: pointer; }
+.saltight .salc.none { background: var(--bg); }
+.saltight .salc.none:not([data-salcell]), .saltight .salc.link { background: var(--bg); cursor: default; }
+/* how a value begins, in a very small type, no wider than its column */
+.saltight .salc > span { display: block; width: 25px; padding: 0 2px; overflow: hidden; white-space: nowrap; font-size: 9px; line-height: 1.2; letter-spacing: -.01em; color: var(--ink); text-align: left; }
+.saltight .salc.up { background: var(--bg); }
+.saltight .salc.up > span { color: var(--muted); font-style: italic; }
+.saltight [data-salcell]:hover, .saltight [data-salcell]:focus-visible { background: color-mix(in srgb, var(--blue) 22%, var(--bg)); }
+.saltight [data-salcell]:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.saltight .link a { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 18px; color: var(--blue); }
+.sap .saptab td[data-how=link] .ic, .saltight .link a .ic { width: 11px; height: 11px; fill: currentColor; }
+.saltight .link a:hover { background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
+.saltight tbody tr:hover > .sall, .saltight tbody tr:hover > .none { background: var(--soft); }
+.cftip .salsaid { margin: 6px 0; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: hidden; }
+.salval { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font: 13.5px/1.5 var(--font); white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow: auto; }
+@media (max-width: 640px) { .saltight .sall { min-width: 120px; max-width: 150px; } }

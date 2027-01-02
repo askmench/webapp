@@ -108,7 +108,7 @@ test('and no value is read in pieces', () => {
     'the letters ISO has for a province, CA-BC, of which the province is the last': ['apps/3900164.places.js', 'apps/9347229.js'],
     'an app as Google knows it, with the prints of its certificates behind its name': ['apps/3901682.phone.js'],
     'how a color looks, on a light page and on a dark one': ['apps/7888518.js'],
-    'which record of its service a thing is, and the print it had as it was last read: a mark, by which only what changed is read again': ['apps/3900164.js', 'apps/3900164.pmsimport.js', 'apps/3900176.js'],
+    'which record of its service a thing is, and the print it had as it was last read: a mark, by which only what changed is read again': ['apps/3900164.js', 'apps/3900164.pmsimport.js'],
     'one part of a change an AI model proposed: what it is of, and its lines': ['apps/5699954.kept.js'],
     'gone within a minute: a call that waits for the server after this one (facts.js)': ['apps/3900164.waits.js'],
     'which update of the site it is: when it was made, and its number in the code': ['apps/6287.updates.js'],

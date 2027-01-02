@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a list that is an app, and has more columns than a page is wide for (salTight, apps/7938657.page.list.js)
+    { handle: 'ColumnsBeforeATableIsNarrow', name: 'Columns Before a Table Is Narrow', cover: 'far fa-hashtag', under: [['PageLimits', 164, '8']], bio: 'A list that is {an app} and has more columns than this is drawn with narrow ones: their names stand on their side, and a cell shows how its value begins.' },
     // an app that is a list of what stands on Mench (apps/7938657.list.js)
     { handle: 'AppEntities', name: 'List an App Shows', cover: 'far fa-table-list', under: [['AppPage', 3]], bio: 'The list the page of {an app} is.\nWrite {an entity} after this reference, on the same line. What stands under that {entity} is shown, a line each, such as every country under @Countries. The columns are what is said of each: after @AppColumns, a field, a fact that names another such as @Capital, or an {entity} others stand under, of which each line says the one it stands under too. Such {an app} needs no form and no code.' },
     // who counts as somebody where it is asked who may know on which lists a person stands (spaces.js, SOMEBODY)
@@ -367,6 +369,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // Custom Fields is a table of homes, whose cells are changed where they stand (apps/7938657.homes.js)
+    { intent: 'CompareEveryCustomField', was: '- A link on each line opens the fields of that listing in your PMS, where they are changed.', now: '- Rest the pointer on a value to read all of it and to see when it was written. Press it to change it: it goes to your {PMS} and is read back from there, as from {Editor}. A cell that is empty is filled in the same way.\n- A link on each line opens the fields of that {listing} in your {PMS}.' },
+    { intent: 'CustomFieldsOpenFieldInPMS', by: '', was: 'Leads to the place in your PMS where a field is changed.', now: 'Leads to the fields of {a listing} in your {PMS}. What a field says is changed on this page too, by a press on it.' },
+    { handle: 'AppEntities', was: 'Such {an app} needs no form and no code.', now: 'Behind it @GenieActivated stands for the {listings} {Genie} is on for, and the columns are what their {PMS} keeps of each: a field, {a custom field}, or every {custom field} at once with @ListingCustomFields. Such {an app} needs no form and no code.' },
     // two who change the same thing at once (merge.js, page/newer.js)
     { intent: 'WriteAnIntentInOneWindow', was: 'A change is a new version, and the ones before it stay on Mench.', now: 'A change is a new version, and the ones before it stay on {Mench}. Where somebody else changes the same {intent} while you do, both changes are kept, and of a line you both changed you are shown the two and choose.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'What you change shows at once, and is saved behind it.', now: 'What you change shows at once, and is saved behind it. Where somebody else set the same thing just before you, you see what they set and choose.' },
@@ -585,6 +591,7 @@ module.exports = {
       words: 'Each line names a fact and the property Wikidata has for it. Add a line, and that fact is held against Wikidata from the next round on. Take one away, and it is left as it stands.\n\nA number is brought up to date by itself. One thing, several things and an address wait for a yes.\n\na number is @@Population: P1082\n\none is @@ChiefExecutive: P169\none is @@ChairedBy: P488\none is @@DirectedBy: P1037\none is @@Capital: P36\none is @@HomeStadium: P115\none is @@PlaysInLeague: P118\none is @@ConservationStatus: P141\n\nseveral are @@BoardMembers: P3320\n\nan address is @@OfficialSite: P856' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'ShowTheCustomFieldsOfEachHome', title: 'See every {custom field} of each {listing}', words: 'A line for each {listing} {Genie} is on for, and a column for each {custom field} your {PMS} holds, the fullest first. Rest the pointer on a value to read all of it, and press it to change it.\n\n@@AppPage @@CustomFields\n@@AppEntities @@GenieActivated\n@@AppColumns @@ListingCustomFields' },
     // how Hostaway is asked, what it can be told to do and what it tells (docs/connector.md)
     { key: 'RunHomesThatAreAtHostaway', by: '', title: 'Run homes that are at Hostaway from here', refs: ['PMSImporter'],
       words: `Every home comes in with its address, its price and what it says of itself. So do the {reservations} of the last two years and all that are to come, with who stays, the nights that were closed by hand, every {conversation}, every {review} and the people of the account. Hostaway tells of a new {reservation} and a new {message} the moment it comes.

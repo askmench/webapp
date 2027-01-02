@@ -92,6 +92,8 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
     const called = new Map((bad.length ? await mench.entities(q, { id: [...new Set(bad.flatMap(of))] }, `id, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), u.name]));
     return { ok: true, waits: all.map(w => ({ h: at.get(w.obj).h, p: w.part || OWN, state: w.state, n: of(w).length, ...(stuck(w) ? { t: at.get(w.obj).t, what: of(w).map(id => called.get(id)).filter(Boolean).join(', '), error: w.error || undefined, task: w.task || undefined } : {}) })) };
   }
+  /** What of each listing this member may change, by its handle: the kinds its PMS takes a change of, and they were given. For a table of homes (apps/7938657.homes.js) @returns {Promise<Map<string, Set<string>>>} */
+  async function may(me) { const { conns, rows } = me && !me.viaKey ? await mine(me) : { conns: [], rows: [] }; return new Map(rows.map(l => [l.h, new Set(KINDS.filter(k => (conns[l.c].can.get(k) || {}).size && (conns[l.c].own || conns[l.c].lent.includes(k))))])); }
   async function count(me) { if (me.viaKey) return 0; const r = await waiting(me); return r.loading ? null : r.waits.reduce((s, w) => s + w.n, 0); }
 
   /* { changes: [{ h: a listing, p: the kind a part is of, k: a column, to }], confirmed }: `to` is what it holds from now on, and of a list 1 where the listing has it and 0 where it has not. Each is looked at:
@@ -127,6 +129,6 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
     await run(false);
     return { ok: true, sent: n, says };
   }
-  return { page, open, waiting, count, act, MOST };
+  return { page, open, waiting, count, may, act, MOST };
 };
 module.exports.PARTS = PARTS;
