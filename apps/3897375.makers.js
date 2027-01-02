@@ -31,7 +31,8 @@ const within = (p, id, of) => N(id) === N(of) || spaces.above(p, N(id)).includes
 /** What says where the tasks of a maker go, as the intent it is kept as: its first line, and what it references, a line each. Pure @param {{ maker: { handle: string, name: string }, to: { handle: string, name: string }, of: { handle: string, name: string }, marker: string }} w by the handles of today */
 const written = ({ maker, to, of, marker }) => [to.handle === of.handle ? Sx('SayKeepTheTasksThatMakesInThere68mk', "Keep the {tasks} that {} makes in {} there", maker.name, of.name) : Sx('SaySendTheTasksThatMakesInTo6r6b', "Send the {tasks} that {} makes in {} to {}", maker.name, of.name, to.name), '', '@' + marker, '@' + maker.handle, '@' + to.handle, ';@' + of.handle].join('\n');
 
-module.exports = ({ q, pool, pub, remove }) => {
+/** `order`: the spaces at the top of a member's list, in the order they gave them in Spaces; `remove`: takes an intent of theirs away @param {{ q: any, pool?: any, pub: any, remove: (site: any, me: any, rule: { id: number, h: string }) => Promise<any>, order?: (me: any) => Promise<number[]> }} x */
+module.exports = ({ q, pool, pub, remove, order = async () => [] }) => {
   const { Say, Refuse } = pub;
   // what makes tasks: the entities under the list, in its order. While Mench holds none it is asked again a minute later: the list may be laid after the first who asks
   const makers = () => made('what makes tasks', async () => (((await entities.tree(q, LIST, 1)) || {}).kids || []).map(k => ({ id: N(k.id), handle: k.handle, name: k.name || k.handle, cover: k.cover || '', bio: k.bio || '', born: String(k.born || '') })), { lasts: v => (v.length ? null : 60000) });
@@ -60,9 +61,11 @@ module.exports = ({ q, pool, pub, remove }) => {
     return to ? { id: to.id, handle: to.handle } : null;
   }
 
-  // the spaces somebody runs, as the tree has them, and the one they read or say this for
+  // the spaces somebody runs, as the tree has them in Tasks and in Spaces: their own order first, each before those under it. And the one they read or say this for
   async function theirs(me, space, site) {
-    const p = await spaces.now(), { runs } = spaces.stand(p, N(me.id)), all = spaces.order(p).map(id => p.byId.get(id)).filter(t => t && !t.archived && runs.has(t.id));
+    const p = await spaces.now(), { runs } = spaces.stand(p, N(me.id)), line = [], been = new Set(), walk = id => { const t = p.byId.get(N(id)); if (!t || been.has(t.id)) return; been.add(t.id); line.push(t); t.kids.forEach(walk); };
+    for (const id of [...(await order(me).catch(() => [])), ...p.tops]) walk(id);
+    const all = line.filter(t => !t.archived && runs.has(t.id));
     if (!all.length) throw new Refuse(Sx('SayOnlyWhoeverRunsASpaceSaysWhereTheTasksGoThat4qjd', "Only whoever runs {a space} says where the {tasks} go that nobody typed"));
     const named = space ? spaces.find(p, low(space)) : null, want = named && all.includes(named) ? named : null, home = site ? p.byId.get(N(site.id)) : null;
     return { p, runs, all, want, at: want || (home && all.includes(home) ? home : all[0]) };

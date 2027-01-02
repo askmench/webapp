@@ -142,7 +142,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return k;
   });
   const goes = require('./3897375.rules')({ q, pool, pub, by: ruledBy, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // when a task can be finished, when its clock starts and stops, and who reads a new one
-  const makers = require('./3897375.makers')({ q, pool, pub, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // what makes tasks by itself, and the space its tasks go to where somebody said so
+  const makers = require('./3897375.makers')({ q, pool, pub, order: spaceOrder, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // what makes tasks by itself, and the space its tasks go to where somebody said so
   const ready = async () => { const [k] = await Promise.all([ids(), goes.look()]); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "{Tasks} are being prepared. Try again in a minute")); return k; };
   // the rules a page goes by itself, as somebody presses (3897375.page.atonce.js), in a space or (0) in none
   const rulesTold = space => Object.fromEntries(['sealed', 'starts', 'kept'].map(what => [what, goes.at(space).when(what)]));
