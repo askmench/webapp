@@ -102,8 +102,8 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
-    const [n] = await q(`SELECT (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE entity_creator = $1 LIMIT 5000) m)::int AS mine, (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE entity_creator = ANY($2::bigint[]) LIMIT 5000) t)::int AS theirs`, [me.id, all]);
-    const rows = await q(api.aiPairsSql(!!n && n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0, sets.filter(s => s.agent).map(s => N(s.app.id))]);
+    const few = by => ['intents', { entity_creator: by, newest: { most: 5000, order: '' } }], n = await mench.counts(q, { mine: few(me.id), theirs: few(all) });
+    const rows = await q(api.aiPairsSql(n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0, sets.filter(s => s.agent).map(s => N(s.app.id))]);
     const loops = await loopsAmong([...new Set(rows.flatMap(r => [r.mine ? N(r.id) : 0, N(r.to)]).filter(Boolean))]);
     // in the order they were written, each stands with the maker it is to or from. What was asked through a route (`via`) stays with it: the answer a maker's model gave there, and what is said to that answer
     const byApp = new Map(), at = new Map();

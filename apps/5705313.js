@@ -127,9 +127,9 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
   const ids = rows => rows.map(r => N(r.id)), names = a => `${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`;
   async function marked(agents, own) {
     const at = await born.idsOf(q, [...MARKS, SKILL]), marks = MARKS.map(h => N(at[h.toLowerCase()])).filter(Boolean), skill = N(at[SKILL.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(HOME)])];
-    const told = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $3 AND ${names('k')})`;
-    const roots = marks.length || agents.length ? ids(await q(`SELECT DISTINCT p.id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = ANY($1::bigint[]) AND ${names('l')} AND p.entity_creator = ANY($2::bigint[]) AND (l.entity_in = ANY($4::bigint[]) OR ${told})`, [[...marks, ...agents.map(N)], by, skill, marks])) : [];
-    const answers = roots.length ? ids(await q(`SELECT DISTINCT p.id FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.entity_type = ${REPLY} AND p.entity_creator = ANY($2::bigint[]) AND ${told}`, [roots, by, skill])) : [];
+    const told = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :skill AND ${names('k')})`, made = { with: { p: 'intent_in' }, 'p.entity_creator': by, given: { skill, marks } };
+    const roots = marks.length || agents.length ? ids(await mench.links(q, { ...made, entity_in: [...marks, ...agents.map(N)], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `l.entity_in = ANY(:marks::bigint[]) OR ${told}` }, 'DISTINCT p.id')) : [];
+    const answers = roots.length ? ids(await mench.links(q, { ...made, intent_out: roots, entity_type: REPLY, if: told }, 'DISTINCT p.id')) : [];
     const theirs = own.length ? [...ids(await mench.intents(q, { entity_creator: own.map(N) }, 'id')), ...[...(await born.intentsOf(q, OF_A_SITE)).values()].map(N)] : [];
     return [...new Set([...roots, ...answers, ...theirs])];
   }
@@ -149,9 +149,9 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const entities = await mench.entities(q, {}, `u.id, ${BORN} AS born`);
     const sets = async (sql, args) => new Set((await q(sql, args)).map(r => S$(r.id)));
     // people: the members (under @ActiveMembers or a state of @NotificationLevel) and whoever holds an email or a phone
-    const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.active_links WHERE entity_type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
-      AND (entity_in = $2 OR entity_in IN (SELECT entity_out FROM mench.active_links WHERE entity_in = $3 AND entity_type = $1 AND intent_in IS NULL AND intent_out IS NULL))
-      UNION SELECT DISTINCT entity_out FROM mench.active_links WHERE entity_in = ANY($4::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);
+    const people = await mench.several(sets, [
+      ['links', { entity_type: INCLUDE, entity_out: mench.SOME, alone: true, if: `l.entity_in = :active OR l.entity_in IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :notify AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`, given: { active: ACTIVE, notify: NOTIFY } }, 'DISTINCT l.entity_out AS id'],
+      ['links', { entity_in: CONTACTS, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out']]);
     // what a fork starts without: every site but the home one, every connection a member made, every space (spaces.js)
     const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0), connections = await born.idOf(q, 'PMSConnections').catch(() => 0);
     const theirs = await mench.links(sets, { entity_type: INCLUDE, entity_in: [domains, connections], entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
@@ -177,8 +177,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     }
     // what the platform's own lists hold (WHOLE): the code names the list and reads the rest from Mench. Only what the founder or the site made and placed there
     // (only those lists are asked for, and where each list of versions stands: under others the code names stand everybody, and every booking)
-    const born$ = new Map(entities.map(u => [S$(u.id), u.born || ''])), called$ = h => S$((entities.find(u => u.born === h.toLowerCase()) || {}).id || 0), placed = (end, ids, type = INCLUDE) => q(`SELECT DISTINCT l.entity_in AS list, l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out
-      WHERE l.entity_type = $1 AND l.${end} = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.entity_creator = ANY($3::bigint[]) AND u.entity_creator = ANY($3::bigint[])`, [type, ids, [founder, S$(HOME)]]);
+    const born$ = new Map(entities.map(u => [S$(u.id), u.born || ''])), called$ = h => S$((entities.find(u => u.born === h.toLowerCase()) || {}).id || 0), ours = [founder, S$(HOME)];
+    const placed = (end, ids, type = INCLUDE) => mench.links(q, { with: { u: 'entity_out' }, entity_type: type, [end]: ids, alone: true, entity_creator: ours, 'u.entity_creator': ours }, 'DISTINCT l.entity_in AS list, l.entity_out AS id');
     const versions = await placed('entity_out', entities.filter(u => VERSIONS.test(u.born || '')).map(u => u.id));
     // (the agents everybody may ask stand in a group, and each group comes whole. What a member made for themselves stands in none)
     const groups = (await placed('entity_in', [called$(AGENTS)])).map(r => S$(r.id)), agents = (await placed('entity_in', groups)).map(r => S$(r.id)), whole = id => WHOLE.test(born$.get(id)) || groups.includes(id);

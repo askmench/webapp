@@ -148,8 +148,8 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs at these intents, a plan's own and those under the question it answers: Map(intent → [each as it stands]) @param {any} me @param {number[]} ids */
   async function atIntents(me, ids) {
     const t = await at(), out = new Map(); if (!t.job || !t.now || !ids.length) return out;
-    for (const r of await q(`SELECT x.id, x.at FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.active_links r WHERE r.intent_out = ANY($1::bigint[]) AND r.entity_type = ${REPLY} AND ${ONE('r')}) x JOIN mench.active_intents a ON a.id = x.id AND a.entity_creator <> ${N(me.id)}
-      WHERE ${PLAN('a', t, me)} ORDER BY x.id LIMIT 40`, [ids])) { const j = await read(me, N(r.id)); if (j) out.set(N(r.at), [...(out.get(N(r.at)) || []), j]); }
+    const other = { not: N(me.id) }, plan = PLAN('p', t, me);      // (written by somebody else: an AI model)
+    for (const r of await mench.several(q, [['intents', { id: ids, entity_creator: other, if: plan }, 'p.id, p.id AS at'], ['links', { intent_out: ids, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, with: { p: { on: { id: 'intent_in' }, entity_creator: other } }, if: plan }, 'p.id, l.intent_out']], 'id', 40)) { const j = await read(me, N(r.id)); if (j) out.set(N(r.at), [...(out.get(N(r.at)) || []), j]); }
     return out;
   }
   /** Did this answer that did not come belong to one of these jobs, as what they were to end with? The job says so itself @param {any[]} jobs @param {{ app: number, at: any }} x */

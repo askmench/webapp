@@ -35,7 +35,7 @@ test('a name nobody goes by today leads to whoever had it last, and a hashtag no
   const world = async (sql, args) => /AS place/.test(sql) ? [] : /AS kind/.test(sql) ? [row(MENTIONS, MENTION, '@'), row(IDEAS, NEXT, '#')] : /AS id, split_part/.test(sql) ? []
     : /AS name FROM mench\.interactions c WHERE/.test(sql) ? (looked++, assert.deepStrictEqual(args[0], ['@teams', '@nobody', '#oldplan', '#newthing']), [{ id: 5, entity_in: 10, name: '@teams' }, { id: 9, entity_in: 12, name: '@teams' }, { id: 7, entity_in: 30, name: '@teams' }, { id: 8, intent_in: 21, name: '#oldplan' }])
     : /FROM mench\.active_entities/.test(sql) && /lower\(handle\)/.test(sql) ? (args[0].includes('ann') ? [{ id: 1, handle: 'Ann', name: 'Ann', cover: '' }] : args[1].map(Number).filter(id => id === 12).map(id => ({ id, handle: 'Projects', name: 'Projects', cover: '' })))
-    : /FROM mench\.active_intents/.test(sql) && /lower\(hashtag\)/.test(sql) ? args[1].map(Number).filter(id => id === 21).map(id => ({ id, hashtag: 'NewPlan', creator: 1, title: 'New plan' })) : [];
+    : /FROM mench\.active_intents/.test(sql) && /lower\(p\.hashtag\)/.test(sql) ? args[1].map(Number).filter(id => id === 21).map(id => ({ id, hashtag: 'NewPlan', creator: 1, title: 'New plan' })) : [];
   const p = await parse(world, 'Ask @Ann\n@Teams 5\n@Nobody\n#OldPlan\n#NewThing');
   assert.deepStrictEqual(p.refs.map(r => [r.sign, r.node ? r.node.handle || r.node.hashtag : null, !!r.creates, r.value]), [['@', 'Ann', false, null], ['@', 'Projects', false, '5'], ['#', 'NewPlan', false, null], ['#', null, true, null]]); assert.deepStrictEqual([p.lost, looked], [['Nobody'], 1]);
 });

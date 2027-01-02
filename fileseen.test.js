@@ -28,8 +28,8 @@ test('every list of entities asks it: an entity\'s page and its lists, a search,
   assert.ok(/\+ \(opensAny\(me\) \? '' : ` AND \$\{FILE_SEEN\(alias, me \? me\.id : 0\)\}`\);/.test(cut('const quietEntities = ', 'const MENU_ENTRIES')), 'a search and a suggestion');
   assert.strictEqual((server.match(/quietEntities\('u', raw, me\)/g) || []).length, 2, 'a search says who asks');
   assert.ok(/quietEntities\('u', typed, me && \{ id: me\.id \}\)/.test(cut('const suggested = async', 'const listBar = ')) && (server.match(/pub\.suggest\(/g) || []).length === 1, 'a suggestion says who asks, and there is one way to make it');
-  const names = cut("const FILES = any ? '' : ' AND ' + FILE_SEEN('u', mine);", 'out.entities = {');
-  assert.strictEqual((names.match(/\$\{FILES\}/g) || []).length, 2, 'the names already taken: counted and listed');
+  const names = cut("${any ? '' : ' AND ' + FILE_SEEN('u', mine)}`, given: { low } }", 'out.entities = {');
+  assert.strictEqual((names.match(/mench\.entities\(q, where, /g) || []).length, 2, 'the names already taken: counted and listed');
   assert.ok(/if \(!u \|\| \(.*await fileShut\(u\.id, me\)\)\) return null;/.test(server), 'a glance');
 });
 console.log(passed + ' who may see a photo tests passed');

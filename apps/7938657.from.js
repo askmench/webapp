@@ -37,10 +37,7 @@ module.exports = ({ q, born, opens }) => {
   async function cleaning(stay) {
     const t = await at(), kinds = (await kindsOf(q)).map(x => N(x.id)).filter(Boolean); if (!N(stay) || !t.todo || !t.startafter) return null;
     const has = (/** @type {string} */ ids) => `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = p.id AND h.entity_in = ANY(${ids}::bigint[]) AND h.entity_type = ${MENTION} AND h.entity_out IS NULL AND h.intent_out IS NULL)`;
-    const [p] = await q(`SELECT p.id, p.hashtag FROM mench.active_links w JOIN mench.active_intents p ON p.id = w.intent_in AND p.body IS NOT NULL
-      WHERE w.entity_in = $1 AND w.entity_type = ${MENTION} AND w.entity_out IS NULL AND w.intent_out IS NULL AND ${has('$2')} AND ${has('$3')}
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id AND s.entity_out = $5)
-      ORDER BY ${has('$4')}, p.id DESC LIMIT 1`, [N(stay), [t.todo], [t.startafter], kinds, t.cancelled]);
+    const [p] = await mench.links(q, { with: { p: { on: { id: 'intent_in' }, body: mench.SOME } }, entity_in: N(stay), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `${has(':x')} AND ${has(':x2')} AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id AND s.entity_out = :cancelled)`, given: { x: [t.todo], x2: [t.startafter], cancelled: t.cancelled, kinds } }, 'p.id, p.hashtag', `${has(':kinds')}, p.id DESC`, 1);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }
   /** @param {number} since a time, in milliseconds @returns {Promise<{ tag: string, title: string, why: string, names: string[], time: string }[]>} */

@@ -82,9 +82,8 @@ const RUN = {
       : pass(Sx('SayTheGuardIsOnAnInteractionOnceWrittenIsNeverC36je', "The guard is on: {an interaction}, once written, is never changed or deleted"));
   },
   async TestInteractionsRead(x) {
-    const [r] = await x.q(`SELECT (SELECT count(*) FROM (SELECT id FROM mench.active_links ORDER BY id DESC LIMIT 3000) l WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id)) AS links,
-      (SELECT count(*) FROM (SELECT version FROM mench.active_entities ORDER BY version DESC LIMIT 1000) u WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version)) AS entities,
-      (SELECT count(*) FROM (SELECT version FROM mench.active_intents ORDER BY version DESC LIMIT 1000) p WHERE NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = p.version)) AS intents`);
+    const lacks = id => `NOT EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = ${id})`, last = a => ({ newest: { most: 1000, order: a + '.version DESC' }, if: lacks(a + '.version') });
+    const r = await mench.counts(x.q, { links: ['links', { newest: 3000, if: lacks('l.id') }], entities: ['entities', last('u')], intents: ['intents', last('p')] });
     const lost = [N(r.links) && (N(r.links) === 1 ? Sx('Say1Link0ilm', "1 {link}") : Sx('SayLinks0a8w', "{} {links}", N(r.links))), N(r.entities) && (N(r.entities) === 1 ? Sx('Say1Entity3xke', "1 {entity}") : Sx('SayEntities8fr6', "{} {entities}", N(r.entities))), N(r.intents) && (N(r.intents) === 1 ? Sx('Say1Intent2zao', "1 {intent}") : Sx('SayIntents0htp', "{} {intents}", N(r.intents)))].filter(Boolean);
     return lost.length ? fail(Sx('SayAmongTheNewestThePagesReadGoBackToNoInteract06kl', "Among the newest the pages read, {} go back to no {interaction}: what the pages show and what {Mench} holds have come apart", lost.join(', '))) : pass(Sx('SayTheNewest3000Links1000EntitiesAnd1000Intents0cka', "The newest 3,000 {links}, 1,000 {entities} and 1,000 {intents} each go back to their {interaction}"));
   },

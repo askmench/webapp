@@ -46,10 +46,10 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
   /** the pictures that are still a square cut of a photo: { id, cover, from: where the photo itself is }. `none`: those whose photo is no longer there @param {number[]} none @returns {Promise<any[]>} */
   async function squares(none) {
     if (!more) return [];
-    const rows = await q(`SELECT u.id, u.cover, split_part(cut.value, E'\\n', 2) AS cut FROM mench.active_entities u JOIN mench.active_links l ON l.entity_out = u.id AND l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL
-        JOIN mench.interactions now ON now.id = u.version AND now.entity_creator = $7 JOIN mench.interactions cut ON cut.id = now.replaces AND split_part(cut.value, E'\\n', 2) LIKE $3
-        JOIN LATERAL (SELECT max(m.id) AS last FROM mench.active_links m WHERE m.entity_in = u.id AND m.entity_type = $4 AND m.intent_in IS NOT NULL) s ON s.last IS NOT NULL
-      WHERE u.id <> ALL($5::bigint[]) ORDER BY s.last DESC LIMIT $6`, [IMAGE, INCLUDE, '%' + CUT + '%', MENTION, none, MOST.turn, site]);      // (now.creator: the site copied it, and nobody gave it another picture since)
+    const said = `FROM mench.active_links m WHERE m.entity_in = l.entity_out AND m.entity_type = ${MENTION} AND m.intent_in IS NOT NULL`, was = `split_part(c2.value, E'\\n', 2)`;
+    // (c, its picture now: the site copied it, and nobody gave it another one since. c2: the one before)
+    const rows = await mench.links(q, { entity_in: IMAGE, entity_type: INCLUDE, entity_out: { not: none }, alone: true, with: { u: 'entity_out', c: { on: { id: 'u.version' }, entity_creator: site }, c2: { on: { id: 'c.replaces' } } }, if: `${was} LIKE :cut AND EXISTS (SELECT 1 ${said})`, given: { cut: '%' + CUT + '%' } },
+      `u.id, u.cover, ${was} AS cut, (SELECT max(m.id) ${said}) AS last`, 'last DESC', MOST.turn);
     more = rows.length > 0; return rows.map(r => ({ id: N(r.id), cover: String(r.cover), from: String(r.cut).replace(CUT, WHOLE + 'h_' + MOST.whole + ',w_' + MOST.whole + ',q_auto/') }));
   }
   /** those of them whose entity shows that address still: where it shows another picture now, the link is taken back @param {any[]} was @param {number[]} shown */

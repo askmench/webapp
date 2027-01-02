@@ -11,7 +11,7 @@ const run = async (sql, args = []) => {
   const wrote = writes(sql, args, c => { if (c.replaces) { const i = links.findIndex(l => l.id === c.replaces); if (i >= 0) links.splice(i, 1); } else if (c.entity_in) links.push({ id: ++next, choice: c.entity_in, conn: c.entity_out, by: c.by }); return next; });
   if (wrote) return wrote;
   if (Array.isArray(args[0]) && String(args[0][0]).startsWith('@')) return args[0].map(h => ({ born: h.slice(1), id: born.get(h) || (born.set(h, 1000 + born.size), born.get(h)), live: true }));
-  if (/ARRAY\(SELECT k\.num/.test(sql)) return args[3] === 51 ? [connection(800, 'Trip', 700), connection(801, 'Books', 701)] : [];
+  if (/ARRAY\(SELECT k\.num/.test(sql)) return args[2] === 51 ? [connection(800, 'Trip', 700), connection(801, 'Books', 701)] : [];
   if (/^SELECT l\.entity_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'A2AAgent', born: 'a2aagent', name: 'A2A Agent', cover: '' }, { list: args[0][0], id: 701, handle: 'Guesty', born: 'guesty', name: 'Guesty', cover: '' }];
   if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
   if (/^SELECT l\.id, l\.entity_in AS choice/.test(sql)) return links.filter(l => args.flat().includes(l.conn));

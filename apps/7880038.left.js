@@ -50,7 +50,7 @@ module.exports = ({ q, born, answeredFor, tasksOf, readable, titled, TITLE = 'p.
     const kinds = [k.step, k.question].filter(Boolean), [from] = kinds.length ? await mench.interactions(q, { time: { over: new Date(Date.now() - SHOWS.days) } }, 'id', 'time', 1) : []; if (!from) return { ids: [], stand: new Map() };
     const ids = (await mench.links(q, { entity_in: kinds, intent_in: { from: N(from.id) }, if: bare('l') }, 'DISTINCT l.intent_in AS id', '1 DESC', 2000)).map(r => N(r.id)); return { ids, stand: await of(me, ids) };
   }
-  const named = async ids => new Map((await titled(await q(`SELECT p.id, p.hashtag, ${TITLE} AS title, coalesce(nullif(u.name, ''), u.handle) AS name, i.time FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.entity_creator JOIN mench.interactions i ON i.id = p.id WHERE p.id = ANY($1::bigint[])`, [ids]))).map(r => [N(r.id), r]));
+  const named = async ids => new Map((await titled(await mench.intents(q, { id: ids, with: { u: 'entity_creator', c: 'id' } }, `p.id, p.hashtag, ${TITLE} AS title, coalesce(nullif(u.name, ''), u.handle) AS name, c.time`))).map(r => [N(r.id), r]));
   async function waits(me) {
     if (!me || !me.id || me.viaKey) return []; const k = await at(), { ids, stand } = await lately(me, k), open = ids.filter(id => { const x = stand.get(id); return x && !x.task && !x.said && !x.no; }); if (!open.length) return [];
     const rows = await named(open), by = new Map();
@@ -67,7 +67,7 @@ module.exports = ({ q, born, answeredFor, tasksOf, readable, titled, TITLE = 'p.
   /** What this member called not needed of what answers left them, the newest first, each as what they declined is kept (apps/5699954.kept.js): { says, at, answer, … }. An AI model they ask is told it with that @param {number} member @param {number} [most] */
   async function refused(member, most = 300) {
     const k = await at(); if (!k.no || !N(member)) return [];
-    const rows = await titled(await q(`SELECT p.id, p.hashtag, ${TITLE} AS title, i.time FROM mench.active_links l JOIN mench.interactions i ON i.id = l.id JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${onList('l', '$1')} AND l.entity_in = $2 ORDER BY l.id DESC LIMIT $3`, [k.no, N(member), most]));
+    const rows = await titled(await mench.links(q, { entity_type: LISTED, entity_out: k.no, entity_in: N(member), with: { c: 'id', p: 'intent_in' } }, `p.id, p.hashtag, ${TITLE} AS title, c.time`, 'l.id DESC', most));
     return rows.map(r => ({ tells: 0, tool: '#' + r.hashtag, about: '', with: [], says: line(r.title), said: '', at: new Date(r.time).getTime(), answer: N(r.id), conn: 0, n: 0 })).filter(p => p.says);
   }
   /** What an answer to this member is told of the steps that are tasks already, or '': those of the last days, the newest first, each with its task @param {any} me @param {{ keep?: (words: string) => boolean }} [about] keep: what may be told at all */

@@ -24,11 +24,7 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
   }
   async function translationsOf(intentId) {
     const L = await pub.languages(q);
-    const rows = await q(`SELECT t.id, t.hashtag, t.entity_creator AS creator, cu.handle AS by, cu.name AS byname,
-        (SELECT array_agg(l.entity_in) FROM mench.active_links l WHERE l.intent_in = t.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
-      FROM mench.active_links r JOIN mench.active_intents t ON t.id = r.intent_in JOIN mench.active_entities cu ON cu.id = t.entity_creator
-      WHERE r.intent_out = $1 AND r.entity_type = $2 AND r.entity_in IS NULL AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = t.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL)
-      ORDER BY t.id`, [intentId, REPLY, (await idsOf(q, [TRANSLATION]))[TRANSLATION] || 0]);
+    const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator' }, intent_out: intentId, entity_type: REPLY, entity_in: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :x AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { x: (await idsOf(q, [TRANSLATION]))[TRANSLATION] || 0 } }, 'p.id, p.hashtag, p.entity_creator AS creator, u.handle AS by, u.name AS byname, (SELECT array_agg(m.entity_in) FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in IS NOT NULL AND m.entity_out IS NULL AND m.intent_out IS NULL) AS refs', 'p.id');
     return rows.map(r => { const lang = (r.refs || []).map(N).map(id => L.byId.get(id)).find(Boolean); return { hashtag: r.hashtag, by: { handle: r.by, name: r.byname || r.by }, lang: lang ? { handle: lang.handle, name: lang.name, code: lang.code } : { handle: 'English', name: Sx('SayEnglish', "{English}"), code: 'en' } }; });
   }
   async function translate(site, me, body) {

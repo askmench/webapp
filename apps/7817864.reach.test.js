@@ -15,7 +15,7 @@ function make({ members = {} } = {}) {
     const sent = /^SELECT count\(\*\)::int AS n FROM mench\.interactions c WHERE c\.entity_type = (\d+) AND c\.time/.exec(sql); if (sent) return [{ n: L.links.filter(l => l.type === Number(sent[1])).length }];      // (how many of a kind went out)
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.active_(entities|intents)/.test(sql)) return [];
-    if (/ AS what, /.test(sql)) return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === a[1] && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === a[1] && a[0].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in }));
+    if (/ AS what, /.test(sql)) { const stopped = Number(/ AND l\.entity_in = (\d+)/.exec(sql)[1]); return L.links.filter(l => (l.type === INCLUDE ? l.entity_in === stopped && a[0].includes(l.entity_out) : l.type === LISTED && l.entity_out === stopped && a[1].includes(l.entity_in))).map(l => ({ id: l.id, who: l.type === INCLUDE ? l.entity_out : l.entity_in, what: l.type === INCLUDE ? l.num : null, intent: l.intent_in })); }
     const rows = L.links.filter(fits(sql, a)); return / DESC/.test(sql) ? rows.reverse() : rows;
   };
   const pool = { connect: async () => ({ query: async (s, a) => ({ rows: await run(s, a) }), release() {} }) }, key = Buffer.alloc(32, 7);

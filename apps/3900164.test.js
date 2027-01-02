@@ -50,7 +50,7 @@ function app({ by = 'fay', of = ['Canada', 'USA'], every = null } = {}) {
   const run = async (sql, args = []) => {
     const interaction = writes(sql, args, c => { wrote.push(c.replaces ? 'taken back ' + c.replaces : 'placed under ' + c.entity_in + (c.num ? ', for ' + c.num : '')); return 9000 + wrote.length; }); if (interaction) return interaction;
     if (Array.isArray(args[0]) && String(args[0][0]).startsWith('@')) return args[0].map(h => ({ born: h.slice(1), id: born.get(h) || (born.set(h, 1000 + born.size), born.get(h)), live: true }));
-    if (/ARRAY\(SELECT k\.num/.test(sql)) return args[3] === P[by] && !/<>/.test(sql.split('c.entity_creator')[3] || '') ? [{ id: 800, handle: 'GuestyNorth', name: 'Guesty North', cover: '', creator: P[by], pms: 700, site: 90, company: T[of[0]] || P[by], companies: of.length ? of.map(h => T[h]) : [P[by]] }] : [];
+    if (/ARRAY\(SELECT k\.num/.test(sql)) return / u\.entity_creator\) = \$3 ORDER/.test(sql) && args[2] === P[by] ? [{ id: 800, handle: 'GuestyNorth', name: 'Guesty North', cover: '', creator: P[by], pms: 700, site: 90, company: T[of[0]] || P[by], companies: of.length ? of.map(h => T[h]) : [P[by]] }] : [];
     if (/^SELECT l\.entity_in AS list/.test(sql)) return [{ list: args[0][0], id: 700, handle: 'Hostaway', born: 'hostaway', name: 'Hostaway', cover: '' }];
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: 'PMSApps', born: 'pmsapps', name: 'PMS' }];
     if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return named.filter(u => args[0].includes(u.id));

@@ -16,8 +16,8 @@
      stays   what somebody else wrote there, and what keeps an intent of theirs closed
      last    the project the connection made for its tasks goes with the last of them, unless somebody put something there */
 const mench = require('../interactions'), { idsOf } = require('../born'), spaces = require('../spaces'), M = require('./3900164.pmsmodel');
-const { INCLUDE, MENTION, REMOVAL } = require('../ids'), { LIMITS } = require('../limits');
-const N = Number, FEW = 40, MANY = 400, SLICE = 150, REST = 4, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change, at most. MANY: links in one, where each goes alone. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
+const { INCLUDE, MENTION } = require('../ids'), { LIMITS } = require('../limits');
+const N = Number, FEW = 40, MANY = 400, SLICE = 150, REST = 4, WORDS = '[^[:space:]][[:space:]]+[[:alpha:]]';      // FEW: intents in one change, at most. MANY: links in one, where each goes alone. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
 
 /** What is left of something is done so many at a time that no change takes longer than SLICE, one to begin with, and with a rest several times as long after each. `one(most)`: does up to so many, and gives how many it found and how long the change took; 0 once
     none is found, which is when nothing is left. `on`: whether it is still asked for. Gives whether it was called off
@@ -72,7 +72,7 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
     const rows = await mench.intents(run, { id: some }, 'id, version');
     const ties = await mench.links(run, { if: '(l.intent_in = ANY(:some::bigint[]) OR l.intent_out = ANY(:some::bigint[])) AND NOT (l.entity_type = ANY(:limits::bigint[]) AND l.intent_out = ANY(:some::bigint[]) AND l.intent_in <> ALL(:some::bigint[]))', given: { some, limits: LIMITS } }, 'l.id');
     await mench.takeBack(run, site, by, ties.map(l => l.id)); await mench.takeBack(run, site, by, rows.map(p => p.version));
-    await run(`SELECT count(mench.takedown(x.id, $2, ${REMOVAL})) FROM (SELECT c.id FROM mench.interactions c WHERE c.intent_in = ANY($1::bigint[]) AND c.entity_creator = ANY($3::bigint[]) AND c.value ~ ${WORDS} ORDER BY c.id) x`, [some, by, [...all, by]]);
+    await mench.blank(run, by, { intent_in: some, entity_creator: [...all, by], value: { match: WORDS } });
     return rows.length;
   });
   /** The project a connection made for its tasks, once nothing is in it any more @param {number} site @param {number} by @param {number[]} all */

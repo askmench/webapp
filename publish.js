@@ -44,9 +44,9 @@ async function lookup(q, texts, entityIds = []) {
     for (const [id, to] of into) { const u = now.find(x => Number(x.id) === to); if (u) un.set(id, u); }
     // one removed since: the last name it had, from the last interaction that wrote it. Kept five minutes, as is that it never had one
     if (gone.size > 20000) gone.clear();
-    for (const [sign, slot, type, others] of [['@', 'entity_in', ENTITY, 'c.entity_out IS NULL AND c.intent_in IS NULL'], ['#', 'intent_in', INTENT, 'c.entity_in IS NULL AND c.intent_out IS NULL']]) {
+    for (const [sign, slot, of] of /** @type {const} */ ([['@', 'entity_in', { entity_type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE }], ['#', 'intent_in', { entity_type: INTENT, entity_in: mench.NONE, intent_out: mench.NONE }]])) {
       const ids = asked(sign).filter(id => !(sign === '@' && un.has(id))); if (!ids.length) continue;
-      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.interactions c WHERE c.${slot} = ANY($1::bigint[]) AND c.entity_type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
+      const last = new Map((await mench.interactions(q, { ...of, [slot]: ids, value: mench.SOME }, `DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name`, `c.${slot}, c.id DESC`).catch(() => [])).map(r => [Number(r.id), r.name]));
       for (const id of ids) gone.set(sign + id, { until: Date.now() + 300000, name: last.get(id) || '' });
     }
   }
@@ -118,7 +118,7 @@ async function parse(q, text) {
   }
   const read = (handles, uids, tags, pids) => Promise.all([
     handles.length + uids.length ? mench.entities(q, { if: '(lower(handle) = ANY(:handles) OR id = ANY(:uids::bigint[]))', given: { handles, uids } }, 'id, handle, name, cover') : [],
-    tags.length + pids.length ? q(`SELECT id, hashtag, entity_creator AS creator, ${TITLE('body')} AS title FROM mench.active_intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [tags, pids]) : []]);
+    tags.length + pids.length ? mench.intents(q, { if: 'lower(p.hashtag) = ANY(:tags) OR p.id = ANY(:pids::bigint[])', given: { tags, pids } }, `p.id, p.hashtag, p.entity_creator AS creator, ${TITLE('p.body')} AS title`) : []]);
   const [us, ps] = await read([...names['@']], [...ids['@']], [...names['#']], [...ids['#']]);
   // a name nobody goes by today, that an entity or an intent had before, leads to it, as its address does
   const held = new Set([...us.map(u => '@' + u.handle.toLowerCase()), ...ps.map(p => '#' + p.hashtag.toLowerCase())]), had = await whoHad(q, ['@', '#'].flatMap(s => [...names[s]].map(n => s + n)).filter(n => !held.has(n)));

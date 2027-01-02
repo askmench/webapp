@@ -47,8 +47,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0));
     // interactions are numbered as they are written, so those of these hours begin at the first of them: only what stands from there on is read, and of an import of a hundred thousand nothing else
     const [first] = await mench.interactions(q, { if: `c.time > now() - interval '${Number(TREND.hours)} hours'` }, 'c.id', 'c.time, c.id', 1); if (!first) return { intents: [], tags: [] };
-    const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.entity_type AS type, count(*) AS n FROM mench.active_links l${own ? ' JOIN mench.interactions c ON c.id = l.id AND c.entity_domain = $3' : ''}
-        WHERE l.id >= $2 AND l.entity_type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL) GROUP BY 1, 2`, [[...W8.keys()], first.id, ...(own ? [site.id] : [])]);
+    const read = async own => mench.links(q, { ...(own && { with: { c: 'id' }, 'c.entity_domain': site.id }), id: { from: first.id }, entity_type: [...W8.keys()], if: `${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)`, by: '1, 2' }, 'coalesce(l.intent_out, l.intent_in) AS intent, l.entity_type AS type, count(*) AS n');
     let rows = await read(true);
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();
@@ -112,9 +111,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (site.covers) return { intents: await present(pinned), more: null };
     const led = pinned.length ? await mench.links(q, { with: { p: 'intent_out' }, entity_type: T.next, intent_in: pinned.map(x => x.id), if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD, `l.intent_in, ${listOrder.LEADS('l')}`, 40) : [];
     const top = [...pinned, ...led].map(x => x.id);
-    const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.active_intents p
-      WHERE p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
-      ORDER BY p.id DESC LIMIT ${BATCH + 1}`, paging ? [T.mention, T.startEntity, LIMITS, top, before] : [T.mention, T.startEntity, LIMITS, top]);
+    const started = site.id !== HOME.id ? [] : await mench.intents(q, { id: { not: top, ...(paging && { under: before }) }, if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_type = ${T.mention} AND l.entity_in = ${T.startEntity} AND l.intent_in IS NOT NULL) AND ${OPEN.replace('$L', ':limits')}`, given: { limits: LIMITS } }, CARD, 'p.id DESC', BATCH + 1);
     const more = started.length > BATCH ? String(started[BATCH - 1].id) : null, batch = started.slice(0, BATCH);
     const seen = new Set(), all = (paging ? batch : [...pinned, ...led, ...batch]).filter(x => !seen.has(String(x.id)) && seen.add(String(x.id)));
     return { intents: await present(all), more };
@@ -220,11 +217,11 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
           // the authors the people I follow follow
           follows.length ? mench.links(q, { entity_type: social.TYPE.follow, entity_out: follows.slice(0, 2000), alone: true, by: '1' }, 'l.entity_in AS id, count(*) AS n', '2 DESC', 500) : [],
           // the authors whose intents I liked, saved or walked
-          q(`SELECT p.entity_creator AS id, count(*) AS n FROM (SELECT coalesce(intent_in, intent_out) AS intent FROM mench.active_links WHERE entity_in = $1 AND entity_out IS NULL AND entity_type = ANY($2) ORDER BY id DESC LIMIT 2000) l JOIN mench.active_intents p ON p.id = l.intent GROUP BY 1 ORDER BY 2 DESC LIMIT 500`, [me.id, [T.agree, T.save, T.start, T.cont]]),
+          mench.links(q, { with: { p: { on: { id: 'coalesce(l.intent_in, l.intent_out)' } } }, entity_in: me.id, entity_out: mench.NONE, entity_type: [T.agree, T.save, T.start, T.cont], newest: 2000, by: 'p.entity_creator' }, 'p.entity_creator AS id, count(*) AS n', '2 DESC', 500),
           // the intents the people I follow liked or saved
           follows.length ? mench.links(q, { entity_type: [T.agree, T.save, social.TYPE.repost], entity_in: follows.slice(0, 2000), entity_out: mench.NONE, if: MEANT, by: '1' }, 'coalesce(l.intent_out, l.intent_in) AS intent, count(DISTINCT l.entity_in) AS n', '2 DESC', 3000) : [],
           // what I have seen, liked or saved already
-          q(`SELECT DISTINCT coalesce(intent_in, intent_out) AS intent FROM (SELECT intent_in, intent_out FROM mench.active_links WHERE entity_in = $1 AND entity_out IS NULL AND entity_type = ANY($2) ORDER BY id DESC LIMIT 6000) l`, [me.id, [T.seen, T.start, T.cont, T.agree, T.save]]),
+          mench.links(q, { entity_in: me.id, entity_out: mench.NONE, entity_type: [T.seen, T.start, T.cont, T.agree, T.save], newest: 6000 }, 'DISTINCT coalesce(intent_in, intent_out) AS intent'),
           // what I asked to see fewer of: those intents go, and their authors count for less
           mench.links(q, { with: { p: 'intent_out' }, entity_type: social.TYPE.fewer, entity_in: me.id, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.intent_out AS intent, p.entity_creator AS creator', 'l.id DESC', 2000),
           // the intents that reference a hashtag I follow

@@ -48,16 +48,16 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
     if (parts.length > 3) return own;
     // the page of an entity; and what stands under it, gone through in Slide over that page (apps/44172.js), which is at home there
     const named = parts.length === 2 && parts[1][0] === '@' && '/' + parts[0].toLowerCase() === (await pathOf('slide')).toLowerCase() ? parts[1] : parts[0];
-    if (/^@[A-Za-z0-9_.]{1,120}$/.test(named)) return (await ofEntity('lower(u.handle) = lower($1)', named.slice(1), { ...own, at }, site, origin, true)) || own;
+    if (/^@[A-Za-z0-9_.]{1,120}$/.test(named)) return (await ofEntity({ named: named.slice(1) }, { ...own, at }, site, origin, true)) || own;
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
     const c = await intent(last);
     if (c) { const photo = (c.files || []).find(f => f.kind === 'photo' && f.url), url = photo ? absolute(photo.url, origin) : '', by = (c.author && (c.author.name || c.author.handle)) || '';
       return { title: flat(c.title, 110) || own.title, about: flat(wordsOf(c.text), 200) || Sx('SayAnIntentByOn4j4a', "{An intent} by {} on {}", by, site.name), image: url ? { url: sized(url, 1200, 630), wide: true } : own.image, kind: 'article', at, one: (await home(c.id) || origin) + '/' + [...parts.slice(0, -1), c.hashtag].map(plainly).join('/'), by, time: c.time, md: '/' + c.hashtag + '.md' }; }
     const app = parts.length === 1 ? await appOf(last) : 0;
-    return (app && await ofEntity('u.id = $1', app, { ...own, at }, site, origin)) || own;
+    return (app && await ofEntity({ id: app }, { ...own, at }, site, origin)) || own;
   }
-  async function ofEntity(where, value, own, site, origin, itself = false) {      // itself: its own page, and not the app it stands for
-    const [u] = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio FROM mench.active_entities u WHERE ${where} LIMIT 1`, [value]);
+  async function ofEntity(which, own, site, origin, itself = false) {      // itself: its own page, and not the app it stands for
+    const [u] = await mench.entities(q, which, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`, '', 1);
     const url = u ? absolute(u.cover, origin) : '';
     if (!u || ((url || /^https?:\/\//.test(u.bio)) && await shut(Number(u.id)))) return null;
     return { ...own, title: flat(u.name, 110), about: flat(String(u.bio).split('\n').find(l => l.trim()), 200) || Sx('SayOn2isv', "@{} on {}", u.handle, site.name), image: url ? { url, wide: false } : own.image, one: itself ? (await home(Number(u.id)) || origin) + '/@' + u.handle : own.at, md: '/@' + u.handle + '.md' };

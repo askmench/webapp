@@ -76,7 +76,7 @@ test('a model is asked once, at a press, for its member alone: never through a k
   const q = async (sql, args) => {
     if (/SELECT min\(u\.id\) AS id/.test(sql)) return [{ born: 'distill', id: 12 }, { born: 'distilled', id: 13 }, { born: 'aimemory', id: 14 }, { born: 'todo', id: 15 }].filter(u => args[0].includes(u.born));      // (born.js: entities by the handle they were born with)
     if (/SELECT id FROM mench\.active_intents p WHERE lower\(p\.hashtag\)/.test(sql)) return intents.filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
-    if (/SELECT x FROM/.test(sql)) return args[0] === 1 ? [{ x: 2 }] : [];
+    if (/SELECT l\.intent_in AS x/.test(sql)) return args[0] === 1 ? [{ x: 2 }] : [];
     if (/FROM mench\.active_intents p JOIN mench\.active_entities u/.test(sql)) return intents.filter(p => args[0].includes(p.id));
     if (/SELECT DISTINCT intent_in FROM mench\.active_links/.test(sql)) return [];
     if (/SELECT handle FROM mench\.active_entities u WHERE u\.id/.test(sql)) return [{ handle: 'Distill' }];

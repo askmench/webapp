@@ -68,9 +68,8 @@ module.exports = ({ q, BROUGHT_IN, owns, writes, reads, looked = async () => {},
   // when it was changed: its own words, what placed it, and what was taken away
   async function changes(kind, id) {
     const own = mench.interactions(q, { entity_type: kind, [kind === ENTITY ? 'entity_in' : 'intent_in']: id, [kind === ENTITY ? 'intent_in' : 'entity_in']: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE }, 'c.time', 'c.id DESC', LOOKED); if (kind === INTENT) return (await own).map(r => r.time);
-    const placed = { 'v.entity_out': id, 'v.entity_in': mench.SOME, 'v.entity_type': PLACED, 'v.intent_in': mench.NONE, 'v.intent_out': mench.NONE };
-    return (await Promise.all([own, mench.interactions(q, { entity_out: id, entity_in: mench.SOME, entity_type: PLACED, alone: true }, 'c.time', 'c.id DESC', LOOKED),
-      q(`SELECT c.time FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.entity_type = ${REMOVAL} WHERE v.entity_out = $1 AND v.entity_in IS NOT NULL AND v.entity_type = ANY('{${PLACED}}'::bigint[]) AND v.intent_in IS NULL AND v.intent_out IS NULL ORDER BY c.id DESC LIMIT ${LOOKED}`, [id])])).flat().map(r => r.time);
+    const placed = { entity_out: id, entity_in: mench.SOME, entity_type: PLACED, alone: true };
+    return (await Promise.all([own, mench.interactions(q, placed, 'c.time', 'c.id DESC', LOOKED), mench.interactions(q, { ...placed, with: { c2: { on: { replaces: 'id' }, entity_type: REMOVAL } } }, 'c2.time', 'c2.id DESC', LOOKED)])).flat().map(r => r.time);
   }
   // whether it is one of what everybody knows: in a list of @Encyclopedia, or an app
   const everybody = async id => { const at = await born.idsOf(q, ['Encyclopedia', 'ConnectorGroups', 'apps']), over = [at.encyclopedia, at.connectorgroups].map(N).filter(Boolean); return (await mench.links(q, { entity_out: id, entity_type: INCLUDE, alone: true, if: `(l.entity_in = :apps OR EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = l.entity_in AND k.entity_in = ANY(:over::bigint[]) AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { apps: N(at.apps) || 0, over } }, '1', '', 1)).length > 0; };

@@ -91,8 +91,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", tag));
     const path = scope === 'chat' ? await ai.pathUp(N(p.id)) : [N(p.id)], root = path[path.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'intent') for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
-      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.entity_type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.entity_type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
+      const two = { entity_in: mench.NONE, entity_out: mench.NONE }, kids = await mench.several(q, [['links', { ...two, intent_out: order[i], entity_type: REPLIES }, 'l.intent_in AS x, l.id'], ['links', { ...two, intent_in: order[i], entity_type: NEXT, intent_out: mench.SOME }, 'l.intent_out, l.id']], 'id');
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
     const rows = await mench.intents(q, { with: { u: 'entity_creator' }, id: order }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, coalesce(nullif(u.name, ''), u.handle) AS name`), by = new Map(rows.map(r => [N(r.id), r]));

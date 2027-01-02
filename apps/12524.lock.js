@@ -24,8 +24,8 @@ module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, l
     const files = new Map(); for (const r of rows) { const name = String(r.cover).split('/').pop(), f = files.get(name) || files.set(name, { url: r.cover, name, of: [], shows: 0, open: false }).get(name); f.of.push({ id: N(r.id), handle: r.handle }); f.shows += r.shows; f.open = f.open || r.open; }
     const out = [];
     for (const f of [...files.values()].filter(f => !f.open && media.NAME.test(f.name))) {      // (the few that are left are looked for everywhere else an address can stand)
-      const at = '%' + f.name + '%', [x] = await q(`SELECT EXISTS (SELECT 1 FROM mench.active_entities u WHERE (u.cover LIKE $1 AND u.id <> ALL($2)) OR u.bio LIKE $1) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.value LIKE $1) OR EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.body LIKE $1) AS used`, [at, f.of.map(u => u.id)]);
-      if (!x.used) out.push({ url: f.url, name: f.name, of: f.of, shows: f.shows });
+      const like = '%' + f.name + '%', used = (await mench.entities(q, { if: '(u.cover LIKE :like AND u.id <> ALL(:own::bigint[])) OR u.bio LIKE :like', given: { like, own: f.of.map(u => u.id) } }, '1', '', 1)).length || (await mench.intents(q, { body: { like } }, '1', '', 1)).length || (await mench.links(q, { value: { like } }, '1', '', 1)).length;
+      if (!used) out.push({ url: f.url, name: f.name, of: f.of, shows: f.shows });
     }
     return out;
   }

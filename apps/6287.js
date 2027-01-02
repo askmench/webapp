@@ -137,16 +137,14 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, s
   // Every app Mench lists under @apps that is no connector, each with where it stands here: what Marketplace and the left menus choose from
   async function views() {
     // an app and the lists it is under are known by the handles they were born with, so a renamed app keeps its page and its place
-    const rows = await q(`SELECT u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
+    // (placed under @apps, which no other kind of link does; and a person listed there is not an app)
+    const people = `EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in IN (${EMAIL}, ${PHONE}) AND c.intent_in IS NULL AND c.intent_out IS NULL)`;
+    const rows = await mench.links(q, { entity_in: APPS_HOME, entity_type: pub.INCLUDE, alone: true, entity_out: { not: APPS_HOME }, with: { u: 'entity_out' }, if: 'NOT ' + people, given: { groups: (await born.idOf(q, 'ConnectorGroups')) || 0 } }, `u.id, u.handle, ${born.BORN('u')} AS born, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
         ARRAY(SELECT ${born.BORN('g')} FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL) AS groups,
         ARRAY(SELECT g.name FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.intent_in IS NULL AND x.intent_out IS NULL AND ${born.BORN('g')} LIKE 'superpowerof%' ORDER BY x.id LIMIT 1) AS powers,
         ARRAY(SELECT x.entity_in FROM mench.active_links x WHERE x.entity_out = u.id AND x.entity_type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS ids,
-        ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.active_links x JOIN mench.active_links gx ON gx.entity_out = x.entity_in AND gx.entity_in = $3 AND gx.entity_type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
-          WHERE x.entity_out = u.id AND x.entity_type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector
-      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out
-      WHERE l.entity_in = $1 AND l.entity_type = ${pub.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL AND u.id <> $1      -- placed under @apps: another kind of link is not
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = u.id AND c.entity_in = ANY($2) AND c.intent_in IS NULL AND c.intent_out IS NULL)         -- a person listed under @apps is not an app
-      ORDER BY lower(u.name)`, [APPS_HOME, [EMAIL, PHONE], (await born.idOf(q, 'ConnectorGroups')) || 0]);
+        ${HIDDEN} AS hidden, EXISTS (SELECT 1 FROM mench.active_links x JOIN mench.active_links gx ON gx.entity_out = x.entity_in AND gx.entity_in = :groups AND gx.entity_type = ${pub.INCLUDE} AND gx.intent_in IS NULL AND gx.intent_out IS NULL
+          WHERE x.entity_out = u.id AND x.entity_type = ${pub.INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL) AS connector`, 'lower(u.name)');
     const none = await shuts(), talks = new Map((await ai.apps()).map(a => [a.id, a]));                       // the AI apps: live where this code can speak to them, or need no key of their own
     // Apps and connectors are apart. An app that needs a connection to something outside Mench is a connector, and is in
     // Connectors alone, not among the apps: an AI app that speaks to an outside service (ChatGPT, Claude, Gemini AI, Grok:

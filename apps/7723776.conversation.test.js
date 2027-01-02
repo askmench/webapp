@@ -51,7 +51,7 @@ const own = body => talks.own(body, { quiet, says });
     if (/^SELECT l\.intent_out AS id/.test(sql)) return [{ id: 4 }];
     const row = id => ({ id, hashtag: intents[id][0], body: intents[id][1], creator: intents[id][2], handle: intents[id][2] === 9 ? 'Claude' : 'Shervin' });
     if (/^SELECT l\.intent_in AS up/.test(sql)) return [[2, 3], [2, 4], [4, 6]].filter(([up]) => args[0].includes(up)).map(([up, id]) => ({ up, ...row(id) }));
-    if (/^SELECT b\.id, b\.hashtag/.test(sql)) return args[0].map(row);
+    if (/^SELECT p\.id, p\.hashtag, p\.body, p\.entity_creator AS creator, p\.version, u\.handle/.test(sql)) return args[0].map(row);
     throw new Error('not asked here: ' + sql);
   };
   const talk = (shut = []) => { const at = { q: q(shut), pub: { lookup: async () => new Map(), named: t => t }, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])), readers: { tells: async (them, ids) => new Set(ids.map(Number).filter(id => !them.open || !shut.includes(id))) }, files: async ids => new Map(ids.includes(1) ? [[1, [{ handle: 'Photo', kind: 'image' }]]] : []), quiet: async () => new Set(), says };

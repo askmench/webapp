@@ -63,8 +63,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   // what: 'all', a kind's key ('loops'), or one sender: 'i123' (an intent: a loop) or 'e456' (an entity: a list)
   const oneOf = what => { const m = /^([ie])(\d{1,18})$/.exec(String(what || '')); return m ? { [m[1] === 'i' ? 'intent' : 'from']: N(m[2]) } : null; };
   // of these members, what each stopped: { id, who, from (a kind, every email or a list), intent (a loop) }
-  const stoppedBy = async (t, ids) => (t.EmailStopped && ids.length ? await q(`SELECT l.id, l.entity_out AS who, l.num AS what, NULL::bigint AS intent FROM mench.active_links l WHERE ${saysOf('l', '$2')} AND l.entity_out = ANY($1::bigint[])
-    UNION ALL SELECT l.id, l.entity_in, NULL, l.intent_in FROM mench.active_links l WHERE ${onList('l', '$2')} AND l.entity_in = ANY($1::bigint[])`, [ids, t.EmailStopped]) : []).map(r => ({ id: N(r.id), who: N(r.who), from: N(r.what), intent: N(r.intent) }));
+  const stoppedBy = async (t, ids) => (t.EmailStopped && ids.length ? await mench.several(q, [['links', { entity_out: ids, if: saysOf('l', N(t.EmailStopped)) }, 'l.id, l.entity_out AS who, l.num AS what, NULL::bigint AS intent'], ['links', { entity_in: ids, if: onList('l', N(t.EmailStopped)) }, 'l.id, l.entity_in, NULL, l.intent_in']]) : []).map(r => ({ id: N(r.id), who: N(r.who), from: N(r.what), intent: N(r.intent) }));
   async function stops(id) { const t = await at(), rows = await stoppedBy(t, [N(id)]); return { t, rows, all: rows.some(r => r.from === t[LIST]) }; }
   // Which emails a member gets: { all, kinds: [{ key, name, about, on }], one } (`one`: whether that one sender is stopped)
   async function chosen(id, one = '') {

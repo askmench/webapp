@@ -53,7 +53,8 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
     return Number(r.n) > 0 ? Number(r.n) + 1 : 0;
   }
   const removeAll = async (run, site, me, ids) => { for (const id of ids) await mench.takeBack(run, site.id, me.id, id); return ids.length; };
-  const IS_OPEN = OPEN.replace('$L', '$2');
+  // the intent something is done to, with whether it is open, and whether this member is let in all the same
+  const named = async (run, me, hashtag) => (await mench.intents(run, { named: String(hashtag || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.hashtag, p.entity_creator AS creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`))[0];
 
   // A member opened a profile or an intent's page: one link, as Mench shapes them. View Entity places the viewer under
   // the entity seen (as Follow does); View Intent is the member on the intent. Opening the same one again within half an hour
@@ -64,17 +65,17 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!looked(me.id)) return { ok: true, interactions: 0 };        // intents are seen as they scroll by, so a reader of a long list asks often
     return write(async run => {
-      const recent = `AND EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 minute' * ${ONCE.seen})`, again = body.pin === true;      // (one pinned in their left menu is opened again to see what is new under it, which its number counts from this opening on: apps/7950527.js)
+      const recent = `EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 minute' * ${ONCE.seen})`, again = body.pin === true;      // (one pinned in their left menu is opened again to see what is new under it, which its number counts from this opening on: apps/7950527.js)
       if (body.entity) {
         const [u] = await mench.entities(run, { named: String(body.entity).replace(/^@/, '') }, 'id');
         if (!u || N(u.id) === me.id) return { ok: true, interactions: 0 };
-        if (!again && (await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenEntity, u.id, me.id])).length) return { ok: true, interactions: 0 };
+        if (!again && (await mench.links(run, { entity_type: TYPE.seenEntity, entity_in: u.id, entity_out: me.id, alone: true, value: mench.NONE, if: recent }, '1', '', 1)).length) return { ok: true, interactions: 0 };
         await add(run, site, me, TYPE.seenEntity, { entity_in: u.id, entity_out: me.id });
         return { ok: true, interactions: 1 };
       }
-      const [p] = await run(`SELECT p.id, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
+      const p = await named(run, me, body.intent);
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me))) return { ok: true, interactions: 0 };
-      if (!again && (await run(`SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.intent_in = $3 AND l.value IS NULL ${recent} LIMIT 1`, [TYPE.seenIntent, me.id, p.id])).length) return { ok: true, interactions: 0 };
+      if (!again && (await mench.links(run, { entity_type: TYPE.seenIntent, entity_in: me.id, intent_in: p.id, value: mench.NONE, if: recent }, '1', '', 1)).length) return { ok: true, interactions: 0 };
       await add(run, site, me, TYPE.seenIntent, { entity_in: me.id, intent_in: p.id });
       return { ok: true, interactions: 1, shut: !p.open || undefined };      // shut: not open to everyone, as a message is
     });
@@ -122,7 +123,7 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
     if (!ON_INTENT[verb] && !ON_ENTITY[verb] && !(verb === 'acceptMessages' && accepted)) throw new Say(Sx('SayNoSuchAction', "No such action"));
     if (!mayPress(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     if (ON_INTENT[verb]) return write(async run => {
-      const [p] = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
+      const p = await named(run, me, body.intent);
       if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me)) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
       const type = ON_INTENT[verb], save = verb === 'save', follow = verb === 'followIntent';
@@ -130,7 +131,7 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
       const turnOn = want === null ? !has.length : want;
       if (turnOn && !has.length) await add(run, site, me, type, { entity_in: me.id, entity_out: follow ? TYPE.follow : undefined, intent_in: save ? p.id : undefined, intent_out: p.id });
       else if (!turnOn && has.length) await removeAll(run, site, me, has);
-      const [{ n }] = await run(verb === 'repost' || follow ? `SELECT count(*) AS n FROM mench.active_links l WHERE l.intent_out = $1 AND $2::text IS NOT NULL AND ${(follow ? FOLLOWS_IT : REPOSTED)('l')}` : `SELECT coalesce((stats->>$2)::bigint, 0) AS n FROM mench.active_intents WHERE id = $1`, [p.id, String(type)]);
+      const [{ n }] = await (verb === 'repost' || follow ? mench.links(run, { intent_out: p.id, if: (follow ? FOLLOWS_IT : REPOSTED)('l') }, 'count(*) AS n') : mench.intents(run, { id: p.id, given: { type: String(type) } }, 'coalesce((stats->>:type)::bigint, 0) AS n'));
       return { ok: true, verb, on: turnOn, count: N(n) };
     });
     return write(async run => {
@@ -177,9 +178,8 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
   const kin = async () => Object.values(await require('../born').idsOf(q, ['NamedAfter', 'AppReads'])).map(id => '@' + id);
   // How many follow an entity and how many it follows (the Follow type alone), and what this reader has pressed on them.
   async function around(me, entityId, counted = true) {
-    const [c] = !counted ? [{}] : await q(`SELECT (SELECT count(*) FROM mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE l.entity_type = $2 AND l.entity_in = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS followers,
-      (SELECT count(*) FROM mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.entity_type = $2 AND l.entity_out = $1 AND l.intent_in IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> ALL($3::text[])) AS following`, [entityId, TYPE.follow, await kin()]);
-    const out = counted ? { followers: N(c.followers), following: N(c.following) } : {};
+    const tied = { entity_type: TYPE.follow, alone: true, if: "coalesce(l.value, '') <> ALL(:kin::text[])", given: { kin: counted ? await kin() : [] } };
+    const out = counted ? await mench.counts(q, { followers: ['links', { ...tied, with: { u: 'entity_out' }, entity_in: entityId }], following: ['links', { ...tied, with: { u: 'entity_in' }, entity_out: entityId }] }) : {};
     if (me && me.id !== N(entityId)) {
       const rows = await mench.links(q, { entity_type: Object.values(ON_ENTITY), alone: true, if: '((entity_in = :entityId AND entity_out = :me) OR (entity_type = :block AND entity_in = :me AND entity_out = :entityId))', given: { entityId, me: me.id, block: TYPE.block } }, 'entity_type AS type, entity_in');
       const mineOn = t => rows.some(r => N(r.type) === t && N(r.entity_in) === N(entityId));
@@ -235,7 +235,7 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
       if (N(u.id) === me.id) throw new Say(Sx('SayThatIsYou', "That is you"));
       target = '@' + u.handle; line = '?@' + u.handle + (why ? ' ' + why : '');
     } else {
-      const [p] = await q(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
+      const p = await named(q, me, body.intent);
       if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me))) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       target = '#' + p.hashtag; line = '?#' + p.hashtag;
     }
@@ -245,7 +245,7 @@ module.exports = ({ powered = async () => false, asks = async () => 0, ways = as
   }
   // The entities whose messages this member takes without being asked: those they follow, and those they accepted
   async function welcome(me) {
-    return new Set((await q(`SELECT entity_in AS id FROM mench.active_links WHERE entity_type = $1 AND entity_out = $2 AND entity_in IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL UNION SELECT l.num FROM mench.active_links l WHERE ${saysOf('l', '$3')} AND l.entity_out = $2 AND l.num IS NOT NULL`, [TYPE.follow, me.id, accepted])).map(r => N(r.id)));
+    return new Set((await mench.several(q, [['links', { entity_type: TYPE.follow, entity_out: me.id, entity_in: mench.SOME, alone: true }, 'l.entity_in AS id'], ['links', { entity_out: me.id, num: mench.SOME, if: saysOf('l', ':accepted'), given: { accepted } }, 'l.num']])).map(r => N(r.id)));
   }
   let accepted = 0;                                          // @MessageAccepted, once the server has found it on Mench
   const found = at => { accepted = N(at.accepted) || 0; };

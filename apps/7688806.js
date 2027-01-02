@@ -115,6 +115,8 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   const LINKS = `SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1
     UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1
     UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_creator = $1`;
+  // how much somebody wrote: intents, and entities beside their own
+  const wrote = (run, id) => mench.counts(run, { intents: ['intents', { entity_creator: id }], made: ['entities', { entity_creator: id, id: { not: id } }] });
   const signsIn = async (run, id) => (await mench.links(run, { entity_in: [EMAIL, PHONE], entity_out: id, alone: true }, '1', '', 1)).length > 0;
   const card = (u, extra) => ({ id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', ...extra });
 
@@ -150,10 +152,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     await mayMerge(me);
     const a = await findEntity(q, from);
     if (!a) return null;
-    const counts = async u => {
-      const [r] = await q(`SELECT (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE entity_creator = $1 AND id <> $1) AS made`, [N(u.id)]);
-      return { intents: N(r.intents), made: N(r.made) };
-    };
+    const counts = u => wrote(q, N(u.id));
     const aLinks = await q(LINKS, [N(a.id)]), fromCard = card(a, { links: aLinks.length, ...(await counts(a)), signsIn: await signsIn(q, N(a.id)) || undefined });
     if (!String(into ?? '').trim()) return { ok: true, from: fromCard };      // the window opens with the entity to merge away
     const b = await findEntity(q, into);
@@ -182,7 +181,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
       const why = await refusal(run, me, a, b, aLinks.length);
       if (why) throw new Say(why);
       const bLinks = await run(LINKS, [N(b.id)]), p = plan(a.id, b.id, aLinks, bLinks, kinds);
-      const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE entity_creator = $1 AND id <> $1) AS made`, [N(a.id)]);
+      const { intents, made } = await wrote(run, N(a.id));
       let interactions = 0;
       if (p.replaces.length) interactions += await mench.takeBack(run, site.id, me.id, p.replaces);
       // the merge: @a ends, and is @b
@@ -195,8 +194,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
       // once, the first written
       let same = 0;
       if (unique.length) {
-        const twice = await run(`SELECT id FROM (SELECT l.id, row_number() OVER (PARTITION BY l.entity_in, ${KEY('l.value')} ORDER BY l.id) AS k FROM mench.active_links l
-          WHERE l.entity_out = $1 AND l.entity_in = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL) x WHERE k > 1`, [N(b.id), unique]);
+        const twice = await mench.links(run, { entity_out: N(b.id), entity_in: unique, alone: true, value: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = l.entity_out AND k.entity_in = l.entity_in AND k.id < l.id AND k.intent_in IS NULL AND k.intent_out IS NULL AND ${KEY('k.value')} = ${KEY('l.value')})` }, 'l.id');
         for (const t of twice) await mench.takeBack(run, site.id, me.id, N(t.id));
         same = twice.length; interactions += same;
       }

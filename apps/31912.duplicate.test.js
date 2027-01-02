@@ -28,7 +28,7 @@ const waits = [(async () => {
     if (/SELECT 1 FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: [] };
     if (/SELECT id, handle FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return { rows: String(args[0]).toLowerCase() === 'ana' ? [{ id: ANA, handle: 'ana' }] : [] };
     const interaction = writes(sql, args, c => { wrote.push(c.type === 12274 ? { entity: c.value, by: c.by } : { by: c.by, type: c.type, in: c.entity_in, out: c.entity_out, num: c.num ?? null, value: c.value ?? null }); return 500; }); if (interaction) return { rows: interaction };
-    if (/FROM mench\.active_links WHERE entity_in = \$1 AND intent_in IS NULL/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
+    if (/FROM mench\.active_links l WHERE .*\(l\.entity_in = \$1 OR l\.entity_out = \$1\)/.test(sql)) return { rows: args[0] === ANA ? LINKS : [] };
     if (/SELECT id FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return { rows: args[0].filter(id => LIVE.has(id)).map(id => ({ id })) };
     throw new Error('not stood in for: ' + sql.slice(0, 90));
   }, release: () => {} };

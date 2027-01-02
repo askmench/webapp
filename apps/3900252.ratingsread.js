@@ -157,14 +157,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const out = { reviews: 0, reasons: 0, tasks: 0, failed: 0 };
     if (!kind || !reason) return out;
     // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
-    const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new
-      FROM mench.interactions o JOIN mench.active_links n ON n.entity_in = o.entity_in AND n.entity_type = o.entity_type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
-      JOIN mench.active_intents np ON np.id = n.intent_in AND np.body IS NOT NULL
-      WHERE o.entity_in = $1 AND o.entity_type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = o.id)
-        AND NOT EXISTS (SELECT 1 FROM mench.active_intents op WHERE op.id = o.intent_in AND op.body IS NOT NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = n.intent_in AND ${onList('r', '$3')})
-      ORDER BY o.intent_in, n.id DESC`, [kind, MENTION, reason]);
+    const pairs = await mench.interactions(q, { with: { l: { on: { entity_in: 'entity_in', entity_type: 'entity_type', value: 'value' }, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, p: { on: { id: 'l.intent_in' }, body: mench.SOME } }, entity_in: kind, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: `c.intent_in <> l.intent_in AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.id = c.id) AND NOT EXISTS (SELECT 1 FROM mench.active_intents op WHERE op.id = c.intent_in AND op.body IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = l.intent_in AND ${onList('r', ':reason')})`, given: { reason } }, 'DISTINCT ON (c.intent_in) c.intent_in AS old, l.intent_in AS new', 'c.intent_in, l.id DESC');
     if (!pairs.length) return out;
     const to = new Map(pairs.map(x => [N(x.old), N(x.new)])), olds = [...to.keys()];
     // the reasons written on the old intents and taken back with them

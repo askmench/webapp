@@ -107,10 +107,8 @@ const RUN = {
   // How long after a guest wrote was their message here: the time their booking system gives it, against the time it was written on Mench
   async TestGuestMessages(x) {
     const k = await x.guests(), now = x.now() / 1000; if (!k.at || !k.list) return pass(Sx('SayNoConnectionBringsInMessages', "No {connection} brings in {messages}"));
-    const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, l.sent::float8 AS sent FROM (
-        SELECT intent_in, split_part(value, '.', 1)::bigint AS sent FROM mench.active_links WHERE entity_in = $1 AND intent_in IS NOT NULL AND value ~ '^[0-9]{10}[.]' AND split_part(value, '.', 1)::bigint > $3
-        UNION ALL SELECT r.intent_in, r.num FROM mench.active_links r WHERE r.entity_type = ${REPLY} AND ${WHEN('r')} AND r.num > $3) l
-      JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = p.entity_creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
+    const sent = `split_part(l.value, '.', 1)::bigint`, what = at => `extract(epoch FROM c.time)::float8 AS came, ${at}::float8 AS sent`, came = rule => ({ with: { p: 'intent_in', c: 'intent_in' }, given: { list: k.list, since: Math.floor(now - DAY) }, if: rule + ' AND EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = p.entity_creator AND g.entity_in = :list AND g.intent_in IS NULL AND g.intent_out IS NULL)' });
+    const rows = await mench.several(x.q, [['links', { entity_in: k.at, intent_in: mench.SOME, ...came(`l.value ~ '^[0-9]{10}[.]' AND ${sent} > :since`) }, what(sent)], ['links', { entity_type: REPLY, ...came(WHEN('l') + ' AND l.num > :since') }, what('l.num')]]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
     const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), isLate = r => N(r.came) - N(r.sent) > COMES.late * 60, late = rows.filter(isLate), just = rows.filter(r => now - N(r.sent) < COMES.just * 3600), slow = just.filter(isLate);
     const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi2n6l', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than {} minutes", rows.length, half, late.length, COMES.late);

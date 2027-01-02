@@ -29,7 +29,7 @@ function world(over = {}) {
       asked.q.push({ sql, args });
       if (/pg_trigger/.test(sql)) return [{ on: 'O' }];
       // what came last keeps to the protocol (3904955.protocol.js), what is for some alone is there, and no key stands anywhere (3904955.access.js)
-      if (/SELECT id, entity_in, entity_out, intent_in, intent_out FROM mench\.active_links|c\.replaces AS id|p\.body ~ \$2|l\.value ~ \$2/.test(sql)) return [];
+      if (/FROM \(SELECT l\.\* FROM mench\.active_links l ORDER BY l\.id DESC LIMIT \d+\) l WHERE|c\.replaces AS id|p\.body ~ \$1|l\.value ~ \$1/.test(sql)) return [];
       if (/lag\(time\)/.test(sql)) return [{ ahead: 0, back: 0, n: 20000 }];
       if (/FILTER \(WHERE c\.entity_app = 0\)/.test(sql)) return [{ n: 640, none: 0, last: null }];
       if (/pg_stat_user_tables/.test(sql)) return [{ name: 'active_links', live: 5000000, dead: 90000 }];

@@ -79,7 +79,7 @@ const clean = (input, raw) => {
 const QUIET = /^\u2063[0-9a-f]{32}$/;      // the random value a hidden link carries (see noise in server.js): not an answer
 module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false', noise = async () => null, perStart = async () => 0, sign = async () => 0, signature = () => ({ bad: 'x' }), onSale = async () => false }) => {
   const { Say, Refuse } = pub;
-  const IS_OPEN = OPEN.replace('$L', '$2');
+  const GIVEN = { limits: LIMITS }, SHUT = me => `p.id, p.hashtag, p.entity_creator AS creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`;      // (an intent, whether it is open, and whether this member is let in all the same)
   const mayStep = often(() => MAY.steps);                                // steps an hour for one member: a long tree walked twice, and then some
 
   // What this member has already left in the tree that starts at `root`, among the intents `ids`:
@@ -131,7 +131,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     if (!mayStep(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
     return together(pool, async run => {
-      const intents = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.intent)])], LIMITS]);
+      const intents = await mench.intents(run, { named: [...new Set([tag(body.root), tag(body.intent)])], given: GIVEN }, SHUT(me));
       const root = intents.find(p => p.hashtag.toLowerCase() === tag(body.root)), intent = intents.find(p => p.hashtag.toLowerCase() === tag(body.intent));
       if (!root || !intent) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       for (const p of [root, intent]) if (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents')) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
@@ -139,7 +139,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = $2 AND l.intent_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, intent.id])).length) throw new Say(Sx('SayThatIntentIsNotPartOfThisTree', "That {intent} is not part of this tree"));
       const m = (await marksOf(run, [String(intent.id)], await sign())).get(String(intent.id)) || { input: null, required: false, pay: false };
       if (m.pay && !(await onSale(run, root.id, intent.id))) throw new Say(Sx('SayThisIsNotOnSaleNow', "This is not on sale now"));
-      const kids = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
+      const kids = await mench.links(run, { with: { p: 'intent_out' }, entity_type: TYPE.next, intent_in: intent.id, entity_in: mench.NONE, entity_out: mench.NONE, given: GIVEN }, SHUT(me));
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || may(me, 'MayOpenLimitedIntents'));
       let interactions = 0;
       const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); interactions++; };

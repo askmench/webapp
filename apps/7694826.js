@@ -99,9 +99,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   // those others share with a space the member opens, or with one above it, each with those spaces: [{ ..., spaces: [{ id, handle, name }] }]
   async function theirs(me) {
     const at = await ids(), inSpaces = me && at[BORN.list] ? await spaces.told(me) : []; if (!inSpaces.length) return [];
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.entity_creator AS creator, w.handle AS maker, s.entity_out AS space FROM mench.active_links s JOIN mench.active_entities u ON u.id = s.entity_in AND u.entity_creator = s.entity_creator JOIN mench.active_entities w ON w.id = u.entity_creator
-      WHERE s.entity_out = ANY($1::bigint[]) AND s.entity_type = $2 AND s.entity_creator <> $3 AND s.intent_in IS NULL AND s.intent_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $4 AND l.entity_out = u.id AND l.entity_type = $2 AND l.entity_creator = u.entity_creator AND l.intent_in IS NULL AND l.intent_out IS NULL) ORDER BY s.id LIMIT 200`, [inSpaces.map(t => N(t.id)), INCLUDE, me.id, at[BORN.list]]), out = new Map();
+    const rows = await mench.links(q, { with: { u: { on: { id: 'entity_in', entity_creator: 'entity_creator' } }, u2: 'u.entity_creator' }, entity_out: inSpaces.map(t => N(t.id)), entity_type: INCLUDE, entity_creator: { not: me.id }, alone: true, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = :x AND k.entity_out = u.id AND k.entity_type = :include AND k.entity_creator = u.entity_creator AND k.intent_in IS NULL AND k.intent_out IS NULL)', given: { x: at[BORN.list], include: INCLUDE } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.entity_creator AS creator, u2.handle AS maker, l.entity_out AS space`, 'l.id', 200), out = new Map();
     for (const r of rows) { const t = inSpaces.find(x => N(x.id) === N(r.space)), a = out.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker, makerId: N(r.creator), spaces: [] };
       a.spaces.push({ id: N(t.id), handle: t.handle, name: t.name }); out.set(a.id, a); }
     return [...out.values()].slice(0, MOST.agents);
@@ -138,8 +136,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   async function asked(me, intentId, refs, wholes = []) {
     const all = await usable(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
-    const [r] = await q(`SELECT m.entity_in FROM mench.active_links m WHERE m.entity_in = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL AND (m.intent_in = ANY($4::bigint[])
-      OR m.intent_in IN (SELECT l.intent_out FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.entity_type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) AND ${SAID.is('m.value', 'agent')} ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [REPLY], wholes]);      // (a community note asks nobody)
+    const [r] = await mench.links(q, { entity_in: all.map(a => a.id), entity_out: mench.NONE, intent_out: mench.NONE, if: `(l.intent_in = ANY(:wholes::bigint[]) OR l.intent_in IN (SELECT k.intent_out FROM mench.active_links k WHERE k.intent_in = :intentId AND k.intent_out IS NOT NULL AND k.entity_type = ANY(:x) AND k.entity_in IS NULL AND k.entity_out IS NULL)) AND ${SAID.is('l.value', 'agent')}`, given: { wholes, intentId, x: [REPLY] } }, 'l.entity_in', 'l.id', 1);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.entity_in)) || null : null;
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker (`alone`: by this member and nobody else). 0 where nobody chose

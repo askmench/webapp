@@ -287,7 +287,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function choicesOf(run, stepIds, me, k) {
     const out = new Map();
     if (!stepIds.length) return out;
-    const rows = (await run(`SELECT n.intent_in, p.id, p.hashtag, p.body, p.entity_creator AS creator, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.active_links n JOIN mench.active_intents p ON p.id = n.intent_out WHERE n.intent_in = ANY($1::bigint[]) AND n.entity_type = $2 AND n.entity_in IS NULL AND n.entity_out IS NULL AND p.body IS NOT NULL ORDER BY ${listOrder.LEADS('n')}`, [stepIds.map(String), NEXT, LIMITS, me.id])).filter(r => may(r, me));
+    const rows = (await mench.links(run, { with: { p: 'intent_out' }, intent_in: stepIds.map(String), entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, given: { limits: LIMITS, me: me.id } }, `l.intent_in, p.id, p.hashtag, p.body, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, listOrder.LEADS('l'))).filter(r => may(r, me));
     const theirs = await asksOf(run, [...new Set(rows.map(r => String(r.id)))], k);
     for (const r of rows) {
       const list = out.get(String(r.intent_in)) || [], a = theirs.get(String(r.id));
@@ -524,14 +524,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function listed(me, k) {
     const on = { names: new Set([me.id, k.todo, N(k.perStart)]), shows: new Set(), limited: [], forms: await apart(asked) };      // (the steps of the forms that write tasks are read anew far more often than they change)
     const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id); await goes.look();
-    const all = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted,
-        ${k.perStart ? `(EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
-          AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.entity_type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : 'false'} AS inside      -- seen in the tasks it is met from, and not alone
-      FROM mench.active_intents p
-      WHERE p.id IN (SELECT t.intent_in FROM mench.active_links t WHERE t.entity_in = $1 AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
-        AND (p.entity_creator = $2 OR EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_type = ANY($3::bigint[]) AND (r.entity_in = $2 OR r.entity_in = ANY($4::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
-          ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.active_links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2)` : ''})      -- or a task they archived themselves
-      ORDER BY inside, p.id DESC LIMIT ${MAY.listed + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]), rows = all.filter(r => !r.inside);
+    // what is theirs, or what they archived themselves; `inside`: seen in the tasks it is met from, and not alone
+    const all = await mench.intents(q, { if: `p.id IN (SELECT t.intent_in FROM mench.active_links t WHERE t.entity_in = :todo AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
+        AND (p.entity_creator = :me OR EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_type = ANY(:assign::bigint[]) AND (r.entity_in = :me OR r.entity_in = ANY(:theirs::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
+          ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.active_links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = :me)` : ''})`, given: { todo: k.todo, me: me.id, assign: ASSIGN(), theirs, limits: LIMITS } },
+      `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted, ${k.perStart ? `(EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.entity_type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : 'false'} AS inside`, 'inside, p.id DESC', MAY.listed + 1), rows = all.filter(r => !r.inside);
     for (const r of all) { on.names.add(N(r.id)); if (!r.open) on.limited.push(N(r.id)); }      // (those that are not listed too: one may open to them, or be led to no longer)
     const kept = rows.slice(0, MAY.listed).filter(r => may(r, me)), tasks = await describe(kept, me, k, known, on);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
@@ -562,11 +560,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ids();
     if (!k || !me || !entities.length) return [];
     const known = await theirSpaces(q, me);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$3')}) AS open, ${GRANTED('p', '$4', me.id)} AS granted FROM mench.active_intents p
-      WHERE p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ANY($1::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_out IS NULL AND t.intent_out IS NULL)${only ? ' AND lower(p.hashtag) = lower($5)' : ''}
-        AND (p.entity_creator = $4 OR (${isOpen('$3')}) OR ${GRANTED('p', '$4', me.id)})
-      ORDER BY p.id DESC LIMIT ${Math.max(1, Math.min(200, N(most) || 60))}`, [entities.map(N), k.todo, LIMITS, me.id, ...(only ? [tag(only)] : [])]);
+    const open = `(${isOpen(':limits')})`, granted = GRANTED('p', ':me', me.id);
+    const rows = await mench.intents(q, { ...(only && { named: tag(only) }), if: `p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ANY(:entities::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL)
+        AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL) AND (p.entity_creator = :me OR ${open} OR ${granted})`, given: { entities: entities.map(N), todo: k.todo, limits: LIMITS, me: me.id } },
+      `${CARD}, ${open} AS open, ${granted} AS granted`, 'p.id DESC', Math.max(1, Math.min(200, N(most) || 60)));
     return describe(rows.filter(r => may(r, me)), me, k, known);
   }
 
