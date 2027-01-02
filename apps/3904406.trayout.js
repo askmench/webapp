@@ -67,7 +67,8 @@ module.exports = ({ q, born, own, lays, says }) => {
     if (!out.size) return { words: '', out: 0, names: [], lost };
     const next = without(lines, out), was = load(words), now = load(next);
     // what is left is the tray still: each part holds what it held, in its order, less what went
-    if (!was || !now || Object.keys(was).some(k => !same(now[k], Array.isArray(was[k]) ? was[k].filter(x => ![...out].some(n => lines[n].part === k && lines[n].lays.some(y => same(x, y)))) : was[k]))) return { words: '', out: 0, names: [], lost, why: Sx('SayWhatWasLeftOfItDidNotReadAsTheTrayLessThoseL5168', "what was left of it did not read as the tray less those lines") };
+    const went = k => [...out].filter(n => lines[n].part === k).flatMap(n => lines[n].lays);
+    if (!was || !now || Object.keys(was).some(k => !same(now[k], Array.isArray(was[k]) ? less(was[k], went(k)) : was[k]))) return { words: '', out: 0, names: [], lost, why: Sx('SayWhatWasLeftOfItDidNotReadAsTheTrayLessThoseL5168', "what was left of it did not read as the tray less those lines") };
     return { words: next, out: out.size, names, lost };
   }
   /** Which things of the tray this server started with Mench holds, each by its sum: for whoever has to be sure before a line goes (tools/trial.js) */
@@ -79,8 +80,13 @@ module.exports = ({ q, born, own, lays, says }) => {
   }
   return { emptied, held };
 };
+/** A list less these things, one of it for each of them: a thing that is laid twice and taken out once stays once @param {any[]} list @param {any[]} gone */
+function less(list, gone) { const left = [...list]; for (const y of gone) { const i = left.findIndex(x => same(x, y)); if (i >= 0) left.splice(i, 1); } return left; }
+// What a tray takes from a file beside it (`...genie.entities`) reads as nothing here: it can be read, spread and called, and lays nothing. So a tray that is made of several files is held to its own lines, which are
+// the only ones that go
+const nothing = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.iterator ? function* () {} : k === 'toJSON' ? () => undefined : k === Symbol.toPrimitive ? () => '' : nothing()), apply: () => nothing(), construct: () => nothing() });
 /** A tray as its words say it, or null where they are no program: what it names of the code is given as the code has it (ids.js, born.js) @param {string} words */
 function load(words) {
-  try { const m = { exports: {} }; vm.runInNewContext(words, { module: m, exports: m.exports, require: name => (name === './ids' ? ID : name === './born' ? require('../born') : {}) }, { timeout: 2000 }); return JSON.parse(JSON.stringify(m.exports)); } catch (e) { return null; }
+  try { const m = { exports: {} }; vm.runInNewContext(words, { module: m, exports: m.exports, require: name => (name === './ids' ? ID : name === './born' ? require('../born') : nothing()) }, { timeout: 2000 }); return JSON.parse(JSON.stringify(m.exports)); } catch (e) { return null; }
 }
-Object.assign(module.exports, { onLine, linesOf, without, load, sumOf, PARTS });
+Object.assign(module.exports, { onLine, linesOf, without, load, less, sumOf, PARTS });

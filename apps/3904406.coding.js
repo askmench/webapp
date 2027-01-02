@@ -78,6 +78,12 @@ function newNames(changes, files) {
   for (const c of changes) { const had = (files.get(c.path) || '') + ' ', now$ = bare$(c.content ?? c.replace); for (const m of now$.matchAll(/(?<![.\w$])(ID\.[A-Z][A-Z0-9_]+|[A-Za-z_$][\w$]{2,})(?![\w$])(?!\s*:)/g)) if (!had.includes(m[1]) && !(m[1] in globalThis) && (/[A-Z_$]/.test(m[1].slice(1)) || now$[m.index + m[1].length] === '(')) out.add(m[1]); }
   return [...out].slice(0, 12);
 }
+// The handles these changes name in a text of the code, that their file did not name before: each could be an entity on Mench, which no line of the code makes
+function handlesIn(changes, files) {
+  const out = new Set();
+  for (const c of changes) { const had = files.get(c.path) || ''; for (const m of String(c.content ?? c.replace).matchAll(/(['"`])([A-Z][A-Za-z0-9]{3,63})\1/g)) if (!had.includes(m[2])) out.add(m[2]); }
+  return [...out].slice(0, 24);
+}
 // Where each of these is made in the code as it runs here, as a line of its own: whoever looks at a change sees a few lines of it alone
 function madeAt(names, lines) {
   const esc = s => s.replace(/[$.]/g, '\\$&'), left = new Map(names.map(n => [n, n.startsWith('ID.') ? new RegExp('\\b' + esc(n.slice(3)) + ': \\d') : new RegExp('(?:\\b(?:const|let|function|class)\\s+' + esc(n) + '|[,{]\\s*' + esc(n) + '\\s*=)(?![\\w$])|^\\s*(?:async\\s+)?' + esc(n) + '\\s*\\(.*\\{|[\\s,{]' + esc(n) + ':\\s*(?:async\\b|\\(|[\\w$]+\\s*=>)')])), out = [];
@@ -152,7 +158,9 @@ module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now =
       const [who] = await mench.entities(q, { id: me.id }, 'handle'), text = [inert(line(title, 140)), inert(words), '', '@' + its.handle, ...RT.addLines(took), ...(mark ? [mark + loop.hashtag] : []), ';@' + who.handle].join('\n');
       return pub.isLimited(await pub.parse(q, text)) ? pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }) : null;      // (what went wrong is for the loop's writer alone to read)
     }
-    async function twice(path, says, changes, files, ask) { let wrong = null; const names = newNames(changes, files); await ask(skill('LookTwiceAtAChangeToTheCode', { path, says }), beside(changes, files) + (names.length ? '\n\nWHERE THE NAMES THEY BRING IN ARE MADE:\n' + madeAt(names, here()).join('\n') : ''), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); }); return wrong; }
+    // (an entity a change names is made by no line of the code: where Mench holds one that was born with that handle, that is said beside where the names are made)
+    async function twice(path, says, changes, files, ask) { let wrong = null; const names = newNames(changes, files), named = handlesIn(changes, files), has = named.length ? await born.idsOf(q, named).catch(() => ({})) : {}, held = named.filter(h => has[h.toLowerCase()]).map(h => h + ' | ' + Sx('SayAnEntityOnMench3sk7', "{an entity} on {Mench}"));
+      await ask(skill('LookTwiceAtAChangeToTheCode', { path, says }), beside(changes, files) + (names.length || held.length ? '\n\nWHERE THE NAMES THEY BRING IN ARE MADE:\n' + [...madeAt(names, here()), ...held].join('\n') : ''), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); }); return wrong; }
     const signed = by => ({ signs: ranBy(site, loop) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
     // (`by` false: no model made it, the loop did by itself)
     async function commit(says, changes, by) { const act = does('commit_changes'), planned = await act.plan(client, { repository: full, branch: on, from: base, says, changes }, signed(by === false ? '' : (by && by.name) || model.name || model.handle)); await act.run(client, planned.with); }
@@ -216,4 +224,4 @@ module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now =
   }
   return { work, settle, waiting, modelOf, modelsOf };
 };
-Object.assign(module.exports, { isRead, sum, cut, changesIn, mayChange, line, bare, wrongIn, apply, guards, beside, newNames, madeAt });
+Object.assign(module.exports, { isRead, sum, cut, changesIn, mayChange, line, bare, wrongIn, apply, guards, beside, newNames, madeAt, handlesIn });

@@ -76,6 +76,17 @@ test('no more lines go at once than Mench says, and what is left still reads as 
   assert.strictEqual(without(linesOf(TRAY), new Set()), TRAY); assert.strictEqual(load('module.exports = {'), null);
 });
 
+test('a tray that takes lines from a file beside it is held to its own lines, a line that stands twice goes once for each time it is taken, and the tray of this repository reads', async () => {
+  const beside = `const more = ${needs('apps/1.tray.json')};\nmodule.exports = {\n  /** @type {any[]} */ entities: [\n    { handle: 'A', name: 'A', cover: 'x' },\n    ...more.entities,\n    { handle: 'B', name: 'B', cover: 'x' },\n  ],\n  /** @type {any[][]} */ links: [\n    ...more.links,\n    ['L', 'A', 1],\n    ['L', 'A', 1],\n  ],\n  first: more.first,\n};\n`;
+  assert.deepStrictEqual(load(beside), { entities: [{ handle: 'A', name: 'A', cover: 'x' }, { handle: 'B', name: 'B', cover: 'x' }], links: [['L', 'A', 1], ['L', 'A', 1]] }, 'what the other file lays is nothing here');
+  const r = await world({ text: beside }).it.emptied(beside), left = load(r.words); assert.deepStrictEqual([r.out, r.why, left.entities, left.links], [4, undefined, [], []]); assert.match(r.words, /\.\.\.more\.entities,\n/, 'and the line that takes them stays');
+  const once = await world({ text: beside, lacks: ['B'] }).it.emptied(beside); assert.deepStrictEqual([once.out, load(once.words).entities.map(u => u.handle)], [3, ['B']]);
+  assert.deepStrictEqual([make.less([1, 2, 1, 3], [1]), make.less([1, 2, 1], [1, 1, 4])], [[2, 1, 3], [2]]);
+  const ours = fs.readFileSync(path.join(__dirname, '..', 'tray.js'), 'utf8'), tray = load(ours); assert.ok(tray && Array.isArray(tray.entities) && Array.isArray(tray.changes), 'however the tray is put together, the check can read it: or it takes nothing out, night after night');
+  const lines = linesOf(ours), some = new Set(lines.map((l, i) => (l.lays ? i : -1)).filter(i => i >= 0).slice(0, 5)), went = part => [...some].filter(n => lines[n].part === part).flatMap(n => lines[n].lays), after = load(without(lines, some));
+  if (some.size) for (const part of make.PARTS) assert.deepStrictEqual(after[part], make.less(tray[part] || [], went(part)), part + ': what is left of it is the tray less the lines that went');
+});
+
 test('which lines it holds is said by their sums alone, and kept for the next who asks', async () => {
   const { it, asked, raw } = world({ lacks: ['B'] }), first = it.held(), r = await first, n = asked.length;
   assert.deepStrictEqual(r, { ok: true, held: [sumOf('entities', raw.entities[0]), sumOf('entities', raw.entities[3]), sumOf('links', raw.links[0]), sumOf('links', raw.links[2]), sumOf('moved', raw.moved[0]), sumOf('changes', raw.changes[0]), sumOf('changes', raw.changes[1]), sumOf('changes', raw.changes[3])] });
