@@ -56,10 +56,6 @@ module.exports = {
     { handle: 'LacksNamedOfAHome', name: 'Lacks Named of a Home', cover: 'far fa-hashtag', under: [['HospitalityLimits', 260, '4']], bio: 'How many of the facts a home lacks its line names. The rest is counted.' },
     { handle: 'CallsShownOfAStay', name: 'Calls Shown of a Stay', cover: 'far fa-hashtag', under: [['HospitalityLimits', 261, '4']], bio: 'How many of the last calls about a stay {Guest Care} shows, with what was said.' },
     { handle: 'QuestionsNearAnAnswer', name: 'Questions Near an Answer', cover: 'far fa-hashtag', under: [['HospitalityLimits', 262, '4']], bio: 'How many questions that come close are offered beside the answer to the one that was asked.' },
-    // Cash Flow (apps/12779729.js): what is likely to be booked, a guess from the bookings of the last weeks
-    { handle: 'LikelyPayouts', name: 'Likely payouts', cover: 'far fa-wand-magic-sparkles', under: [['CashFlowMenus', 14]], bio: 'What {reservations} that are not booked yet are likely to bring in that week: as many as were booked in the last weeks, at what those brought in. It is a guess.' },
-    { handle: 'LikelyHomeownerPayout', name: 'Homeowners of likely bookings', cover: 'far fa-house-user', under: [['CashFlowMenus', 15]], bio: 'What your homeowners get of the {reservations} that are likely to be booked, in the month after these begin.' },
-    { handle: 'DaysBeforeBookingsAreGuessed', name: 'Days Before Bookings Are Guessed', cover: 'far fa-hashtag', under: [['HospitalityLimits', 148, '28']], bio: 'From how many days of bookings on {Cash Flow} says what is likely to be booked.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
@@ -214,13 +210,6 @@ module.exports = {
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
     { handle: 'PartsOfTheCodeReadAtTheMost', was: 'How many parts a loop may ask for.', now: 'How many parts {a loop} may ask for. Whoever wrote it can let it read twice as many until it has read all of the code once.' },
-    // Cash Flow counts what is likely to be booked, and its weeks begin the day after somebody said what is in the bank
-    { intent: 'WorkOutWhatAWeekLeaves', was: '= @PayoutsOfAWeek − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @Payroll', now: '= @PayoutsOfAWeek + @LikelyPayouts − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @LikelyHomeownerPayout − @Payroll', by: '' },
-    { intent: 'WorkOutWhatAWeekLeaves', was: 'Change the line, and every week follows it: leave out', now: 'Change the line, and every week follows it: leave out @LikelyPayouts and @LikelyHomeownerPayout to count only what is booked, or', by: '' },
-    { intent: 'SeeWhatComesInAndGoesOut', was: '- Say what is in the bank today, and the weeks go on from it. Until you do, they begin at nothing.', now: '- Say what is in the bank once everything of today is paid, and the weeks go on from it. Until you do, they begin at nothing. Once more bills were to be paid since, it asks you to say it again.' },
-    { intent: 'SeeWhatComesInAndGoesOut', was: '- Only what is booked already counts, so the later weeks will bring in more.', now: '- What is not booked yet counts as likely: as many {reservations} as were booked in the last 13 weeks, at what those brought in. It is a guess, and every number says how much of it is. One press counts only what is booked.' },
-    { intent: 'SeeWhatEachWeekLeaves', was: 'Only what is booked already counts, so the later weeks will bring in more: say so where somebody asks about them.', now: 'Likely payouts are of {reservations} that are not booked yet, as many as were booked in the last weeks. They are a guess: say so where somebody asks about a later week.', by: '' },
-    { intent: 'SeeWhatEachWeekLeaves', was: 'With nothing here it is all of them together, at the market rate of the day', now: 'With nothing here it is all of them together, at the market rate of the day\nbooked_only: true for what is booked already alone, and nothing that is likely', by: '' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
     { intent: 'HaveWorkRepeatItself', was: 'Give it a last day with @@HoldsUntil,', now: 'Give it a last day with @HoldsUntil,' },
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },
