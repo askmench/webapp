@@ -385,7 +385,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id && !(them.open && imported(r.handle))).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
     const kept = Rules.told(keeps); let left = room - say.about.length - say.above.length - kept.length - 80; const chars = () => room - left;
     for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push({ field: f.field, value: f.value }); for (const id of f.ids || []) planned.add(N(id)); }
-    // what happened to a home, a guest or a booking lately, where whoever asks is the only one who reads the answer (apps/3445693.story.js)
+    // what happened to a home, a guest or a booking lately, where whoever asks is the only one who reads the answer (apps/12850005.js)
     if (brought && reading && me && !outside && !them.far && (them.who || []).every(id => N(id) === N(me.id))) { const late = await lately(me, u).catch(() => null); if (late && !(skip && skip(late.value))) { const value = oneLine(late.value, Math.floor(room * 0.3)); left -= late.field.length + value.length + 3; say.fields.push({ field: late.field, value }); } }
     const entities = []; let intents = { list: [], n: 0, here: 0, ids: [], tops: [] };
     if (level > 1 && !asker) {

@@ -64,7 +64,7 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
   const read = async ids => (ids.length ? await mench.interactions(q, { with: { 'c2?': 'replaces' }, id: ids }, 'c.id, c.time, c.entity_creator AS by, c.entity_app AS app, c.entity_type AS type, c.entity_in AS e, c.entity_out AS o, c.intent_in AS i, c.intent_out AS p, c.value, c.replaces, c2.id AS "wId", c2.entity_type AS "wType", c2.entity_in AS "wE", c2.entity_out AS "wO", c2.intent_in AS "wI", c2.intent_out AS "wP", c2.value AS was', 'c.id') : []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'time' || k === 'value' || k === 'was' || v === null ? v : N(v)])));
 
   /* What happened, for this member: { time_zone, since, until, found, rows, older_ones_not_read }. `whole`: { from, to }, from one moment to another, each change by itself: { told: [{ at, by, intent, line }], the newest first, left: what came
-     before this moment was not read } (3445693.story.js) */
+     before this moment was not read } (apps/12850005.js) */
   async function happened(me, site, g, whole = null) {
     await spaces.now(); const held = spaces.held(), mine = await spaces.of(me), opens = id => mine.opens.has(id) || mine.runs.has(id), every = all(me), k = (await numbers()) || {}, types = await pub.types(q), hides = await hidden(), of = about ? await about() : { about: [], kept: [] };
     const yes = k.yn ? [k.yn.yes, k.yn.no] : [], lists = [...(k.stateIds || []), ...yes, ...(k.archive ? [k.archive] : [])].filter(Boolean);

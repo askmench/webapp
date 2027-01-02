@@ -1122,7 +1122,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
       account: m && !m.lead ? { h: m.handle, email: m.email, phone: m.phone, places: m.places.map(x => ({ h: x.handle, name: x.name, role: x.role })) } : undefined, fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', space: t.space ? t.space.name : '' })) };
   }
 
-  /* A home, a guest or a booking as its story needs it (apps/3445693.story.js): { kind, id, h, t: what it is called, sub, zone: its clock, listings: every listing that is the same home, and the units of a multi-unit, stays: its bookings,
+  /* A home, a guest or a booking as its story needs it (apps/12850005.js): { kind, id, h, t: what it is called, sub, zone: its clock, listings: every listing that is the same home, and the units of a multi-unit, stays: its bookings,
      each { id, h, code, guest, who, home, in, out, nights, ch, booked, off, sure }, homes: what every listing there is is called, keepers: the connections it is read by, tells: as of `valuesOf` }. null while they are being read, and { none } where the connections this member reads hold no such thing */
   async function lineage(me, handle, wait = 20000) {
     const { r, st } = await begin(me); if (!st) return { none: true }; if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;

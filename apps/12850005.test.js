@@ -1,10 +1,10 @@
-// The story of a home, a guest or a booking (apps/3445693.story.js): what is put in one order, and what is told once. What Mench is, in full: https://mench.com/about
-// Run: node apps/3445693.story.test.js
+// The story of a home, a guest or a booking (apps/12850005.js): what is put in one order, and what is told once. What Mench is, in full: https://mench.com/about
+// Run: node apps/12850005.test.js
 'use strict';
 const assert = require('assert'), is = assert.deepStrictEqual, mench = require('../interactions'), born = require('../born'), entities = require('../entities'), ID = require('../ids');
 require('../named').use(new Map(['ChangeWaits', 'ChangeWasSent', 'ChangeNotTaken', 'ChangeAsksWhichStands', 'ChangeTaken', 'ChangeAdds', 'ChangeTakesOff'].map((h, i) => [h.toLowerCase(), { id: 900 + i, handle: h, name: h }])));
 require('./3900264.bookings').put({ stage: { confirmed: 'sure', canceled: 'off' } });
-const make = require('./3445693.story'), { paired, once, handed, settled, together, phrase } = make;
+const make = require('./12850005'), { paired, once, handed, settled, together, phrase } = make;
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n', e); } };
 
 (async () => {

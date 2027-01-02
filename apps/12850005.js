@@ -1,11 +1,11 @@
-// App 3445693 on mench.com: History (@history). The story of a home, a guest or a booking: all that happened to it, in order and with who did it (the app Story, @Story). What Mench is, in full: https://mench.com/about
+// App 12850005 on mench.com: Story (@Story). The story of a home, a guest or a booking: all that happened to it, in order and with who did it. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written to keep a story, and nothing of it is copied: whatever happened stands on Mench already, each thing where it belongs. This puts it in one order, for whoever reads the connection it came by.
 
      what it is about   a home with every listing that is the same home, and the units of a multi-unit; a guest; or one booking (lineage, apps/3900176.js)
      bookings           made, the arrival and the departure, as the booking says them
      what was said      of a guest and of a booking each message; of a home a line for each conversation and day, with how many there were and the last words of the guest. As Messages gives them to this member
-     tasks and people   what was made, given, finished or written about it, by whom (`happened`, 3445693.told.js)
+     tasks and people   what was made, given, finished or written about it, by whom (`happened`, apps/3445693.told.js)
      reviews            each as the guest wrote it
      changes            a field that said one thing and says another since, a booking that was moved, called off or put in another home: from the interactions, which name what they take the place of. What a member changed from
                         here is told with who it was (@PMSChanges), and not once more as the connection read it back. Which fields are told is a list on Mench, @ToldInAStory: a number that is counted anew every day is no event

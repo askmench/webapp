@@ -1,4 +1,4 @@
-  /* Story (apps/3445693.story.js): all that happened to a home, a guest or a booking, the newest first, under a heading for each day. Whose story it is stands in the address, /story/@Home, and so does the kind of thing that is looked at
+  /* Story (apps/12850005.js): all that happened to a home, a guest or a booking, the newest first, under a heading for each day. Whose story it is stands in the address, /story/@Home, and so does the kind of thing that is looked at
      (@StoryKinds). A line leads to what it is about: a message to its conversation, a task to its page, a booking to its own story. What came before goes on by itself as the list ends. */
   const sy = { kind: '', data: null, ask: 0 }, syAt = (h, kind = sy.kind) => appOn('story', '@' + h, { kind });
   const SY_ICON = { booked: 'calendar-day', arrive: 'home', leave: 'arrow-right', moved: 'redo', off: 'circle-xmark', in: 'comment', out: 'comment', task: 'list-check', done: 'circle-check', review: 'star', field: 'pen', note: 'circle-info' };
