@@ -21,6 +21,7 @@ const SILENT = {
   'apps/5699101.leads.js': 'a lead, added by hand or from a list: it names nobody, and stands where the people of its space look for it',
   'apps/5699101.talk.js': 'the talk of an agent with whoever sent a page of Leads: it is read there and in the lead, it asks no other model, and whoever answers for the space is told by name (hear)',
   'apps/7694826.greet.js': 'what an agent says first to somebody who signs in: it is kept to them, and asks nobody',
+  'apps/7694826.finds.js': 'what that agent found once everything they connected is in: kept to them as well, and the agents it introduces wait for their yes',
   'apps/7938657.js': 'what a new app is made of: the steps of its form and what its page shows, which name nobody',
   'apps/9884069.js': 'a goal is a task, whose people are told by its own word (apps/3897375.js); its key results, and one shared for others to begin with, name nobody',
   'apps/6287.updates.js': 'what an update of the site changed, written down by a loop: it names apps, and nobody who is to be told',
@@ -60,7 +61,7 @@ const ASKS = { 'server.js': 1, 'apps/3467924.js': 1, 'apps/3904406.run.js': 'a l
   await test('an AI is asked after a write in one place', () => assert.deepStrictEqual([...code].filter(([f, s]) => /\b(ai|agentsOut)\.wake\(/.test(s) && !ASKS[f]).map(([f]) => f), []));
   await test('what a file says happened is laid down once, and spelled the same', () => {
     const said = new Set([...code].flatMap(([, s]) => [...s.matchAll(/\bafter\((?:edit \? '(\w+)' : )?'(\w+)'/g)].flatMap(m => [m[1], m[2]]).filter(Boolean)));
-    assert.deepStrictEqual([...said].sort(), ['WhenACleaningFollowsItsStay', 'WhenACommentIsWritten', 'WhenAConnectorIsBuilt', 'WhenAConnectorIsRequested', 'WhenAGuestWrites', 'WhenALeadComesIn', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenErasingIsTakenBack', 'WhenErasingWaitsForAYes', 'WhenManyIntentsAreChanged', 'WhenSomebodyAsksToBeErased', 'WhenSomebodyComesIn', 'WhenSomebodyStepsOffATask', 'WhenTheStatusOfATaskChanges', 'WhenTransactionsAreRead']);
+    assert.deepStrictEqual([...said].sort(), ['WhenACleaningFollowsItsStay', 'WhenACommentIsWritten', 'WhenAConnectorIsBuilt', 'WhenAConnectorIsRequested', 'WhenAGuestWrites', 'WhenALeadComesIn', 'WhenAMessageIsSent', 'WhenASpendAlertIsDue', 'WhenATaskIsChanged', 'WhenATaskIsWritten', 'WhenAnAIModelIsDone', 'WhenAnIntentIsChanged', 'WhenAnIntentIsWritten', 'WhenErasingIsTakenBack', 'WhenErasingWaitsForAYes', 'WhenGenieCanBegin', 'WhenManyIntentsAreChanged', 'WhenSomebodyAsksToBeErased', 'WhenSomebodyComesIn', 'WhenSomebodyStepsOffATask', 'WhenTheStatusOfATaskChanges', 'WhenTransactionsAreRead']);
   });
   console.log('sets off: ' + n + ' tests passed');
 })();

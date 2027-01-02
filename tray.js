@@ -194,10 +194,19 @@ module.exports = {
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // up to which version of the code a Mench that began as a copy took over what is new where it began (tools/begin.js)
-    { handle: 'KeepsUpWith', name: 'Keeps Up With', cover: 'far fa-arrows-rotate', under: [['fork', 2]], bio: 'On {a Mench} that began as a copy: the version of the code for which it last took over what was new where it began. Whatever somebody there changed stays as they left it.' },
-    // whose skills go along with a Mench that somebody starts with a site of this one (apps/5705313.js)
-    { handle: 'SkillsACopyTakesAlong', name: 'Whose {Skills} a Copy Takes Along', cover: 'far fa-box-open', under: [['fork', 3]], bio: 'Whoever starts {a Mench} of their own with one of our {sites} gets what can be done in every {app} that stands here, or in an industry or a group that does. Of all other {apps} it has the name and the picture, and no {skills}.' },
+    // what the agent of a site finds once everything somebody connected is in, and the agents it introduces for it (apps/7694826.finds.js)
+    { handle: 'FirstFindingsOfAnAgent', name: 'What {an Agent} Finds First', cover: 'far fa-binoculars', under: [['ContextEnds', 36]], bio: 'Said of {an intent} by referencing this on a line of its own, with the {agent} on another: what that {agent} writes once everything a {member} connected is in and {Genie} is on for a home of theirs. Each {intent} it leads to is one thing to look for: its words, the number it goes by, the {agent} that takes care of it and the {loop} a press begins. It is asked nothing of {an AI model}.' },
+    { handle: 'AgentsIntroducedAtFirst', name: 'Agents Introduced at First', cover: 'far fa-user-plus', under: [['AgentLimits', 41, '4']], bio: 'How many {agents} are introduced to somebody new at the most, once everything they connected is in: one for each of the first things that wait for somebody.' },
+    { handle: 'DaysAConnectionIsNew', name: 'Days {a Connection} Is New', cover: 'far fa-seedling', under: [['AgentLimits', 42, '14']], bio: 'For so many days after {a connection} was made, whoever made it is told what was found in it, and which {agents} take care of that.' },
+    { handle: 'StarsAHomeIsHeldTo', name: 'Stars a Home Is Held To', cover: 'far fa-star-half-stroke', under: [['HospitalityLimits', 192, '4.8']], bio: 'A home whose {guests} rate it under this counts as one that needs a plan. Of five stars.' },
+    { handle: 'WhenGenieCanBegin', name: '{Genie} Can Begin', cover: 'far fa-flag-checkered', under: [['WhatAChangeSetsOff', 22]], bio: 'Everything somebody new connected is in, and {Genie} is on for a home of theirs. Once for each of them.' },
+    { handle: 'SayWhatWasFoundFirst', name: 'Say What Was Found', cover: 'far fa-comment-dots', under: [['WhenGenieCanBegin', 1]], bio: 'The {agent} of that {site} writes to them in {Messages} what it found that nobody takes care of yet, and introduces {an agent} for each, which one press starts. What it says is {an intent} that references @FirstFindingsOfAnAgent.' },
+    { handle: 'CountGuestsWaiting', name: 'Guests who wait for an answer', cover: 'far fa-comment-medical', under: [['NumbersThatWait', 13]], bio: 'The {conversations} in which {a guest} wrote last and nobody answered yet, over every {connection} you read.' },
+    { handle: 'CountCheckoutsWithNoCleaning', name: 'Checkouts with no cleaning', cover: 'far fa-broom-ball', under: [['NumbersThatWait', 14]], bio: 'Of the checkouts in the days ahead that {Task Mapper} shows, those after which nobody has a cleaning to do, in the homes {Genie} is on for.' },
+    { handle: 'CountReviewsWithNoAnswer', name: 'Reviews with no answer', cover: 'far fa-comment-slash', under: [['NumbersThatWait', 15]], bio: 'The reviews of {guests} that wait for an answer in {Messages}.' },
+    { handle: 'CountHomesWithNoLicense', name: 'Homes with no license', cover: 'far fa-id-card-clip', under: [['NumbersThatWait', 16]], bio: 'Of the homes {Genie} is on for that need one, those whose license number nobody wrote down.' },
+    { handle: 'CountHomesUnderTheirMark', name: 'Homes rated too low', cover: 'far fa-arrow-trend-down', under: [['NumbersThatWait', 17]], bio: 'The homes {Genie} is on for whose rolling {rating} is under @StarsAHomeIsHeldTo.' },
+    { handle: 'CountNightsBetweenStays', name: 'Free nights between two stays', cover: 'far fa-moon', under: [['NumbersThatWait', 18]], bio: 'How many nights of the next 30 days stand empty between two stays, in the homes {Genie} is on for: too few in a row for most {guests} to book.' },
   ],
   /** @type {any[][]} */ links: [
     // a page for each day (apps/12775756.js)
@@ -222,8 +231,6 @@ module.exports = {
     ['AppAddresses', 'search', 40, 'asklinks'], ['SourcesMenus', 'QuestionsByLinks', 6], ['SourcesMenus', 'WaysAFactIsAsked', 7], ['SourcesMenus', 'AskedBesideFacts', 8], ['SourcesMenus', 'AskedOfGuests', 9], ['SourcesMenus', 'AskedOfHomes', 10],
     // what is only proposed stands in no list of an entity, and no AI model is told it as though it held
     ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
-    // the apps of hospitality come with their skills to Talk To Genie's own Mench (apps/5705313.js)
-    ['SkillsACopyTakesAlong', 'AppsForHospitality', 1],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -353,8 +360,6 @@ module.exports = {
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
-    // a Mench that began as a copy keeps up with the one it began from (apps/5705313.follow.js)
-    { intent: 'TakeACopyToStartYourOwn', was: '- From then on it is yours, and goes its own way.', now: '- From then on it is yours. Each newer version of the code you start brings along what is new on {Mench}, and leaves alone whatever was changed on yours.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

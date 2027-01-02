@@ -25,7 +25,7 @@ const KEPT = require('../numbers')({ number: ['SecondsAMenuNumberIsKept', 1000] 
 
 const LISTS = { NumbersThatWait: 'new', NumbersOfHowMany: 'total', AppsWithoutANumber: '' }, N = Number, low = h => String(h).toLowerCase();
 // what a test has, which has no database, and a copy to develop on that is older than the lists: what they held on the day each line was written
-const held = () => said(Object.entries(require('./7950527.test.json')).flatMap(([list, of]) => (LISTS[list] ? Object.entries(of).map(([count, x]) => ({ kind: LISTS[list], born: low(count), handle: count, name: x.name, apps: low(x.apps).split(' ') })) : [{ kind: '', apps: low(of).split(' ') }])));
+const held = () => said(Object.entries(require('./7950527.test.json')).flatMap(([list, of]) => (LISTS[list] ? Object.entries(of).map(([count, x]) => ({ kind: LISTS[list], born: low(count), handle: count, name: x.name, apps: low(x.apps).split(' ').filter(Boolean) })) : [{ kind: '', apps: low(of).split(' ') }])));
 /** What is said of the numbers, made of the lines of the lists: { counts: what can be counted, by the handle it was born with, of: an app → what its number counts, none: the apps without one, v: a mark that changes with any of it } */
 const said = lines => { const counts = new Map(lines.filter(x => x.kind).map(x => [x.born, x])), of = new Map([...counts.values()].flatMap(c => c.apps.map(a => [a, c]))), none = new Set(lines.filter(x => !x.kind).flatMap(x => x.apps));
   return { counts, of, none, v: require('crypto').createHash('sha256').update(JSON.stringify([...of].map(([a, c]) => [a, c.kind, c.born, c.name]))).digest('hex').slice(0, 8) }; };

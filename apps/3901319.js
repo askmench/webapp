@@ -25,9 +25,9 @@ module.exports = ({ ai, api, q, social, trending, readable = async () => [] }) =
        ai        an AI model answers them    answers   it writes an answer to each guest by itself (@GenieGuestReplies)
      `systems`: where the booking systems stand among the connectors */
   async function hostSteps(me) {
-    const at = await born.idsOf(q, ['PMSConnectors', 'GenieActivated']), [how, conns, by, [list]] = await Promise.all([spaces.of(me), readable(me), ai.featureBy(me, FEATURE, true).catch(() => null), at.pmsconnectors ? mench.entities(q, { id: at.pmsconnectors }, 'handle') : []]), of = conns.flatMap(c => [c.id, ...(c.kin || [])]);
+    const at = await born.idsOf(q, ['PMSApps', 'GenieActivated']), [how, conns, by, [list]] = await Promise.all([spaces.of(me), readable(me), ai.featureBy(me, FEATURE, true).catch(() => null), at.pmsapps ? mench.entities(q, { id: at.pmsapps }, 'handle') : []]), of = conns.flatMap(c => [c.id, ...(c.kin || [])]);
     const has = async (list, rule) => !!(of.length && list) && (await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true, if: rule, given: { of } }, '1', '', 1)).length > 0;
-    const [connect, genie] = await Promise.all([has(at.pmsconnectors, `EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = l.entity_out AND c.entity_out = ANY(:of::bigint[]) AND c.entity_type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL)`),
+    const [connect, genie] = await Promise.all([has(at.pmsapps, `EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = l.entity_out AND c.entity_out = ANY(:of::bigint[]) AND c.entity_type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL)`),
       has(at.genieactivated, `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.entity_out = l.entity_out AND h.entity_in = ANY(:of::bigint[]) AND h.entity_type = ${INCLUDE} AND h.intent_in IS NULL AND h.intent_out IS NULL)`)]);
     return { ok: true, host: true, done: { company: how.runs.size > 0, connect, genie, ai: !!by, answers: !!(by && by.on) }, systems: list ? list.handle : '' };
   }

@@ -4,7 +4,8 @@
 const assert = require('assert'), spaces = require('../spaces'), born = require('../born'), { MENUS = {} } = require('./7748583');
 
 (async () => {
-  const ids = born.idsOf; born.idsOf = async () => ({ pmsconnectors: 90, genieactivated: 91 }); const was = spaces.of;
+  const ids = born.idsOf; born.idsOf = async (q, borns) => Object.fromEntries(borns.map(h => [h.toLowerCase(), { pmsapps: 90, genieactivated: 91 }[h.toLowerCase()]]));      // (by what each was born with, and by nothing it is called today)
+  const was = spaces.of;
   try {
     const w = { runs: [], conns: [], lists: new Set(), by: null, asked: [] }, q = async (sql, args) => (/active_entities/.test(sql) ? [{ handle: 'PMS' }] : (w.asked.push([sql, args]), [90, 91].some(l => w.lists.has(l) && args.map(String).includes(String(l))) ? [{ 1: 1 }] : []));
     spaces.of = async () => ({ runs: new Set(w.runs) });

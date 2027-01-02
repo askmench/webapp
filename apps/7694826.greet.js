@@ -44,13 +44,14 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
     return new Map((some.length ? await mench.links(q, { entity_in: some, entity_out: mench.SOME, entity_type: PLACED, alone: true }, 'l.entity_in AS agent, l.entity_out AS site', 'l.id') : []).map(r => [N(r.site), of.get(N(r.agent))]));
   });
   const on = async site => (site ? (await sites()).get(N(site.id)) || null : null);
-  // What an agent says first, as it stands on Mench: '' where nobody wrote it any. Lines that only reference are left out, and a question is marked
-  async function wordsOf(agent) {
-    const at = await born.idsOf(q, [WORDS, ASK]), field = N(at[WORDS.toLowerCase()]) || 0, ask = N(at[ASK.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(agent.makerId)])].filter(Boolean); if (!field) return '';
+  // What an agent says first, as it stands on Mench: { id, words }, the intent and what it says, with no words where nobody wrote it any. Lines that only reference are left out, and a question is marked. `of`: another list of words an agent says by
+  // itself (7694826.finds.js)
+  async function wordsOf(agent, of = WORDS) {
+    const at = await born.idsOf(q, [of, ASK]), field = N(at[of.toLowerCase()]) || 0, ask = N(at[ASK.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(agent.makerId)])].filter(Boolean); if (!field) return { id: 0, words: '' };
     const alone = (a, of) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_in = ${of} AND ${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = '')`;
-    const [row] = await mench.intents(q, { entity_creator: by, if: alone('a', ':field') + ' AND ' + alone('b', ':agent') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY(:limits::bigint[]))', given: { field, agent: agent.id, limits: LIMITS } }, 'p.body', 'p.id DESC', 1); if (!row) return '';
-    const lines = String(row.body).replace(/\r/g, '').split('\n').slice(1).map(l => { const m = /^[ \t]*@(\d+)(?:[ \t]+(\S.*))?$/.exec(l); return !m ? l : N(m[1]) === ask && m[2] ? MARK + m[2] : [field, agent.id].includes(N(m[1])) && !m[2] ? null : l; }).filter(l => l !== null).join('\n');
-    return pub.named(lines, await pub.lookup(q, [lines], [])).replace(/[\u200b\u2060]/g, '').trim();
+    const [row] = await mench.intents(q, { entity_creator: by, if: alone('a', ':field') + ' AND ' + alone('b', ':agent') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY(:limits::bigint[]))', given: { field, agent: agent.id, limits: LIMITS } }, 'p.id, p.body', 'p.id DESC', 1); if (!row) return { id: 0, words: '' };
+    const lines = String(row.body).replace(/\r/g, '').split('\n').slice(1).map(l => { const m = /^[ \t]*@(\d+)(?:[ \t]+(\S.*))?$/.exec(l); return !m ? (/^[ \t]*#\d+[ \t]*$/.test(l) ? null : l) : N(m[1]) === ask && m[2] ? MARK + m[2] : [field, agent.id].includes(N(m[1])) && !m[2] ? null : l; }).filter(l => l !== null).join('\n');
+    return { id: N(row.id), words: pub.named(lines, await pub.lookup(q, [lines], [])).replace(/[\u200b\u2060]/g, '').trim() };
   }
 
   /* Who somebody is here, by what stands on Mench and by nothing else: the blanks above */
@@ -65,7 +66,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
     return { name: called(me.name || me.handle), agent: agent.name, site: site.name, ...Object.fromEntries(ARE.map(k => [k, k === is])), space: own.length ? own[0].name : '', next: next ? one(next.title).slice(0, 120) + (when ? ', ' + dayOf(when, me) : '') : '', at: next ? 'https://' + site.host + '/' + next.hashtag : '',
       others: own.some(t => t.people.size > 1), answers: !!(await agents.doer(me, agent).catch(() => null)) };
   }
-  const said = async (site, me, agent) => { const words = await wordsOf(agent), got = words ? filled(words, await who(site, me, agent)) : null; if (words && !got) log('what agent ' + agent.id + ' says first cannot be read: its braces do not close'); return got; };
+  const said = async (site, me, agent) => { const { words } = await wordsOf(agent), got = words ? filled(words, await who(site, me, agent)) : null; if (words && !got) log('what agent ' + agent.id + ' says first cannot be read: its braces do not close'); return got; };
 
   const talks = async (me, agent) => (await holds(me, 'MayConnectAIModels')) || !!(await agents.doer(me, agent).catch(() => null));      // whether it can answer them, or could
   // whether this agent spoke to them already: a message of its own that is kept to them. (`run`: asked again with nobody else writing, so that it is said once)
@@ -90,6 +91,6 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   const due = async (site, me) => { const agent = me && !me.viaKey && !me.viaLoop ? await on(site) : null; return !!agent && N(me.id) !== agent.id && !known.has(agent.id + ':' + me.id); };
   // What somebody could ask it first, by who they are: for the conversation, while they have written nothing in it. [] where this is not the agent of the site
   const asks = async (site, me, id) => { const agent = await on(site); if (!agent || agent.id !== N(id) || !(await talks(me, agent))) return []; const got = await said(site, me, agent); return got ? got.asks : []; };
-  return { on, due, come, asks, who, said };
+  return { on, due, come, asks, who, said, wordsOf };
 };
 Object.assign(module.exports, { filled, called, FIELD, WORDS, MARK });

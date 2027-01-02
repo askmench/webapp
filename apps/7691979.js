@@ -42,7 +42,7 @@ const C = require('./7691979.checkout');
 const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
-const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']);
+const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']), BARE = new Set(['missing', 'later', 'notemplate', 'dropped']);
 // the space a listing's Cleaning Task Group names, the first of its names, as 7691979.checkout.js reads it
 const groupHandle = v => C.namesIn(v)[0] || '';
 const dayOf = v => String(v || '').slice(0, 10);
@@ -137,6 +137,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const r = await page(site, me, { days: C.DAYS }).catch(() => null);
     return r && r.ok && !r.loading && !r.none ? r.sums.look : r && r.none ? 0 : null;
   }
-  return { page, count };
+  // how many of those checkouts nobody has a cleaning for, whether the sync makes one there or not: what there is to do for whoever plans the cleanings of homes that are new here (apps/7694826.finds.js)
+  async function bare(site, me) { const r = await page(site, me, { days: C.DAYS }).catch(() => null); return r && r.ok && !r.loading && !r.none ? r.rows.filter(x => BARE.has(x.state)).length : r && r.none ? 0 : null; }
+  return { page, count, bare };
 };
 Object.assign(module.exports, { LOOK, groupHandle });
