@@ -152,6 +152,12 @@ test('a change names an entity or an intent with one sign: with two it is no ref
   assert.deepStrictEqual(tray.changes.filter(twice).map(c => c.handle || '#' + c.intent), [], 'write @Handle or #Hashtag in a change (tray.js)');
   assert.deepStrictEqual(['for the days @@DaysAProposalWaits says', 'for the days @DaysAProposalWaits says', 'its own (##Title)', '## Title'].map(now => twice({ now })), [true, false, true, false]);
 });
+test('a change of words that another change adds stands below it: above it, they would be added again at every start', () => {
+  const plain = t => String(t || '').replace(/[{}]/g, ''), of = c => String(c.handle || c.intent).toLowerCase(), all = tray.changes.filter(c => c.was && c.now), adds = c => plain(c.now).includes(plain(c.was));
+  const wrong = list => list.flatMap((a, i) => (adds(a) ? list.slice(0, i).filter(b => of(b) === of(a) && plain(a.now).includes(plain(b.was)) && !plain(a.was).includes(plain(b.was))).map(b => of(b) + ': ' + b.was) : []));
+  const one = { handle: 'One', was: 'It is.', now: 'It is. It costs {a coin}.' }, two = { handle: 'One', was: 'It costs a coin.', now: 'It is free.' }; assert.deepStrictEqual([wrong([one, two]), wrong([two, one])], [[], ['one: It costs a coin.']]);
+  assert.deepStrictEqual(wrong(all), []);
+});
 test('no new type of link is laid from the code: only whoever made the four kinds adds one, by hand', async () => {
   assert.deepStrictEqual(registry.newTypes(tray), [], 'say it with a type there is, and with the entity the link names (#KeepTheTypesOfLinkFew)');
   assert.deepStrictEqual(registry.newTypes({ entities: [{ handle: 'Waved', under: [['apps'], ['Views', 3]] }, { handle: 'Field', under: [['links']] }], links: [['4486', 'Echoed']] }), ['Waved', 'Echoed']);
