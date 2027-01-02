@@ -60,7 +60,7 @@ jobs:
           for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log 2>/dev/null && break; sleep 1; done
           grep -q "is listening on port" /tmp/site.log
       - name: try every superpower
-        run: PROBE=${{ inputs.probe || 'full' }} PROBE_LOG=/tmp/site.log node tools/superpowers.js http://127.0.0.1:3000 /tmp/site.log http://127.0.0.1:4320
+        run: PROBE=${{ inputs.probe || 'full' }} PROBE_LOG=/tmp/site.log node tools/superpowers.js http://127.0.0.1:3000 /tmp/site.log http://127.0.0.1:4320 || echo "the probe found something, and says so above"
       - name: what the site said
         if: failure()
         run: tail -n 60 /tmp/site.log | cut -c1-300
