@@ -13,8 +13,8 @@ function world() {
   w.set = (/** @type {number} */ id, /** @type {string} */ state) => w.state.set(id, { state, by: 1, at: new Date(w.t).toISOString() });
   const q = async (/** @type {string} */ sql, /** @type {any[]} */ args) => {
     if (/JOIN mench\.active_entities u ON u\.id = l\.entity_out/.test(sql)) { assert.ok(args.includes(LIST.id)); return w.placed.map(l => ({ ...w.films.find(f => f.id === l.film), id: l.id, value: l.value, film: l.film })); }
-    if (/JOIN mench\.interactions c ON c\.id = p\.version/.test(sql)) { const ids = args.find(Array.isArray).map(Number), not = args.find(a => !Array.isArray(a)); assert.ok(/p\.entity_creator <> /.test(sql) && not === ME.id, 'the intents of the site itself show nothing'); assert.ok(/p\.version <> p\.id/.test(sql), 'and one that was never changed is no change');
-      return [...w.intents.filter(p => p.by !== ME.id && p.version !== p.id), ...w.tasks.filter(x => x.by !== ME.id && x.version !== x.id)].sort((a, b) => a.version - b.version).flatMap(p => (p.shows || []).filter((/** @type {number} */ f) => ids.includes(f)).map((/** @type {number} */ f) => ({ film: f, hashtag: p.hashtag, version: p.version, title: p.title, time: new Date(p.time) }))); }
+    if (/JOIN mench\.interactions c ON c\.id = p\.version/.test(sql)) { const ids = args.find(Array.isArray).map(Number); assert.ok(/NOT EXISTS \(SELECT 1 FROM mench\.active_links k WHERE k\.intent_in = p\.id AND k\.entity_in = \$\d/.test(sql) && args.includes(LIST.id), 'an intent that references the list is a task about a film, and shows none'); assert.ok(/p\.version <> p\.id/.test(sql), 'and one that was never changed is no change');
+      return w.intents.filter(p => p.version !== p.id).sort((a, b) => a.version - b.version).flatMap(p => (p.shows || []).filter((/** @type {number} */ f) => ids.includes(f)).map((/** @type {number} */ f) => ({ film: f, hashtag: p.hashtag, version: p.version, title: p.title, time: new Date(p.time) }))); }
     if (/JOIN mench\.active_intents p ON p\.id = l\.intent_in/.test(sql)) return w.tasks.filter(x => x.by === ME.id).map(x => ({ value: x.value, id: x.id, hashtag: x.tag }));
     if (/ FROM mench\.active_entities u/.test(sql)) return [{ id: ANA, handle: 'Ana' }, { id: 6, handle: 'Ben' }].filter(u => args.find(Array.isArray).map(Number).includes(u.id));
     throw new Error('asked of Mench, and the test has no answer: ' + sql);
@@ -50,10 +50,11 @@ test('one that somebody finished while the film is older still stays finished un
   w.t += HOUR; w.change(pa); w.change(pb); assert.deepStrictEqual((await w.look())[0], [[w.tasks[0].tag, 'Pending']]);
 });
 
-test('a film two intents show has one task that names both, and a task is no intent that shows a film', async () => {
-  const w = world(), film = w.film('tree', 6), one = w.intent('about', [film]), two = w.intent('WriteDownWhatMatters', [film]); w.change(one); w.change(two);
+test('a film two intents show has one task that names both, whoever wrote them, and a task is no intent that shows a film', async () => {
+  const w = world(), film = w.film('tree', 6), one = w.intent('about', [film], ME.id), two = w.intent('WriteDownWhatMatters', [film]); w.change(one); w.change(two);
   const [[[, text], ...rest]] = await w.look(); assert.deepStrictEqual(rest, []); assert.ok(text.includes('#\u200babout') && text.includes('#\u200bWriteDownWhatMatters')); assert.deepStrictEqual(text.split('\n').slice(-2), ['+@Ben', ';@Ben'], 'for whoever sent this film');
-  assert.deepStrictEqual((await w.look())[0], [], 'the task shows the film too, and is newer than it: it is the site\'s own, and counts for nothing');
+  assert.deepStrictEqual((await w.look())[0], [], 'the task names the film too, and is newer than it: it references the list, and counts for nothing');
+  const alone = world(), f = alone.film('signs'), ours = alone.intent('LearnTwoSigns', [f], ME.id); alone.change(ours); assert.strictEqual((await alone.look())[1].made, 1, 'an intent the site itself wrote, as many of About are, counts like any other');
 });
 
 test('an intent that was changed before the film was placed under the list is older than it: a new film is placed last', async () => {

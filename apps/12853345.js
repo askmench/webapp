@@ -20,16 +20,17 @@ const N = Number, inert = (/** @type {any} */ v) => String(v || '').replace(/[\r
     @param {{ q: Mench.Query, list: () => Promise<any>, tasks: any, log?: (line: string) => void }} x */
 module.exports = ({ q, list, tasks, log = () => {} }) => {
   /** The films the code draws, each with the intents that show it and are newer than it, the newest last: [{ id, handle, name, drawing, by, changed: [{ hashtag, title, time }] }].
-      `me` is the site itself, whose own intents, the tasks, show a film to say which one they are about
-      @param {{ id: number }} at @param {{ id: number }} me */
-  async function films(at, me) {
+      An intent that references the list shows no film: it is a task about one, which names the film to say which it is about. Whoever wrote an intent, the site itself too, as
+      it wrote many of About, it counts like any other
+      @param {{ id: number }} at */
+  async function films(at) {
     const all = /** @type {Map<number, any>} */ (new Map());
     for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_type: INCLUDE, entity_in: at.id, alone: true }, 'l.id, l.value, u.id AS film, u.handle, u.name, u.version, u.entity_creator AS by', 'l.id')) {
       const f = all.get(N(r.film)) || { id: N(r.film), handle: r.handle, name: r.name || r.handle, drawing: '', by: N(r.by), since: 0, changed: [] }; all.set(f.id, f);
       f.drawing = String(r.value || f.drawing); f.since = Math.max(f.since, N(r.id), N(r.version));
     }
     if (!all.size) return [];
-    for (const s of await mench.links(q, { with: { p: 'intent_in', c: 'p.version' }, entity_type: MENTION, entity_in: [...all.keys()], entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': { not: me.id }, if: 'p.version <> p.id' }, `l.entity_in AS film, p.hashtag, p.version, split_part(p.body, E'\\n', 1) AS title, c.time`, 'p.version')) {
+    for (const s of await mench.links(q, { with: { p: 'intent_in', c: 'p.version' }, entity_type: MENTION, entity_in: [...all.keys()], entity_out: mench.NONE, intent_out: mench.NONE, if: 'p.version <> p.id AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :list AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { list: at.id, mention: MENTION } }, `l.entity_in AS film, p.hashtag, p.version, split_part(p.body, E'\\n', 1) AS title, c.time`, 'p.version')) {
       const f = all.get(N(s.film)); if (f && N(s.version) > f.since && !f.changed.some((/** @type {any} */ x) => x.hashtag === s.hashtag)) f.changed.push({ hashtag: s.hashtag, title: s.title || '', time: new Date(s.time).getTime() || 0 });
     }
     return [...all.values()];
@@ -45,7 +46,7 @@ module.exports = ({ q, list, tasks, log = () => {} }) => {
       Gives how many films there are, and how many tasks were made, set going again and finished @param {any} site @param {any} me */
   async function look(site, me) {
     const at = await list(), did = { films: 0, made: 0, again: 0, done: 0 }; if (!at || !me) return did;
-    const all = await films(at, me), had = /** @type {Map<string, { id: number, tag: string }>} */ (new Map()); did.films = all.length;
+    const all = await films(at), had = /** @type {Map<string, { id: number, tag: string }>} */ (new Map()); did.films = all.length;
     for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: at.id, entity_type: MENTION, value: { match: '^[0-9]+$' }, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id }, 'l.value, p.id, p.hashtag', 'l.id')) had.set(String(r.value), { id: N(r.id), tag: r.hashtag });
     const states = had.size ? await tasks.states([...had.values()].map(t => t.id)) : new Map(), stands = (/** @type {any} */ t) => states.get(t.id) || { state: 'Cancelled', at: 0 };      // (one that is no task any more is left alone)
     const say = async (/** @type {any} */ t, /** @type {string} */ state, /** @type {string} */ text) => { await tasks.settle({ ...me, site: site.id }, { task: t.tag, state, text }); log('[films] #' + t.tag + ' was set to ' + state); };
