@@ -126,7 +126,8 @@ Whenever a file asks the database or writes to it.
 `await mench.facts(run, site.id, me.id, [{ type: INCLUDE, entity_in: field, entity_out: u.id, value }, …]);` says several facts as they are from now on, each a link of its own: what stands already is left alone, what differs takes its place, and one with `off: true` is taken back.
 
 - A rule of another module stands under `if`, and names its values by name: `if: GRANTED('p', ':me', me.id), given: { me: me.id }`. The last is who reads, by their number: whom they stand with is worked out once for a request that reads (`ready` in `spaces.js`), and the question takes it from there.
-- What walks a tree, puts two questions into one, or asks something of what another question found stays in SQL. `node tools/interactions.js --rest` lists each, and why.
+- Under `newest` stands how many of a table alone are taken before anything is read beside them: `{ entity_in: lists, newest: { most: 5, each: 'entity_in' } }` takes the five newest of each list. Several questions of one shape are asked at once by `mench.several`, and `mench.counts` gives numbers of one moment.
+- What walks a tree, or asks something of what another question found, stays in SQL. `node tools/interactions.js --rest` lists each, and why.
 - `node tools/interactions.js` finds what is written out and need not be, and `interactions.test.js` fails where there is one. `--write` says it anew by itself. After a merge that met another change in a question, keep your side of it and run that.
 - A test that stands in for the database reads both forms with `tools/standin.js`: `links.filter(fits(sql, args))`, `writes(sql, args, c => …)`.
 

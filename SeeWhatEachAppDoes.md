@@ -2386,6 +2386,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
+- A service that a program of Mench asks can be described by an intent as well. Both are then read side by side once a day, and the connection says for each kind of thing whether the description read it as the program did, and on how many days in a row.
 - What somebody orders, owes, offers or asks for is an intent: an order, an invoice, a deal, a ticket, a meeting. Which kinds are one is said by @KeptAsIntents.
 - Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
 - Share a connection with projects, and their people read what it brings in. Only you manage it.
@@ -3254,7 +3255,7 @@ Some films are drawn by the code of Mench: each stands under @DrawnFilms. Such a
 
 Whether the other side wrote a message, it went out to them or it is not for them stands in the first line of each one that a connection brought in. A link says it as well: the message stands on @MessagesThatCameIn, @MessagesThatWentOut or @LinesNotForTheOtherSide, so that a question finds what a guest wrote with no message opened. A connection says it of every message it brings in. Here the server says it of those that were brought in before, some conversations at each turn, and has nothing to do once all of them say it. It asks no AI model.
 
-- @Loops 10
+- @Loops 60
 
 #SayWhichWayEachMessageWent @JobMessagesWays @Messages
 
@@ -3267,6 +3268,14 @@ The demo shows Genie in homes that are made up. Their guests, reservations and m
 - @Reports for the cleanings it makes and finishes
 
 #KeepTheDemoOfGenieGoing @JobGenieDemo
+
+#### Read the description of an app beside its program, and say each day whether both read the same
+
+An app that a program of Mench asks can be described by an intent as well, which says how it is asked and which of its names fills which field here. Before a program leaves the code, both are read side by side. Once a day, for every connection of such an app, the server reads the first rows of each kind through the program and through the description alone, and compares what each made of a row, part by part. What came of it stands on the connection, by the kind: @ReadAsItsProgramReads with the days in a row, or @ReadOtherwiseThanItsProgram with each part under @PartsReadOtherwiseThanItsProgram, or @NotReadByItsDescription. After as many days the same as @DaysADescriptionIsReadBesideItsProgram says, and @DaysAWholeProgramIsReadBesideItsDescription for a program that reads everything itself, nothing is left for the program to read. A person takes it out of the code then, never the server. Nothing a record says is kept: only which parts came out otherwise, and in how many rows. A key goes nowhere it does not go already, and no new one is asked for. It asks no AI model.
+
+- @Loops 86400
+
+#ReadEachDescriptionBesideItsProgram @JobReadBeside @Connectors
 
 ### Look at what was reported
 
