@@ -8,6 +8,7 @@ Before the page of Payout Monitor or of another tab of Financials is changed.
 - One that was canceled and still owes something counts. A press shows how much of it all is confirmed and how much canceled. One whose stay ended before it got a home counts no more.
 - What was done about a payout is written right on it, as an intent. What changed since somebody last looked stands over the numbers.
 - No loop makes tasks of overdue payouts by itself. It takes somebody who begins one.
+- Money is told from the total payout of the PMS down to the homeowner payout of the PMS, which is what a home really earned. What comes off between them is told each by itself: what the channel keeps, taxes, cleaning fees and what the management keeps. All of it adds up to the total.
 - Cash Flow goes by the same numbers, and says what it does not know: what is overdue, what was not booked yet, what is a guess. Financials has no tab for taxes.
 
 Decided by Shervin, 30 December 2026 to 1 January 2027.

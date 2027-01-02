@@ -399,7 +399,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
 - Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
-- Some tasks nobody types: a reservation that has no home, what a review found, a count of what a home has in stock. Behind the gear beside New task, whoever runs a project reads everything that makes such tasks, and says to which of their projects the tasks of one go. The others say it themselves: a form in its app, a cleaning by its home.
+- Some tasks nobody types: a reservation that has no home, what a review found, a count of what a home has in stock. Behind the gear beside New task, whoever runs a project reads everything that makes such tasks, and says for one of their projects where the tasks go that one of them makes there. It holds in every project under it too, until one of those says otherwise. The others say it themselves: a form in its app, a cleaning by its home.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -1945,6 +1945,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
 - Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
+- What the reservations ahead bring in is told from the total payout of your PMS down to what the homeowner gets, each part by itself: what the channel keeps, the taxes, the cleaning fee, what the management keeps, and the rest. By currency, by channel and by listing, and all of it adds up to the total.
 - Write down what was done about a payout, right on it: that you asked the channel, or charged the card again. Say by which day it is to come, and it waits until then and is not called overdue. Press Select to write it down for several at once. Each is an intent on the reservation: whoever runs the project reads it, and an AI model they ask about that reservation knows it.
 - Over the numbers it says what changed since you last looked: what came, what is overdue now, what was canceled and what is new. Press one to see the reservations it is made of.
 - Under each skill that says when a payout is due stands how long its payouts really took, in How payouts work and in Accounts. Where another number of days fits better, whoever may change the skill gives it that number with one press.
@@ -2842,6 +2843,7 @@ Mench Tests checks everything that has to hold for Mench to work, every 15 minut
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
 - What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from: the server, or a page on anybody's phone or computer. Such a page says where in the code it broke, in which app and on what kind of device, and not whose it is.
+- An app that keeps people waiting as it opens is one too: how long it took is counted on their own phones and computers, without saying whose. A goal can count it as well, as how many of 100 openings were in time.
 - Every night GitHub tries two things on a new Mench: the left menu, on an iPhone, and each superpower, with it and without.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
 - Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
@@ -3357,11 +3359,11 @@ One line for each person in the projects you run, so you see at once who has too
 
 Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after each, so you see a low week while there is time to do something about it.
 
-- It works by itself from what Mench holds already: the payouts that are still to come, by your payment policy; the rent and hydro of the homes you rent, from Arbitrage; what your homeowners get; and the payrolls that are still to be paid.
-- The week with the least is marked. Press a week to see what it is made of, and press a line to open it where it stands.
+- It works by itself from what Mench holds already: the payouts that are still to come, by your payment policy, less what a channel keeps of them, as your PMS says it; the rent and hydro of the homes you rent, from Arbitrage; what your homeowners get; and the payrolls that are still to be paid.
+- A week begins on the day your calendar begins a week with. The week with the least is marked. Press a week to see what it is made of, and press a line to open it where it stands.
 - Say what is in the bank once everything of today is paid, and the weeks go on from it. Until you do, they begin at nothing. Once more bills were to be paid since, it asks you to say it again.
 - Plan what is in none of these: insurance, a loan, software, a salary. Say once how much, from which day and how often. Each is an intent, which you change and take back like any other.
-- Say on which day of a month you pay rent and homeowners. It is kept as a skill of your project.
+- Say on which day of a month you pay rent and homeowners. A line of the same skill has homeowners paid by the day a stay ended, and not by the day it began. It is kept as a skill of your project.
 - What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
 - What is not booked yet counts as likely: as many reservations as were booked in the last 13 weeks, at what those brought in. It is a guess, and every number says how much of it is. One press counts only what is booked.
 - Look at one currency alone, or at all of them together at the market rate of the day.
@@ -3375,7 +3377,7 @@ Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after
 
 ### Know when each bill is paid
 
-Cash Flow puts the rent of your homes and what your homeowners get in the week of the day they are paid. Each line is a day of the month. Homeowners are paid then what the reservations that began in the month before brought them. In a month that has no such day it is the last one.
+Cash Flow puts the rent of your homes and what your homeowners get in the week of the day they are paid. Each line is a day of the month. Homeowners are paid then what the reservations that began in the month before brought them. In a month that has no such day it is the last one. A project can have them paid what the reservations that ended in the month before brought them: its own rule then references the entity that is called Homeowners Are Paid by Check-Out.
 
 A project can have days of its own: an intent like this one that is kept to it, which comes before this one for the homes of that project. Whoever runs it writes it in Cash Flow, with Change beside the days.
 
