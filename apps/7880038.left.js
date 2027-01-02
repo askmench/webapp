@@ -7,15 +7,22 @@
      a question   is answered by a reply, and the AI model that asked is told it as it is told any. What a project decided about it answers it too (apps/7880042.js), and asks no model anything
      either       is not needed, and stands on the list @NotNeeded for them
 
+   An AI model they ask afterwards is told both, where nobody but them reads its answer, so that it leaves neither again: what they called not needed is among what they declined (`refused`, told by apps/5699954.declined.js), and the
+   steps of the last days that are tasks already are told beside it (`told`, #LeaveOutStepsThatAreTasks).
+
    Nothing else is written for it. What an AI job plans is that job's (apps/7888390.js): its steps are done by the AI model, and its yes is given there.
 
      of      how each of these stands for one reader: Map(id → { kind: 'step' | 'question', task, said, no }), each the hashtag of the intent it became, or of their answer. Only what was left to them
      waits   the ones they did nothing with yet, by the answer they are of, the newest first: a line of At Work each
-     act     { intents, do }: 'no' puts them on that list, 'back' takes them off it */
+     act     { intents, do }: 'no' puts them on that list, 'back' takes them off it
+     refused what a member called not needed, the newest first, as what they declined is kept
+     told    what an answer to them is told of the steps that are tasks already, or '' */
 const mench = require('../interactions'), { onList } = require('../listed'), { ANSWERS } = require('../readers');
 const Sx = require('../say');
 const { MENTION, NEXT, LISTED_INTENT: LISTED } = require('../ids');
-const N = Number, BORN = { step: 'StepToTake', question: 'OpenQuestion', no: 'NotNeeded', does: 'DoneByATask', job: 'AIJob', decided: 'Decision' }, SHOWS = require('../numbers')({ days: ['DaysAStepWaits', 86400000], most: 'LinesOfWorkAtOnce' });
+const skill = require('../skills').reads({ LeaveOutStepsThatAreTasks: { needs: 'member', lists: { tasks: 'what, task' } } });
+const N = Number, BORN = { step: 'StepToTake', question: 'OpenQuestion', no: 'NotNeeded', does: 'DoneByATask', job: 'AIJob', decided: 'Decision' }, SHOWS = require('../numbers')({ days: ['DaysAStepWaits', 86400000], most: 'LinesOfWorkAtOnce', told: 'StepsToldOfAnAnswer' });
+const line = (v, most = 220) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most).replace(/\s+\S*$/, '') + ' …' : t; };
 const bare = l => `${l}.entity_type = ${MENTION} AND ${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`;
 
 /* answeredFor(me, ids)  which of these an AI model wrote for this member (apps/3467924.js)    tasksOf(me, hashtags)  the task each became (apps/3897375.said.js)    readable(id)  SQL, whether that member may read the intent p    titled(rows)  the names in their titles */
@@ -38,10 +45,15 @@ module.exports = ({ q, born, answeredFor, tasksOf, readable, titled, TITLE = 'p.
     for (const r of some) { const id = N(r.id), task = made[String(r.tag).toLowerCase()] || tied.get(id); out.set(id, { kind: N(r.kind) === k.question ? 'question' : 'step', head: mine.get(id), task: task || undefined, said: (!task && answers.get(id)) || undefined, no: no.has(id) || undefined }); }
     return out;
   }
+  // what answers left in the last days, the newest first, and how each stands for this member; and these by what they say
+  async function lately(me, k) {
+    const kinds = [k.step, k.question].filter(Boolean), [from] = kinds.length ? await mench.interactions(q, { time: { over: new Date(Date.now() - SHOWS.days) } }, 'id', 'time', 1) : []; if (!from) return { ids: [], stand: new Map() };
+    const ids = (await mench.links(q, { entity_in: kinds, intent_in: { from: N(from.id) }, if: bare('l') }, 'DISTINCT l.intent_in AS id', '1 DESC', 2000)).map(r => N(r.id)); return { ids, stand: await of(me, ids) };
+  }
+  const named = async ids => new Map((await titled(await q(`SELECT p.id, p.hashtag, ${TITLE} AS title, coalesce(nullif(u.name, ''), u.handle) AS name, i.time FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.entity_creator JOIN mench.interactions i ON i.id = p.id WHERE p.id = ANY($1::bigint[])`, [ids]))).map(r => [N(r.id), r]));
   async function waits(me) {
-    if (!me || !me.id || me.viaKey) return []; const k = await at(), kinds = [k.step, k.question].filter(Boolean), [from] = kinds.length ? await mench.interactions(q, { time: { over: new Date(Date.now() - SHOWS.days) } }, 'id', 'time', 1) : []; if (!from) return [];
-    const ids = (await mench.links(q, { entity_in: kinds, intent_in: { from: N(from.id) }, if: bare('l') }, 'DISTINCT l.intent_in AS id', '1 DESC', 2000)).map(r => N(r.id)), stand = await of(me, ids), open = ids.filter(id => { const x = stand.get(id); return x && !x.task && !x.said && !x.no; }); if (!open.length) return [];
-    const rows = new Map((await titled(await q(`SELECT p.id, p.hashtag, ${TITLE} AS title, coalesce(nullif(u.name, ''), u.handle) AS name, i.time FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.entity_creator JOIN mench.interactions i ON i.id = p.id WHERE p.id = ANY($1::bigint[])`, [open]))).map(r => [N(r.id), r])), by = new Map();
+    if (!me || !me.id || me.viaKey) return []; const k = await at(), { ids, stand } = await lately(me, k), open = ids.filter(id => { const x = stand.get(id); return x && !x.task && !x.said && !x.no; }); if (!open.length) return [];
+    const rows = await named(open), by = new Map();
     for (const id of open.sort((a, b) => a - b)) { const r = rows.get(id), x = stand.get(id); if (!r) continue; const l = by.get(x.head) || by.set(x.head, { kind: 'left', answer: x.head, name: r.name, at: new Date(r.time).getTime(), its: [] }).get(x.head); l.its.push({ hashtag: r.hashtag, title: r.title || '#' + r.hashtag, left: { kind: x.kind } }); }
     return [...by.values()].sort((a, b) => b.at - a.at).slice(0, SHOWS.most);
   }
@@ -52,6 +64,18 @@ module.exports = ({ q, born, answeredFor, tasksOf, readable, titled, TITLE = 'p.
     if (does === 'no') await mench.writeAll(q, site.id, me.id, ids.map(id => ({ type: LISTED, entity_out: k.no, entity_in: me.id, intent_in: id }))); else if (ids.length) await mench.takeBack(q, site.id, me.id, (await mench.links(q, { intent_in: ids, entity_in: me.id, if: onList('l', k.no) }, 'l.id')).map(r => N(r.id)));
     return { ok: true, n: ids.length };
   }
-  return { of, waits, act };
+  /** What this member called not needed of what answers left them, the newest first, each as what they declined is kept (apps/5699954.kept.js): { says, at, answer, … }. An AI model they ask is told it with that @param {number} member @param {number} [most] */
+  async function refused(member, most = 300) {
+    const k = await at(); if (!k.no || !N(member)) return [];
+    const rows = await titled(await q(`SELECT p.id, p.hashtag, ${TITLE} AS title, i.time FROM mench.active_links l JOIN mench.interactions i ON i.id = l.id JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${onList('l', '$1')} AND l.entity_in = $2 ORDER BY l.id DESC LIMIT $3`, [k.no, N(member), most]));
+    return rows.map(r => ({ tells: 0, tool: '#' + r.hashtag, about: '', with: [], says: line(r.title), said: '', at: new Date(r.time).getTime(), answer: N(r.id), conn: 0, n: 0 })).filter(p => p.says);
+  }
+  /** What an answer to this member is told of the steps that are tasks already, or '': those of the last days, the newest first, each with its task @param {any} me @param {{ keep?: (words: string) => boolean }} [about] keep: what may be told at all */
+  async function told(me, { keep = () => true } = {}) {
+    if (!me || !me.id || me.viaKey || !skill.has('LeaveOutStepsThatAreTasks')) return ''; const k = await at(), { ids, stand } = await lately(me, k), done = ids.filter(id => { const x = stand.get(id); return x && x.kind === 'step' && x.task; }); if (!done.length) return '';
+    const rows = await named(done), tasks = done.filter(id => rows.has(id)).map(id => ({ what: line(rows.get(id).title), task: stand.get(id).task })).filter(t => t.what && keep(t.what)).slice(0, Math.max(0, SHOWS.told));
+    return tasks.length ? skill('LeaveOutStepsThatAreTasks', { member: me.handle, tasks }) : '';
+  }
+  return { of, waits, act, refused, told };
 };
 Object.assign(module.exports, { BORN });

@@ -362,6 +362,7 @@
  "RulesToldOfAnAnswer": 40,
  "RulesToldWholeOfAnAnswer": 8,
  "DeclinesToldOfAnAnswer": 10,
+ "StepsToldOfAnAnswer": 12,
  "WorthRememberingInAnAnswer": 3,
  "WordsInAQuestionAskedBefore": 3,
  "DaysAnAnswerIsOffered": 90,

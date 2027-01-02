@@ -11,7 +11,8 @@
      wrong   what was taken off so: an AI model is told of it before it makes others, so that one press teaches it
 
    Two of these links are about what holds. @Contradicts: a loop found an intent and an older one that cannot both hold (apps/3904406.holds.js). Nobody but whoever decides is shown it, no AI model is told it, and it waits for their word:
-     holds   this one does, and the other gives way to it: @GivesWayTo stands in place of the link that asked. Both hold where that one is taken off
+     holds   this one does, and the other gives way to it: @GivesWayTo stands in place of the link that asked. Both hold where that one is taken off. Whoever wrote the other says so, or whoever may change it as their own: a skill
+             somebody keeps in a project they run
      gone    which intents give way, and to which: an AI model is told the one that holds wherever it would have been told the other. Taken off as any link is, the other holds again */
 const mench = require('../interactions'), { onLists } = require('../listed'), entities = require('../entities'), pub = require('../publish'), rights = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -19,8 +20,8 @@ const SAID = require('../named')({ wrong: 'NotRight' }), W = require('./3904406.
 const { LISTED_INTENT: LISTED } = require('../ids'), { made } = require('../memory');
 const N = Number, LISTS = { template: 'SentFromTemplate', works: 'WorksOn', first: 'FirstSaidIn', about: 'IsAbout', same: 'SameQuestion', cause: 'CauseOfATask', does: 'DoneByATask', gone: 'GivesWayTo', clash: 'Contradicts' }, BACK = ['first', 'cause', 'does'];      // BACK: what the intent at the other end is told too. That a template has thousands of messages says nothing of it
 
-/* readable(id): SQL, whether that member may read the intent p */
-module.exports = ({ q, born, readable, past = async () => new Map() }) => {      // past(): which intents hold no more today (apps/7723776.until.js)
+/* readable(id): SQL, whether that member may read the intent p; owns(me, id): whether that member may change an intent somebody else wrote, as they may a skill of a project they run */
+module.exports = ({ q, born, readable, past = async () => new Map(), owns = async () => false }) => {      // past(): which intents hold no more today (apps/7723776.until.js)
   const lists$ = async () => { const at = await born.idsOf(q, Object.values(LISTS)); return Object.fromEntries(Object.entries(LISTS).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); }, all = k => Object.values(k).filter(Boolean);
   // does `l` tie anything? What was only looked at stands on the list alone, and a complaint nobody had written of before, for that complaint, as what was looked at for somebody does for them
   const ties = k => `(l.intent_out IS NOT NULL OR (l.entity_in IS NOT NULL AND l.entity_out NOT IN (${k.first}, ${k.clash})))`;
@@ -76,10 +77,10 @@ module.exports = ({ q, born, readable, past = async () => new Map() }) => {     
     if (!any && ![l.by, l.other].includes(N(me.id))) throw new pub.Refuse(rights.refused());
     await mench.write(q, site.id, me.id, LISTED, { entity_out: l.list, intent_in: l.intent, entity_in: [k.first, k.clash].includes(l.list) ? l.whom : undefined, value: SAID.wrong, replaces: l.id }); return { ok: true };
   }
-  // the other one gives way, which whoever wrote that says, or who may change any intent
+  // the other one gives way, which whoever wrote that says, who may change it as their own, or who may change any intent
   async function holds(site, me, l, k, tag, any) {
     const [keep] = tag ? await mench.intents(q, { named: tag }, 'id') : [], stays = keep ? N(keep.id) : 0; if (!k.gone || l.list !== k.clash || ![l.intent, l.at].includes(stays)) throw new pub.Say(Sx('SayThatIsNotThereToBeDecided', "That is not there to be decided"));
-    const goes = stays === l.intent ? l.at : l.intent; if (!any && (goes === l.intent ? l.by : l.other) !== N(me.id)) throw new pub.Refuse(rights.refused());
+    const goes = stays === l.intent ? l.at : l.intent; if (!any && (goes === l.intent ? l.by : l.other) !== N(me.id) && !(await owns(me, goes))) throw new pub.Refuse(rights.refused());
     await mench.write(q, site.id, me.id, LISTED, { entity_out: k.gone, intent_in: goes, intent_out: stays, replaces: l.id }); return { ok: true };
   }
   /** Which intents give way to another: Map(each → the one that holds), to the end where that one gave way itself. What gave way to one whose day is over since gives way to it no more (apps/7723776.until.js). Of every reader: who may not read the one that holds is told the other as before */

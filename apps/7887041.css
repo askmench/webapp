@@ -22,4 +22,8 @@
 .work .wktwo > div { min-width: 0; border-left: 2px solid var(--line); padding-left: 12px; overflow-wrap: anywhere; }
 .work .wktwo p { margin: 4px 0 8px; color: var(--muted); }
 .work .wktwo .linkbtn { margin-left: 8px; }
+.work .wkchange { margin: 2px 0 10px; border-left: 2px solid var(--line); padding-left: 12px; overflow-wrap: anywhere; }      /* the one sentence an AI model would change: as it stands, struck through, and as it would read */
+.work .wkchange p { margin: 4px 0; }
+.work .wkchange s { color: var(--muted); }
+.work .wkchange .btn { margin-top: 4px; }
 @media (max-width: 690px) { .work .wktwo { grid-template-columns: 1fr; } }

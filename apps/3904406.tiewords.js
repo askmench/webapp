@@ -70,5 +70,7 @@ const line = (v, most) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, m
 /** the first line of an intent that says something, and does not only reference @param {any} body */
 const titleOf = body => line(String(body || '').split('\n').find(l => l.trim() && !/^[^\w]{0,2}[@#]\w+/.test(l.trim())) || '', 200);
 /** the words of an intent, without the lines that only reference something @param {any} body @param {number} most */
-const plain = (body, most) => line(String(body || '').split('\n').filter(l => !/^\s*[^\w\s]{0,2}[@#]\w+(\s+(\S+|"[^"]*"))?\s*$/.test(l)).join(' '), most);
-module.exports = { GAP, line, titleOf, plain, letters, open, wordsOf, common, start, gather, gathered, naming, words, doing, thing, asked, pairs, pick, parts };
+const ONLY = /^\s*[^\w\s]{0,2}[@#]\w+(\s+(\S+|"[^"]*"))?\s*$/, plain = (body, most) => line(String(body || '').split('\n').filter(l => !ONLY.test(l)).join(' '), most);
+/** ...and the same line by line, as it was written: where one sentence ends and the next begins @param {any} body @param {number} most */
+const laid = (body, most) => String(body || '').split('\n').filter(l => l.trim() && !ONLY.test(l)).map(l => l.replace(/\s+/g, ' ').trim()).join('\n').slice(0, most);
+module.exports = { GAP, line, titleOf, plain, laid, letters, open, wordsOf, common, start, gather, gathered, naming, words, doing, thing, asked, pairs, pick, parts };

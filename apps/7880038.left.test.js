@@ -1,6 +1,6 @@
 'use strict';
 // App 7880038 on mench.com: the kinds of intent. What an answer leaves to whoever asked, on a Mench of its own (MENCH_TEST_PG).  What Mench is, in full: https://mench.com/about
-const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./7880038.left');
+const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./7880038.left'); require('../skills').stub();      // (after what is tested has said which skills it reads)
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 (async () => {
@@ -34,6 +34,12 @@ async function whole(url) {
     is(await left.act(site, ann, { intents: ['#step', 'Other'], do: 'no' }), { ok: true, n: 1 }, 'of what was left to her alone'); is([tags(await left.of(ann, all)).Step, await line(ann)], ['no', []]); is(await left.act(site, ann, { intents: ['Step'], do: 'no' }), { ok: true, n: 0 }, 'said twice, it stands there once');
     is(await q(`SELECT l.entity_in, l.entity_creator FROM mench.active_links l WHERE l.entity_out = $1`, [H.NotNeeded]).then(l => l.map(x => [N(x.entity_in), N(x.entity_creator)])), [[H.Ann, H.Ann]]); is(await left.act(site, ann, { intents: ['Step'], do: 'back' }), { ok: true, n: 1 }); is((await line(ann))[0][2], ['step: Pay the fee']);
     await intent('Ann', 'Paid', 'Pay it'); await add(H.Model, ID.LISTED_INTENT, { eo: H.DoneByATask, pi: P.Step, po: P.Paid }); is([tags(await left.of(ann, all)).Step, await line(ann)], ['task Paid', []], 'one that a task does already waits for nobody');
+    // what an AI model she asks is told of it: what she called not needed as what she declined, the newest first, and the steps that are tasks already with their tasks
+    is([await left.refused(H.Ann), await left.refused(H.Bo), await left.refused(0)], [[], [], []]); await left.act(site, ann, { intents: ['Ask', 'Asks'], do: 'back' }); await intent('Model', 'Later', 'Call the owner\nTomorrow', { is: 'StepToTake', up: 'Answer' }); await intent('Model', 'Never', 'Sell the home', { is: 'StepToTake', up: 'Answer' });
+    is(await left.act(site, ann, { intents: ['Later'], do: 'no' }), { ok: true, n: 1 }); is(await left.act(site, ann, { intents: ['Never'], do: 'no' }), { ok: true, n: 1 }); const no = await left.refused(H.Ann);
+    is(no.map(p => [p.says, p.answer, p.tool, p.said, p.with, p.tells]), [['Sell the home', P.Never, '#Never', '', [], 0], ['Call the owner', P.Later, '#Later', '', [], 0]], 'each with what it says, and nothing that could be mistaken for a change a connection makes'); is(no.every(p => p.at > Date.now() - 600000 && p.at <= Date.now() + 1000), true); is((await left.refused(H.Ann, 1)).length, 1); is(await left.refused(H.Bo), []);
+    const says = await left.told(ann); is(['Ann', 'Send the form', 'TaskOfIt', 'Pay the fee', 'Paid'].every(w => says.includes(w)), true, says); is([says.includes('Sell the home'), says.includes('Which home'), says.indexOf('Pay the fee') < says.indexOf('Send the form')], [false, false, true], 'no question and nothing she said no to, and the newest first');
+    is([await left.told(bo), await left.told(null), await left.told({ ...ann, viaKey: 1 }), (await left.told(ann, { keep: t => !t.includes('fee') })).includes('Pay the fee'), (await left.told(ann, { keep: t => !t.includes('fee') })).includes('Send the form')], ['', '', '', false, true]);
     for (const [me, body] of [[null, { intents: ['Step'], do: 'no' }], [{ ...ann, viaLoop: 1 }, { intents: ['Step'], do: 'no' }], [ann, { intents: ['Own'], do: 'no' }], [ann, { intents: ['Step'], do: 'sell' }], [ann, {}]]) { await assert.rejects(() => left.act(site, me, body)); n++; }
     is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), [], 'and the caches say what the interactions say');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
