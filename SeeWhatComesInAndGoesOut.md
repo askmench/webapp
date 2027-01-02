@@ -4,11 +4,11 @@ Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after
 
 - It works by itself from what Mench holds already: the payouts that are still to come, by your payment policy; the rent and hydro of the homes you rent, from Arbitrage; what your homeowners get; and the payrolls that are still to be paid.
 - The week with the least is marked. Press a week to see what it is made of, and press a line to open it where it stands.
-- Say what is in the bank today, and the weeks go on from it. Until you do, they begin at nothing.
+- Say what is in the bank once everything of today is paid, and the weeks go on from it. Until you do, they begin at nothing. Once more bills were to be paid since, it asks you to say it again.
 - Plan what is in none of these: insurance, a loan, software, a salary. Say once how much, from which day and how often. Each is an intent, which you change and take back like any other.
 - Say on which day of a month you pay rent and homeowners. It is kept as a skill of your project.
 - What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
-- Only what is booked already counts, so the later weeks will bring in more.
+- What is not booked yet counts as likely: as many reservations as were booked in the last 13 weeks, at what those brought in. It is a guess, and every number says how much of it is. One press counts only what is booked.
 - Look at one currency alone, or at all of them together at the market rate of the day.
 - It is shown to whoever runs a project its homes are in, and to members who were given to see what homes earn. What is planned and what is in the bank is changed by whoever runs the project, and by nobody else.
 
