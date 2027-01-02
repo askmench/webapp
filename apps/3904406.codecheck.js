@@ -46,7 +46,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
   /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
      unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. Before all of them the part each yes of the loop's writer is about, where it was not read since: `said`, what they were
      asked and said; then those that left something in the code and were read before the model was told what it is told now (`still`: @StillInTheCode), each with `did`, what was written of it.
-     → { parts, words: path → the file whole, of: what was written of a part → its file } */
+     → { parts, words: path → the file whole, of: what was written of a part → its file, far: the files of which some was read before, until the whole code was read once; null from then on } */
   async function unread(client, full, files, loop, check, most, since, said = [], still = 0) {
     const had = new Map(), known = new Set(), first = [], later = [], words = new Map(), of = new Map(), read = await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: check, intent_in: loop.intent }, 'l.id, l.num, l.value, c.time, l.intent_out AS did', 'l.id'); let lately = 0;
     for (const l of read) {
@@ -68,7 +68,8 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
       if (first.length >= most) break;
     }
     const before = [...again, ...lefts.slice(0, Math.max(0, most - lately - again.length))], next = (first.length ? first : later.sort((a, b) => a.last - b.last)).filter(u => !before.some(x => x.path === u.path && x.part === u.part));
-    return { parts: [...before, ...next.slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately - before.length))], words, of: new Map([...of].map(([id, l]) => [id, l.value])) };
+    return { parts: [...before, ...next.slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately - before.length))], words, of: new Map([...of].map(([id, l]) => [id, l.value])),
+      far: first.length ? codeOf(files).filter(([path]) => had.has(path)).map(([path]) => path) : null };
   }
   // When what the model is told of the code was last changed
   async function toldSince() { const id = (await born.intentsOf(q, ['CheckAPartOfTheCode'])).get('checkapartofthecode'), [r] = id ? await mench.intents(q, { with: { c: 'version' }, id }, 'c.time') : []; return r ? new Date(r.time).getTime() : 0; }
@@ -80,7 +81,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
     const { codecheck, stillinthecode } = await born.idsOf(q, ['CodeCheck', 'StillInTheCode']), check = N(codecheck), still = N(stillinthecode) || 0, w = await coding.work(site, me, loop, { branch: BRANCH, about: check, since }); if (w.stop) return { found: [w.stop], trouble: [] };
     const { client, full, tree, alone } = w, found = w.found, trouble = [], left = [], asked = [], answers = [], rules = await w.rules(), said = await asks.under(me, loop.intent);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
-    const { parts, words, of } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since, said, still);
+    const { parts, words, of, far } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since, said, still);
     let files = words; if (parts.length) for (const f of [TRAY, TESTS]) if (tree.files.has(f)) files.set(f, await client.blob(full, tree.files.get(f).sha));      // path → its words, as they stand after the changes made so far
     const numbers = parts.length ? await laying.lists() : [], [mark] = still ? await mench.entities(q, { id: still }, 'handle') : [], wrote = new Map((parts.some(u => u.did) ? await mench.intents(q, { id: parts.map(u => u.did).filter(Boolean) }, 'id, body') : []).map(r => [N(r.id), String(r.body || '').split('\n').slice(1).filter(l => l.trim() && !/^[^\w\s]{0,2}[@#]/.test(l)).join('\n').slice(0, 2000)]));
     // the changes of a part with what lays its numbers, as the files stand now → { next, whole }, or why they cannot be made: all of them or none
@@ -128,6 +129,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
     if (live) found.push(live); else if (done.length && !done.some(a => a.answer.changes.length)) found.push(Sx('SayNothingToChangeInWhatWasRead58c0', "nothing to change in what was read"));
     if (done.length > 6) found.push(Sx('SayReadPartsOfTheCodeFromTo36bx', "read {} parts of the code, from {} to {}", done.length, done[0].u.path, done[done.length - 1].u.path));
     else if (done.length) found.push(Sx('SayRead3pn4', "read {}", done.map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag)).join(', ')));
+    if (done.length && far) found.push(Sx('SayOfTheFilesOfTheCodeAreReadByNow8jrq', "{} of the {} files of the code are read by now", new Set([...far, ...done.map(a => a.u.path)]).size, codeOf(tree.files).length));
     found.push(...asked.slice(0, 5).map(x => Sx('SayAsksYouInAtWork7r4q', "asks you in {At Work}: {}", x)), ...left.slice(0, 5));
     return { found, trouble };
   }

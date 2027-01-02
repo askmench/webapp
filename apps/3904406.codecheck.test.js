@@ -134,6 +134,7 @@ test('a run asks a model about each part, and puts its changes in a pull request
   assert.match(t.gh.commits[0].message, /^The states of a loop are read from Mench\n[\s\S]*Co-Authored-By: Claude X 2 <noreply@mench\.com>$/);
   assert.match(out.found[0], /changed the code, for you to merge: .* https:\/\/github\.com\/askmench\/webapp\/pull\/7$/);
   assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*asks you in At Work: Shall the names stay\?$/); assert.deepStrictEqual(t.puts, [{ by: 33, of: 100, under: 'part-1', title: 'Shall the names stay?', text: 'Yes: they stay. No: they go.' }], 'by the model that read the part, under what it wrote of it');
+  assert.ok(out.found.includes('2 of the 2 files of the code are read by now'), out.found.join('; '));
   assert.ok(!/Shall/.test(t.gh.pulls[0].body), 'what is asked of its writer does not stand at GitHub, where anybody reads it');
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
 });
