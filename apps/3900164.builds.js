@@ -11,7 +11,8 @@
                      it is written     by Claude Code where somebody who may approve connectors has it connected (7964246.js), which leaves it on a branch of its own; else by an AI model of whoever asked, on their own key,
                                        that looks up what the maker of the app wrote for programs; or, where they have none, by one of whoever lets theirs do that for others (@BuildAppsForOthers, in AI Settings). They are told by the skills #WriteDownHowAnAppIsAsked and #PutAConnectorRight
                      it is understood  every name in it has to be one a description is made of (`take`). What is published is what was understood of it, said again, and no other word of whoever wrote it.
-                                       It only reads: the lines that change something at an app, or have it call, are written by a person (3900164.does.js), so an AI model is told of none and one it writes is refused
+                                       It only reads: the lines that change something at an app, or have it call, are a person's (3900164.does.js), so an AI model that builds one is told of none and one it writes is refused. One change at a time is
+                                       found out by a model and kept by a person's yes (3900164.teaches.js)
                      it is proven      whose address a key would go to (3900164.proof.js). An app that is open to everyone gets none, so nothing is asked about its address
                      it is tried       with the key of whoever asked, by the server (3900164.trial.js). What does not work goes back to be put right; what never works is left out
      to look at    @ConnectorDrafted leads to an app whose text waits for somebody: `key`, for a key that opens it, which whoever asked types again; `signin`, for the first of them to sign in there, after which it is tried;

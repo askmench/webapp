@@ -73,6 +73,7 @@ const tellsOf = a => (a && a.is && skill.has(a.is) ? N(skill.held(a.is).id) || 0
 const MOST = require('../numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
   proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
   opened: 'ConnectionsOpenedInAnAnswer', whole: 'ActionsToldInFull', days: 'DaysAProposalWaits' });      // how far one answer may go before it has to answer
+const FITS = { path: 300, line: 320 };      // as many letters of where a change goes, and of each of its lines, as a proposal keeps and shows. What is longer is cut, so what has to be read whole is held to these where it is planned (3900164.teaches.js)
 const LINES = require('../numbers')({ most: 'LinesInATableOfAnAnswer' });
 
 // The JSON object a model's reply holds, or null: with or without a fence around it.
@@ -248,7 +249,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
   }
 
   // what an action plans, as it is proposed: what would be done and how it is said, the lines that come and go, and the last day it is of use on
-  const planned = async (act, plan, until = '') => ({ on: String(plan.on || '').slice(0, 200), act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })),
+  const planned = async (act, plan, until = '') => ({ on: String(plan.on || '').slice(0, 200), act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, FITS.path), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, FITS.line)) })),
     with: plan.with, until: lastDay({ until, its: plan.until, with: plan.with, stays: act.stays }, await zones.today(q, 0, now()), MOST.days), tells: tellsOf(act) });
   // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
@@ -467,6 +468,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;
 module.exports.MOST = MOST;
+module.exports.FITS = FITS;
 Object.assign(module.exports, { lineText, unsaid, became });
 module.exports.inLines = inLines;
 module.exports.SAYS = SAYS;
