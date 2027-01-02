@@ -204,7 +204,7 @@ module.exports = {
     { handle: 'DaysOfWorkAChatIsHeldTo', name: 'Days of Work a Chat Is Held To', cover: 'far fa-comments', under: [['ServerLimits', 305, '7']], bio: 'A chat that builds {Mench} and did something within so many days is looked at by {Mench Tests}: whether it wrote down what it knows.' },
     { handle: 'HoursAChatMayWorkBeforeWritingItDown', name: 'Hours a Chat May Work Before Writing It Down', cover: 'far fa-comments', under: [['ServerLimits', 306, '12']], bio: 'How many hours may lie between the last thing a chat did and what it wrote down of what it knows, before {Mench Tests} names it.' },
     { handle: 'SecondsWhatIsBroughtInStepsAside', name: 'Seconds What Is Brought In Steps Aside', cover: 'far fa-people-arrows', under: [['ServerLimits', 307, '3']], bio: 'What is brought in, and what the server does by itself, lets the change of a person be written first. For how many seconds at most one piece of it waits for that, before it is written all the same.' },
-    { handle: 'TestChatsKeepTheirMemory', name: 'Every chat keeps what it knows on Mench', cover: 'far fa-comments', under: [['TestInteractions']], bio: 'A chat that builds {Mench} writes down what it is doing, what it found out and what comes next, so that another goes on where it stopped. One that worked within @DaysOfWorkAChatIsHeldTo days and wrote none of it since is named here, and nothing fails: it is that chat\'s to do.' },
+    { handle: 'TestChatsKeepTheirMemory', name: 'Every chat keeps what it knows on Mench', cover: 'far fa-comments', under: [['TestChain']], bio: 'A chat that builds {Mench} writes down what it is doing, what it found out and what comes next, so that another goes on where it stopped. One that worked within @DaysOfWorkAChatIsHeldTo days and wrote none of it since is named here, and nothing fails: it is that chat\'s to do.' },
     // what the database weighs, said once a week (weighDatabase, server.js)
     { handle: 'JobMeasureDatabase', name: 'Measure the Database', cover: 'far fa-weight-scale', under: [['BackgroundJobs']], bio: 'Says once a week what the database weighs, how much of that its indexes are, how much it keeps in memory, how many {interactions} there are and how many came in seven days, and how many questions to it are slow.' },
     // the addresses this server answers no more, and the robots it answers nothing (apps/7763693.shut.js)
@@ -290,6 +290,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [
     ['ListsOfPeople', 'FirstName', 1], ['ListsOfPeople', 3291, 2], ['ListsOfPeople', 3292, 3], ['ListsOfPeople', 30063, 4], ['ListsOfPeople', 42930, 5],
+    // it was written with no place, since its group was named by what it is called today
+    ['TestChain', 'TestChatsKeepTheirMemory'],
     ['CashFlowChecks', 'CashFlowWeek', 1],
     ['StatementColumns', 'PMSTransactionDate', 1], ['StatementColumns', 'PMSTransactionAmount', 2], ['StatementColumns', 'PMSTransactionText', 3], ['StatementColumns', 'PMSTransactionReservation', 4], ['StatementColumns', 'PMSCurrency', 5], ['StatementColumns', 'PMSTransactionDetails', 6], ['StatementColumns', 'PMSTransactionAccount', 7],
     ['StatementColumns', 'PMSTransactionCategory', 8], ['StatementColumns', 'PMSTransactionProperty', 9], ['StatementColumns', 'PMSCheckInDate', 10], ['StatementColumns', 'PMSCheckOutDate', 11], ['StatementColumns', 'PMSTransactionTags', 12], ['StatementColumns', 'PMSTransactionID', 13],
@@ -372,7 +374,7 @@ module.exports = {
     { intent: 'LetWorkRunByItself', was: 'and it runs each time that does.', now: 'and it runs each time that does. A connected {app} starts one too, as it brings in something new or changes something: @WhenAnAppBringsSomethingNew, @WhenAnAppChangesSomething.' },
     { intent: 'LetAnAIModelActForYou', was: 'in PriceLabs a price, in Twilio a text.', now: 'in {PriceLabs} a price, in {Twilio} a text, and in any {app} that {an intent} describes what that {intent} says it can be told to do.' },
     // Hostaway is the second PMS that can be connected (its description, above)
-    { handle: 'PMSConnectors', was: '{Guesty} is the first it can connect.', now: '{Guesty} is the first it can connect, and Hostaway the second.' },
+    { handle: 'PMSApps', was: '{Guesty} is the first it can connect.', now: '{Guesty} is the first it can connect, and Hostaway the second.' },
     // the top line is the total payout of the PMS, and every other amount a part of it
     { handle: 'UpcomingAmountsTotalIncome', was: 'Total income', now: 'Total payout' },
     { handle: 'UpcomingAmountsTotalIncome', was: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the', now: 'What the host is paid for the whole stay, its cleaning, its fees and its taxes with it, as the' },
