@@ -17,8 +17,8 @@ const row = (h, t, v, more = {}) => ({ h, t, c: 0, where: 'Vancouver', v, ...mor
 // the audit skills Ana reads: one of the title, one of every field of a listing, one of a custom field, one that waits for a yes, and a loop
 const PLAYED = { spaces: [{ handle: 'Superhost', name: 'Superhost', runs: true }, { handle: 'MENCH', name: 'MENCH', runs: true, core: true }, { handle: 'Guests', name: 'Guests' }],
   skills: [{ tag: 'Deposit', name: 'Name no deposit the listing does not charge', when: 'When read.', how: 'A deposit the words name is one the listing charges.' }, { tag: 'Title', name: 'Keep the title to 50 characters', when: '', how: 'Airbnb shows no more.' }, { tag: 'License', name: 'Write a license as 25-123456', when: 'Six digits after the year.', how: '' },
-    { tag: 'Waits', name: 'Not yet', how: 'x', waits: [{ space: 'MENCH' }] }, { tag: 'Loop', name: 'Every night', how: 'x', runs: { cron: '0 3 * * *' } }, { tag: 'Theirs', name: 'Somebody else\'s', how: 'x', shared: true }] };
-const LINKS = [{ id: 902, hashtag: 'Deposit', entity_in: 1 }, { id: 902, hashtag: 'Deposit', entity_in: 2738 }, { id: 901, hashtag: 'Title', entity_in: 101 }, { id: 901, hashtag: 'Title', entity_in: 1 }, { id: 903, hashtag: 'License', entity_in: 501 }];
+    { tag: 'Waits', name: 'Not yet', how: 'x', waits: [{ space: 'MENCH' }] }, { tag: 'Loop', name: 'Every night', how: 'x', runs: { cron: '0 3 * * *' } }, { tag: 'Theirs', name: 'Somebody else\'s', how: 'x', shared: true }, { tag: 'auditwhatlistingssayonecellatatime', name: 'Audit what listings say', how: 'You audit a few listings.' }] };
+const LINKS = [{ id: 900, hashtag: 'auditwhatlistingssayonecellatatime', entity_in: 1 }, { id: 902, hashtag: 'Deposit', entity_in: 1 }, { id: 902, hashtag: 'Deposit', entity_in: 2738 }, { id: 901, hashtag: 'Title', entity_in: 101 }, { id: 901, hashtag: 'Title', entity_in: 1 }, { id: 903, hashtag: 'License', entity_in: 501 }];
 const world = (answer = { findings: [] }) => {
   const asked = [], looked = [], pressed = [];
   const ai = { modelChoices: async () => [{ app: { handle: 'Claude', name: 'Claude' }, versions: [] }], resolveModel: async (me, to) => (to === 'none' ? null : { app: { handle: 'Claude' }, model: to || '', handle: 'Claude', name: 'Claude' }),
@@ -49,7 +49,7 @@ test('before whoever runs Mench said yes to what a model is told, nothing is pla
   try { is(await A.plan(ME, { part: 'content' }), { ok: true, ready: false }); await assert.rejects(A.run(SITE, ME, { part: 'content', listings: ['Sa'] }), /reads nothing before/); is(asked, []); } finally { S.say.has = has; }
   await assert.rejects(A.plan(null), /Sign in/); await assert.rejects(A.run(SITE, { id: 7, viaKey: true }, { listings: ['Sa'] }), /Sign in/);
 });
-test('the plan of a sheet says the skills that hold and are about it, the oldest first, and the columns they are about', async () => {
+test('the plan of a sheet says the skills that hold and are about it, the oldest first, and the columns they are about: never what the model is told itself, which references Audit Data too', async () => {
   const { A } = world(), p = await A.plan(ME, { part: 'content', genie: 'on', active: 'active' });
   is(p.skills, [{ tag: 'Title', name: 'Keep the title to 50 characters', says: 'Airbnb shows no more.', fields: 'Title' }, { tag: 'Deposit', name: 'Name no deposit the listing does not charge', says: 'A deposit the words name is one the listing charges.', fields: '' }]);
   is(p.cols, ['Listings Title', 'Listings Summary', 'Listings HouseRules', 'Listings Transit'], 'the columns the page shows: what some listing holds, and a field that can be changed');

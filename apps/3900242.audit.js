@@ -22,7 +22,7 @@
 const mench = require('../interactions'), often = require('../often');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { MENTION } = require('../ids'), { objectOf } = require('./7704294.asks'), { oneLine, whole } = require('./7663199'), { PARTS } = require('./3900242.editor'), SHEETS = require('./3900242.menus').EditorParts;
-const skill = require('../skills').reads({ AuditWhatListingsSayOneCellAtATime: { may: 'sheet, today', lists: { skills: 'number, title, says, fields?', listings: 'number, name', 'listings.cells': 'cell, field, characters, most?, number?, read only?, says', 'listings.facts?': 'field, says' },
+const TOLD = 'AuditWhatListingsSayOneCellAtATime', skills$ = require('../skills'), skill = skills$.reads({ [TOLD]: { may: 'sheet, today', lists: { skills: 'number, title, says, fields?', listings: 'number, name', 'listings.cells': 'cell, field, characters, most?, number?, read only?, says', 'listings.facts?': 'field, says' },
   holds: ['"findings"', '"listing"', '"cell"', '"skill"', '"wrong"', '"fix"'], both: true } });      // what the model is told, as Mench has it
 const MAY = require('../numbers')({ once: 'ListingsAuditedAtOnce', hour: 'AuditQuestionsAnHour', cell: 'CharactersOfACellAuditDataReads', fact: 'CharactersOfAFactAuditDataIsShown', skills: 'AuditSkillsInOneQuestion' });
 const N = Number, OWN = 'Listings', HAS = 'Amenities', BORN = { audit: 'AuditData', found: 'AuditFindings' }, WRONG = 300, NUMBERS = new Set(['number', 'whole']), low = h => String(h ?? '').toLowerCase();
@@ -51,10 +51,11 @@ module.exports = ({ q, pub, born, editor, engine, skills, ai, log = () => {}, no
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
   /* The audit skills that hold for this member, the oldest first: { list: [{ tag, name, says, id, names: Set(the entities it references) }], runs: the spaces they run, in which they may write one, says: the entity an
-     answer references }. One that waits for a yes holds for nobody, one another member shares holds for them alone, and a loop is no skill to go by */
+     answer references }. One that waits for a yes holds for nobody, one another member shares holds for them alone, and a loop is no skill to go by. Neither is what the model is told itself, which references
+     Audit Data as they do: it is the one that says how they are read */
   async function held(me) {
     const ids = await born.idsOf(q, Object.values(BORN)), audit = N(ids[low(BORN.audit)]) || 0, says = N(ids[low(BORN.found)]) || 0; if (!audit) return { says, list: [], runs: [] };
-    const got = await skills.inPlay(me, [audit]), on = (got.skills || []).filter(s => !s.waits && !s.shared && !s.runs), runs = (got.spaces || []).filter(s => s.runs && !s.core).map(s => ({ handle: s.handle, name: s.name })); if (!on.length) return { says, list: [], runs };
+    const got = await skills.inPlay(me, [audit]), told = low(skills$.at(TOLD)), on = (got.skills || []).filter(s => !s.waits && !s.shared && !s.runs && low(s.tag) !== told), runs = (got.spaces || []).filter(s => s.runs && !s.core).map(s => ({ handle: s.handle, name: s.name })); if (!on.length) return { says, list: [], runs };
     const its = new Map(on.map(s => [s.tag, { id: 0, names: new Set() }]));
     for (const r of await mench.links(q, { with: { p: 'intent_in' }, 'p.hashtag': on.map(s => s.tag), entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'p.id, p.hashtag, l.entity_in')) { const x = its.get(r.hashtag); if (x) { x.id = N(r.id); x.names.add(N(r.entity_in)); } }
     return { says, runs, list: on.map(s => ({ tag: s.tag, name: s.name, says: s.how || s.when || '', ...its.get(s.tag) })).sort((a, b) => a.id - b.id) };
@@ -76,7 +77,7 @@ module.exports = ({ q, pub, born, editor, engine, skills, ai, log = () => {}, no
       sheet, the oldest first, each with what it says and the columns it names; the columns they are about (`cols`, each as its kind and its key, as the sheet says them); how many listings go to one question; the spaces this
       member runs, for which they may write a skill; and who would read: the AI models they connected, and their default @param {any} me @param {{ part?: string, genie?: string, active?: string }} [query] */
   async function plan(me, query = {}) {
-    signedIn(me); if (!skill.has('AuditWhatListingsSayOneCellAtATime')) return { ok: true, ready: false };
+    signedIn(me); if (!skill.has(TOLD)) return { ok: true, ready: false };
     const [L, choices, d] = await Promise.all([look(me, query), ai.modelChoices(me).catch(() => []), ai.resolveModel(me, '').catch(() => null)]);
     return { ok: true, ready: true, part: L.at, skills: L.told.map(s => ({ tag: s.tag, name: s.name, says: s.says, fields: L.fields(s) })), cols: L.sheet ? L.cols.map(i => L.sheet.cols[i].p + ' ' + L.sheet.cols[i].k) : [], once: MAY.once, runs: L.runs, connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null };
   }
@@ -86,7 +87,7 @@ module.exports = ({ q, pub, born, editor, engine, skills, ai, log = () => {}, no
       hashtag, wrong, to: what the cell is to say, where there is a fix that Save would take }], long: how many cells were left out for their length, by, cost, intent: the answer as it is kept }. Nothing is written to a listing
       @param {{ id: number }} site @param {any} me @param {any} [body] */
   async function run(site, me, body = {}) {
-    signedIn(me); if (!skill.has('AuditWhatListingsSayOneCellAtATime')) throw new pub.Say(Sx('SayAuditDataReadsNothingBeforeWhoeverRunsMenchS0j03', "{Audit Data} reads nothing before whoever runs {Mench} said yes to what it tells {an AI model}"));
+    signedIn(me); if (!skill.has(TOLD)) throw new pub.Say(Sx('SayAuditDataReadsNothingBeforeWhoeverRunsMenchS0j03', "{Audit Data} reads nothing before whoever runs {Mench} said yes to what it tells {an AI model}"));
     const asked = [...new Set((Array.isArray(body.listings) ? body.listings : []).map(h => String(h ?? '').replace(/^@/, '')).filter(Boolean))].slice(0, MAY.once); if (!asked.length) throw new pub.Say(Sx('SayThatWasNotReadable', "That was not readable"));
     const d = await ai.resolveModel(me, String(body.to ?? '').slice(0, 60)); if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItReadsYo9f6l', "Connect {an AI model} with your own key first: it reads your {listings}"));
     const L = await look(me, body), { sheet, told, cols, all } = L, none = { ok: true, done: asked, findings: [], long: 0 }; if (!sheet || !told.length) return none;
@@ -105,7 +106,7 @@ module.exports = ({ q, pub, born, editor, engine, skills, ai, log = () => {}, no
       if (cells.length) its.push({ r, cells, facts: facts(r) }); }
     if (!its.length) return { ...none, long };
     const part = N(await born.idOf(q, SHEETS[L.at]).catch(() => 0)) || 0, called = new Map((await mench.entities(q, { id: [L.says, part].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u])), sheetName = (called.get(part) || {}).name || '';
-    const both = skill.both('AuditWhatListingsSayOneCellAtATime', { sheet: sheetName, today: new Date(now()).toISOString().slice(0, 10), skills: told.map((s, k) => ({ number: k + 1, title: s.name, says: s.says, fields: L.fields(s) })),
+    const both = skill.both(TOLD, { sheet: sheetName, today: new Date(now()).toISOString().slice(0, 10), skills: told.map((s, k) => ({ number: k + 1, title: s.name, says: s.says, fields: L.fields(s) })),
       listings: its.map((x, k) => ({ number: k + 1, name: [x.r.t, x.r.where].filter(Boolean).join(', '), cells: x.cells.map((c, j) => ({ cell: j + 1, field: c.c.name, characters: c.says.length, most: c.c.most, number: NUMBERS.has(c.c.is), 'read only': !c.may, says: c.says })), facts: x.facts })) });
     let list = /** @type {any[]} */ ([]);
     const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...both, reads: both.text.length, limits: [';@' + N(me.id)], refs: [(called.get(L.says) || {}).handle].filter(Boolean), more: () => its.map(x => '@' + x.r.h),
