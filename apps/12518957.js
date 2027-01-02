@@ -21,7 +21,7 @@
 const mench = require('../interactions'), together = require('../together'), oneByOne = require('../onebyone'), facts = require('./5736774.facts'), entities = require('../entities');
 const { made } = require('../memory'), { idsOf } = require('../born'), { may } = require('../rights'), { INCLUDE, ENTITY } = require('../ids');
 const Sx = require('../say');
-const N = Number, BORN = { waits: 'ProposedFacts', no: 'DeclinedFacts', source: 'WhereItSaysSo', cover: 'EntityCover' };
+const N = Number, BORN = { waits: 'ProposedFacts', no: 'DeclinedFacts', source: 'WhereItSaysSo', cover: 'UserCover' };      // (@EntityCover was born so)
 const MOST = require('../numbers')({ page: 'FactsOnAPage', open: 'ProposalsOfAMemberAtOnce', value: 'CharactersInAValue' });
 const NOT = new Set(['Wikidata', 'GeoNames', 'AccountsElsewhere']);      // (the numbers something has elsewhere are brought in with it, and an account is proposed under its network)
 const SAYS = /^@(\d{1,18})(?: ([^]*))?$/, TIE = /^@(\d{1,18})$/, WEB = /^https:\/\/[^\s<>"']{4,480}$/i;

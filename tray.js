@@ -120,6 +120,7 @@ module.exports = {
     { handle: 'IconBookOpen', name: 'Open to every reader', cover: 'far fa-book-open', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconComments', name: 'Talked about here', cover: 'far fa-comments', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconPaste', name: 'Pasted in', cover: 'far fa-paste', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconCircleNodes', name: 'Tied together', cover: 'far fa-circle-nodes', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconUserGroup', name: 'Some people', cover: 'far fa-user-group', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'users', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
     { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
