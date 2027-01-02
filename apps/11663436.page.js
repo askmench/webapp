@@ -4,47 +4,12 @@
      somebody else by hand, and only Use this plan writes it */
   const dp = { day: '', space: '', data: null, make: null };      // day: '' is today. make: while a plan is made, { who: whoever works that day, all: whether what somebody has already may move too, hand: what was chosen by hand, of each task }
 
-  /* ---- the arithmetic: nothing of it reads the page. A stop is { id, from, to: when it may begin and has to be done, in minutes of the day, long: how many it takes, at: where it is, place: which home, soon: guests come there that day, done: it is begun or finished, can: who may have it, was: who has it now, set: the minute somebody was told } ---- */
-  const dpMin = t => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null), dpClock = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  // how many minutes from one home to the next: none within one, and otherwise what it takes to leave and to get in, with the way between them at the pace of a city. Where the map lacks one of them it is taken for twice the first of these
-  function dpWay(a, b, by) {
-    if (!a || a.place === b.place) return 0; if (!a.at || !b.at) return by.between * 2; const r = Math.PI / 180;
-    return Math.round(by.between + Math.hypot((b.at[1] - a.at[1]) * r * Math.cos((a.at[0] + b.at[0]) / 2 * r), (b.at[0] - a.at[0]) * r) * 6371 / by.pace * 60);
-  }
-  // one after another: when each begins and ends, how long the way was, how much too late it is done, and whether its hour is one they cannot be there at
-  function dpTimes(list, by) {
-    let was = null; return list.map(x => { const way = dpWay(was, x, by), free = Math.ceil(Math.max(was ? was.end + way : 0, x.from) / 5) * 5, begin = x.set ?? free, end = begin + x.long; return was = { ...x, way, begin, end, late: Math.max(0, end - x.to), early: begin < free }; });
-  }
-  // what a day comes to, to compare one with another: too late weighs the most, above all where guests come, and a day twice as long as another weighs four times as much, so that nobody has it all
-  const dpCost = (list, by) => { const t = dpTimes(list.map(x => ({ ...x, set: undefined })), by), busy = t.reduce((sum, x) => sum + x.way + x.long, 0); return t.reduce((sum, x) => sum + x.late * (x.soon ? 30 : 10), 0) + busy * busy / 400; };
-  const dpFirst = (a, b) => !!b.done - !!a.done || a.to - b.to || !!b.soon - !!a.soon || b.long - a.long || a.from - b.from;
-  // one more, where it fits best, and of two places as good the later one: what has to be done first stays first. Nothing comes before what is begun or done already
-  function dpInto(list, x, by) { const done = list.filter(y => y.done).length; let best = null; for (let i = x.done ? 0 : done; i <= (x.done ? done : list.length); i++) { const now = [...list.slice(0, i), x, ...list.slice(i)], cost = dpCost(now, by); if (!best || cost < best.cost + 1e-9) best = { now, cost }; } return best; }
-  const dpOrder = (list, by) => [...list].sort(dpFirst).reduce((now, x) => dpInto(now, x, by).now, []);
-  /* `has`: what each person keeps, Map(handle → stops); `free`: what is to be shared out; `who`: among whom. Each goes where it adds the least, and then each is tried once more with all the others in place. What somebody has already goes to another only
-     where that saves enough (`by.saves`, of which a minute of a day of some three hours is one). Gives the same Map with all of them, each in order, and under '' what nobody may have */
-  function dpShare(has, free, who, by) {
-    const days = new Map([...who.map(h => [h, []]), ...[...has].map(([h, list]) => [h, dpOrder(list, by)]), ['', []]]), take = (h, x) => days.set(h, days.get(h).filter(y => y !== x));
-    const best = x => who.filter(h => !x.can || x.can.has(h)).reduce((top, h) => { const got = dpInto(days.get(h), x, by), more = got.cost - dpCost(days.get(h), by) + (x.was && x.was !== h ? by.saves || 0 : 0); return !top || more < top.more ? { h, more, now: got.now } : top; }, null);
-    for (const x of [...free].sort(dpFirst)) { const to = best(x); if (to) days.set(to.h, to.now); else days.get('').push(x); }
-    for (let round = 0, moved = true; moved && round < 4; round++) { moved = false; for (const x of free) { const [h] = [...days].find(([, list]) => list.includes(x)), was = days.get(h); if (!h) continue; take(h, x); const cost = dpCost(was, by) - dpCost(days.get(h), by) + (x.was && x.was !== h ? by.saves || 0 : 0), to = best(x); if (to.more < cost - .5) { days.set(to.h, to.now); moved = true; } else days.set(h, was); } }
-    return days;
-  }
-  /* ---- end of the arithmetic ---- */
-
-  const dpBy = () => ({ between: decides('MinutesBetweenTwoHomes'), pace: decides('KilometersAnHourBetweenHomes'), saves: decides('MinutesSavedBeforeAHomeMoves') }), dpDay = () => dp.day || pfToday(), dpNext = (day, k) => { const t = new Date(day + 'T12:00:00'); t.setDate(t.getDate() + k); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  const dpBy = () => ({ between: decides('MinutesBetweenTwoHomes'), pace: decides('KilometersAnHourBetweenHomes'), saves: decides('MinutesSavedBeforeAHomeMoves'), minutes: decides('MinutesOfACleaning'), starts: decides('HourACleaningStarts') }), dpDay = () => dp.day || pfToday(), dpNext = (day, k) => { const t = new Date(day + 'T12:00:00'); t.setDate(t.getDate() + k); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const dpHour = m => new Date('2000-01-01T' + dpClock(m)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), dpLong = m => (m === 60 ? Tx('Say1Hour4287', "1 hour") : Tx('SayHours4y4x', "{} hours", n(Math.round(m / 15) / 4)));
-  const dpStops = () => dp.data.stops.filter(s => !dp.space || low(s.space) === low(dp.space)), dpSpaces = () => dp.data.spaces.filter(w => !dp.space || low(w.handle) === low(dp.space)), dpOpen = s => s.state === 'Pending';
+  const dpStops = () => dp.data.stops.filter(s => !dp.space || low(s.space) === low(dp.space)), dpSpaces = () => dp.data.spaces.filter(w => !dp.space || low(w.handle) === low(dp.space));
   // everybody who could have one of these: the people of their projects, and whoever has one
   const dpFolk = () => new Map([...dpSpaces().flatMap(w => w.members), ...dpStops().flatMap(s => s.people)].map(u => [low(u.handle), u]));
-  // one of them as the arithmetic has it. What two do together takes each half as long
-  const dpStop = (s, h) => ({ s, id: s.task, from: dpMin(s.start) ?? decides('HourACleaningStarts') * 60, to: dpMin(s.due) ?? 1440, long: Math.round((s.minutes || decides('MinutesOfACleaning')) / Math.max(1, s.people.length)), at: s.at, place: s.place || s.home, soon: !!s.next, done: !dpOpen(s), can: (w => w && new Set(w.members.map(u => low(u.handle))))(dp.data.spaces.find(w => low(w.handle) === low(s.space))) || null,
-    set: h === undefined ? undefined : dpMin(Object.entries(s.planned).find(([k]) => low(k) === h)?.[1]) ?? undefined });
-  // the day as it stands: Map(handle → their stops in order, with their times), and under '' what nobody has
-  function dpStands() {
-    const by = dpBy(), stops = dpStops(), days = new Map([['', stops.filter(s => !s.people.length).map(s => dpStop(s)).sort(dpFirst)]]); for (const h of dpFolk().keys()) { const list = stops.filter(s => s.people.some(u => low(u.handle) === h)).map(s => dpStop(s, h)); if (list.length) days.set(h, dpTimes(list.some(x => x.set !== undefined) ? list.sort((a, b) => (a.set ?? a.from) - (b.set ?? b.from)) : dpOrder(list, by), by)); }
-    return days;
-  }
+  const dpStop = s => ({ ...dpAs(s, undefined, dpBy()), can: (w => w && new Set(w.members.map(u => low(u.handle))))(dp.data.spaces.find(w => low(w.handle) === low(s.space))) || null });      // (can: who may have it)
   // ...and as it would be. What is begun or done, what two have, and what its reader may not give stays with whoever has it. Whoever does not work that day has nothing else: it goes to those who do
   function dpWould() {
     const by = dpBy(), m = dp.make, has = new Map(), free = [], none = [], keep = (h, x) => has.set(h, [...(has.get(h) || []), x]);
@@ -55,8 +20,6 @@
   const dpChanges = days => [...days].flatMap(([h, list]) => list.filter(x => dpOpen(x.s) && (x.s.give || (h && x.s.mine))).map(x => ({ task: x.id, who: h, at: h ? dpClock(x.begin) : '', s: x.s }))).filter(c => { const had = c.s.people.some(u => low(u.handle) === c.who), at = Object.entries(c.s.planned).find(([k]) => low(k) === c.who); return c.who ? !had || !at || at[1] !== c.at : c.s.people.length > 0; });
 
   const dpGuests = s => (s.next === 1 ? Tx('Say1GuestComesThatDay0dpg', "1 {guest} comes that day") : s.next > 1 ? Tx('SayGuestsComeThatDay759b', "{} {guests} come that day", n(s.next)) : s.next ? Tx('SaySomebodyComesThatDay9rdx', "somebody comes that day") : '');
-  // the way a person goes, at a map: each home in its order
-  const dpMap = list => { const at = list.filter((x, i) => x.at && (!i || list[i - 1].place !== x.place)).map(x => x.at.join(',')), last = at.pop(); return last ? 'https://www.google.com/maps/dir/?api=1&destination=' + last + (at.length ? '&waypoints=' + encodeURIComponent(at.slice(-9).join('|')) : '') : ''; };
   function dpRow(x, h, folk) {
     const s = x.s, makers = new Set(dpStops().map(y => y.by)), chosen = dp.make && s.give && dpOpen(s) && s.people.length < 2, can = chosen ? [...folk].filter(([k]) => !x.can || x.can.has(k) || k === h) : [];
     const facts = [s.city, dpLong(x.long), dpGuests(s), makers.size > 1 ? Tx('SayFor6xk3', "for {}", s.by) : ''].filter(Boolean).join(' · '), when = h ? dpHour(x.begin) + ' – ' + dpHour(x.end) : s.start || s.due ? [s.start && dpHour(x.from), s.due && dpHour(x.to)].filter(Boolean).join(' – ') : '';
@@ -82,7 +45,7 @@
   }
   function dpBody() {
     const all = dpStops(); if (!all.length) return nothingFits() || empty(Tx('SayNothingIsToBeDoneAtAHomeThatDay', "Nothing is to be done at a home that day"), Hx('SayACleaningStandsHereOnTheDayItIsDueAsInTasksW1nzf', "A cleaning stands here on the day it is due, as in {Tasks}: whoever has it, in whichever {space}."));
-    const folk = dpFolk(), days = dp.make ? dpWould() : dpStands(), free = days.get('') || [], order = [...days].filter(([h, list]) => h && list.length).sort((a, b) => a[1][0].begin - b[1][0].begin || String(folk.get(a[0]).name).localeCompare(folk.get(b[0]).name));
+    const folk = dpFolk(), days = dp.make ? dpWould() : dpStand(dpStops(), dpBy()), free = days.get('') || [], order = [...days].filter(([h, list]) => h && list.length).sort((a, b) => a[1][0].begin - b[1][0].begin || String(folk.get(a[0]).name).localeCompare(folk.get(b[0]).name));
     return (dp.make ? dpMake(folk) : '') + '<p class="dpsums">' + esc(dpSums(days)) + '</p>' + (free.length ? dpPart('', free, folk) : '') + order.map(([h, list]) => dpPart(h, list, folk)).join('') + (dp.make ? dpBar(days) : '');
   }
   function dpHead() {

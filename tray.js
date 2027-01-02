@@ -66,6 +66,10 @@ module.exports = {
     // how well each loop works (apps/3904406.js, apps/3904406.run.js)
     { handle: 'LoopViewsPart', name: 'Done in part', cover: 'far fa-circle-half-stroke', under: [['LoopViewKinds', 4]], bio: 'The runs that added or changed something and could not do a part of their work, with why.' },
     { handle: 'DaysALoopIsJudgedBy', name: 'Days {a Loop} Is Judged By', cover: 'far fa-hashtag', under: [['LoopLimits', 60, '30']], bio: 'Over how many of the last days {Loops} counts what the runs of {a loop} came to, and what they cost.' },
+    // how many of the trees somebody saved are on their phone without a signal (apps/44172.onphone.js)
+    { handle: 'SavedTreesOnAPhone', name: 'Saved Trees on a Phone', cover: 'far fa-hashtag', under: [['PhoneLimits', 90, '12']], bio: 'How many of the trees somebody saved last their phone keeps whole, so that they are gone through without a signal.' },
+    // what somebody agrees to before they write to an AI model in a phone app (apps/3541686.onphone.js)
+    { handle: 'AgreedToAskAIInAnApp', name: 'Agreed to Ask an {AI Model} in a Phone App', cover: 'far fa-handshake', under: [['PrivateValues']], bio: 'Whoever stands under it was told, in a phone app, which company what they write to {an AI model} goes to, and agreed.' },
     // a page as it was on a day (apps/12759919.js)
     { handle: 'AsItWas', name: 'As It Was', cover: 'far fa-calendar-clock', bio: 'Any page as it was on a day you choose: what it said then, where it stood, and what is different today.' },
     { handle: 'LinksShownAsTheyWere', name: 'Links Shown as They Were', cover: 'far fa-calendar-clock', under: [['ServerLimits', 93, '1500']], bio: 'How many links of {an entity} {As It Was} reads at most, those of that day and those of today each.' },
@@ -271,6 +275,8 @@ module.exports = {
     [ID.FORM_SETTINGS, 'ProjectCurrency'], [ID.FORM_SETTINGS, 'ProjectLanguage'], [ID.FORM_SETTINGS, 'SpaceTimeZone'], [ID.FORM_SETTINGS, 'ClosedTeams'], [ID.FORM_SETTINGS, 'SpacesThatShowTheirPeople'], ['SaysOfTwo', 'ProjectCurrency'], ['SaysOfTwo', 'ProjectLanguage'],
     [ID.DATA_SINGLE, 'ProjectCurrency', null, '@' + ID.CURRENCIES], [ID.DATA_SINGLE, 'ProjectLanguage', null, '@' + ID.LANGUAGES], [ID.DATA_SINGLE, 'SpaceTimeZone', null, '@@TimeZones'], [ID.DATA_TEXT, 'SpaceTimeZone'], [ID.DATA_BOOLEAN, 'ClosedTeams'], [ID.DATA_BOOLEAN, 'SpacesThatShowTheirPeople'],
     // (the end of those links)
+    // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
+    ['PhoneApps', 'DayPlan', 4],
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
     // how many hours before it starts a task nobody took is told of: no number of the site any more, and what a rule of Tasks asks (apps/3897375.rules.js)
     ['TaskMeasures', 'HoursBeforeAFreeTaskIsTold', 4],
@@ -375,6 +381,9 @@ module.exports = {
     { intent: 'TellAProjectWhatNobodyTook', by: '', was: '@HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night.', now: 'How long before, the {rules} of {Tasks} say, which {a space} can change for itself (https://mench.com/DoTasksByTheseRules), and nobody is told at night.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'Working starts your clock, on one task at a time, and the time adds up for each person.', now: '{Working} starts your clock, on one {task} at a time, and so does the first line you check on its checklist. Setting it to {Finished} stops it, and the time adds up for each person. A clock that was left running counts up to the last thing you did there.' },
     { intent: 'GiveWorkAndSeeItDone', was: '- Ask Until It Is Done, among the three dots of a task,', now: '- Whoever runs {a space} says what its {tasks} go by: {Task Rules}, among the three dots of that {space}, has a switch for each {rule}, such as whether the {steps} come first and whether the first one starts the clock.\n- Ask Until It Is Done, among the three dots of {a task},' },
+    // an App Menu can hold any app whose page is said on Mench, and a company has one of its own (apps/31916.js)
+    { handle: 'PhoneApps', was: 'The window of its App Menu offers them in this order.', now: 'The window of its App Menu offers them in this order, and after them every app whose page {an intent} says (@AppPage).' },
+    { handle: 'AppMenu', was: 'A site with none has no phone app.', now: 'A site with none has no phone app. Said of a company, it is what whoever works there finds in the phone app of a site that is there for many companies, such as @TalkToGenieAI.' },
     // a new task in no space is kept to its writer and whoever it names (apps/3897375.js)
     { intent: 'GiveWorkAndSeeItDone', was: 'One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.', now: 'One in no {space} is kept to you and the people it names, and {administrators} can read it too. Open its lock, and everyone can.' },
     // a part that is said only where there is something to say is written with if and end (skills.js)

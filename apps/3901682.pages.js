@@ -17,20 +17,23 @@
                 bars      a few parts of a whole: [{ name, value, part: 0 to 1, about, at, tone }]
                 words     words, in Markdown, `quiet` where they are said beside something
                 says      a message: way ('in', 'out', or 'note' for what happened), who, when, words, photos [address]
+                card      an intent, by its title: who wrote it, with `face` and `when`, its `text`, photos and films [address], `press`: { of: its number, likes, saves, liked, saved }, at, and `whole` on the page of its own
                 asks      a field of a form, by the name its answer is sent under: kind ('text', 'number', 'count', 'email', 'phone', 'date', 'one', 'some', 'yes'), title, about, need, value, choices [{ id, title, about, cover }]
                 does      something that can be done: { name, to: the address of the site it is sent to, with: what is sent, main, tone, sure: asked before it is, then: 'back' or a page to go to once it is done; or at: a page it opens instead,
                           which is told what was filled in where it `carries` that }. What was filled in on the page goes with it under the names of its fields, those with a dot one inside the other: values.name
-     `at`     leads to another page, or to what the phone draws itself: 'task/Hashtag', 'chat/@Ana', 'web/address'
-     chat     its lines are a conversation: the page opens at its end, and `write` stands under it: { to: the number of the intent an answer goes to, text: what is there to begin with, about: how it goes out, by: what wrote that }. Words
-              written there wait on the phone without a signal, as anything else done on it. `thread` is the number the conversation is known by, `done` whether it waits for nobody, `leads` what it is about, `before` the page of what
+     `at`     leads to another page, or to what the phone draws itself: 'task/Hashtag', 'chat/@Ana', 'form/the number of an app/the number of the first intent of a form', 'web/address'
+     slides   in place of lines: intents that fill the screen one after another, each as a `card` is, with `walk` where it leads on (44172.onphone.js). walk: one of these trees whole: { root, steps, done }
+     chat     its lines are a conversation: the page opens at its end, and `write` stands under it: { to: the number of the intent an answer goes to, or who: the number of whom the words are for, text: what is there to begin with, about: how
+              it goes out, by: what wrote that, names: what every word written there names besides, [{ entity_in }, { intent_out }] }. Words written there wait on the phone without a signal, as anything else done on it. `thread` is the number the conversation is known by, `done` whether it waits for nobody, `leads` what it is about, `before` the page of what
               was said earlier, and `why` why nothing can be written there
 
    What Mench is, in full: https://mench.com/about */
 const crypto = require('crypto');
 const Sx = require('../say');
-const { Messages } = require('../ids').WORDS, N = Number;
+const { Messages, Search } = require('../ids').WORDS, N = Number, DAY_PLAN = 11663436, INTENT = 5736771, ENTITY = 5736774, SLIDE = 44172;
 const PARTS = { [Messages]: () => require('./3541686.onphone'), 3900252: () => require('./3900252.onphone'), 7929284: () => require('./7929284.onphone'), 7687070: () => require('./7687070.onphone'), 7970729: () => require('./7970729.onphone'), 7704294: () => require('./7704294.onphone'),
-  3900264: () => require('./3900264.onphone'), 3900242: () => require('./3900242.onphone'), 7930776: () => require('./7930776.onphone'), 5699101: () => require('./5699101.onphone') };
+  3900264: () => require('./3900264.onphone'), 3900242: () => require('./3900242.onphone'), 7930776: () => require('./7930776.onphone'), 5699101: () => require('./5699101.onphone'), [DAY_PLAN]: () => require('./11663436.onphone'),
+  [INTENT]: () => require('./5736771.onphone'), [ENTITY]: () => require('./5736774.onphone'), [SLIDE]: () => require('./44172.onphone'), 3897349: () => require('./3897349.onphone'), [Search]: () => require('./7256.onphone'), 44349: () => require('./44349.onphone') };
 
 /** Days, hours, sums and numbers as a phone says them @param {any} [lang] @param {any} [tz] */
 function speaks(lang, tz) {
@@ -45,15 +48,28 @@ function speaks(lang, tz) {
 /** an address of a page: the number of its app, and what it is opened on @param {any} id @param {Record<string, any>} [on] */
 const address = (id, on = {}) => { const s = new URLSearchParams(Object.entries(on).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString(); return id + (s ? '?' + s : ''); };
 
-/* read(path, site, me, args)   what the address of the site answers that somebody, as GET /api/<path> does: an object, { error } where it does not.  menu(list)  what stands in a list on Mench: [{ key, name, cover, about }].  called(handle born with)  an entity as it is called: { name, cover, id }.  numberOf(hashtag)  the number of an intent, numbersOf(hashtags)  those of several: Map(hashtag → number).  more: what a page needs beside these, by the app that gives it: inventory(me), agent(site), lead(site, body, from).  pub: publish.js */
+/** the words of an intent without the lines that only name somebody or something @param {any} text */
+const plain = text => String(text || '').split('\n').filter(l => !/^\s*[+\-!?:;.,|=_~^*]{0,2}[@#][A-Za-z0-9_.]+\s*$/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+/** an intent as the site tells it, as a line @param {any} c @param {any} p @param {any} [on] what its reader liked and saved */
+function card(c, p, on) {
+  const files = (p.files || []).filter((/** @type {any} */ f) => f.url), id = N(p.id);
+  return { card: p.title || '', who: p.author && p.author.name || undefined, face: p.author && p.author.cover || undefined, when: c.ago(p.time), text: p.closed ? Sx('SayPrivate', "Private") : plain(p.text) || undefined, photos: files.filter((/** @type {any} */ f) => !['video', 'audio', 'document'].includes(f.kind)).map((/** @type {any} */ f) => f.url), films: files.filter((/** @type {any} */ f) => f.kind === 'video').map((/** @type {any} */ f) => f.url),
+    press: on && p.counts ? { of: id, likes: N(p.counts.likes) || 0, saves: N(p.counts.saves) || 0, liked: on.liked.has(id) || undefined, saved: on.saved.has(id) || undefined } : undefined, at: address(INTENT, { intent: p.hashtag }) };
+}
+
+/* read(path, site, me, args)   what the address of the site answers that somebody, as GET /api/<path> does: an object, { error } where it does not.  menu(list)  what stands in a list on Mench: [{ key, name, cover, about }].  called(handle born with)  an entity as it is called: { name, cover, id }.  numberOf(hashtag)  the number of an intent, numbersOf(hashtags)  those of several: Map(hashtag → number).  more: what a page needs beside these, by the app that gives it: inventory(me), lead(site, body, from), what the chats with AI models are made of (3541686.onphone.js, asks), what a reader liked and saved (44172.onphone.js, asks), and the apps whose page is said on Mench (7938657.onphone.js, asks).  pub: publish.js */
 module.exports = ({ read, menu, called, numberOf, numbersOf, pub, more = {}, log = () => {} }) => {
   const mark = (/** @type {any} */ page) => crypto.createHash('sha1').update(JSON.stringify(page)).digest('base64url').slice(0, 12);
   /** One page, for whoever asks: nobody signed in is shown the pages that need no account @param {any} site @param {any} me @param {string} at @param {any} say */
   async function page(site, me, at, say, from = '') {
-    const [id, asked = ''] = String(at || '').slice(0, 600).split('?'), a = Object.fromEntries(new URLSearchParams(asked)), part = PARTS[id] && PARTS[id](); if (!part || (!me && !part.anybody)) return { no: me ? Sx('SayNoSuchAddress', "No such address") : Sx('SaySignInFirst', "Sign in first") };
-    const c = { site, me, a, from, more, ...say, to: address, here: (/** @type {any} */ on) => address(id, on), menu, called, numberOf, numbersOf, read: (/** @type {string} */ path, args = {}) => read(path, site, me, args),
+    const [id, asked = ''] = String(at || '').slice(0, 600).split('?'), a = Object.fromEntries(new URLSearchParams(asked)), part = PARTS[id] ? PARTS[id]() : more.said && more.said(N(id)) ? require('./7938657.onphone') : null; if (!part || (!me && !part.anybody)) return { no: me ? Sx('SayNoSuchAddress', "No such address") : Sx('SaySignInFirst', "Sign in first") };
+    const c = { id: N(id), site, me, a, from, more, ...say, to: address, plain, here: (/** @type {any} */ on) => address(id, on), menu, called, numberOf, numbersOf, read: (/** @type {string} */ path, args = {}) => read(path, site, me, args),
+      /** intents as lines, each with what its reader liked and saved @param {any[]} list */
+      cards: async list => { const on = me && list.length ? await more.pressed(me, list.map(p => N(p.id))) : null; return list.map(p => card(c, p, on)); },
+      /** the line that asks the agent of the site about what a page is of, "@Loft5": nothing where it answers them nothing here @param {string} about */
+      asks: async about => { const g = await more.agent(site, me).catch(() => null); return g && { title: Sx('SayAskAboutThis1fh2', "Ask {} about this", g.name), cover: g.cover || undefined, at: address(Messages, { with: g.handle, about }) }; },
       /** the page to show in place of one whose app did not answer, or is still reading; null where it did @param {any} r @param {string} [title] */
-      not: (r, title = '') => (!r || r.signin ? { title, no: Sx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") } : r.loading || r.preparing || (r.late && !r.ok) ? { title, rows: [{ words: Sx('SayStillBeingRead6f4u', "Still being read…"), quiet: true }], wait: 4 } : r.error || r.ok === false ? { title, no: r.error || Sx('SayNotFound', "Not found") } : null) };
+      not: (r, title = '') => (r && r.signin ? { title, no: Sx('SaySignInFirst', "Sign in first") } : !r ? { title, no: Sx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") } : r.loading || r.preparing || (r.late && !r.ok) ? { title, rows: [{ words: Sx('SayStillBeingRead6f4u', "Still being read…"), quiet: true }], wait: 4 } : r.error || r.ok === false ? { title, no: r.error || Sx('SayNotFound', "Not found") } : null) };
     try { return await (me ? part : part.anybody)(c); } catch (e) { if (e instanceof pub.Say || e instanceof pub.Refuse) return { no: e.message }; throw e; }
   }
   /** POST /api/phone/page @param {any} site @param {any} me @param {any} body */
@@ -63,8 +79,18 @@ module.exports = ({ read, menu, called, numberOf, numbersOf, pub, more = {}, log
     for (let i = 0; i < asked.length; i += 4) await Promise.all(asked.slice(i, i + 4).map(async ([at, had]) => { const p = await page(site, me, at, say, from).catch(e => { log('[phone] the page ' + String(at).split('?')[0] + ' was not made: ' + String((e && e.message) || e).slice(0, 200)); return { no: Sx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; }), m = mark(p); out[at] = had && had === m ? { same: true } : { ...p, mark: m }; }));
     return { ok: true, pages: out };
   }
+  /** What stands beside the parts a phone draws itself, by the number of the app: the day's homes in their order beside Tasks (`plan`: { app, days, mark }, for whoever has a task at a home), beside the team in Messages the conversations with guests (`waits`: how many wait, and each with a mark of how it
+      stands) and the chats with AI models, which are the one with the agent of the site where there is no other. That agent can be asked from a task too (`agent`). `holds`: the pages that are read ahead, and with `walks` the trees somebody saved. In an address {today} is the day it is on the phone @param {any} site @param {any} me @param {any} has */
+  async function beside(site, me, { chats, waits, plan, walks }) {
+    const r = chats ? await more.stand(site, me).catch((/** @type {any} */ e) => { log('[phone] the chats with AI models were not read: ' + String((e && e.message) || e).slice(0, 200)); return null; }) : null, g = r && r.agent, to = g && address(Messages, { with: g.handle }), [guests, ai, days] = await Promise.all([waits && called('Guests'), r && r.others && called('MessagesWithAI'), plan && called('DayPlan')]), kept = walks ? await more.kept(me) : [];
+    const all = [...(waits ? [{ name: guests.name, at: address(Messages), n: waits.n || undefined }] : []), ...(r && r.others ? [{ name: ai.name, at: address(Messages, { ai: 1 }), n: r.n || undefined }] : g ? [{ name: g.name, at: to, n: r.n || undefined }] : [])];
+    return { also: { ...(all.length ? { [Messages]: all } : {}), ...(plan && days.name ? { [plan.app]: [{ name: days.name, at: DAY_PLAN + '?day={today}' }] } : {}) }, agent: g ? { name: g.name, cover: g.cover || undefined, at: to } : undefined,
+      holds: [...(plan ? plan.days.map((/** @type {string} */ d) => [address(DAY_PLAN, { day: d }), plan.mark]) : []), ...(waits ? waits.holds.map((/** @type {any[]} */ [tag, how]) => [address(Messages, { thread: tag }), how]) : []), ...(g ? [[to, r.mark]] : []), ...kept.map((/** @type {any[]} */ [tag, how]) => [address(SLIDE, { walk: tag }), how])] };
+  }
+  /** the apps of a menu that need no account, where the first of them needs none: whoever has not signed in may look around in these @param {any[]} menu */
+  const open = menu => { const free = menu.filter(a => PARTS[a.id] ? !!PARTS[a.id]().anybody && !PARTS[a.id]().doors : !!(more.said && more.said(a.id))); return free.length && free[0] === menu[0] ? free : []; };
   /** what somebody who has not signed in is offered: the pages of a site that need no account @param {any} site */
   const doors = site => require('./5699101.onphone').doors((/** @type {string} */ k) => read('leadpage', site, null, { of: k }));
-  return { pages, page, doors, has: (/** @type {any} */ id) => !!PARTS[id] };
+  return { pages, page, doors, beside, open, has: (/** @type {any} */ id) => !!PARTS[id] || !!(more.said && more.said(N(id))) };
 };
-Object.assign(module.exports, { PARTS, speaks, address });
+Object.assign(module.exports, { PARTS, speaks, address, plain, card, INTENT, ENTITY, SLIDE });

@@ -52,6 +52,8 @@ async function worn(q, site) {
 const own = async (q, site) => rules(await worn(q, site), true);
 /** every color as a site is drawn in it, for a phone app, which knows no sheet (apps/3901682.phone.js): { blue: ['#1f6bff', '#5b93ff'] } @param {Mench.Query} q @param {number} site @returns {Promise<Record<string, Pair>>} */
 const on = async (q, site) => Object.fromEntries([...now, ...await worn(q, site)].map(x => [x.name, x.pair]));
+/** what somebody's project wears of its own, in the same way @param {Mench.Query} q @param {number} id @returns {Promise<Record<string, Pair>>} */
+const wears = async (q, id) => Object.fromEntries((await worn(q, id)).map(x => [x.name, x.pair]));
 /** the sheet with its colors, at the place it keeps for them @param {string} sheet */
 const dress = sheet => sheet.replace('/*{{colors}}*/', () => css());
-module.exports = { LIST, look, ask, css, of, mark, own, on, dress, rules, pairOf, nameOf, all: () => now };
+module.exports = { LIST, look, ask, css, of, mark, own, on, wears, dress, rules, pairOf, nameOf, all: () => now };

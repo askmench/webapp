@@ -14,6 +14,6 @@ module.exports = async c => {
 async function one(c) {
   const h = String(c.a.listing).replace(/^@/, ''), today = c.today(), [r, next] = await Promise.all([c.read('listings/one', { listing: h }), c.read('reservations', { listing: h, out: today + '..' }).catch(() => null)]), no = c.not(r); if (no) return no; const x = r.listing; if (!x) return { no: Sx('SayThatListingCouldNotBeOpened4pow', "That {listing} could not be opened.") };
   const ahead = ((next && next.rows) || []).filter(b => b.out >= today).sort((p, q) => String(p.in).localeCompare(String(q.in))), link = v => (/^https?:\/\//.test(v) ? 'web/' + v : undefined);
-  return { title: x.t, about: [x.where, sleeps(c, x)].filter(Boolean).join(' · '), photo: x.pic || undefined, rows: [...(ahead.length ? [{ head: (await c.called('Reservations')).name, n: ahead.length }, ...ahead.slice(0, 6).map(b => bookings.line(c, b)), ...(ahead.length > 6 ? [{ title: Sx('SayShowMore', "Show more"), at: c.to(3900264, { listing: x.h }) }] : [])] : []),
-    { head: x.full || x.t }, ...(r.fields || []).filter(f => String(f.value || '').trim()).map(f => ({ title: String(f.value), about: f.name, at: link(String(f.value)) }))] };
+  return { title: x.t, about: [x.where, sleeps(c, x)].filter(Boolean).join(' · '), photo: x.pic || undefined, rows: [await c.asks('@' + x.h), ...(ahead.length ? [{ head: (await c.called('Reservations')).name, n: ahead.length }, ...ahead.slice(0, 6).map(b => bookings.line(c, b)), ...(ahead.length > 6 ? [{ title: Sx('SayShowMore', "Show more"), at: c.to(3900264, { listing: x.h }) }] : [])] : []),
+    { head: x.full || x.t }, ...(r.fields || []).filter(f => String(f.value || '').trim()).map(f => ({ title: String(f.value), about: f.name, at: link(String(f.value)) }))].filter(Boolean) };
 }

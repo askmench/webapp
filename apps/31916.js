@@ -28,7 +28,8 @@
                           made or runs the entity or the intent chooses it: Customize Menu, in the three dots of its page
 
    The App Menu of a site is kept and changed the same way, as a third kind, `phone`: which apps its phone app holds, in their order, the first of them the one it opens on. It is said of the
-   site by the field @AppMenu, and what it can hold stands under @PhoneApps. There is no default: a site that says nothing has no phone app. Whoever runs the site changes it, in Website Settings
+   site by the field @AppMenu, and what it can hold stands under @PhoneApps, and beside that every app whose page is said on Mench (apps/7938657.js), which a phone shows with no code of its own. There is no default: a site that says nothing has no phone app.
+   A company on a site that is there for many of them (Talk To Genie) has one too, said of its space: whoever works there has that menu in the phone app of the site. Where it says none, they have the one of the site. Whoever runs the site changes it, in Website Settings
    (`saidOfPhone`), and a phone reads it with everything else it holds (apps/3901682.phone.js). Where its one link names @LeftMenu in place of an app, the phone app has the menu of its website
    (`same`): the apps of the site's left menu, in its order, without those a phone cannot show yet. Whoever changes that one has changed both.
 
@@ -68,10 +69,10 @@ const HOLDS = {
 };
 
 /* pages { entity, intent, phone }: (site, me, name) → what its page can list for this reader: { id, name, tabs, customizes }, or null, { locked } or { moved }. owns(me, u): who changes an entity besides
-   whoever may change any. under(id): what stands under an entity, in its order. website(id): the apps of a site's left menu, in its order: [{ id, name }]. Say, Refuse: publish.js */
-module.exports = ({ q, pool, under, pages, owns, types, website = async () => [], Say, Refuse, moved = () => {}, log = () => {} }) => {
+   whoever may change any. under(id): what stands under an entity, in its order. said(me): the apps whose page is said on Mench, and of these, where somebody is named, the ones they may open. website(id): the apps of a site's left menu, in its order: [{ id, name }]. Say, Refuse: publish.js */
+module.exports = ({ q, pool, under, pages, owns, types, website = async () => [], said: pagesSaid = async () => [], Say, Refuse, moved = () => {}, log = () => {} }) => {
   const field = async kind => N(await born.idOf(q, KINDS[kind].field || FIELD).catch(() => 0)) || 0, byDefault = async kind => (KINDS[kind].menu ? under(KINDS[kind].menu) : []);
-  const offers = async kind => { const id = await born.idOf(q, KINDS[kind].choices).catch(() => 0); return id ? under(id) : []; };
+  const offers = async (kind, me) => { const id = await born.idOf(q, KINDS[kind].choices).catch(() => 0), all = id ? await under(id) : []; return kind === 'phone' && id ? [...all, ...(await pagesSaid(me)).filter(a => !all.some(e => e.id === a.id))] : all; };
   const twin = async kind => (KINDS[kind].same ? N(await born.idOf(q, KINDS[kind].same).catch(() => 0)) || 0 : 0);
   const base = async kind => { const can = new Set((await offers(kind)).map(e => e.id)); return (await byDefault(kind)).filter(e => can.has(e.id)); };
   /** what was chosen for one page, in its order: [{ link, entry, num }] */
@@ -118,11 +119,11 @@ module.exports = ({ q, pool, under, pages, owns, types, website = async () => []
     return [...in$.map(id => said(at.get(id), true)), ...all.filter(e => !in$.includes(e.id)).map(e => said(e, false))]; };
   async function state(site, me, kind, name) {
     if (!Object.hasOwn(KINDS, kind)) return undefined;
-    const all = await offers(kind); if (!all.length || !(await field(kind))) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
+    const all = await offers(kind, me); if (!all.length || !(await field(kind))) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
     if (!name && !KINDS[kind].menu) return null;
     if (!name) { needs(me, DEFAULTS); return { ok: true, kind, name: '', own: false, entries: await rows(kind, all, (await base(kind)).map(e => e.id), null) }; }
     const r = await page(site, me, kind, name); if (!r) return null;
-    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id), web = await twin(kind) ? await website(r.id) : null;      // (what the page cannot list for whoever looks is not offered)
+    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id), web = await twin(kind) ? (r.company ? [] : await website(r.id)) : null;      // (what the page cannot list for whoever looks is not offered)
     return { ok: true, kind, name: r.name, own: now.own, ...(web ? { same: !!now.same, website: web.filter(a => can.has(a.id)).map(a => a.id), lacks: web.filter(a => !can.has(a.id)).map(a => a.name) } : {}), entries: await rows(kind, all.filter(e => can.has(e.id)), now.entries.map(e => e.id), r.tabs ? new Map(r.tabs.map(t => [t.id, t.count])) : null) };
   }
 

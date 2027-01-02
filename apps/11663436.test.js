@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), plan$ = require('./11663436');
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
-const page = fs.readFileSync(path.join(__dirname, '11663436.page.js'), 'utf8'), { way, times, order, share, min, clock } = new Function(page.slice(page.indexOf('  /* ---- the arithmetic'), page.indexOf('  /* ---- end of the arithmetic')) + '\nreturn { way: dpWay, times: dpTimes, order: dpOrder, share: dpShare, min: dpMin, clock: dpClock };')();
+const { way, times, order, share, min, clock, stand, map } = new Function(fs.readFileSync(path.join(__dirname, '11663436.page.sums.js'), 'utf8') + '\nreturn { way: dpWay, times: dpTimes, order: dpOrder, share: dpShare, min: dpMin, clock: dpClock, stand: dpStand, map: dpMap };')();
 const by = { between: 10, pace: 20, saves: 25 }, stop = (id, x = {}) => ({ id, from: 660, to: 960, long: 90, place: id, at: [49.28, -123.12], ...x }), says = list => list.map(x => [x.id, clock(x.begin), clock(x.end), x.late]), ids = days => Object.fromEntries([...days].map(([h, list]) => [h, list.map(x => x.id)]));
 
 is([min('13:15'), min(''), clock(795), clock(1440)], [795, null, '13:15', '00:00']);
@@ -21,6 +21,9 @@ is(ids(share(new Map(), [stop('x', { can: new Set(['bo']) }), stop('y', { can: n
 // what somebody has goes to another only where that is clearly better
 is(ids(share(new Map(), [stop('x', { was: 'bo', can: new Set(['bo']) }), stop('y', { was: 'bo' })], ['ann', 'bo'], by)), { ann: ['y'], bo: ['x'], '': [] }); is(ids(share(new Map(), [stop('x', { was: 'bo', long: 60 })], ['ann', 'bo'], by)), { ann: [], bo: ['x'], '': [] });
 { const many = Array.from({ length: 120 }, (_, i) => stop('s' + i, { at: [49.2 + i % 11 / 100, -123.2 + i % 17 / 100], to: 900 + i % 5 * 60 })), at = Date.now(), d = share(new Map(), many, Array.from({ length: 30 }, (_, i) => 'p' + i), by), counts = [...d].filter(([h]) => h).map(([, l]) => l.length); is([counts.reduce((a, b) => a + b, 0), Math.max(...counts) <= 5, d.get('').length], [120, true, 0]); assert.ok(Date.now() - at < 4000, 'a large day takes too long'); }
+// the day as it stands: each person's homes in order, a planned hour kept, and what nobody has by itself
+{ const on = (task, people, x = {}) => ({ task, home: task, state: 'Pending', people: people.map(handle => ({ handle })), start: '11:00', due: '16:00', minutes: 90, planned: {}, at: [49.28, -123.12], ...x }), d = stand([on('a', ['Ann']), on('b', ['Ann'], { planned: { Ann: '13:15' } }), on('both', ['Ann', 'Bo'], { planned: { Bo: '11:30' } }), on('free', [], { minutes: undefined, start: '' })], { ...by, minutes: 120, starts: 10 });
+  is([says(d.get('bo')), ids(d).ann.length, d.get('')[0].long, d.get('')[0].from], [[['both', '11:30', '12:15', 0]], 3, 120, 600]); is(map(d.get('ann')).split('waypoints=')[1].split('%7C').length, 2, 'the places in between stand on the way'); is(map([]), ''); }
 is([{ due: '2027-01-02 16:00', start: '2027-01-01 11:00' }, { start: '2027-01-01' }, {}].map(plan$.dayFor), ['2027-01-02', '2027-01-01', '']);
 
 (async () => {

@@ -20,6 +20,7 @@
      payoutDays, payoutTag, payoutChannel, payoutStatus   @PayoutDaysKept, @PayoutTagKept, @PayoutChannelKept, @PayoutStatusKept   what they look at in Payout Monitor: how many days back, 180, or all there are where the link has no number;
                                   the listings with one tag; the reservations of one channel, and those of one status. None is what it opens on for everybody
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
+     phoneAI  @AgreedToAskAIInAnApp   they were told in a phone app where what they write to an AI model goes, and agreed: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
    the devices to tell, are told to their member alone, where they are asked for; the rest comes with the page (`kept`, in what /api/me answers). Which conversations a
@@ -54,6 +55,7 @@ const KEEPS = {
   emoji: { born: 'RecentEmoji', last: true, read: rows => list(rows.map(r => r.face || '').filter(Boolean).reverse()), say: (given, had, { faces }) => [...new Set((Array.isArray(given) ? given : []).filter(isEmoji))].slice(0, 24).map(e => faces.get(e)).filter(Boolean).reverse().map(id => ['@' + id]) },
   blind: { born: 'ArenaNamesHidden', read: () => true, say: given => given ? [['']] : [] },
   snap: { born: 'SnapWithMyAI', read: () => true, say: given => given ? [['']] : [] },
+  phoneAI: { born: 'AgreedToAskAIInAnApp', read: () => true, say: given => given ? [['']] : [] },
   calendar: { born: 'MultiCalendarKept', read: rows => { const at = PMS.of((rows.find(r => PMS.of(r.value)) || {}).value), is = LISTED.of((rows.find(r => LISTED.of(r.value)) || {}).value), tags = rows.filter(r => !PMS.of(r.value) && !LISTED.of(r.value)).map(r => idIn(r.value)).filter(Boolean); return at || is || tags.length ? { pms: at === 'every' ? '' : at || 'active', listed: is, tags } : undefined; },
     say: given => { const g = given || {}; return [...(g.pms === '' ? [PMS.every] : g.pms === 'inactive' ? [PMS.inactive] : []), ...(LISTED.keys().includes(g.listed) ? [LISTED[g.listed]] : []), ...numbers(g.tags).slice(0, 20).map(id => '@' + id)].map(v => [v]); } },
   sheet: { born: 'EditorColumnWidths', last: true, read: rows => some(rows.map(r => [idIn(r.value), r.num]).filter(([id, w]) => id && w)), say: (given, had, { rows }) => {
