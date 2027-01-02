@@ -354,6 +354,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // Payout Monitor counts from the day somebody said, and no longer only the last days: what an AI model is told of it says so
+    { intent: 'SeeWhatChangedInThePayouts', was: 'of the last days and of the ones ahead.', now: 'since the day counting begins, or of the last days where nobody said one, and of the ones ahead.', by: '' },
+    { intent: 'SeeWhichPayoutsHaveNotArrived', was: 'of the stays of the last days and of the ones ahead:', now: 'of the stays since the day counting begins, or of the last days where nobody said one, and of the ones ahead:', by: '' },
     // an app that is a list of Mench (apps/7938657.list.js)
     { intent: 'MakeAnAppWithoutCode', was: 'Saved, Moderation and Recently Created are said this way.', now: 'Saved, Moderation and Recently Created are said this way.\n\nOr an app shows a list that stands on {Mench} already, such as the countries or the makers of apps: choose that in the same window, name the list, and tick what is said of each thing in it. Each is a column, with search, filters and counts. Whoever may change the list changes a value right where it stands, and anybody else proposes it.' },
     // where somebody stands is told to them, to whoever runs that list and to administrators (spaces.js, UNTOLD)
