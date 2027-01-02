@@ -18,7 +18,9 @@ const all = q => made('which apps work together', async () => {
   const of = (/** @type {number} */ id) => out.get(id) || out.set(id, { with: [], page: '' }).get(id), both = { entity_type: INCLUDE, alone: true, entity_out: mench.SOME };
   const [ties, pages] = await Promise.all([mench.links(q, { ...both, entity_in: mench.SOME, value: '@' + field, if: "l.value ~ '^@[0-9]+$'" }, 'l.entity_in, l.entity_out', 'l.num NULLS LAST, l.id'), where ? mench.links(q, { ...both, entity_in: where, value: { like: 'https://%' } }, 'l.entity_out, l.value', 'l.id') : []]);
   // (the place of a link says how well known the one is that it is said of: so the list of the one it names stands in that order. One that only one of the two says is read from the other end too, after those)
-  for (const [a, b] of [...ties.map(l => [N(l.entity_in), N(l.entity_out)]), ...ties.map(l => [N(l.entity_out), N(l.entity_in)])]) { const x = /** @type {Fit} */ (of(a)); if (a !== b && !x.with.includes(b)) x.with.push(b); }
+  const add = (/** @type {number} */ a, /** @type {number} */ b) => { const x = /** @type {Fit} */ (of(a)); if (a !== b && !x.with.includes(b)) x.with.push(b); };
+  for (const l of ties) add(N(l.entity_in), N(l.entity_out));
+  for (const l of ties) add(N(l.entity_out), N(l.entity_in));
   for (const l of pages) { const x = out.get(N(l.entity_out)); if (x && !x.page) x.page = String(l.value); } return out;
 });
 

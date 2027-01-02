@@ -103,6 +103,7 @@ const cutGroups = (rows, now = Date.now()) => {
   return [...runs.values()];
 };
 const BUDGET = require('../numbers')({ near: ['PercentOfABudgetThatIsNear', 0.01] });
+const HISTORY = require('../numbers')({ features: 'DaysOfAIFeatureUseShown', answers: 'HoursOfAIAnswersChecked' });
 const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), HOLDS = require('../numbers')({ batch: ['HoursABatchIsWaitedFor', 3600000], failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000] }), { numberOf } = require('../numbers');
 const SLOW = 300;      // a part of what At Work asks here that takes longer, in milliseconds, is said in the server's log
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
@@ -117,7 +118,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, REMOVAL, Say, Refuse,
     paidAs: (id, me) => paidAs(id, me), changes: async (me, ag, uses) => (acts ? acts.changes(me, ag, uses) : []), asks: { aside: (...a) => aside(...a), resolveModel: async (me, typed) => features.resolve(me, typed ? await features.choiceId(me, typed) : 0) }, doer: (me, ag) => agentDoer(me, ag, false), stops: (me, ag) => givenStop(me, ag), context, guides, makers: byWhom, LIMITS, home: async () => home(), ...crewed, log: line => log('[agents] ' + line),
     models: { mine: async me => { const all = await apps(); return (await connections(q, me)).map(c => ({ app: all.find(a => a.id === c.app), conn: c.id })).filter(x => x.app); }, given: list => givenTo(list), asked: a => askedOf(a.id), billed: async a => (await budgetOf(a, await fields(), { month: 0 }, true, SAID.all('billed'))).spent.month },
-    connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service, app: c.app })) : []) });
+    connections: async me => (acts && pms && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service, app: c.app })) : []) });
   // Who an answer is billed to: what its intent names of a space, a listing or an owner, and the space whose shared key answers, so that its budget counts whatever its people ask with that key
   const billedTo = async (id, h) => { const to = await billedOf(id).catch(() => []), of = h && h.shared && h.shared.space; return of && !to.some(b => b.id === of.id) ? [...to, of] : to; };
   /* Who answers as an agent for this member, the first of these that can:
@@ -179,11 +180,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const r = route.choose(await candidates(me, f, new Set(), null, ask), { policy: set.policy === 'lowest' ? 'lowest' : 'balanced', weight: share, need: route.needs({}, { videos }), est: route.estimate(share, chars, files), cap: set.answer });
     return r && r.pick ? { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: r.cost, how: 'auto' } : null;
   }
-  // What each of these features did for a member in the last 30 days, from the intents it left: Map(the feature's id → { times, cost: US dollars, last })
+  // What each of these features did for a member over the period Mench sets, from the intents it left: Map(the feature's id → { times, cost: US dollars, last })
   async function didBy(me, ids) {
     const f = await fields(), usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, out = new Map(); if (!ids.length) return out;
     const names = { intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE };
-    for (const r of await mench.links(q, { ...names, entity_in: ids, with: { l2: { ...names, on: { intent_in: 'intent_in' }, entity_in: me.id, value: PAYS() }, c: 'intent_in' }, if: `c.time >= now() - interval '30 days'`, by: '1', given: { usd: usd ? usd.id : 0 } },
+    for (const r of await mench.links(q, { ...names, entity_in: ids, with: { l2: { ...names, on: { intent_in: 'intent_in' }, entity_in: me.id, value: PAYS() }, c: 'intent_in' }, if: 'c.time >= now() - make_interval(days => :days)', by: '1', given: { days: HISTORY.features, usd: usd ? usd.id : 0 } },
       `l.entity_in AS feature, count(*)::int AS times, max(c.time) AS last, coalesce(sum((SELECT sum(CASE WHEN n.value ~ '^[0-9]+([.][0-9]+)?$' THEN n.value::numeric ELSE 0 END) FROM mench.active_links n WHERE n.intent_in = l.intent_in AND n.entity_in = :usd AND n.entity_out IS NULL AND n.intent_out IS NULL)), 0)::float8 AS cost`)) out.set(N(r.feature), { times: N(r.times), cost: Math.round(N(r.cost) * 1e6) / 1e6, last: r.last });
     return out;
   }
@@ -191,7 +192,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   /* What came of the answers asked for in the last hours, by everybody (Mench Tests, apps/3904955.journeys.js): `came`, how many seconds
      after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as Mench has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
-  async function lately(hours = 24) {
+  async function lately(hours = HISTORY.answers) {
     const [from] = await mench.interactions(q, { if: 'time > now() - make_interval(hours => :hours)', given: { hours } }, 'id', 'time', 1); if (!from) return { came: [], missed: [] };
     const came = await mench.links(q, { with: { l2: { on: { intent_in: 'intent_in' }, entity_type: REPLY, intent_out: mench.SOME }, c: 'intent_in', c2: 'l2.intent_out' }, id: { from: from.id }, value: PAYS(), entity_out: mench.NONE, intent_out: mench.NONE, given: { from: from.id } }, 'DISTINCT ON (l.intent_in) CASE WHEN l2.intent_out >= :from THEN extract(epoch FROM c.time - c2.time)::float8 END AS after');
     const list = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
@@ -333,10 +334,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
        others   the AIs that answered the same question for this member, each one press away
        off      the member chose that a reply asks only what it references
        intents    how many intents of the conversation the one that answers is told */
+  const REPLY_MEDIA = require('../numbers')({ above: 'AIReplyConversationLookback', others: 'OtherAIModelsInReply', files: 'FilesShownToAIByDefault', photo: ['MegabytesReadForAIPhoto', MB], video: ['MegabytesReadForAIVideo', MB], frames: 'FramesShownToAIForVideo' });
   const handleOf = async born => { const id = (await idsOf(q, [born]))[born], [u] = id ? await mench.entities(q, { id }, 'handle') : []; return u ? u.handle : ''; };
   async function whoHears(me, id) {
     if (!me || !me.id || me.viaKey) return null; const conns = await connections(q, me);
-    const over = await talk.up(id, 60), whole = over[0] && over[0].how === 'holds' ? over[0].id : 0, at = whole || N(id), all = await apps();
+    const over = await talk.up(id, REPLY_MEDIA.above), whole = over[0] && over[0].how === 'holds' ? over[0].id : 0, at = whole || N(id), all = await apps();
     const [p] = await mench.intents(q, { id: N(id) }, 'entity_creator AS creator'); if (!p) return null;
     const face = async ids => (ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }));
     const plan = replying.plans([N(p.creator)], [...await writersOf([N(p.creator)], all), ...all.filter(a => a.service && a.id === N(p.creator)).map(a => ({ id: a.id, handle: a.handle, name: a.name, app: a.id, kind: 'chat', model: '', listed: true }))]);
@@ -349,7 +351,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const rows = asked ? await mench.links(q, { with: { p: 'intent_in' }, intent_out: asked, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.id': { not: at }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'DISTINCT p.entity_creator AS creator') : [];
     const wrote = await writersOf(rows.map(r => N(r.creator)).filter(x => x !== N(p.creator)), all), others = [];
     for (const v of wrote) if (v.kind === 'chat' && v.listed && !others.some(o => o.id === v.id) && on(v.app)) others.push(v);
-    return { by: can && who ? small(who) : null, not: w && !can && who ? { ...small(who), why: agent ? await nobodySays(me, agent) : undefined } : undefined, others: (await face(others.slice(0, 12).map(o => o.id))).map(small), none: await handleOf(harness.BORN.followUpsOff), off: !(await harnessOf(me)).followUps || undefined, intents: Math.min(talks.MOST.intents, over.filter(r => r.how !== 'holds').length + 1) };
+    return { by: can && who ? small(who) : null, not: w && !can && who ? { ...small(who), why: agent ? await nobodySays(me, agent) : undefined } : undefined, others: (await face(others.slice(0, REPLY_MEDIA.others).map(o => o.id))).map(small), none: await handleOf(harness.BORN.followUpsOff), off: !(await harnessOf(me)).followUps || undefined, intents: Math.min(talks.MOST.intents, over.filter(r => r.how !== 'holds').length + 1) };
   }
   // What Mench says of the writers of intents that are replied to (apps/3467924.replies.js): every list of an AI app that holds, or
   // ever held, one of them. Read from the interactions, which keep a place that was taken back since: a version its app has
@@ -399,7 +401,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   };
   const seen = (f, as, values = {}) => '@' + f.handle + ': ' + skill.line('SayWhatAnAICannotSee', as, values);      // what a file is to the model: attached, or why it is not
   const unseen = (f, as) => seen(f, as) + (f.shows ? ': ' + f.shows : '');      // (one that is not attached is told by what it shows, where a line says that: apps/3904406.shows.js)
-  async function seeable(svc, key, files, most = 12, taken = 0) {      // taken: the bytes other files of the same question took before
+  async function seeable(svc, key, files, most = REPLY_MEDIA.files, taken = 0) {      // taken: the bytes other files of the same question took before
     const parts = [], said = [];
     let spent = taken;
     const largest = svc.inline || ALLOWS.picture, room = n => spent + n <= (svc.total || ALLOWS.question);
@@ -409,7 +411,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     };
     for (const f of files.slice(0, most)) {
       if (f.kind === 'photo') {
-        const got = await fileOnce('read:' + f.url + ':' + 25 * MB, () => media.read(f.url, 25 * MB));
+        const limit = REPLY_MEDIA.photo, got = await fileOnce('read:' + f.url + ':' + limit, () => media.read(f.url, limit));
         if (got && got.bytes && photo(f, got, got.bytes, got.type)) continue;
         if (got && got.bytes) { const small = await fileOnce('small:' + f.url, () => media.shrink(got.bytes, got.ext)); if (small && photo(f, got, small, 'image/jpeg')) continue; }
         if (svc.url && /^https:\/\//.test(f.url) && (!svc.formats || svc.formats.includes(typeOf((/\.([a-z]{3,4})(\?|$)/i.exec(f.url) || [])[1])))) { parts.push({ image: true, url: f.url }); said.push(seen(f, 'photo by address')); continue; }
@@ -419,14 +421,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (f.kind === 'audio') { said.push(seen(f, 'voice note')); continue; }
       if (f.kind === 'document') continue;      // (a PDF is named in the text, and what is in it is not handed on)
       // a video
-      const got = await fileOnce('read:' + f.url + ':' + 100 * MB, () => media.read(f.url, 100 * MB));
+      const limit = REPLY_MEDIA.video, got = await fileOnce('read:' + f.url + ':' + limit, () => media.read(f.url, limit));
       if (!got || !got.bytes) { said.push(unseen(f, got && got.big ? 'video too large' : 'video not read')); continue; }
       if (svc.video) {
         if (room(got.bytes.length)) { spent += got.bytes.length; parts.push({ video: true, type: got.type, b64: got.bytes.toString('base64') }); said.push(seen(f, 'video')); continue; }
         const uri = svc.upload ? await svc.upload(key, got.bytes, got.type, f.handle) : null;
         if (uri) { parts.push({ video: true, type: got.type, uri }); said.push(seen(f, 'video')); continue; }
       }
-      const shots = await media.frames(got.bytes, got.ext, 6);
+      const shots = await media.frames(got.bytes, got.ext, REPLY_MEDIA.frames);
       if (shots) {
         const kept = [];
         for (const fr of shots.frames) if (fr.bytes.length <= largest && room(fr.bytes.length)) { spent += fr.bytes.length; parts.push({ image: true, type: 'image/jpeg', b64: fr.bytes.toString('base64') }); kept.push(clock(fr.at)); }
@@ -1367,6 +1369,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (cost) { air.cost = cost; for (const id of air.ids) flying.set(id, (flying.get(id) || 0) + cost); } }
     // the masks (apps/5706500.js): what is sent holds a stand-in for what the member masks; what comes back has each put back
     const sending = g.mask.out(question);
+    const answerLimits = require('../numbers')({ sourceBytes: ['MegabytesOfMediaAnAIModelMayReuse', MB], errorLength: 'CharactersOfAnAIConnectionError', previewLength: 'CharactersOfAnUnansweredIntent' });
     // a reply is told to go on with its conversation; and where that holds a picture or a video an AI made, by an app that makes them, to make another only where the reply asks for one
     const makes = app.service.draws || app.service.films ? await madeIn(before) : [], goOn = [talk.depth && !via.rank && !via.check && skill('GoOnWithAConversation', { about: (talk.intents[talk.intents.length - 1] || {}).idea }),
       makes.length && !via.rank && !via.check && skill('MakeOnlyWhatAReplyAsksFor', { made: makes.map(f => '@' + f.handle).join(', '), pictures: app.service.draws ? MEDIA.pictures : '', videos: app.service.films ? MEDIA.videos : '' })];
@@ -1410,7 +1413,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (got.web) through.shut();
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) spent = plusUsed(spent, got.used);
-        if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your {connection} for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
+        if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your {connection} for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, answerLimits.errorLength)) }), used: null };
         break;
       }
       if (got.used) spent = plusUsed(spent, got.used);
@@ -1435,7 +1438,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same intent asks anyway.
       // An agent that was given several goes on with another of those first, and then with one of whoever asks
-      if (via.fallback && !spent) {
+      if (via.fallback && !spent && !rounds) {
         const lent = me.viaKey || me.viaLoop ? null : await sharedFor(me, spaces), gave = c => !!(c && c.shared && c.shared.space.by), near = agent && lent && [...lent.values()].some(gave) ? await givenNow(me, agent) : null; if (near) for (const [k, c] of lent) if (gave(c) && !near.has(k)) lent.delete(k);
         const tried = new Set([...(via.tried || []), app.id]), all = (await candidates(me, f, new Set([...tried, ...(via.together || [])]), lent)).filter(c => !via.check || arenaRules.makerOf(c.the, c.h.model) !== via.check.maker), its = gave(h) ? all.filter(c => gave(c.h)) : all;
         const r = route.choose(its.length ? its : all, { policy: via.policy || 'balanced', weight: shape.w.weight, need: via.check ? { ...shape.need, web: true } : shape.need, est: shape.est, cap: chose.answer });
@@ -1444,7 +1447,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
         }
       }
-      hears(me, p, via, air, { title: Sx('SayDidNotAnswer50me', "{} did not answer", await called()), body: String(say(p.body) || '').split('\n')[0].slice(0, 200), to: '/' + p.hashtag });
+      hears(me, p, via, air, { title: Sx('SayDidNotAnswer50me', "{} did not answer", await called()), body: String(say(p.body) || '').split('\n')[0].slice(0, answerLimits.previewLength), to: '/' + p.hashtag });
       return;
     }
     let plan = planOf(got.text, kinds.ideas);
@@ -1570,7 +1573,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     const results = await Promise.all(go.map(async x => {
       // one that changes a picture or a video of the conversation, or goes on from it, is handed that very one
-      const from = x.from ? makes.find(f => f.handle.toLowerCase() === x.from.toLowerCase()) : null, src = from ? await fileOnce('read:' + from.url + ':' + 100 * MB, () => media.read(from.url, 100 * MB)).catch(() => null) : null;
+      const from = x.from ? makes.find(f => f.handle.toLowerCase() === x.from.toLowerCase()) : null, limit = from && answerLimits.sourceBytes;
+      const src = from ? await fileOnce('read:' + from.url + ':' + limit, () => media.read(from.url, limit)).catch(() => null) : null;
       const of = src && src.bytes ? { kind: from.kind, bytes: src.bytes, type: src.type, change: g.mask.out(x.change), extend: g.mask.out(x.extend) } : null;
       let r = null;
       try { r = x.kind === 'video' ? await app.service.film(h.key, g.mask.out(x.prompt), x.model, offAsk.seconds || x.seconds, of) : await app.service.draw(h.key, g.mask.out(x.prompt), x.model, of); } catch (e) { r = null; }

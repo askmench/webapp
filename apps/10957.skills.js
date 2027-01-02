@@ -23,14 +23,23 @@ const N = Number, cut = (/** @type {string} */ t, /** @type {number} */ n) => (t
 /* Whether one is told whoever holds these. Pure
      r    the skill
      at   { me, holds: Map(a superpower they hold → { all: everywhere, at: [the spaces it is for, with those under them] }), by: Set (who writes what the site works by), isSpace(id), opens: Set (the spaces they are in), runs(space): who runs it, asked: Set (the spaces it is asked in), or none } */
-function counts(/** @type {Skill} */ r, /** @type {any} */ at) {
-  const its = r.of.filter(id => at.holds.has(id)); if (!its.length) return false; if (!r.kept.length) return at.by.has(r.creator);
+function counts(/** @type {Skill} */ r, /** @type {any} */ at, /** @type {Set<number> | null} */ of = null) {
+  // The same superpower must both grant the action and be held where the skill applies.
+  const its = r.of.filter(id => (!of || of.has(id)) && at.holds.has(id)); if (!its.length) return false; if (!r.kept.length) return at.by.has(r.creator);
   return r.kept.some(id => (!at.isSpace(id) ? id === at.me && at.by.has(r.creator) : at.opens.has(id) && (!at.asked.size || at.asked.has(id)) && (at.by.has(r.creator) || at.runs(id).includes(r.creator)) && its.some(p => { const h = at.holds.get(p); return h.all || h.at.includes(id); })));
 }
 // one in one piece, as a model is told it: what it is for, and how
 const saysOf = (/** @type {Skill} */ r) => { const more = [r.when, r.how].filter(Boolean).join('\n').trim(); return r.name + (more ? (/[.!?:]$/.test(r.name) ? '\n' : ':\n') + more : ''); };
 /** As a model is told them; '' where there are none @param {{ of: string, says: string, whole: boolean }[]} list */
-const told = list => (!list.length ? '' : skill('GoByWhatComesWithASuperpower', { skills: list.filter(x => x.whole).map(({ of, says }) => ({ of, says })), others: list.filter(x => !x.whole).map(x => ({ one: x.says })), 'others count': list.filter(x => !x.whole).length }));
+const told = list => {
+  if (!list.length) return '';
+  const skills = [], others = [];
+  for (const { of, says, whole } of list) {
+    if (whole) skills.push({ of, says });
+    else others.push({ one: says });
+  }
+  return skill('GoByWhatComesWithASuperpower', { skills, others, 'others count': others.length });
+};
 
 /* q, pub           the database, and the names in a text
    rights           who holds which (rights.js)
@@ -53,7 +62,7 @@ module.exports = ({ q, pub, rights, by, tells, gone = async () => new Map(), pas
   async function theirs(/** @type {any} */ me, /** @type {number[]} */ asked, /** @type {Set<number> | null} */ of = null) {
     const all = me ? await every() : []; if (!all.length) return [];
     const holds = await rights.carried(me.id); if (!holds.size) return []; const p = await spaces.now(), at = { me: N(me.id), holds, by: new Set((await by()).map(N)), isSpace: (/** @type {any} */ id) => p.byId.has(N(id)), opens: spaces.stand(p, N(me.id)).opens, runs: (/** @type {any} */ id) => [...spaces.runners(p, id)], asked: new Set(asked.filter(id => p.byId.has(id)).flatMap(id => [id, ...spaces.above(p, id)])) };
-    const less = await gone(), over = await past(), rows = all.filter(r => !over.has(r.id) && (!of || r.of.some(id => of.has(id))) && counts(r, at)), held = rows.filter(r => !rows.some(o => o.id === less.get(r.id))), to = [...new Set(held.map(r => less.get(r.id)).filter(Boolean))]; if (!to.length) return held;      // (once, where the one that holds comes with a superpower of theirs as well)
+    const less = await gone(), over = await past(), rows = all.filter(r => !over.has(r.id) && counts(r, at, of)), ids = new Set(rows.map(r => r.id)), held = rows.filter(r => !ids.has(/** @type {number} */ (less.get(r.id)))), to = [...new Set(held.map(r => less.get(r.id)).filter(Boolean))]; if (!to.length) return held;      // (once, where the one that holds comes with a superpower of theirs as well)
     const its = new Map((await read(await mench.intents(q, { id: to, body: mench.SOME }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator'))).map(x => [x.id, x])); return held.map(r => ({ ...r, ...its.get(/** @type {number} */ (less.get(r.id))) }));
   }
   /* What an answer to somebody is told of them: [{ id, tag, of: the superpowers it comes with, by name, says: all of it, or its title, whole }], what bears on the question first.
@@ -62,9 +71,10 @@ module.exports = ({ q, pub, rights, by, tells, gone = async () => new Map(), pas
        asked, said   the words of the question, and of the conversation above it */
   async function of({ me = null, them = { open: true }, of: names = [], asked = '', said = '' }) {
     const some = await theirs(me, names.map(N)), may = some.length ? await tells(them, some.map(r => r.id)) : new Set(), list = some.filter(r => may.has(r.id)); if (!list.length) return [];
-    const called = new Map((await rights.powers()).map((/** @type {any} */ p) => [p.id, p.name])), docs = new Map(list.map(r => [r.id, { id: r.id, title: [r.name, ...r.of.map(id => called.get(id))].join(' '), text: r.when + '\n' + r.how }])), near = rank(asked, [...docs.values()], said).map(x => x.doc.id).slice(0, MOST.all), whole = new Set(near);
+    const most = MOST.all; if (most === 0) return [];
+    const called = new Map((await rights.powers()).map((/** @type {any} */ p) => [p.id, p.name])), docs = new Map(list.map(r => [r.id, { id: r.id, title: [r.name, ...r.of.map(id => called.get(id))].join(' '), text: r.when + '\n' + r.how }])), near = rank(asked, [...docs.values()], said).slice(0, most).map(x => x.doc.id), whole = new Set(near);
     const row = (/** @type {Skill} */ r) => ({ id: r.id, tag: r.hashtag, of: r.of.map(id => called.get(id)).filter(Boolean).join(', '), whole: whole.has(r.id), says: whole.has(r.id) ? cut(saysOf(r), MOST.each) : '#' + r.hashtag + ': ' + r.name });
-    return [...near.map(id => list.find(r => r.id === id)), ...list.filter(r => !whole.has(r.id)).slice(-MOST.all)].map(r => row(/** @type {Skill} */ (r)));
+    return [...near.map(id => list.find(r => r.id === id)), ...list.filter(r => !whole.has(r.id)).slice(-most)].map(r => row(/** @type {Skill} */ (r)));
   }
   /** Those this member is told that come with what lets them take this key action in a space, as the skills of that space are (apps/7704290.js, forSpace) @param {any} me @param {string} action @param {number} space */
   async function giving(me, action, space) {

@@ -21,7 +21,7 @@ const mench = require('../interactions'), together = require('../together'), out
 const { idsOf } = require('../born'), { made } = require('../memory'), { INCLUDE, ENTITY, LOCATE_ENTITY } = require('../ids');
 const Sx = require('../say');
 const N = Number, MAPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass.private.coffee/api/interpreter'], PHOTON = 'https://photon.komoot.io/reverse', AGENT = { 'user-agent': 'Mench/1.0 (https://mench.com/about)' }, DAY = 86400000, CELL = 0.02, EDGE = 0.03, STEP = 0.005, TYPES = ['node', 'way', 'relation'], BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
-const MOST = require('../numbers')({ days: 'DaysBetweenLooksAround', boxes: 'BoxesLookedAroundAtOnce' });
+const MOST = require('../numbers')({ days: 'DaysBetweenLooksAround', boxes: 'BoxesLookedAroundAtOnce', photonPlaces: 'NearbyPlacesPerPhotonSearch', photonWait: ['SecondsToWaitForNearbyPhoton', 1000], correction: 'MetersBeforeCorrectingNearbyDistance' });
 const BORN = ['Nearby', 'LookedForNearHomes', 'LookedAround', 'PlaceOnOpenStreetMap', 'Coordinates', 'PMSLatitude', 'PMSLongitude', 'PMSActive'];
 
 /* ---------- what needs neither Mench nor a map ---------- */
@@ -92,14 +92,15 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
     const own = k.kinds.filter((/** @type {any} */ x) => !x.tags.length), mapped$ = k.kinds.filter((/** @type {any} */ x) => x.tags.length), held = new Map(own.map((/** @type {any} */ x) => [x.id, /** @type {any[]} */ ([])]));
     for (const r of own.length ? await mench.links(q, { with: { u: 'entity_out', l2: { on: { entity_out: 'entity_out' }, entity_in: k.Coordinates, entity_type: INCLUDE } }, entity_in: own.map((/** @type {any} */ x) => x.id), entity_type: INCLUDE, alone: true }, `l.entity_in AS kind, l.entity_out AS id, l.num AS place, coalesce(nullif(u.name, ''), u.handle) AS name, l2.value`) : []) { const at = pointOf(r.value); if (at) /** @type {any[]} */ (held.get(N(r.kind))).push({ id: N(r.id), name: r.name, at, known: knownBy(r.place) }); }
     const cells = [...new Set(due.map(h => h.cell))].slice(0, MOST.boxes), near = (/** @type {any} */ h, /** @type {any[]} */ kinds, /** @type {any[]} */ found) => kinds.flatMap(kind => nearest(h.at, kind.tags.length ? found.filter(x => x.kind === kind.id) : held.get(kind.id) || [], kind)); let looked = 0, wrote = 0, fresh = 0, silent = '', shut = '';      // (shut: why none of the three that read a box answered, at this turn)
+    const checked = new Set();
     for (const [i, cell] of cells.entries()) {
       if (i && mapped$.length && !shut) await rest();
       const its = due.filter(h => h.cell === cell); let said = shut ? { data: null, why: shut } : mapped$.length ? await around(questionOf(mapped$, cell)) : { data: null, why: '' };
       if (said.why) { shut = said.why; said = await corners(mapped$, its); if (said.why) { silent = shut + ', ' + said.why; break; } }
-      const found = placesOf(said.data, mapped$), done = await together(pool, run => lay(run, k, its.map(h => ({ h, near: near(h, k.kinds, found) })))); looked += its.length; wrote += done.links; fresh += done.made;
+      const found = placesOf(said.data, mapped$), done = await together(pool, run => lay(run, k, its.map(h => ({ h, near: near(h, k.kinds, found) })))); checked.add(cell); looked += its.length; wrote += done.links; fresh += done.made;
     }
     // no map answers: what Mench holds itself is written of every home that was never looked around where it stands
-    const first = silent ? due.filter(h => h.looked.split(' ')[1] !== h.spot) : []; if (first.length) { const done = await together(pool, run => lay(run, k, first.map(h => ({ h, near: near(h, own, []) })), true)); wrote += done.links; }
+    const first = silent ? due.filter(h => !checked.has(h.cell) && h.looked.split(' ')[1] !== h.spot) : []; if (first.length) { const done = await together(pool, run => lay(run, k, first.map(h => ({ h, near: near(h, own, []) })), true)); wrote += done.links; }
     if (silent && !looked && !first.length) throw new Error('OpenStreetMap did not answer (' + silent + ')');
     moved(); log('looked around ' + looked + ' homes: ' + wrote + ' links, ' + fresh + ' places that were new' + (shut && !silent ? ', asked of Photon (' + shut + ')' : '') + (silent ? '. OpenStreetMap did not answer (' + silent + '), and ' + first.length + ' homes have what Mench holds itself meanwhile' : '')); return Sx('SayLookedAroundHomesAndFoundPlacesThatWereNew1p3s', "Looked around {} homes, and found {} places that were new", looked + first.length, fresh);
   }
@@ -112,7 +113,7 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
   // and what Photon says of each kind, around every corner some of these homes lie at: { data } in the same words, or { why } it did not answer
   async function corners(/** @type {any[]} */ kinds, /** @type {any[]} */ homes) {
     const all = new Map(); for (const corner of new Set(homes.map(h => cornerOf(h.at)))) for (const kind of kinds) for (const [key, value] of kind.tags) {
-      const [lat, lon] = corner.split(','), r = await ask(PHOTON + '?' + new URLSearchParams({ lat, lon, osm_tag: key + ':' + value, radius: String(Math.ceil(kind.far / 1000) + 1), limit: '40' }), { headers: AGENT, ms: 20000, most: 2 * 1024 * 1024 });
+      const [lat, lon] = corner.split(','), r = await ask(PHOTON + '?' + new URLSearchParams({ lat, lon, osm_tag: key + ':' + value, radius: String(Math.ceil(kind.far / 1000) + 1), limit: String(MOST.photonPlaces) }), { headers: AGENT, ms: MOST.photonWait, most: 2 * 1024 * 1024 });
       if (r.status !== 200 || !r.data || !Array.isArray(r.data.features)) return { data: null, why: missed(PHOTON, r) }; for (const e of elementsOf(r.data)) all.set(e.type + e.id, e); await rest(1000);
     }
     return { data: { elements: [...all.values()] }, why: '' };
@@ -130,7 +131,7 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
     const there = new Map((had.length ? await mench.links(run, { entity_in: k.Coordinates, entity_type: INCLUDE, alone: true, entity_out: [...new Set(had.map(l => N(l.entity_in)))] }, 'l.entity_out, l.value') : []).map(l => [N(l.entity_out), pointOf(l.value)]));
     for (const { h, near } of homes) {
       const own = had.filter(l => N(l.entity_out) === h.id), want = new Map(near.map((/** @type {any} */ p) => [p.id || at.get(p.num), p.far]).filter((/** @type {any[]} */ x) => x[0] && x[0] !== h.id));
-      for (const l of own) { const id = N(l.entity_in), p = there.get(id), far = want.get(id) || (p ? Math.max(1, meters(h.at, p)) : 0); if (!want.has(id) && N(l.by) === S) { if (!part) gone.push(N(l.id)); continue; } want.delete(id); if (far && Math.abs(far - N(l.num)) > 20) (N(l.by) === S ? links : theirs).push({ type: INCLUDE, entity_in: id, entity_out: h.id, value: '@' + k.Nearby, num: far, replaces: N(l.id), by: N(l.by) }); }
+      for (const l of own) { const id = N(l.entity_in), p = there.get(id), far = want.get(id) || (p ? Math.max(1, meters(h.at, p)) : 0); if (!want.has(id) && N(l.by) === S) { if (!part) gone.push(N(l.id)); continue; } want.delete(id); if (far && Math.abs(far - N(l.num)) > MOST.correction) (N(l.by) === S ? links : theirs).push({ type: INCLUDE, entity_in: id, entity_out: h.id, value: '@' + k.Nearby, num: far, replaces: N(l.id), by: N(l.by) }); }
       for (const [id, far] of want) links.push({ type: INCLUDE, entity_in: id, entity_out: h.id, value: '@' + k.Nearby, num: far });
       links.push({ type: INCLUDE, entity_in: k.LookedAround, entity_out: h.id, value: today() + ' ' + h.spot + ' ' + (part ? '*' : k.key), replaces: h.mark || undefined });
     }

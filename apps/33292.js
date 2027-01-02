@@ -22,7 +22,8 @@ module.exports = ({ LEGEND, asWord, legend, q, typesNow, under }) => {
   const stats = () => made('how many interactions there are', async () => {
     const [last] = await mench.interactions(q, {}, 'id, time', 'id DESC', 1);
     const [{ total, by, entities, intents, links }, tree, of] = await Promise.all([counted(), typesNow(), born.idsOf(q, ['ActiveInteractions', 'ArchivedInteractions'])]), ACTIVE = N(of.activeinteractions), ARCHIVED = N(of.archivedinteractions), active = entities + intents + links;
-    const words = await mench.entities(q, { id: [LEGEND.stats, LEGEND.interactions, ACTIVE, ARCHIVED].filter(Boolean) }, 'id, handle, name, cover, bio'), [app, all, now, past] = [LEGEND.stats, LEGEND.interactions, ACTIVE, ARCHIVED].map(id => { const u = words.find(x => N(x.id) === id); return u ? asWord(u) : null; });
+    const ids = [LEGEND.stats, LEGEND.interactions, ACTIVE, ARCHIVED];
+    const words = await mench.entities(q, { id: ids.filter(Boolean) }, 'id, handle, name, cover, bio'), [app, all, now, past] = ids.map(id => { const u = words.find(x => N(x.id) === id); return u ? asWord(u) : null; });
     const line = (x, is, count) => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, is, count });
     const parts = []; for (const p of await under(LEGEND.stats)) {
       if (p.id === LEGEND.nodes) parts.push({ ...line(p, 'nodes', entities + intents), rows: (await under(p.id)).filter(x => x.id === LEGEND.entities || x.id === LEGEND.intents).map(x => x.id === LEGEND.entities ? line(x, 'entities', entities) : line(x, 'intents', intents)) });

@@ -26,7 +26,8 @@ const mench = require('../interactions'), entities = require('../entities'), nam
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert } = require('./7704290'), { hush, spoken } = require('./3541686'), Slack = require('./20307'), MENU = require('./11267321.menus');
 const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
-const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_')), line = (s, most = 400) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
+const SHOW = require('../numbers')({ line: 'CharactersInAnAlertLine', title: 'CharactersInAnAlertTitle', guest: 'CharactersOfAGuestMessageInAnAlert', hours: 'MinutesBeforeAnAlertShowsHours', phone: 'CharactersInAnAlertNotification', text: 'CharactersInAnAlertText' });
+const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_')), line = (s, most = SHOW.line) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 const WHAT = named(own(MENU.AlertsAbout)), HOW = named(own(MENU.AlertWays)), ANSWER = named(own(MENU.AlertAnswers));
 const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', after: 'MinutesAnAlertLetsAGuestWait', longest: 'MostMinutesAnAlertLetsAGuestWait', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace', text: 'LinesOfAnAlertInAText' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
@@ -65,7 +66,7 @@ module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent 
     const id = await app(); if (!id) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: id, intent_in: mench.SOME, ...alone, 'p.body': mench.SOME }, 'DISTINCT p.id, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id'), of = new Map(rows.map(r => [N(r.id), []]));
     for (const l of rows.length ? await mench.links(q, { intent_in: [...of.keys()], entity_in: mench.SOME, ...alone }, 'l.intent_in, l.entity_in, l.entity_type AS type, l.value', 'l.id') : []) if (N(l.entity_in) !== id) of.get(N(l.intent_in)).push(l);
-    return rows.flatMap(r => { const rule = ruleOf(of.get(N(r.id))); return rule ? [{ id: N(r.id), tag: r.hashtag, title: line(String(r.body || '').split('\n').find(l => l.trim()) || '', 200), at: new Date(r.time).getTime(), creator: N(r.creator), ...rule }] : []; });
+    return rows.flatMap(r => { const rule = ruleOf(of.get(N(r.id))); return rule ? [{ id: N(r.id), tag: r.hashtag, title: line(String(r.body || '').split('\n').find(l => l.trim()) || '', SHOW.title), at: new Date(r.time).getTime(), creator: N(r.creator), ...rule }] : []; });
   }
   const hears = (a, p) => a.who.filter(id => p.people.has(id) || p.runners.has(id));      // (who left the space hears nothing of it any more)
   const slackOf = async p => (await connections()).filter(c => N(c.company) === p.id || (c.spaces || []).map(N).includes(p.id)).pop() || null;
@@ -102,11 +103,11 @@ module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent 
     async waits(me, p, a, site) {
       const r = await unanswered(site, me, a.at); if (!r) return null; const out = [], after = a.after || MAY.after;
       for (const x of r) { if (!inIts(p, x.home)) continue; const first = x.said.find(m => m.at > a.at), mins = Math.floor((now() - x.said[0].at) / 60000); if (!first || now() - first.at < after * 60000) continue;
-        const long = mins < 120 ? Sx('SayAGuestHasWaitedMinutesForAnAnswer5uq1', "{}: {a guest} has waited {} minutes for an answer.", x.t, mins) : Sx('SayAGuestHasWaitedHoursForAnAnswer1a6k', "{}: {a guest} has waited {} hours for an answer.", x.t, Math.floor(mins / 60)), words$ = hush(line(x.said.map(m => m.text).join(' '), 160)); out.push({ of: { intent: first.tag }, home: x.t, says: long + (words$ ? ' “' + words$ + '”' : ''), url: await at(site, 'waits', x) }); }
+        const long = mins < SHOW.hours ? Sx('SayAGuestHasWaitedMinutesForAnAnswer5uq1', "{}: {a guest} has waited {} minutes for an answer.", x.t, mins) : Sx('SayAGuestHasWaitedHoursForAnAnswer1a6k', "{}: {a guest} has waited {} hours for an answer.", x.t, Math.floor(mins / 60)), words$ = hush(line(x.said.map(m => m.text).join(' '), SHOW.guest)); out.push({ of: { intent: first.tag }, home: x.t, says: long + (words$ ? ' “' + words$ + '”' : ''), url: await at(site, 'waits', x) }); }
       return out;
     },
     async person(me, p, a, site) {
-      const out = []; for (const w of await waiting(me, p)) if (w.calls && Date.parse(w.time) > a.at) out.push({ of: { intent: w.reading }, home: w.listing || '', says: (w.listing ? w.listing + ': ' : '') + hush(line(w.asked, 160)), url: w.thread ? await at(site, 'waits', { tag: w.thread }) : await at(site, 'draft', w) });
+      const out = []; for (const w of await waiting(me, p)) if (w.calls && Date.parse(w.time) > a.at) out.push({ of: { intent: w.reading }, home: w.listing || '', says: (w.listing ? w.listing + ': ' : '') + hush(line(w.asked, SHOW.guest)), url: w.thread ? await at(site, 'waits', { tag: w.thread }) : await at(site, 'draft', w) });
       return out;
     },
     async draft(me, p, a, site) {
@@ -142,8 +143,8 @@ module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent 
     for (const id of only ? [only] : hears(a, p)) {
       const w = words(a.what, list, p.runners.has(id)), url = list.length === 1 ? list[0].url : await at(site, a.what, null);
       if (way('email')) await tried('to member ' + id + ' by email', () => mail(id, { kind: 'told', subject: w.title, text: [...w.lines, '', url, '', Sx('SayAnAlertOfSaysSo36zk', "{An alert} of {} says so: {}", p.name, a.title)].join('\n'), site }));
-      if (way('phone')) await tried('to member ' + id + ' on a phone', () => tell(id, { title: w.title, body: w.lines.join('\n').slice(0, 300), to: url, tag: 'alert' + a.id }));
-      if (way('text')) await tried('to member ' + id + ' by text', async () => { const to = await phoneOf(id); if (!to) return false; await text(to, [w.title, ...w.lines.slice(0, MAY.text)].join('\n').slice(0, 400) + '\n' + url, site); });
+      if (way('phone')) await tried('to member ' + id + ' on a phone', () => tell(id, { title: w.title, body: w.lines.join('\n').slice(0, SHOW.phone), to: url, tag: 'alert' + a.id }));
+      if (way('text')) await tried('to member ' + id + ' by text', async () => { const to = await phoneOf(id); if (!to) return false; await text(to, [w.title, ...w.lines.slice(0, MAY.text)].join('\n').slice(0, SHOW.text) + '\n' + url, site); });
     }
     const channel = way('slack'); if (channel) await tried('in Slack', async () => {
       const conn = await slackOf(p), c = conn && await client(conn.id); if (!c || !c.say) return false; const open = Sx('SayOpenItOnMench29mp', "Open it on {Mench}"), of = (kind, x) => [conn.id, kind, a.tag, x.of.intent || x.of.entity].join(' '), some = list.slice(0, MAY.most), me = asks && a.what === 'unpaid' ? await member(a.creator) : null;
@@ -233,7 +234,8 @@ module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent 
     const about = WHAT.keys().includes(body.what) ? body.what : '', how = HOW.keys().filter(k => [body.how].flat().includes(k)), want = new Set([body.who].flat().filter(Boolean).map(h => low(String(h).replace(/^@/, '')))), who = [...(await names([...p.people, ...p.runners])).values()].filter(u => want.has(low(u.h))), channel = String(body.channel || '').trim().replace(/^#/, ''), least = Math.round(N(body.low) * 10) / 10, after = Math.round(N(body.after));
     if (!about) throw new Say(Sx('SayChooseWhatItIsAbout', "Choose what it is about")); if (about === 'rating' && !(least >= 1 && least <= 10)) throw new Say(Sx('SaySayUnderHowManyOf10From1To1045zg', "Say under how many of 10, from 1 to 10")); if (about === 'waits' && !(after >= 1 && after <= MAY.longest)) throw new Say(Sx('SaySayAfterHowManyMinutesFrom1To2ya0', "Say after how many minutes, from 1 to {}", MAY.longest)); if (!how.length) throw new Say(Sx('SayChooseHowItArrives', "Choose how it arrives")); if (how.some(k => k !== 'slack') && !who.length) throw new Say(Sx('SayChooseWhoHearsOfIt', "Choose who hears of it"));
     if (how.includes('slack') && !(await slackOf(p))) throw new Say(Sx('SayConnectSlackToThisSpaceFirstInConnectors5d9t', "Connect {Slack} to this {space} first, in {Connectors}")); if (how.includes('slack') && (!CHANNEL.test(channel) || channel.length > TYPED.name)) throw new Say(Sx('SayWriteTheNameOfTheChannelSuchAsFrontDesk9fmz', "Write the name of the {channel}, such as front-desk")); if (!had && all.length >= MAY.alerts) throw new Say(Sx('SayASpaceHasAlertsAtMost723j', "{A space} has {} {alerts} at most", MAY.alerts));
-    const kept = spaces.held().marks.kept, [self] = await mench.entities(q, { id: await app() }, 'handle'), to = [...who.map(u => inert(line(u.name, 60))), ...(how.includes('slack') ? [Sx('SaySlack', "{Slack}")] : [])].join(', ');
+    const title = require('../numbers')({ name: 'CharactersOfARecipientNameInAnAlertTitle' });
+    const kept = spaces.held().marks.kept, [self] = await mench.entities(q, { id: await app() }, 'handle'), to = [...who.map(u => inert(line(u.name, title.name))), ...(how.includes('slack') ? [Sx('SaySlack', "{Slack}")] : [])].join(', ');
     const done = await write(site, me, [Sx('SayTell80ok', "{}: tell {}", WHAT.name(about), to), '', '@' + self.handle, '@' + WHAT.handle(about) + (about === 'rating' ? ' ' + least : about === 'waits' ? ' ' + after : ''), ...who.map(u => '@' + u.h), ...how.map(k => '@' + HOW.handle(k) + (k === 'slack' ? ' ' + channel : '')), ...(kept ? [kept] : []), ';@' + p.handle].join('\n'), had);
     log('[alerts] member ' + me.id + (had ? ' changed' : ' made') + ' #' + done.hashtag + ' (' + about + ', ' + how.join(' and ') + ') for space ' + p.id); moved(); return { ok: true, tag: done.hashtag };
   }

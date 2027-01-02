@@ -48,16 +48,20 @@ module.exports = ({ q, list, tasks, log = () => {} }) => {
     const at = await list(), did = { films: 0, made: 0, again: 0, done: 0 }; if (!at || !me) return did;
     const all = await films(at), had = /** @type {Map<string, { id: number, tag: string }>} */ (new Map()); did.films = all.length;
     for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: at.id, entity_type: MENTION, value: { match: '^[0-9]+$' }, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id }, 'l.value, p.id, p.hashtag', 'l.id')) had.set(String(r.value), { id: N(r.id), tag: r.hashtag });
-    const states = had.size ? await tasks.states([...had.values()].map(t => t.id)) : new Map(), stands = (/** @type {any} */ t) => states.get(t.id) || { state: 'Cancelled', at: 0 };      // (one that is no task any more is left alone)
+    const states = had.size ? await tasks.states([...had.values()].map(t => t.id)) : new Map();      // (one that is no task any more is left alone)
     const say = async (/** @type {any} */ t, /** @type {string} */ state, /** @type {string} */ text) => { await tasks.settle({ ...me, site: site.id }, { task: t.tag, state, text }); log('[films] #' + t.tag + ' was set to ' + state); };
     const stale = all.filter(f => f.changed.length), whose = new Map((stale.length ? await mench.entities(q, { id: [...new Set(stale.map(f => f.by))] }, 'id, handle') : []).map(u => [N(u.id), u.handle]));
     for (const f of stale) {
-      const t = had.get(String(f.id)), s = t && stands(t), newest = f.changed[f.changed.length - 1];
+      const t = had.get(String(f.id)), s = t && states.get(t.id), newest = f.changed[f.changed.length - 1];
       if (!t) { const made = await tasks.create(site, me, { private: true, text: written(at, f, whose.get(f.by) || '').join('\n') }); did.made++; log('[films] @' + f.handle + ' is older than #' + newest.hashtag + ': #' + made.hashtag + ' was written'); }
-      else if (s.state === 'Finished' && newest.time > new Date(s.at).getTime()) { await say(t, 'Pending', Sx('SayAnIntentThatShowsItWasChangedAgain13bt', "{An intent} that shows it was changed again: {}", inert(newest.title))); did.again++; }
+      else if (s?.state === 'Finished' && newest.time > new Date(s.at).getTime()) { await say(t, 'Pending', Sx('SayAnIntentThatShowsItWasChangedAgain13bt', "{An intent} that shows it was changed again: {}", inert(newest.title))); did.again++; }
     }
     const fresh = new Set(all.filter(f => !f.changed.length).map(f => String(f.id))), known = new Set(all.map(f => String(f.id)));
-    for (const [film, t] of had) if ((fresh.has(film) || !known.has(film)) && !['Finished', 'Cancelled'].includes(stands(t).state)) { await say(t, 'Finished', fresh.has(film) ? Sx('SayTheFilmIsAsNewAsWhatItShowsAgain5thk', "The film is as new as what it shows again.") : Sx('SayTheFilmIsDrawnByTheCodeNoMore5z88', "The film is drawn by the code no more.")); did.done++; }
+    for (const [film, t] of had) {
+      const s = states.get(t.id);
+      if (!s || s.state === 'Finished' || s.state === 'Cancelled' || (known.has(film) && !fresh.has(film))) continue;
+      await say(t, 'Finished', fresh.has(film) ? Sx('SayTheFilmIsAsNewAsWhatItShowsAgain5thk', "The film is as new as what it shows again.") : Sx('SayTheFilmIsDrawnByTheCodeNoMore5z88', "The film is drawn by the code no more.")); did.done++;
+    }
     return did;
   }
   return { films, written, look };

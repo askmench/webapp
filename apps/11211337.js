@@ -24,7 +24,7 @@ const { inert } = require('./7704290'), { siteOf } = require('./3900264.bookings
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY } = require('../ids'), { within } = require('../rights');
 const N = Number, DAY = 864e5, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
 const KIND = named({ ...own(MENU.GuestCallKinds), ...own(MENU.GuestCareNotes) }), BECAME = named(own(MENU.GuestCallOutcomes)), SAYS = named({ app: 'GuestCare', wrong: 'NeedsCare', lasts: 'DaysToLeaveAReview', report: 'GuestReport' });
-const MAY = require('../numbers')({ long: 'NightsOfALongStay', fresh: 'DaysAComplaintIsShown', ask: 'DaysToAskForAReview', over: 'DaysCallsAreComparedOver', enough: 'ReviewsToCompareCallsBy', words: 'CharactersInAMessage', shown: 'LinesOfAMonthInGuestCare', named: 'NamedInAReportOfAMonth', notes: 'CallsShownOfAStay' }), CALLS = require('../numbers').choices('GuestCallKinds');
+const MAY = require('../numbers')({ long: 'NightsOfALongStay', fresh: 'DaysAComplaintIsShown', ask: 'DaysToAskForAReview', over: 'DaysCallsAreComparedOver', enough: 'ReviewsToCompareCallsBy', words: 'CharactersInAMessage', shown: 'LinesOfAMonthInGuestCare', named: 'NamedInAReportOfAMonth', notes: 'CallsShownOfAStay', history: 'GuestCareNotesRead', ahead: 'DaysAheadInGuestCare', preview: 'CharactersOfAGuestMessageShown', answerDays: 'DaysOfGuestAnswers', answerMax: 'MostDaysOfGuestAnswers', margin: 'DaysAroundAGuestReport' }), CALLS = require('../numbers').choices('GuestCallKinds');
 const LINE = /^\s*[;:_+.,]?[@#][A-Za-z0-9_.]+/, MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;      // LINE: one that opens with a reference, which wires the intent and is none of its words
 
 /* ---------- the rules: pure: no database ---------- */
@@ -81,7 +81,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   async function notesOf(list, all) {
     const app = SAYS.id('app'), out = new Map(), of = new Map(all.map(s => [s.id, s])), ids = list.map(p => p.id); if (!app || !ids.length || !of.size) return out;
     const rows = await mench.links(q, { with: { p: 'intent_in', c: 'id', u: 'p.entity_creator' }, entity_type: MENTION, entity_in: app, intent_in: mench.SOME, ...alone, if: `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.entity_type = ${ONLY} AND o.entity_in = ANY(:spaces) AND o.entity_out IS NULL AND o.intent_out IS NULL)`, given: { spaces: ids } },
-      `p.id, p.hashtag, p.body, p.entity_creator AS creator, c.time, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id DESC', 4000); if (!rows.length) return out;
+      `p.id, p.hashtag, p.body, p.entity_creator AS creator, c.time, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id DESC', MAY.history); if (!rows.length) return out;
     const said = new Map(rows.map(r => [N(r.id), new Set()])); for (const l of await mench.links(q, { entity_type: [MENTION, ONLY], intent_in: [...said.keys()], entity_in: mench.SOME, ...alone }, 'l.intent_in, l.entity_in')) said.get(N(l.intent_in)).add(N(l.entity_in));
     for (const r of rows) {
       const its = said.get(N(r.id)), s = of.get([...its].find(id => of.has(id))), p = list.find(x => its.has(x.id)), kind = KIND.keys().find(k => its.has(KIND.id(k))); if (!s || !p || !kind || !(p.people.has(N(r.creator)) || p.runners.has(N(r.creator)))) continue;
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   }
   /* The stays around today with all that is known of each, and what is still being read (`late`). null while the reservations are */
   async function read(me) {
-    const kinds = kindsNow(), ahead = Math.max(2, ...kinds.filter(k => k.key === 'before').map(k => k.n)), [book, ix, open, readings, list, wrong, order] = await Promise.all([portfolio.guestBook(me, { back: Math.max(MAY.over, MAY.ask, MAY.fresh), ahead, direct }), soon(inbox.index(me)), soon(fixes.open(me)), soon(genie.lookBack(me, { days: MAY.fresh })), stays.minds(me), wrongs(), reasons()]);
+    const kinds = kindsNow(), ahead = Math.max(MAY.ahead, ...kinds.filter(k => k.key === 'before').map(k => k.n)), [book, ix, open, readings, list, wrong, order] = await Promise.all([portfolio.guestBook(me, { back: Math.max(MAY.over, MAY.ask, MAY.fresh), ahead, direct }), soon(inbox.index(me)), soon(fixes.open(me)), soon(genie.lookBack(me, { days: MAY.fresh })), stays.minds(me), wrongs(), reasons()]);
     if (!book || book.none) return book; const notes = await notesOf(list, book.stays), of = new Map(book.stays.map(s => [s.id, s])), home = new Map(list.flatMap(p => (p.listings || []).map(l => [l.h, p])).reverse()), rows = ((ix && ix.rows) || []).filter(r => r.kind === 'Conversations');
     for (const s of book.stays) Object.assign(s, { notes: notes.get(s.id) || [], talk: null, told: [], space: s.listing ? home.get(s.listing.h) || null : null });
     for (const r of rows) for (const b of r.bookings) { const s = of.get(b); if (s && !s.talk) s.talk = r; }      // (the newest stands first)
@@ -103,7 +103,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   // the last thing each of these guests wrote, where it is the newest in their conversation; and the hashtag that opens it
   async function wordsOf(list) {
     const rows = [...new Set(list.map(s => s.talk).filter(Boolean))], ids = [...new Set(rows.flatMap(r => [N(r.intent), N(r.tail)]))], of = new Map((ids.length ? await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, body') : []).map(x => [N(x.id), x]));
-    return new Map(rows.map(r => { const end = of.get(N(r.tail)), x = end ? inbox.read(String(end.body || '')) : null; return [r, { tag: (of.get(N(r.intent)) || {}).hashtag || '', says: x && x.way === 'in' ? x.words.replace(/\s+/g, ' ').trim().slice(0, 240) : '', at: new Date(r.last * 1000).toISOString() }]; }));
+    return new Map(rows.map(r => { const end = of.get(N(r.tail)), x = end ? inbox.read(String(end.body || '')) : null; return [r, { tag: (of.get(N(r.intent)) || {}).hashtag || '', says: x && x.way === 'in' ? x.words.replace(/\s+/g, ' ').trim().slice(0, MAY.preview) : '', at: new Date(r.last * 1000).toISOString() }]; }));
   }
   const iso = t => new Date(t).toISOString(), noteOf = x => ({ tag: x.tag, kind: x.kind, outcome: x.outcome, at: iso(x.at), by: x.by, words: x.words || undefined });
   const line = (s, words, more = {}) => ({ h: s.h, code: s.code, guest: s.guest, phone: s.phone || undefined, in: s.in, out: s.out, day: s.day, nights: s.nights, guests: s.guests, ch: s.ch, cur: s.cur, listing: s.listing, arrives: s.arrives || undefined, owes: s.owes || undefined, before: s.before || undefined, lacks: s.lacks.length ? s.lacks : undefined,
@@ -122,7 +122,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   // how fast the guests of each home were answered in the last days, and what they asked (11211337.answers.js). `p`: of the homes this space looks after alone
   const ANSWERS = require('./11211337.answers')({ q, inbox, genie });
   async function fast(me, back, p) {
-    const list = await stays.minds(me), r = await ANSWERS.page(me, { days: Math.max(1, Math.min(365, Math.round(N(back)) || 30)), of: p ? new Set((p.listings || []).map(l => N(l.id))) : null }); if (!r) return { ok: true, loading: true };
+    const list = await stays.minds(me), r = await ANSWERS.page(me, { days: Math.max(1, Math.min(MAY.answerMax, Math.round(N(back)) || MAY.answerDays)), of: p ? new Set((p.listings || []).map(l => N(l.id))) : null }); if (!r) return { ok: true, loading: true };
     return { ok: true, view: 'answers', ...r, space: p ? { handle: p.handle, name: p.name } : undefined, each: list.filter(x => (x.listings || []).length).map(x => ({ handle: x.handle, name: x.name })) };
   }
   // the number beside it: how many guests need somebody now
@@ -132,7 +132,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   async function monthly(me, asked, p = null) {
     const zone = (await zones.now(q)).site, m = monthAt(asked, zones.dayIn(zone)), homes = p ? (p.listings || []).map(l => l.h) : []; if (p && !homes.length) return { ok: true, none: true };
     const r = await portfolio.ratings(me, { tab: 'sentiment', from: m.from, to: m.to, tz: zone, ...(p ? { listing: homes.join(',') } : {}) }); if (!r || r.loading) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
-    const back = days(m.from, zones.dayIn(zone)) + 1, [book, read$, closed, list, wrong, ix] = await Promise.all([portfolio.guestBook(me, { back: back + 30, ahead: 30 }), soon(genie.lookBack(me, { days: back }), 9000), soon(fixes.closed(me, m.from, m.to, zone), 9000), stays.minds(me), wrongs(), p ? soon(inbox.index(me), 9000) : null]); if (!book) return { ok: true, loading: true };
+    const back = days(m.from, zones.dayIn(zone)) + 1, [book, read$, closed, list, wrong, ix] = await Promise.all([portfolio.guestBook(me, { back: back + MAY.margin, ahead: MAY.margin }), soon(genie.lookBack(me, { days: back }), 9000), soon(fixes.closed(me, m.from, m.to, zone), 9000), stays.minds(me), wrongs(), p ? soon(inbox.index(me), 9000) : null]); if (!book) return { ok: true, loading: true };
     // of one space: its stays, what was read in the conversations about those, and what was mended in its homes
     const its = new Set(homes.map(low)), own = (book.stays || []).filter(s => !p || (s.listing && its.has(low(s.listing.h)))), ids = new Set(own.map(s => s.id)), at = new Map(((ix && ix.rows) || []).map(x => [N(x.intent), x.bookings || []])), where = new Set(p ? p.listings.map(l => book.home(N(l.id))) : []);
     const readings = !p || !read$ ? read$ : !ix ? null : read$.filter(x => (at.get(N(x.head)) || []).some(b => ids.has(b))), done = !p || !closed ? closed : closed.filter(f => (f.about || []).some(id => where.has(book.home(id))));

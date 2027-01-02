@@ -22,10 +22,10 @@
   /* `has`: what each person keeps, Map(handle → stops); `free`: what is to be shared out; `who`: among whom. Each goes where it adds the least, and then each is tried once more with all the others in place. What somebody has already goes to another only
      where that saves enough (`by.saves`, of which a minute of a day of some three hours is one). Gives the same Map with all of them, each in order, and under '' what nobody may have */
   function dpShare(has, free, who, by) {
-    const days = new Map([...who.map(h => [h, []]), ...[...has].map(([h, list]) => [h, dpOrder(list, by)]), ['', []]]), take = (h, x) => days.set(h, days.get(h).filter(y => y !== x));
-    const best = x => who.filter(h => !x.can || x.can.has(h)).reduce((top, h) => { const got = dpInto(days.get(h), x, by), more = got.cost - dpCost(days.get(h), by) + (x.was && x.was !== h ? by.saves || 0 : 0); return !top || more < top.more ? { h, more, now: got.now } : top; }, null);
+    const days = new Map([...who.map(h => [h, []]), ...[...has].map(([h, list]) => [h, dpOrder(list, by)]), ['', []]]);
+    const best = x => who.filter(h => !x.can || x.can.has(h)).reduce((top, h) => { const list = days.get(h), got = dpInto(list, x, by), more = got.cost - dpCost(list, by) + (x.was && x.was !== h ? by.saves || 0 : 0); return !top || more < top.more ? { h, more, now: got.now } : top; }, null);
     for (const x of [...free].sort(dpFirst)) { const to = best(x); if (to) days.set(to.h, to.now); else days.get('').push(x); }
-    for (let round = 0, moved = true; moved && round < 4; round++) { moved = false; for (const x of free) { const [h] = [...days].find(([, list]) => list.includes(x)), was = days.get(h); if (!h) continue; take(h, x); const cost = dpCost(was, by) - dpCost(days.get(h), by) + (x.was && x.was !== h ? by.saves || 0 : 0), to = best(x); if (to.more < cost - .5) { days.set(to.h, to.now); moved = true; } else days.set(h, was); } }
+    for (let round = 0, moved = true; moved && round < 4; round++) { moved = false; for (const x of free) { const [h, was] = [...days].find(([, list]) => list.includes(x)); if (!h) continue; const rest = was.filter(y => y !== x); days.set(h, rest); const cost = dpCost(was, by) - dpCost(rest, by) + (x.was && x.was !== h ? by.saves || 0 : 0), to = best(x); if (to.more < cost - .5) { days.set(to.h, to.now); moved = true; } else days.set(h, was); } }
     return days;
   }
   // one of what the server says, as the arithmetic has it, for whoever has it (`h`). What two do together takes each half as long

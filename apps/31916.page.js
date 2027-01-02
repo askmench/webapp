@@ -28,9 +28,9 @@
       + dlgEnd(Tx('SaySave', "Save")).replace('<div class="dlgbtns">', '<div class="dlgbtns">' + (r.own && !phone ? '<button type="button" class="btn line pmback" data-pmback>' + Hx('SayResetToDefault', "Reset to default") + '</button>' : '')) + '</form>';
     document.body.appendChild(d); draw();
     const f = d.querySelector('form'), leave = async () => { if (dirty() && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.close(); };
-    const send = async body => { for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = true; sayIn(f, '');
-      const done = await post(at, body).catch(() => null); for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = false;
-      if (!done || !done.ok) return sayIn(f, (done && done.error) || lost());
+    const send = async body => { if (f.inert) return; f.inert = true; for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = true; sayIn(f, '');
+      const done = await post(at, body).catch(() => null); f.inert = false; for (const b of d.querySelectorAll('.dlgbtns button')) b.disabled = false;
+      if (!done || !done.ok) { d.querySelector('[type=submit]').disabled = !dirty(); return sayIn(f, (done && done.error) || lost()); }
       d.close(); toast(body.reset ? Tx('SayTheMenuIsTheDefaultAgain', "The menu is the default again") : Tx('SaySaved', "Saved")); if (held) held.textContent = on().map(x => x.name).join(', '); else render(); };
     // the order as it stands in the window now
     const ordered = () => { const ids = [...d.querySelectorAll('.pml > li[data-on]')].map(li => Number(li.dataset.pme)); list = [...ids.map(id => list.find(x => x.id === id)), ...list.filter(x => !x.on)]; d.querySelector('[type=submit]').disabled = !dirty(); };
@@ -46,7 +46,7 @@
       const again = d.querySelector('li[data-pme="' + x.id + '"] [data-pmturn]'); if (again) again.focus({ preventScroll: true });
     });
     f.addEventListener('submit', e => { e.preventDefault(); if (dirty()) send(same ? { same: true } : { entries: on().map(x => x.id) }); });
-    d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); leave(); } }); d.addEventListener('close', () => d.remove());
+    d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); if (!f.inert) leave(); } }); d.addEventListener('close', () => d.remove());
     d.showModal();
   }
   // from the Entity Editor, which stays open under it
