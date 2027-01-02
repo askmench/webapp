@@ -17,9 +17,9 @@
 const mench = require('../interactions'), born = require('../born'), pub = require('../publish'), spaces = require('../spaces'), menus = require('./3904759');
 const { made } = require('../memory'), { INCLUDE, MENTION } = require('../ids'), { UNDER } = require('../listorder');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const SAID = require('../numbers')({ lines: 'LinesOfAWidget', ahead: 'DaysAheadOfUpcomingEvents', views: 'InteractionsWeighedForTrending' });
+const SAID = require('../numbers')({ lines: 'LinesOfAWidget', ahead: 'DaysAheadOfUpcomingEvents', days: 'DaysOfACalendarAtOnce', views: 'InteractionsWeighedForTrending' });
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
-const N = Number, DAY = 86400000, FOUR_MONTHS = 120;            // (the most a calendar reads at once: apps/44349.js)
+const N = Number, DAY = 86400000;
 const DRAWN = new Set(['aichats', 'recentlycreated', 'whotofollow']);      // apps/5992479.page.js, page/menufoot.js, apps/3895642.page.js: the server says here that they are there, and how they are called
 const few = n => Math.min(50, Math.max(1, Math.round(N(n)) || 1));      // (from one line to fifty, whatever its link says: a slip of the hand makes no menu without an end)
 const linesOr = n => few(n || SAID.lines);
@@ -57,7 +57,7 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
     // the member's open tasks that have a due date, the soonest first
     mytasksdue: async (site, me, { lines, tasks: mine }) => { const due = (await mine()).filter(t => t.due && !t.done && !t.asks).sort((a, b) => String(a.due).localeCompare(String(b.due))); return { total: due.length, rows: due.slice(0, lines).map(taskLine) }; },
     // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on an intent that bears on them in the days ahead, the soonest first. An intent that says its @EventDate is one of them
-    upcomingevents: async (site, me, { lines }) => { const today = await zones.today(q, N(site.id)), to = new Date(Date.parse(today) + Math.min(FOUR_MONTHS, few$(SAID.ahead)) * DAY).toISOString().slice(0, 10), r = await calendar.range(site, me, today, to, 'upcoming', today);
+    upcomingevents: async (site, me, { lines }) => { const today = await zones.today(q, N(site.id)), to = new Date(Date.parse(today) + Math.min(SAID.days, few$(SAID.ahead)) * DAY).toISOString().slice(0, 10), r = await calendar.range(site, me, today, to, 'upcoming', today);
       const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));
       return { total: next.length, rows: next.slice(0, lines).map(x => ({ ...lineOf({ hashtag: x.intent.hashtag, title: x.intent.title }), sub: x.date + (x.time ? ' ' + x.time : '') + (x.until ? ' – ' + x.until : '') + (x.field && x.field.name ? ' · ' + x.field.name : '') })) }; },
     // what the answers this member's keys paid for cost today and this month, by the site's clock

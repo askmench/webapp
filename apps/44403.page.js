@@ -378,7 +378,7 @@
   }
   /* The spaces of the menu of who reads an intent. A press on a space keeps the intent to it alone, and the menu closes. Its box adds it
      to the ones chosen, or takes it out again, and the menu stays. The number at its right is of everyone who can open the intent
-     (whoReach). In more than SPACEMANY spaces, the ones chosen stand first, then the ones this member keeps most intents to, and a
+     (whoReach). In more spaces than @SpacesBeforeASearch says, the ones chosen stand first, then the ones this member keeps most intents to, and a
      field finds a space at any level by the words of its name or its handle; Enter takes the first one found.
      The spaces a public intent is for are chosen the same way, on a page of their own that Public, for a space opens (`pub`): the two
      lists hold the same names, and stand never in sight together, so that nobody opens to everyone what they meant to keep. */
@@ -391,11 +391,11 @@
       + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
       + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, on, pub)).join('') + '</div>' : ''); }
   function whoSpacesList(on, pub) {
-    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > SPACEMANY, now = many ? on : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [], flat = x => whoSpace(x, on, pub, true);
+    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > spaceMany(), now = many ? on : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [], flat = x => whoSpace(x, on, pub, true);
     return now.map(flat).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(flat).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your {spaces}") + '</p>' : '') + tops.map(x => whoSpace(x, on, pub)).join(''); }
   // one page of the menu: what stands above its lines, the field that finds a space among many, and the lines
   function whoPage(id, name, over, lines) {
-    const k = (mySpaces.list || []).length, say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(k)), find = k <= SPACEMANY ? '' : '<div class="wfind">' + icon('search') + '<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="' + id + 'found"></div>';
+    const k = (mySpaces.list || []).length, say = Tx('SaySearchYourSpaces5g6f', "Search your {} {spaces}", n(k)), find = k <= spaceMany() ? '' : '<div class="wfind">' + icon('search') + '<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '" aria-controls="' + id + 'found"></div>';
     return '<div class="wpage" id="' + id + '"' + (id === 'wforspace' ? ' hidden' : '') + '>' + (over || find ? '<div class="wtop">' + over + find + '</div>' : '') + '<div class="wfound" id="' + id + 'found" hidden></div><div class="wcol" role="group" aria-label="' + esc(name) + '">' + lines + '</div></div>'; }
   const whoPageNow = () => [...document.querySelectorAll('#wdrop .wpage')].find(x => !x.hidden) || null, whoField = page => page && page.querySelector('.wfind input');
   // The other page of the menu. The keyboard goes with it: into its field where there is one and a pointer, and otherwise to the line that leads back, or, coming back by the keyboard (`keyed`), to the line that led there

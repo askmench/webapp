@@ -21,7 +21,7 @@
     const context = p.list.shape === 'context', loops = loopOf(p), [agreed, told, story, runs, tab] = await Promise.all([p.agreement ? late('agrBar', p) : '', p.story ? late('storyWords', p) : p.sides ? late('sidesWords', p) : {}, p.story ? late('storyBar', p) : p.sides ? late('sidesBar', p) : '', loops ? late('loopAt', p) : '', context ? late('ctxTab', '#' + p.hashtag) : '']);
     // a question's intents are its answers: each has a press that chooses it, beside what it says
     const choice = !p.poll && (p.input === 'single' || p.input === 'multi'), chooses = x => '<a class="btn small line embpick" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + Hx('SayChoose', "Choose") + '</a>';
-    const body = bodyOf(p.story || p.sides ? { ...p, embeds: undefined } : p, { most: Infinity, each: EMB_PAGE, ...told, ...(choice && p.opens !== 'steps' ? { pick: chooses } : {}) });
+    const body = bodyOf(p.story || p.sides ? { ...p, embeds: undefined } : p, { most: Infinity, each: EMB.page, ...told, ...(choice && p.opens !== 'steps' ? { pick: chooses } : {}) });
     transFor = p;
     const next = p.nexts[0];
     document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;

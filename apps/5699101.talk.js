@@ -20,8 +20,8 @@ const { inert, REF_LINE } = require('./7704290');
 const { INCLUDE, MENTION, REPLY, INCLUDES_ANY: ONLY } = require('../ids');
 const HOW = 'AnswerWhoeverWritesOnAPage', skill = require('../skills').reads({
   [HOW]: { needs: 'company, agent, page, today', may: 'about, skills, sent, homes, free, looks, first', lists: { turns: 'them?, words', 'space?': 'words, when?' }, holds: ['"reply"', '"person"', '"why"', '"end"', '"sum"'], both: true } });
-const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim(), DAY = 864e5, SHOWS = 12, FAR = 60;      // (SHOWS: how many free homes it is told; FAR: for how many nights at the most)
-const MOST = require('../numbers')({ talk: 'MessagesInATalkOnAPage', day: 'AnswersOnPagesADay', text: 'CharactersInAnImportedField' });
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim(), DAY = 864e5;
+const MOST = require('../numbers')({ talk: 'MessagesInATalkOnAPage', day: 'AnswersOnPagesADay', text: 'CharactersInAnImportedField', homes: 'FreeHomesToldOf', nights: 'NightsAskedForInATalk' });
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const plain = words => String(words || '').split('\n').map(l => l.replace(/[\u200b\u2060]/g, '').trim()).find(Boolean)?.slice(0, 120) || '';      // what an intent is called: its first line
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10), dayIn = v => (/^\d{4}-\d{2}-\d{2}$/.exec(String(v || '').trim()) || [''])[0];
@@ -89,9 +89,9 @@ module.exports = ({ q, pub, born, sign, agents, converse, leads, homes = async (
   const some = list => { const by = new Map(); for (const h of list) if (h.city) by.set(h.city, (by.get(h.city) || 0) + 1); return [...by].sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' (' + n + ')').join(', '); };
   /** Which of them are free on these nights, a line each: every night, and for as many guests as they are. '' where nothing could be read */
   async function freeOn(me, list, g) {
-    const n = Math.min(FAR, Math.round((Date.parse(g.to) - Date.parse(g.from)) / DAY)), nights = Array.from({ length: n }, (_, i) => plus(g.from, i)), got = await portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, from: g.from, days: String(Math.max(7, n)) }); if (!got || got.loading || !got.lanes) return '';
+    const n = Math.min(MOST.nights, Math.round((Date.parse(g.to) - Date.parse(g.from)) / DAY)), nights = Array.from({ length: n }, (_, i) => plus(g.from, i)), got = await portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, from: g.from, days: String(Math.max(7, n)) }); if (!got || got.loading || !got.lanes) return '';
     const shut = (l, d) => l.bars.some(b => b.in <= d && b.out > d) || l.blocks.some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d)), open = new Set(got.lanes.filter(l => !l.multi && !l.inactive && !nights.some(d => shut(l, d))).map(l => low(l.h)));
-    const all = list.filter(h => open.has(h.h)), fits = all.filter(h => !g.guests || !h.sleeps || h.sleeps >= g.guests), there = fits.filter(h => !g.city || low(h.city) === low(g.city)), tell = (there.length ? there : fits).sort((a, b) => (a.sleeps || 99) - (b.sleeps || 99)).slice(0, SHOWS);
+    const all = list.filter(h => open.has(h.h)), fits = all.filter(h => !g.guests || !h.sleeps || h.sleeps >= g.guests), there = fits.filter(h => !g.city || low(h.city) === low(g.city)), tell = (there.length ? there : fits).sort((a, b) => (a.sleeps || 99) - (b.sleeps || 99)).slice(0, MOST.homes);
     return tell.map(h => '- ' + [h.name, h.city, h.beds === 0 ? 'studio' : h.beds ? h.beds + ' bedrooms' : '', h.baths ? h.baths + ' bathrooms' : '', h.sleeps ? 'sleeps ' + h.sleeps : '', h.price ? 'from ' + h.price + ' a night' : ''].filter(Boolean).join(', ')).join('\n') || '-';
   }
 

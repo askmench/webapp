@@ -170,8 +170,8 @@
   const replyWord = limited => limited ? Tx('SayReply', "{Reply}") : W('PublicReply');
   // the mark a reply opens with, as Mench has it; `as`: 'CommunityNotes', an intent that says another is not right
   const replyMark = as => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };
-  // Spaces, as somebody chooses among them, and who reads what is kept to some: in more than SPACEMANY, the list is searched
-  const SPACEMANY = 13;
+  // Spaces, as somebody chooses among them, and who reads what is kept to some: in more than @SpacesBeforeASearch says, the list is searched
+  const spaceMany = () => Number(decides('SpacesBeforeASearch'));
   const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);

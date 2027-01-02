@@ -23,8 +23,8 @@ const Sx = require('../say');                                  // what the serve
 const W = require('./3904406.tiewords'), { line, titleOf, plain } = W, { LISTS } = require('./3904406.tied'), asking = require('./3904406.asks'), facts = require('./5736774.facts'), { KIND } = require('./4592'), talk = require('./3541686'), { inert } = require('./7663199');      // (inert: no sign in what somebody wrote references anything)
 const { INCLUDE, MENTION, NEXT, REPLY, LISTED_INTENT: LISTED, SINGLE, MULTI, TEXT, DATE, NUMBER, URL: ADDRESS, FILE, FILE_AND_TEXT } = require('../ids');
 const skill = require('../skills').reads({ SayWhatEachSkillWorksOn: { needs: 'kinds' }, FindWhereAGuestFirstSaidIt: {}, FindTheHomeATaskNames: { needs: 'homes' }, FindWhatIsBehindATask: {}, NameWhatEachIsAbout: {}, SayWhichAppEachTextIsAbout: { needs: 'apps' }, FindTheTaskThatDoesAStep: { needs: 'tasks' }, GoByWhatWasTakenOff: { lists: { links: 'one, never' } } });
-const TIES = require('../numbers')({ least: 'ConversationsOfATemplate', names: 'NamesInAQuestionOnLinks', chars: 'CharactersInAQuestionOnLinks', back: 'DaysBeforeATask', again: 'DaysOfMessagesReadAgain', dollars: 'DollarsOfARunOfLinks', wrong: 'CorrectionsToldOfLinks' });
-const N = Number, DAY = 86400000, NONE = mench.NONE, SOME = mench.SOME, ALIKE = 0.6, AT_ONCE = 250, OLDER = '2026-12-01';
+const TIES = require('../numbers')({ least: 'ConversationsOfATemplate', names: 'NamesInAQuestionOnLinks', chars: 'CharactersInAQuestionOnLinks', back: 'DaysBeforeATask', again: 'DaysOfMessagesReadAgain', dollars: 'DollarsOfARunOfLinks', wrong: 'CorrectionsToldOfLinks', alike: ['PercentAlikeToBelongTogether', 0.01] });
+const N = Number, DAY = 86400000, NONE = mench.NONE, SOME = mench.SOME, AT_ONCE = 250, OLDER = '2026-12-01';
 const breathe = () => new Promise(r => setImmediate(r)), long = lines => lines.filter(l => W.letters(l) >= 12);      // (the lines of a message that say something)
 const day = v => String(v || '').slice(0, 10);
 const sentAt = body => { const m = /\[[←→•]?\s*(\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(String(body || '')); return m ? Date.parse(m[1] + 'T' + m[2] + ':00Z') : 0; };      // when a message was sent, as the line that opens it says
@@ -92,7 +92,7 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, tied, h
       // all of them once, and from then on only what came since: the loop stands on the list @WhatBelongsTogether for the connection, by the time of the last run that went through all there was
       const [was] = await mench.links(q, { entity_type: LISTED, entity_out: c.k.its, entity_in: conn, intent_in: c.loop, intent_out: NONE }, 'id, num', 'id DESC', 1), since = Math.max(1000000000, was ? N(was.num) - TIES.again * 86400 : 0);
       const heads = (await mench.links(q, { entity_in: kind, entity_type: MENTION, entity_creator: conn, intent_in: mench.SOME, if: `${bare('l')} AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_out = l.intent_in AND t.entity_type = ${REPLY} AND t.num > :since)`, given: { since } }, 'DISTINCT l.intent_in AS id', '1 DESC')).map(r => N(r.id)).slice(0, c.most);
-      const items = [], held = new Map(), set = W.gather({ least: TIES.least, alike: ALIKE }, known), short = x => ({ ...x, lines: long(x.lines) });
+      const items = [], held = new Map(), set = W.gather({ least: TIES.least, alike: TIES.alike }, known), short = x => ({ ...x, lines: long(x.lines) });
       for (let i = 0; i < heads.length && !over(c); i += 100) items.push(...await sentIn(c, conn, heads.slice(i, i + 100), held)); if (over(c)) break;
       for (const go of [set.see, set.place]) for (let i = 0; i < items.length; i++) { go(short(items[i])); if (i % 250 === 249) await breathe(); }
       const text = new Map(items.map(x => [x.id, x.lines]));

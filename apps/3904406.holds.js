@@ -18,8 +18,8 @@ const Sx = require('../say');                                  // what the serve
 const W = require('./3904406.tiewords'), asking = require('./3904406.asks'), { SAID } = require('./3904406.tied'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
 const { MENTION, NEXT, INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const skill = require('../skills').reads({ FindWhatCannotBothHold: {} });
-const HOW = require('../numbers')({ beside: 'OlderOnesComparedWith', each: 'CharactersOfEachCompared', whole: 'CharactersToldOfAnIntentOfAnEntity', chars: 'CharactersInAQuestionOnLinks', dollars: 'DollarsToFindWhatContradicts', most: 'PairsAskedOfAtOnce' });
-const N = Number, LEAST = 0.15, LETTERS = 12, SENTENCE = 16, OLDER = '2026-12-01';      // LEAST: how near two stand that are asked about, from 0 to 1. LETTERS: what has fewer says nothing that could hold. OLDER: what was brought in from before this Mench holds nothing today
+const HOW = require('../numbers')({ beside: 'OlderOnesComparedWith', each: 'CharactersOfEachCompared', whole: 'CharactersToldOfAnIntentOfAnEntity', chars: 'CharactersInAQuestionOnLinks', dollars: 'DollarsToFindWhatContradicts', most: 'PairsAskedOfAtOnce', near: ['PercentAlikeToBeAskedAbout', 0.01] });
+const N = Number, LETTERS = 12, SENTENCE = 16, OLDER = '2026-12-01';      // LETTERS: what has fewer says nothing that could hold. OLDER: what was brought in from before this Mench holds nothing today
 const breathe = () => new Promise(r => setImmediate(r)), pair = (a, b) => Math.min(a, b) + ' ' + Math.max(a, b), day = t => new Date(t).toISOString().slice(0, 10);
 
 /** Beside each of `some` the older ones nearest to it, the nearest first: the fewer have a word, the more it counts that two of them do. Pure
@@ -29,7 +29,7 @@ async function near(all, some, most, not = () => false) {
   const weighs = new Map([...has].map(([w, l]) => [w, Math.log(1 + all.length / l.length) ** 2])), size = new Map(all.map(x => [x, Math.sqrt([...x.keys].reduce((t, w) => t + weighs.get(w), 0)) || 1]));
   for (const x of some) {
     const both = new Map(); for (const w of x.keys) for (const y of has.get(w) || []) if (y.at < x.at) both.set(y, (both.get(y) || 0) + weighs.get(w));
-    const got = [...both].map(([y, t]) => ({ y, alike: t / (size.get(x) * size.get(y)) })).filter(g => g.alike >= LEAST && !not(x, g.y));
+    const got = [...both].map(([y, t]) => ({ y, alike: t / (size.get(x) * size.get(y)) })).filter(g => g.alike >= HOW.near && !not(x, g.y));
     out.set(x, got.sort((a, b) => b.alike - a.alike || b.y.at - a.y.at).slice(0, most).map(g => g.y)); if (++n % 5 === 0) await breathe();
   }
   return out;

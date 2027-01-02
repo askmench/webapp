@@ -34,7 +34,7 @@
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
 const Sx = require('../say');
 const { INCLUDE, LOCATE_ENTITY, ACTIVE, HUMANS, EMAIL, PHONE } = require('../ids'), /** @type {Record<number, string>} */ KIND = /** @type {any} */ (require('./4592')).KIND, { UNDER } = require('../listorder');
-const N = Number, FAR = 8, SHOWN = 3, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, MOST = require('../numbers')({ named: 'NamesOfAFact', own: 'NamesOfItsOwnFact', called: 'NamesSuggestedWhileTyping' }), CALLED = 'AlsoCalled', ACCOUNTS = 'AccountsElsewhere', SOMEBODY = [ACTIVE, HUMANS, EMAIL, PHONE];      // (who stands under one of these has an account here, or a way to be reached)
+const N = Number, FAR = 8, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, MOST = require('../numbers')({ named: 'NamesOfAFact', own: 'NamesOfItsOwnFact', called: 'NamesSuggestedWhileTyping', above: 'PlacesNamedAboveAnEntity' }), CALLED = 'AlsoCalled', ACCOUNTS = 'AccountsElsewhere', SOMEBODY = [ACTIVE, HUMANS, EMAIL, PHONE];      // (who stands under one of these has an account here, or a way to be reached)
 const NAMES = "l.value ~ '^@[0-9]+$'";                      // (what a link says is an entity: said of every question for one, as it is of the index that answers them, active_links_said in db/schema.sql)
 const card = (/** @type {any} */ u) => ({ handle: u.handle, name: u.name, cover: u.cover });
 /* Its place among what everybody knows (rank); what has none comes last. A number below a thousand is only a place in a list that stands by name, as the countries do, and says nothing of how well known one is: of those, which come before
@@ -81,7 +81,7 @@ async function of(q, id) {
     .map(async x => ({ id: x.f.id, name: x.f.other, n: x.n, to: (await mench.links(q, { ...alone, with: { u: 'entity_out' }, entity_in: id, value: '@' + x.f.id, if: NAMES }, CARD, UNDER('l'), MOST.named)).map(card) })))).filter(x => x.to.length);
   const facts = list.flatMap(/** @returns {any[]} */ f => { const is = { handle: f.handle, name: f.name, holds: f.holds }; if (f.id === net.at) return net.its.length ? [{ ...is, value: '', at: net.its }] : []; const its = tied.filter(l => l.value === '@' + f.id), many = its.length > MOST.own, cut = many ? { id: f.id, n: its.length } : {}, to = (many ? its.sort((a, b) => known(a) - known(b)) : its).map(card);
     const [value, ...more] = said.filter(l => N(l.entity_in) === f.id).map(l => String(l.value)); return [...(value ? [{ ...is, value, ...(more.length ? { more } : {}) }] : []), ...(to.length ? [{ ...is, value: '', ...cut, to: to.slice(0, MOST.own) }] : [])]; });
-  return { where: up.slice(-SHOWN).map(card), facts, others };
+  return { where: up.slice(-MOST.above).map(card), facts, others };
 }
 
 /* The same of many at once, as much of each as a slide has room for (apps/44172.js): where it is, and the first of its facts in the order of the list. What a fact names stands in the order it was said
@@ -97,7 +97,7 @@ async function some(q, ids, { most = 6, names: few = 3, but = [] } = {}) {
       SELECT up.root, ${CARD} FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> up.root ORDER BY up.root, up.far DESC`, [ids])]);
   const of = (/** @type {any[]} */ rows, /** @type {string} */ k) => { const m = new Map(); for (const r of rows) { const id = N(r[k]); if (!m.has(id)) m.set(id, []); m.get(id).push(r); } return m; }, values = of(said, 'of'), ends = of(tied, 'of'), above = of(up, 'root');
   for (const [id, x] of out) {
-    x.where = (above.get(id) || []).slice(-SHOWN).map(card);
+    x.where = (above.get(id) || []).slice(-MOST.above).map(card);
     for (const f of list) {
       if (x.facts.length >= most) break; const is = { handle: f.handle, name: f.name, holds: f.holds }, its = (values.get(id) || []).filter((/** @type {any} */ l) => N(l.entity_in) === f.id).map((/** @type {any} */ l) => String(l.value)), to = (ends.get(id) || []).filter((/** @type {any} */ l) => l.value === '@' + f.id);
       if (its.length || to.length) x.facts.push({ ...is, value: its[0] || '', ...(its.length > 1 ? { more: its.slice(1, few) } : {}), ...(to.length ? { to: to.slice(0, few).map(card), ...(to.length > few ? { n: to.length } : {}) } : {}) });

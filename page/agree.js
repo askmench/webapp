@@ -2,7 +2,6 @@
   /* What several AI models answered to one intent, side by side (apps/7880240.js on the server), under the intent: what most of them put first, each thing they name with
      the place every answer gave it, and under each thing what they say of it, a thought once with everybody who says it. One press of whoever asked has a
      small model find the thoughts that are the same. */
-  const SBS_OPEN = 12;                                       // so many thoughts, or fewer, stand open
   function agreeBar(p) {
     const A = p.agree; if (!A) return '';
     const one = list => [...new Set(list)], who = list => '<span class="sbsw">' + one(list).map(i => '<a href="/' + esc(A.columns[i].hashtag) + '" title="' + esc(A.columns[i].name) + '">' + avatar(A.columns[i], 's') + '</a>').join('') + '</span>', named = t => t.handle ? isFace(t, 'at ref') + '@' + esc(t.handle) + '</a>' : '<b>' + esc(t.name) + '</b>';
@@ -11,7 +10,7 @@
     all.sort((a, b) => one(b.by).length - one(a.by).length || a.says.kind - b.says.kind); const own = all.filter(t => !t.lead), whole = all.filter(t => t.lead && one(t.by).length > 1);
     const lines = (list, about) => '<ul class="sbsl">' + list.map(t => '<li>' + isSay({ is: { ...A.kinds[t.says.kind], about: about ? t.says.about : undefined } }) + '<a class="sbst" href="/' + esc(t.says.hashtag) + '">' + esc(t.says.title) + '</a> ' + who(t.by) + '</li>').join('') + '</ul>';
     const count = list => A.kinds.map((k, i) => [list.filter(t => t.says.kind === i).length, k]).filter(x => x[0]).map(([c, k]) => '<span class="sbsk">' + coverIcon(k.cover, 'hashtag') + c + ' ' + esc(k.name) + '</span>').join('');
-    const part = (head, list, about) => !list.length ? '' : '<details class="sbsd"' + (own.length <= SBS_OPEN ? ' open' : '') + '><summary><b>' + head + '</b>' + count(list) + '</summary>' + lines(list, about) + '</details>';
+    const part = (head, list, about) => !list.length ? '' : '<details class="sbsd"' + (own.length <= Number(decides('ThoughtsThatStandOpen')) ? ' open' : '') + '><summary><b>' + head + '</b>' + count(list) + '</summary>' + lines(list, about) + '</details>';
     const first = A.first[0], next = A.first[1], top = first && A.of > 1 ? named(A.things[first.at]) : '', s = A.same, ask = A.press, at = t => (t.at && t.at.at !== undefined ? t.at.at : -1), shared = all.filter(t => one(t.by).length > 1).length;
     return '<div class="card rkc sbs" data-agree="' + esc(p.hashtag) + '"><h2>' + pic('LinedUp', 'list') + ' ' + esc(W('LinedUp')) + '</h2>'
       + (top ? '<p class="sbsf">' + (first.n === A.of ? Hx('SayAllPutFirst97ui', "All {} put {} first.", A.of, top) : next && next.n === first.n ? Hx('SayTheyDifferOnWhatComesFirst7ppc', "They differ on what comes first.") : Hx('SayComesFirstInOfAnswers9n6v', "{} comes first in {} of {} answers.", top, first.n, A.of)) + '</p>' : whole.length ? lines(whole) : '')

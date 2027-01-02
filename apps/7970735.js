@@ -14,7 +14,7 @@
    Only what this member reads is counted: the conversations about the listings Genie is on for, in the space they chose. */
 const Sx = require('../say');
 const mench = require('../interactions'), N = Number;
-const NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', right: 'PercentRightForATopicToGoAlone' }), SHOWN = 60;
+const NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', right: 'PercentRightForATopicToGoAlone', shown: 'AnswersShownOfATopic' });
 
 /* ---------- the rules: pure: no database ---------- */
 const BECAME = { sent: 'good', edited: 'bad', dismissed: 'bad' }, standsAs = x => (x.states[0] || {}).state || '', went = x => x.states.some(s => s.state === 'sent' || s.state === 'edited' || s.state === 'auto');
@@ -54,7 +54,7 @@ module.exports = ({ q, pub, genie, skills }) => {
     const other = [...by].filter(([k]) => !known.has(k)).flatMap(([, of]) => of);      // what no topic of the tree is about, or one that is there no more
     if (topic) {
       const one = rows.find(r => r.w.tag.toLowerCase() === String(topic).replace(/^#/, '').toLowerCase()), of = topic === '-' ? other : one ? one.of : null; if (!of) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
-      const some = of.slice(0, SHOWN), heads = new Map((some.length ? await mench.intents(q, { id: [...new Set(some.map(x => x.head))] }, 'id, hashtag') : []).map(h => [N(h.id), h.hashtag]));
+      const some = of.slice(0, NEED.shown), heads = new Map((some.length ? await mench.intents(q, { id: [...new Set(some.map(x => x.head))] }, 'id, hashtag') : []).map(h => [N(h.id), h.hashtag]));
       return { ...out, topic: { ...(one ? line(one) : { tag: '-', name: '', skill: null, goes: 0, fit: 'none', ...tally(of, again) }), more: of.length - some.length,
         list: some.map(x => ({ reading: x.tag, time: x.time, thread: heads.get(x.head) || '', listing: x.listing, asked: x.asked, intent: x.intent, skill: x.skill, known: x.known, confidence: x.confidence, reply: x.reply || '', note: x.note || '', became: standsAs(x) === 'read' ? '' : genie.STANDS.name(standsAs(x)), said: x.said, again: again.has(x.id) || undefined, cost: x.cost })) } };
     }

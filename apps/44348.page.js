@@ -6,12 +6,11 @@
      on its line stands with its picture beside the others like it, one with words after it is a line of a list, and one the intent
      asks a list of has that list under it. A #hashtag of an intent that is in the document goes to it there. */
   const docAt = { root: '', open: new Set(), shut: new Set(), all: new Set(), now: '', still: 0, stop: null };      // where the reader is in the document on screen: what they opened and closed in the tree, the lists shown whole, the intent being read
-  const DOC_LIST = 8;                                       // how many of a list stand there before the rest is asked for
   const docKey = s => String(s).toLowerCase();
   const docIcon = s => /^[-+!?:;.,|=_~^*x]?[@#]$/.test(s.cover || '') ? '<code>' + esc(String(s.cover).replace(/^x/, '=')) + '</code>' : coverIcon(s.cover, 'at');      // a type of link is drawn as the mark that writes it
   const docRow = (s, says) => '<li><span class="dico">' + docIcon(s) + '</span><div>' + says + '</div></li>';
-  const docList = (key, list) => { const whole = list.length <= DOC_LIST + 2 || docAt.all.has(key);
-    return '<ul class="dlist">' + (whole ? list : list.slice(0, DOC_LIST)).map(s => docRow(s, '<a href="' + esc(s.href && !s.href.includes('{') ? s.href : '/@' + s.handle) + '" data-glance="@' + esc(s.handle) + '"><b>' + esc(s.name) + '</b></a> <span class="dim">@' + esc(s.handle) + '</span>' + (s.about ? '<p>' + esc(s.about) + '</p>' : ''))).join('')
+  const docList = (key, list) => { const most = Number(decides('RowsOfAListInADocument')), whole = list.length <= most + 2 || docAt.all.has(key);
+    return '<ul class="dlist">' + (whole ? list : list.slice(0, most)).map(s => docRow(s, '<a href="' + esc(s.href && !s.href.includes('{') ? s.href : '/@' + s.handle) + '" data-glance="@' + esc(s.handle) + '"><b>' + esc(s.name) + '</b></a> <span class="dim">@' + esc(s.handle) + '</span>' + (s.about ? '<p>' + esc(s.about) + '</p>' : ''))).join('')
       + (whole ? '' : '<li class="dmore"><button type="button" class="linkish" data-dall="' + esc(key) + '">' + Hx('SayShowAll3ddl', "Show all {}", n(list.length)) + '</button></li>') + '</ul>'; };
   // the words of one intent, line by line: { html, media }
   function docBody(p, d) {

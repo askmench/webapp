@@ -29,7 +29,7 @@ const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require(
 const SETS = 'MaySetUpGuestPages', CHARGES = 'MayChargeDeposits', SEES = 'MayOpenGuestIDs';      // what somebody who runs no space can be given here, in the spaces they are in: each by itself (rights.js)
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
-const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept' }), TRIES = 20, SHOWN = 60, ACTS = 40, DAY = 864e5;      // TRIES: links that open nothing, an hour, from one address. SHOWN: the questions a page shows. ACTS: what a guest does besides asking, an hour
+const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept', tries: 'LinksAGuestMayTry', shown: 'QuestionsOnAGuestPage', acts: 'ActsOfAGuestAnHour' }), DAY = 864e5;
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10), nights = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / DAY);
@@ -58,7 +58,7 @@ const stepsOf = (asks, did, here = false) => asks.steps.map(key => ({ key, done:
 /* sign(text)  with the site key.  pms.reach(connection)  who made it.  fixes  the app that takes what is broken: report(site, me, home, text, files, writer) and open(me).  files.remove(name)  deletes a kept file.
    direct(channels)  of which channels the guests pay the host themselves (apps/7930782.js).  extras  what a guest can add to their stay (apps/7970737.js): forGuest, guestDoes */
 module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, context, nearby = async () => ({ all: new Set(), map: new Set() }), fixes = null, files = null, extras = null, direct = async () => new Set(), log = () => {}, moved = () => {}, now = Date.now, mark = () => crypto.randomBytes(6).toString('hex') }) => {
-  const Say = pub.Say, wrong = often(TRIES, { now }), asked = often(Infinity, { now }), acted = often(ACTS, { now }), busy = new Set();
+  const Say = pub.Say, wrong = often(() => MAY.tries, { now }), asked = often(Infinity, { now }), acted = often(() => MAY.acts, { now }), busy = new Set();
   const field = async () => N(await born.idOf(q, 'GuestPages').catch(() => 0)) || 0;
   const over = () => ({ ok: false, over: true, error: Sx('SayThisPageIsNotOpenAskWhoeverYouBookedWithForI6yzm', "This page is not open. Ask whoever you booked with for its link.") });
   // whose word counts in a space: who runs it, and who made the connection. And whoever was given a part of it, for that part (rights.js)
@@ -91,12 +91,12 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
   // the stay a link opens, or null. `from`: the address it is tried from
   async function opened(body, from) {
-    const h = String(body.stay || ''), word = String(body.word || ''); if (!STAY.test(h) || !WORD.test(word) || wrong.did(from).length >= TRIES) return null;
+    const h = String(body.stay || ''), word = String(body.word || ''); if (!STAY.test(h) || !WORD.test(word) || wrong.did(from).length >= MAY.tries) return null;
     const s = await stayAt(h); if (s && s.on && same(await wordOf(s), word)) return s; wrong(from); return null;
   }
   // what was asked on a page, the oldest first (`s.only`: of the page of a home, which is everybody's, what its reader asked): [{ asked, time, answer, waits: a person has still to look at it }]. A reading counts once somebody who looks after the stay put it on the list of where answers stand
   async function talk(s) {
-    const U = await genie.entities(), ids = U.ready ? (await mench.links(q, { entity_type: MENTION, entity_in: U.app, value: WHERE.say('page', s.id), intent_in: s.only ? [...s.only] : mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in', 'l.id DESC', SHOWN)).map(l => N(l.intent_in)) : [];
+    const U = await genie.entities(), ids = U.ready ? (await mench.links(q, { entity_type: MENTION, entity_in: U.app, value: WHERE.say('page', s.id), intent_in: s.only ? [...s.only] : mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in', 'l.id DESC', MAY.shown)).map(l => N(l.intent_in)) : [];
     const at = await genie.standing(ids, whose(s).concat([...s.p.people])), kept = await genie.readingsOf([...at.keys()]), own = [...at.values()].filter(x => x.state === 'edited').map(x => x.message), theirs = new Map((own.length ? await mench.intents(q, { id: own, body: mench.SOME }, 'id, body') : []).map(x => [N(x.id), wordsOf(x.body)]));
     return [...at].sort((a, b) => a[0] - b[0]).map(([id, x]) => { const k = kept.get(id); return k && { asked: k.asked, time: k.time, answer: x.state === 'sent' || x.state === 'auto' ? k.reply : x.state === 'edited' ? theirs.get(x.message) || '' : '', waits: x.state === 'read' || undefined }; }).filter(Boolean);
   }
@@ -288,7 +288,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   async function waiting(me, p) {
     const U = await genie.entities(); if (!U.ready) return []; const about = async h => { const f = await portfolio.genieFacts(me, { reservation: h }, 2500).catch(() => null); return f && !f.stay ? portfolio.genieFacts(me, { listing: h }, 2500).catch(() => null) : f; };      // (a stay, or the home whose code was scanned)
     const rows = await mench.links(q, { entity_type: MENTION, entity_in: U.app, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: WHERE.at('l.value', 'page') + ` AND EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.entity_type = ${ONLY} AND o.entity_in = :space AND o.entity_out IS NULL AND o.intent_out IS NULL)`, given: { space: p.id } }, 'l.intent_in, l.value', 'l.id DESC', 200); if (!rows.length) return [];
-    const at = await genie.standing(rows.map(r => N(r.intent_in)), [...new Set([me.id, ...p.people, ...p.runners])]), live = rows.filter(r => (at.get(N(r.intent_in)) || {}).state === 'read').slice(0, SHOWN); if (!live.length) return [];
+    const at = await genie.standing(rows.map(r => N(r.intent_in)), [...new Set([me.id, ...p.people, ...p.runners])]), live = rows.filter(r => (at.get(N(r.intent_in)) || {}).state === 'read').slice(0, MAY.shown); if (!live.length) return [];
     const kept = await genie.readingsOf(live.map(r => N(r.intent_in))), stays = new Map((await mench.entities(q, { id: [...new Set(live.map(r => N(WHERE.rest(r.value))))] }, 'id, handle')).map(u => [N(u.id), u.handle])), facts = new Map(), out = [];
     for (const r of live) {
       const k = kept.get(N(r.intent_in)), h = stays.get(N(WHERE.rest(r.value))); if (!k || !h) continue; if (!facts.has(h)) facts.set(h, await about(h)); const f = facts.get(h);

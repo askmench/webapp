@@ -12,8 +12,7 @@
      how many                   the people who began it, each once. Nobody is a number nobody is told */
 const mench = require('../interactions'), together = require('../together'), { made } = require('../memory'), { UNDER } = require('../listorder'), { needs } = require('../rights'), { PIN, START } = require('../ids');
 const Sx = require('../say');
-const MOST = require('../numbers')({ covers: 'CoversOnAHomePage', says: 'CharactersUnderACover' });
-const LEVELS = 5, WIDE = 12;      // how much of a tree is drawn where it has no picture: so many levels under its first intent, and so many of each
+const MOST = require('../numbers')({ covers: 'CoversOnAHomePage', says: 'CharactersUnderACover', levels: 'LevelsDrawnOfATree', wide: 'IntentsDrawnOnALevel' });
 const N = Number, low = (/** @type {any} */ v) => String(v || '').trim().replace(/^#/, '').toLowerCase();
 /** @typedef {{ hashtag: string, title: string, line?: string, by: { handle: string, name: string, cover: string }, pic?: { url: string, kind: string }, shape?: number[][], began?: number }} Cover */
 
@@ -26,9 +25,9 @@ function lineOf(text) {
     @param {Record<string, { next: string[] }>} intents @param {string} root @returns {number[][]} */
 function shapeOf(intents, root) {
   const seen = new Set([root]), out = /** @type {number[][]} */ ([]); let level = intents[root] ? [root] : [];
-  while (level.length && out.length < LEVELS) {
+  while (level.length && out.length < MOST.levels) {
     // in turns, so that the last of a level has its branches too where there are more than are drawn
-    const kids = level.map(t => intents[t].next.filter(k => intents[k] && !seen.has(k) && seen.add(k))), took = kids.map(() => 0); let room = WIDE;
+    const kids = level.map(t => intents[t].next.filter(k => intents[k] && !seen.has(k) && seen.add(k))), took = kids.map(() => 0); let room = MOST.wide;
     for (let more = true; more && room > 0;) { more = false; for (let i = 0; i < kids.length && room > 0; i++) if (took[i] < kids[i].length) { took[i]++; room--; more = true; } }
     const at = took.flatMap((n, i) => Array(n).fill(i)); if (!at.length) break; out.push(at); level = kids.flatMap((k, i) => k.slice(0, took[i]));
   }

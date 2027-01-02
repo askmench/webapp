@@ -23,9 +23,8 @@ const together = require('../together'), rules = require('./7949897.rules'), oft
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '');
-const SAYS = require('../numbers')({ goal: 'OccupancyGoal', aside: 'DaysASuggestionIsSetAside', given: 'DaysAPriceChangeIsGiven', least: 'NightsThatSayAPace', gap: 'NightsAGapHas', shown: 'BookingsShownInPickup', reads: 'MarketReadsAnHour' });
+const SAYS = require('../numbers')({ goal: 'OccupancyGoal', aside: 'DaysASuggestionIsSetAside', given: 'DaysAPriceChangeIsGiven', least: 'NightsThatSayAPace', gap: 'NightsAGapHas', shown: 'BookingsShownInPickup', reads: 'MarketReadsAnHour', ahead: 'DaysAheadOfNightPrices', back: 'DaysPickupLooksBack' });
 const READ = { next7: 'PaceMarket7', next30: 'PaceMarket30', next90: 'PaceMarket90', last30: 'PaceMarketLast30', rate: 'PaceMarketRate30', atMinimum: 'PaceNightsAtMinimum30' };
-const AHEAD = 90, BACK = 30;                                  // the days its calendar goes on, and the days Pickup can look back
 const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_');
 const percentOf = v => { const m = /^(\d{1,3})(?:\.\d+)?\s*%?$/.exec(String(v ?? '').trim()); return m && N(m[1]) >= 1 && N(m[1]) <= 100 ? N(m[1]) : null; };
 const asDay = no => N(P.dayOf(no).replace(/-/g, ''));         // the day a link holds as its number: 20261227
@@ -88,7 +87,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     const at = await ids(); if (!at) return { ok: true, ready: false };
     const all = await read(me, at, { day, action: [READS, PRICES] }); if (!all) return { ok: true, ready: true, loading: true };
     if (!all.any) return { ok: true, ready: true, none: all.none, may: false, lines: [], rules: [] };
-    const { today } = all, from = today - BACK + 1, win = w => w && { n: w.nights, s: w.sold, b: w.booked, r: w.rate, e: w.earned }, wins = x => Object.fromEntries(Object.entries(x).map(([k, w]) => [k, win(w)])), days = u => P.pickupOf(u, today - P.YEAR, BACK).days.map(d => d.booked);
+    const { today } = all, from = today - SAYS.back + 1, win = w => w && { n: w.nights, s: w.sold, b: w.booked, r: w.rate, e: w.earned }, wins = x => Object.fromEntries(Object.entries(x).map(([k, w]) => [k, win(w)])), days = u => P.pickupOf(u, today - P.YEAR, SAYS.back).days.map(d => d.booked);
     const lines = all.lines.map(l => ({ h: l.on.h, t: l.on.t, n: l.units.length, up: l.on.up ? undefined : l.of.length > 1 ? l.of.map(o => o.t) : undefined, where: l.on.where, cur: (l.price && l.price.cur) || l.on.cur || '', off: l.off || undefined, inactive: l.inactive || undefined, tags: l.tags, goal: l.goal, own: l.own || undefined, curve: l.curve,
       is: l.is, now: wins(l.now), was: wins(l.was), need30: l.need30, need90: l.need90, heading: l.heading, market: l.market, readOn: l.readOn || undefined, follows: l.leads ? l.leads.t : undefined, stake: P.stakeOf(l, (l.price && l.price.base) || l.now.last30.rate || 0),
       price: l.price && { conn: l.price.conn, app: l.price.app, mine: l.price.mine || l.price.lent, base: l.price.base, min: l.price.min, max: l.price.max, rec: l.price.recommended, sync: l.price.sync, sent: l.price.sent ? P.dayOf(l.price.sent) : '' },
@@ -110,7 +109,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     const at = await ids(), all = at && await read(me, at, { action: PRICES }); if (!all) return { ok: true, loading: true };
     const l = all.lines.find(x => low(x.on.h) === low(listing)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
     if (!l.price || !(l.price.mine || l.price.lent)) return { ok: true, nights: [], currency: '', why: '' };
-    const got = await pms.nightly(me, l.price.conn, l.on.h, P.dayOf(all.today), P.dayOf(all.today + AHEAD - 1)); return { ok: true, ...got };
+    const got = await pms.nightly(me, l.price.conn, l.on.h, P.dayOf(all.today), P.dayOf(all.today + SAYS.ahead - 1)); return { ok: true, ...got };
   }
 
   /* ---------- the market, read once a day (a loop that references @PaceReading) and when somebody asks ---------- */

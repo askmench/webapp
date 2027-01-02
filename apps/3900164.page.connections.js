@@ -394,7 +394,7 @@
         + (w.under ? '<small class="pmsspup">' + esc(whoWay(w, list)) + '</small>' : '')
         + (w.reach ? '<small class="wcnt">' + icon('user') + n(w.reach.in + w.reach.above) + '</small>' : '') + '</label>').join('') + '<span class="dim" data-pmsspnone hidden></span>';
     if (alone.length && at.closest('form')) pmsFoldSay(at.closest('form'), 'spaces', esc(alone[0].name));
-    if (pmsSpaceList.length > SPACEMANY) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmsspq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmsspon></div>');
+    if (pmsSpaceList.length > spaceMany()) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmsspq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmsspon></div>');
     pmsSpacesOn();
   }
   // what the boxes say now: the ones ticked, over a long list, and who would read what the connection brings in

@@ -84,7 +84,7 @@
   const isLine = x => (x.handle ? '@' + x.handle + (x.says ? ' ' + x.says : '') : '- ' + x.name + (x.says ? ': ' + x.says : '')).toLowerCase();
   const isList = k => '<ol class="ents' + (k.ranked ? ' ranked' : '') + '">' + k.named.map(x => '<li>' + avatar(x, 's') + '<span>' + (x.handle ? isFace(x, 'at ref') + '@' + esc(x.handle) + '</a>' : '<b>' + esc(x.name) + '</b>') + (x.says ? ' ' + esc(x.says) : '') + '</span></li>').join('') + '</ol>';
   const isDrop = (p, d) => { const k = p.is; if (!k) return d.size ? d : null; d.at = '@' + k.handle.toLowerCase(); d.add(d.at); for (const x of k.about ? [k.about] : k.named || []) d.add(isLine(x)); if (k.named) d.list = isList(k); return d; };
-  const EMB_CARD = 280, EMB_PAGE = 1500, bodies = new Map(); let bodyNo = 0;
+  const EMB = { get card() { return Number(longest('CharactersShownInAList')); }, get page() { return Number(longest('CharactersShownOfAnIntent')); } }, bodies = new Map(); let bodyNo = 0;
   const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
   function bodyDraw(b) {
@@ -94,7 +94,7 @@
     return { html: top.html + moreBtn() + rest, media: mediaOf(p, top.media) };
   }
   function bodyOf(p, o) {
-    const b = { p, each: EMB_CARD, trail: [], ...o }, key = String(++bodyNo), d = bodyDraw(b); kept(bodies, key, b, 6000);
+    const b = { p, each: EMB.card, trail: [], ...o }, key = String(++bodyNo), d = bodyDraw(b); kept(bodies, key, b, 6000);
     return { html: '<div class="pbody" data-body="' + key + '">' + d.html + '</div>', media: '<div class="pmedia">' + d.media + '</div>' };
   }
   const cardBody = (p, most, keep) => bodyOf(p, { most, keep });
@@ -153,7 +153,7 @@
     const mine = leaveBar(full || e);      // (a step or a question left to its reader: page/left.js)
     if (bare) return '<div class="emb shut bare" data-go="/' + esc(e.hashtag) + at + mine + '</div>';
     if (!open) return '<div class="emb shut' + at + mine + '</div>';
-    const b = bodyOf(full, { most: e.time ? E.each : EMB_PAGE, keep: true, trail: E.trail, said: E.says });      // (one its reader opened says as much as on a page)
+    const b = bodyOf(full, { most: e.time ? E.each : EMB.page, keep: true, trail: E.trail, said: E.says });      // (one its reader opened says as much as on a page)
     return '<div class="emb" data-go="/' + esc(e.hashtag) + at + '<div class="embb"><button type="button" class="embs" data-embs tabindex="-1" aria-hidden="true"></button><div class="text">' + b.html + '</div>' + b.media + '</div>' + mine + '</div>';
   }
   // A walk that is not begun: how many steps it has, and for its writer, who alone is sent them, a press that shows them
@@ -415,7 +415,7 @@
     el.querySelector('.pvoters').textContent = voters + (voters === 1 ? ' ' + Tx('SayPersonVoted61nl', "person voted") : ' ' + Tx('SayPeopleVoted8cpj', "people voted")) + (shown || !ME ? '' : ' ' + Tx('SayVoteToSeeTheResults5682', "· vote to see the results"));
   }
   function card(p, bare, menu) {                          // bare: without the row of counts under it, as on a home page; menu: which of Mench's dropdowns it carries
-    const body = p.only ? bodyOf(p, { most: EMB_PAGE, each: EMB_PAGE }) : cardBody(p, 420);      // (the only reply to the intent being read is what its reader came for)
+    const body = p.only ? bodyOf(p, { most: EMB.page, each: EMB.page }) : cardBody(p, 420);      // (the only reply to the intent being read is what its reader came for)
     return '<article class="intent" data-go="/' + esc(p.hashtag) + '">' + '<a href="/@' + esc(p.author.handle) + '" aria-label="' + esc(p.author.name) + '">' + avatar(p.author) + '</a><div>'
       + (bare === true || p.locked ? '' : dd(typeof menu === 'string' ? menu : 'intent', { intent: p.hashtag, mine: !!ME && ME.id === p.author.id, ...(p.runs ? { runs: 1 } : {}), ...(p.answered ? { told: 1 } : {}), ...(p.edited ? { edited: 1 } : {}), ...(p.view === false ? { bare: 1 } : {}), ...(p.link && p.of ? { entity: p.of, own: !!ME && ME.handle === p.of, link: p.link, on: true } : {}) }))
       + (p.via ? '<div class="ctx">' + via(p.via) + '</div>' : '')

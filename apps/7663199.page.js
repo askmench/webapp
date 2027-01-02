@@ -272,8 +272,8 @@
   const mdOnIn = g => { const free = g.lines.filter(l => !l.had), on = free.filter(l => l.on).length; return { free: free.length, on, html: !free.length ? Hx('SayHereAlready', "Here already") : on ? Hx('SayOf0d97', "{} of {}", n(on), n(g.lines.length)) : n(g.lines.length) }; };
   function mdKeepHtml(st) {
     const all = mdLinesOf(st).filter(l => l.kind !== 'asked'), asked = st.heads.findIndex(h => h.asked); if (!all.length && asked < 0) return '';
-    const about = [{ id: String(ME.id), name: Tx('SayYou', "You") }, ...(md.data.about || [])], FEW = 14;
-    const group = (g, at, of = all.length) => { const c = mdOnIn(g), open = of <= FEW || g.open; return '<details data-mdgroup="' + at + '"' + (open ? ' open' : '') + '><summary><input type="checkbox" data-mdall="' + at + '"' + (c.free && c.on === c.free ? ' checked' : '') + (c.free ? '' : ' disabled') + ' aria-label="' + Hx('SayAllOf7qea', "All of {}", esc(g.name)) + '"><span><b>' + esc(g.name) + '</b>'
+    const about = [{ id: String(ME.id), name: Tx('SayYou', "You") }, ...(md.data.about || [])], few = Number(decides('LinesThatStandOpenInMyData'));
+    const group = (g, at, of = all.length) => { const c = mdOnIn(g), open = of <= few || g.open; return '<details data-mdgroup="' + at + '"' + (open ? ' open' : '') + '><summary><input type="checkbox" data-mdall="' + at + '"' + (c.free && c.on === c.free ? ' checked' : '') + (c.free ? '' : ' disabled') + ' aria-label="' + Hx('SayAllOf7qea', "All of {}", esc(g.name)) + '"><span><b>' + esc(g.name) + '</b>'
       + (g.note || g.at ? '<small class="dim">' + [esc(g.note), g.at ? esc(mdDay(g.at)) : ''].filter(Boolean).join(' · ') + '</small>' : '') + '</span><small class="dim" data-mdcount="' + at + '">' + c.html + '</small></summary><ul class="mdlines">' + (open ? mdLinesIn(g, at) : '') + '</ul></details>'; };
     // what they asked for in the chats that build Mench, by chat: all of it is ticked with one press
     const own = asked < 0 ? null : st.heads[asked], mine = own ? own.groups.flatMap(g => g.lines) : [], free = mine.filter(l => !l.had);
