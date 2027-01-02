@@ -47,10 +47,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'PhotosOfAGuestReport', name: 'Photos of a Report by {a Guest}', cover: 'far fa-images', under: [['HospitalityLimits', 263, '6']], bio: 'How many photos and videos {a guest} can send with one report of what is wrong in the home.' },
-    { handle: 'PhotosAtAStepOfATask', name: 'Photos at a Step of {a Task}', cover: 'far fa-images', under: [['FileLimits', 10, '40']], bio: 'How many photos and videos the answer to one {step} of {a task} holds, such as those of a home after its cleaning. Whoever adds more is told how many were left out.' },
-    // the check of the code asks its writer whether it may go faster (apps/3904406.codecheck.js)
-    { handle: 'RunsTheCodeMayStillTake', name: 'Runs the Code May Still Take', cover: 'far fa-hashtag', under: [['LoopLimits', 82, '14']], bio: 'Where the check of the code needs more runs than this to have read all of it once, it asks whoever wrote its {loop} whether it may read twice as many parts each time.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
@@ -204,7 +200,6 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
-    { handle: 'PartsOfTheCodeReadAtTheMost', was: 'How many parts a loop may ask for.', now: 'How many parts {a loop} may ask for. Whoever wrote it can let it read twice as many until it has read all of the code once.' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
     { intent: 'HaveWorkRepeatItself', was: 'Give it a last day with @@HoldsUntil,', now: 'Give it a last day with @HoldsUntil,' },
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },
