@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // who counts as somebody where it is asked who may know on which lists a person stands (spaces.js, SOMEBODY)
+    { handle: 'ListsOfPeople', name: 'Lists of People', cover: 'far fa-users-rectangle', under: [['PlatformDefault', 32]], bio: 'Whoever stands on one of these lists is a person, with an account on {Mench} or without one. Where a person stands is told to them, to whoever runs that list, and to {administrators}, and to nobody else. Whoever has an account is one anyway.' },
     // how close the guess of Cash Flow was (checked, apps/12779729.weeks.js)
     { handle: 'CashFlowChecks', name: 'How Close the Guess Was', cover: 'far fa-bullseye', under: [['CashFlowMenus', 16]], bio: 'What {Cash Flow} says of each past week to show how close its guess was, in this order.' },
     { handle: 'CashFlowGuessed', name: 'Guessed', cover: 'far fa-wand-magic-sparkles', under: [['CashFlowChecks', 2]], bio: 'What {Cash Flow} would have said comes in that week, some weeks before it began: what was booked by then, and what was likely.' },
@@ -285,6 +287,7 @@ module.exports = {
     { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
   ],
   /** @type {any[][]} */ links: [
+    ['ListsOfPeople', 'FirstName', 1], ['ListsOfPeople', 3291, 2], ['ListsOfPeople', 3292, 3], ['ListsOfPeople', 30063, 4], ['ListsOfPeople', 42930, 5],
     ['CashFlowChecks', 'CashFlowWeek', 1],
     ['StatementColumns', 'PMSTransactionDate', 1], ['StatementColumns', 'PMSTransactionAmount', 2], ['StatementColumns', 'PMSTransactionText', 3], ['StatementColumns', 'PMSTransactionReservation', 4], ['StatementColumns', 'PMSCurrency', 5], ['StatementColumns', 'PMSTransactionDetails', 6], ['StatementColumns', 'PMSTransactionAccount', 7],
     ['StatementColumns', 'PMSTransactionCategory', 8], ['StatementColumns', 'PMSTransactionProperty', 9], ['StatementColumns', 'PMSCheckInDate', 10], ['StatementColumns', 'PMSCheckOutDate', 11], ['StatementColumns', 'PMSTransactionTags', 12], ['StatementColumns', 'PMSTransactionID', 13],
@@ -347,6 +350,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // where somebody stands is told to them, to whoever runs that list and to administrators (spaces.js, UNTOLD)
+    { intent: 'KeepPrivateWhatIsPrivate', was: 'Your credentials are locked with', now: "On which lists you stand, such as who came to a camp, is told to you, to whoever runs the list and to the site's {administrators}. Whom you follow is for everyone. Your {credentials} are locked with" },
+    { intent: 'ShowAPrivateValueToNobodyElse', by: '', was: 'A credential is opened one at a time', now: 'On which lists somebody stands is told to them, to whoever runs that list and to {administrators}, and whom they follow to everybody. {A credential} is opened one at a time' },
+    { handle: 'SpacesThatShowTheirPeople', was: 'Without this, only whoever opens it reads its list of {members}.', now: 'Without this, only whoever opens {a space} reads its list of {members}, and only whoever runs a list reads who stands on it.' },
     // Cash Flow shows how close its guess was
     { intent: 'SeeWhatComesInAndGoesOut', was: 'One press counts only what is booked.', now: 'One press counts only what is booked.\n- Under the weeks it shows how close that guess was: what it would have said of each past week four weeks before it began, beside what the week came to.' },
     // a week of Cash Flow begins on the day a member's calendar begins one with, and a rule says by which day of a stay its homeowner is paid

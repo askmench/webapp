@@ -49,7 +49,7 @@ const asSpace = (ids = held.ids) => '@' + (N(ids.subteam) || 0);      // the val
 const KEEPS = { OnlyThisTeam: ['todo', 'Skill'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense', 'GenieInvoice'], OnlyItsPeople: [] };
 // the key actions that open a kind of these to whoever was given one, for everywhere or for this space, and opens the space (rights.js)
 const LENT = { Payroll: ['MayRunPayrolls'], PayrollAdjustment: ['MayRunPayrolls'], PayrollExpense: ['MayRunPayrolls', 'MayApproveExpenses'], GenieInvoice: ['MayPayGenieBill'] };
-const BORN = ['Workspaces', 'Facts', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'FirstName', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
+const BORN = ['Workspaces', 'Facts', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ListsOfPeople', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;
 const pairs = rows => rows.map(([a, b]) => `(${N(a)}::bigint, ${N(b)}::bigint)`).join(', ');
@@ -133,7 +133,7 @@ const farAt = line => { const { marks } = held; return !line ? 0 : line === mark
        people: Map(member → 'admin' | 'member'), others: [entities placed in it that have no account], asking: [members who asked to join] } */
 async function read() {
   const { q } = has, ids = await has.idsOf(q, BORN), bosses = new Set((await has.bosses()).map(N)), all = overall({ bosses });
-  const [listed, said$, open$] = await Promise.all([ids.workspaces, ids.facts, ids.spacesthatshowtheirpeople].map(id => mench.links(q, { entity_in: id || 0, entity_type: IN, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.num, l.id AS link'))), facts = said$.map(r => '@' + r.id), open = [...new Set(open$.map(r => N(r.id)))];      // (facts: what the value of a link says that is one. open: what everybody is told who is in)
+  const [listed, said$, open$, who$] = await Promise.all([ids.workspaces, ids.facts, ids.spacesthatshowtheirpeople, ids.listsofpeople].map(id => mench.links(q, { entity_in: id || 0, entity_type: IN, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.num, l.id AS link'))), facts = said$.map(r => '@' + r.id), open = [...new Set(open$.map(r => N(r.id)))];      // (facts: what the value of a link says that is one. open: what everybody is told who is in. who: the lists that only somebody stands on)
   const for$ = ids.pmscompanyof ? await mench.links(q, { entity_in: ids.pmscompanyof, entity_type: IN, alone: true, if: 'l.num <> l.entity_creator' }, 'DISTINCT l.num AS id') : [];
   const every = [...new Set([...listed, ...for$].map(r => N(r.id)).filter(Boolean))], byId = new Map();
   for (const u of every.length ? await mench.entities(q, { id: every, given: { x: ids.closedteams || 0, x2: ids.archivedtasks || 0 } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator, (SELECT b.entity_domain FROM mench.interactions b WHERE b.id = u.id) AS begun, ${IS_SITE('u.id')} AS site, EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_in = :x AND c.entity_out = u.id AND c.entity_type = ${IN} AND ${BARE('c')}) AS closed, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = :x2 AND a.entity_out = u.id AND a.entity_type = ${IN} AND ${BARE('a')}) AS archived`) : [])
@@ -178,7 +178,7 @@ async function read() {
   const said = h => { const id = N(ids[h.toLowerCase()]) || 0; return [id, ...(kinds.get(id) || KEEPS[h].map(k => N(ids[k.toLowerCase()])))].filter(Boolean); }, named = new Map((await mench.entities(q, { id: says }, 'id, handle')).map(u => [N(u.id), '@' + u.handle]));
   const lent = new Map(), local = new Map(); for (const [kind, acts] of Object.entries(LENT)) { const id = N(ids[kind.toLowerCase()]); if (id) for (const act of acts) { for (const who of await has.holders(act)) lent.set(N(who), [...new Set([...(lent.get(N(who)) || []), id])]);
     for (const { who, space } of await has.local(act, { byId, bosses })) { const at = local.get(N(who)) || new Map(); local.set(N(who), at.set(N(space), [...new Set([...(at.get(N(space)) || []), id])])); } } }
-  return whole({ ids, bosses, lent, local, folks: [...members, ids.firstname].map(N).filter(Boolean), open, byId, tops, sites, makers, facts, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), folk: said('OnlyItsPeople'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '', folk: named.get(N(ids.onlyitspeople)) || '' } });
+  return whole({ ids, bosses, lent, local, folks: [...new Set([...members, ...who$.map(r => r.id)].map(N))], open, byId, tops, sites, makers, facts, kept: said('OnlyThisTeam'), own: said('OnlyWhoRunsTheTeam'), folk: said('OnlyItsPeople'), marks: { kept: named.get(N(ids.onlythisteam)) || '', own: named.get(N(ids.onlywhorunstheteam)) || '', folk: named.get(N(ids.onlyitspeople)) || '' } });
 }
 // which space opens which, which are above which, and who runs which, as pairs: what a question to Mench is asked with
 function whole(p) {
@@ -224,7 +224,7 @@ function stand(p, id) {
   return { in: mine, opens, runs, shut, boss };
 }
 /* Whose place a reader is not told of. UNTOLD(a, id)  in SQL: the link `a` places somebody, in a space this reader neither opens nor runs, or on another list that they did not make and that stands under no space they run,
-   and nobody who runs it said that everybody may know. SOMEBODY(a): it places somebody, who has an account, or a first name here with none, as a guest who was brought along. Their own place is no secret to them. `id`: the reader,
+   and nobody who runs it said that everybody may know. SOMEBODY(a): it places somebody, who has an account, or stands on a list that only people stand on (@ListsOfPeople), such as those with a first name: a guest who was brought along has no account. Their own place is no secret to them. `id`: the reader,
    or several who all read it, 0 for a visitor. (Of a shape already read: ask `now` first) */
 const SOMEBODY = a => (held.folks.length ? `EXISTS (SELECT 1 FROM mench.active_links ut WHERE ut.entity_out = ${a}.entity_out AND ut.entity_in = ANY(${list(held.folks)}) AND ut.entity_type = ${IN} AND ${BARE('ut')})` : 'false');
 const knows = (p, id) => { const how = stand(p, N(id)); return new Set([...p.open, ...[...p.byId.keys()].filter(t => how.opens.has(t) || how.runs.has(t))]); };
