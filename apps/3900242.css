@@ -26,12 +26,12 @@
 .pfon.on { color: var(--green); }
 
 /* Editor, a tab of Listings: three sheets that are used as any spreadsheet is (apps/3900242.page.editor.js). Over the sheet stand which of them, the filters and Save; the field and the sheet itself are dressed in apps/13790.css */
-.edg { display: grid; grid-template: "part find rest save" auto "say say say say" auto "bar bar bar bar" auto "box box box box" minmax(0, 1fr) / auto 190px minmax(0, 1fr) auto; }
-.edg > .chips { grid-area: part; align-self: center; margin: 6px 8px 6px 12px; padding: 0; gap: 0; border: 1px solid var(--line); border-radius: var(--r-button); }
-.edg > .chips a { border: 0; padding: 5px 13px; font-weight: 600; }
+.edg { display: grid; grid-template: "part part part" auto "rest find save" auto "say say say" auto "bar bar bar" auto "box box box" minmax(0, 1fr) / minmax(0, 1fr) 190px auto; }
+.edg > .tabs { grid-area: part; min-width: 0; }      /* the sheets, a row of tabs as the one over it */
+.edg > .tabs a { flex: 0 0 auto; }
 .edg > .tfind { grid-area: find; align-self: center; margin: 0 8px 0 0; }
 .edg > .tfind .field { padding-block: 5px; font-size: var(--t-small); }
-.edf { grid-area: rest; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px 6px 0; overflow-x: auto; scrollbar-width: none; }
+.edf { grid-area: rest; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 8px 6px 12px; overflow-x: auto; scrollbar-width: none; }
 .edf::-webkit-scrollbar { display: none; }
 .edf > * { flex: none; }
 .edf .fpill { font-size: var(--t-small); }
@@ -47,8 +47,8 @@
 .edgive { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; padding: 6px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--amber) 12%, var(--bg)); font-size: var(--t-small); }
 .edgive .ic { width: 12px; height: 12px; }
 @media (max-width: 690px) {      /* Save stands at the foot, over the bar of the page */
-  .edg { grid-template: "part" auto "find" auto "rest" auto "say" auto "bar" auto "box" minmax(0, 1fr) "save" auto / minmax(0, 1fr); } .edsave { justify-content: flex-end; padding: 6px 12px; border-top: 1px solid var(--line); } .edsave > span { margin-right: auto; }
-  .edg > .chips { justify-self: start; max-width: calc(100% - 20px); margin: 6px 10px; } .edg > .chips a { padding-inline: 11px; font-size: var(--t-small); } .edg > .tfind { max-width: none; margin: 0 10px 6px; } .edf { padding-inline: 10px; }
+  .edg { grid-template: "part" auto "rest" auto "find" auto "say" auto "bar" auto "box" minmax(0, 1fr) "save" auto / minmax(0, 1fr); } .edsave { justify-content: flex-end; padding: 6px 12px; border-top: 1px solid var(--line); } .edsave > span { margin-right: auto; }
+  .edg > .tfind { max-width: none; margin: 0 10px 6px; } .edf { padding-inline: 10px; }
 }
 dialog.dlg:has(.edrv) { width: min(760px, calc(100vw - 24px)); max-width: none; }
 .edrv { max-height: 56vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-row); }

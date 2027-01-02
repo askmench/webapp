@@ -1,4 +1,4 @@
-  /* Editor, a tab of Listings (apps/3900242.editor.js): many listings changed at once, in three sheets (@EditorParts). A line is a listing, a column something its PMS keeps of it. A sheet has the whole window from left to right, beside
+  /* Editor, a tab of Listings (apps/3900242.editor.js): many listings changed at once, in the sheets of @EditorParts. A line is a listing, a column something its PMS keeps of it. A sheet has the whole window from left to right, beside
      the menu's icons (SHEETS, page/shell.js), and is drawn in the grid every sheet of the site is drawn in (apps/13790.page.grid.js, which says how one is used). What this one says of itself is `edSheet`.
 
      What was changed stands out and is kept here, through every filter and every sheet (`ed.now`), until Save, which says how many changes it sends. Nothing is written or sent before that. */
@@ -13,8 +13,8 @@
     if (!r.rows.length) return pfNone('ListingEditor');
     const same = !!ed.data && ed.data.part === r.part; if (!same) ed.col = typedAt('col');      // (a column looked for in one sheet is none of the next, unless its address says so: a tag that was opened in the Checklist from another tab)
     edTake(r, asked); ready = () => edReady(same);
-    return appHead('ListingEditor') + '<div class="edg fills' + (edTicks() ? ' ticks' : '') + '"><nav class="chips" id="edparts" aria-label="' + esc(W('EditorParts')) + '">' + edParts().map(e => '<a data-keep href="' + esc(edUrl(e)) + '"' + (e === part ? ' aria-current="page"' : '') + ' title="' + esc(e.about) + '">' + esc(e.name) + '</a>').join('') + '</nav>'
-      + '<div class="tfind">' + icon('search') + '<input type="search" id="edq" class="field" placeholder="' + Hx('SaySearchTheListings', "Search the {listings}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>' + '<div class="edf" id="edfilters"></div><div class="edsave" id="edsave"></div><div id="edsay"></div>'
+    return appHead('ListingEditor') + '<div class="edg fills' + (edTicks() ? ' ticks' : '') + '"><nav class="tabs sub" id="edparts" aria-label="' + esc(W('EditorParts')) + '">' + edParts().map(e => '<a data-keep href="' + esc(edUrl(e)) + '"' + (e === part ? ' aria-current="page"' : '') + ' title="' + esc(e.about) + '"><span>' + esc(e.name) + '</span></a>').join('') + '</nav>'
+      + '<div class="edf" id="edfilters"></div><div class="tfind">' + icon('search') + '<input type="search" id="edq" class="field" placeholder="' + Hx('SaySearchTheListings', "Search the {listings}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>' + '<div class="edsave" id="edsave"></div><div id="edsay"></div>'
       + grHtml() + '</div>';
   };
   // what the server gave, a tick held as 1 like any other value
@@ -102,7 +102,7 @@
     return '<b>' + esc(x.name) + '</b> ' + parts.map(([kind, t], k) => kind ? '<' + kind + '>' + esc(t) + '</' + kind + '>' : esc(short(t, k, parts.length - 1))).join('') + (from && !to ? ' ' + Hx('SayEmptied30ee', "emptied") : '') + (s && s.no ? '<span class="err">' + esc(s.no) + '</span>' : '');
   }
   const edSend = (but = new Set()) => [...ed.now].filter(([key]) => !but.has(key)).map(([, { h, p, k, to }]) => ({ h, p, k, to })), edTell = (changes, confirmed) => post('/api/listings/editor', { changes, confirmed }).catch(() => null), edLost = r => toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-  /* Every change there is, in the three sheets, goes at once. The server looks at all of them first, and where one does not fit its field none is sent: the window says which, and the others can be saved without it.
+  /* Every change there is, in every sheet, goes at once. The server looks at all of them first, and where one does not fit its field none is sent: the window says which, and the others can be saved without it.
      `but`: these stay here, unsaved */
   async function edSave(but) {
     grShut(true); const goes = edSend(but); if (!goes.length || ed.saving) return; ed.saving = true; edBar(); const r = await edTell(goes, true); ed.saving = false; ed.wrote = Date.now();
@@ -164,3 +164,18 @@
     if (e.target.dataset.edconn !== undefined) { ed.conn = e.target.value; edDraw(); } else if (e.target.dataset.pk) { pk[e.target.dataset.pk] = e.target.value; edDraw(); edAgain(); }
   });
   window.addEventListener('beforeunload', e => { if (ed.now.size) { e.preventDefault(); e.returnValue = ''; } });      // what was changed and not saved would be lost
+  /* Whoever goes to another sheet, another tab or another page with changes that are not saved is told so first: Save, which sends them from where they stand, or go on without, and they stay marked until they are saved or undone.
+     Nothing is saved by itself: that is what Save is for */
+  function edLeaving(href) {
+    const k = ed.now.size, d = document.createElement('dialog'); d.className = 'sheet'; const q = k === 1 ? Tx('Say1ChangeIsNotSavedYet83ce', "1 change is not saved yet") : Tx('SayChangesAreNotSavedYet4iiv', "{} changes are not saved yet", n(k)); d.setAttribute('aria-label', q);
+    d.innerHTML = '<p class="q">' + esc(q) + '</p><p class="dim">' + Hx('SaySaveThemBeforeYouGoOnWithoutItTheyStayMarked6km3', "Save them before you go on. Without it they stay marked here, and nothing of them is sent.") + '</p><div class="row"><button type="button" class="btn line" data-no>' + Hx('SayCancel', "Cancel") + '</button><button type="button" class="btn line" data-on>' + Hx('SayGoOnWithoutSaving', "Go on without saving") + '</button><button type="button" class="btn" data-yes>' + (k === 1 ? Hx('SaySave1Change9tac', "Save 1 change") : Hx('SaySaveChanges1hei', "Save {} changes", n(k))) + '</button></div>';
+    const end = () => { d.close(); d.remove(); };
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-no]')) end(); else if (e.target.closest('[data-on]')) { end(); ed.asked = true; go(href, true); ed.asked = false; } else if (e.target.closest('[data-yes]')) { end(); edSave(); } });
+    d.addEventListener('cancel', e => { e.preventDefault(); end(); });
+    document.body.appendChild(d); d.showModal(); d.querySelector('[data-yes]').focus();
+  }
+  document.addEventListener('click', e => {
+    if (!ed.now.size || ed.asked || route()[0] !== 'listingeditor' || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return; const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || a.target === '_blank' || a.closest('dialog') || (a.closest('.edg') && !a.closest('#edparts')) || a.origin !== location.origin || a.href === location.href || a.getAttribute('aria-current') === 'page') return;
+    e.preventDefault(); e.stopPropagation(); edLeaving(a.pathname + a.search + a.hash);
+  }, true);

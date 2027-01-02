@@ -1,11 +1,11 @@
-// App 3900242 on mench.com: Listings (@Listings), and its tab Editor (@ListingEditor): many listings changed at once, in three sheets.
+// App 3900242 on mench.com: Listings (@Listings), and its tab Editor (@ListingEditor): many listings changed at once, a sheet for each part of it.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A line is a listing, a column something its PMS keeps of it. Which listings: the ones whose settings the member may change (settable in apps/3900176.js), kept by a connection whose PMS takes such a
    change (`writes` of its adapter). Of a connection somebody else made that is whoever runs a space it is shared with, and whoever is in one and was given the key action @MayChangeListings; with @MayChangeListingContent what its page says alone, with @MayChangeListingFields its custom fields. What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on Mench as its member's, sent, and read back from the PMS. Here it is
    only looked at, unless the member saves it (`confirmed`).
 
-   The sheets are the choices of the menu @EditorParts, one shown at a time:
+   The sheets are the choices of the menu @EditorParts, one shown at a time. Content, Financials, Property and Check-in hold fields of the listing itself, each the ones that stand under it on Mench:
 
      Content         a listing's own fields: which, and in which order, is what stands under @ListingContent. One its PMS takes no change of is shown and not typed in
      Checklist       what a listing has or has not: its amenities, then its tags
@@ -18,7 +18,9 @@ const { INCLUDE } = require('../ids'), { UNDER, names } = require('../listorder'
 const M = require('./3900164.pmsmodel'), { marksIn } = require('./3900164');
 const MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAListing', changes: 'ListingChangesAtOnce', body: ['LargestListingChangesInMB', 1048576] });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
-const OWN = 'Listings', PARTS = { content: [OWN], checklist: ['Amenities', 'ListingTags'], custom: ['ListingCustomFields'] }, KINDS = Object.values(PARTS).flat();      // the kinds each sheet is of, by what the page calls it (apps/3900242.menus.js)
+const OWN = 'Listings', SHEETS = require('./3900242.menus').EditorParts, LISTED = { checklist: ['Amenities', 'ListingTags'], custom: ['ListingCustomFields'] };
+// the kinds each sheet is of, by what the page calls it (apps/3900242.menus.js): the checklist and the custom fields are kinds of their own, and every other sheet holds fields of the listing itself, the ones that stand under its choice of @EditorParts
+const PARTS = Object.fromEntries(Object.keys(SHEETS).filter(k => k !== '_').map(k => [k, LISTED[k] || [OWN]])), KINDS = [...new Set(Object.values(PARTS).flat())], FIRST = Object.keys(PARTS)[0];
 const { shut, stance } = require('../rights'), RIGHTS = { [OWN]: ['MayChangeListingContent', 'MayChangeListings'], ListingCustomFields: ['MayChangeListingFields', 'MayChangeListings'], all: ['MayChangeListings'] };      // what each part takes of whoever did not make the connection, the smaller first
 const LIST = new Set(PARTS.checklist);                        // those a listing has or has not
 
@@ -30,11 +32,11 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
     const conns = await pms.editing(me), by = (l, may) => conns.findIndex(c => (!may || c.may) && l.keepers.includes(c.id)), all = got.listings.map(l => ({ ...l, c: by(l, true) < 0 ? by(l) : by(l, true) })), its = l => l.may || (l.c >= 0 && conns[l.c].lent.length > 0), rows = all.filter(l => l.c >= 0 && its(l));
     return { got: { ...got, any: got.any || rows.length > 0 }, conns, rows, rest: all.filter(l => !its(l)) };
   }
-  // The columns of Content: the fields and the choices of a listing that stand under @ListingContent, in Mench's order; where none does, the fields these connections take a change of
-  async function contentOf(conns) {
-    const { field, choice } = await E.ids(), keys = new Map([...field, ...choice].map(([k, id]) => [N(id), k])), at = await born.idOf(q, 'ListingContent').catch(() => 0);
+  // The columns of a sheet of the listing's own fields: the fields and the choices of a listing that stand under its choice of @EditorParts (@ListingContent), in Mench's order; where none stands under the first, the fields these connections take a change of
+  async function contentOf(conns, part) {
+    const { field, choice } = await E.ids(), keys = new Map([...field, ...choice].map(([k, id]) => [N(id), k])), at = await born.idOf(q, SHEETS[part]).catch(() => 0);
     const list = (at ? await mench.links(q, { entity_in: N(at), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map(r => ({ id: N(r.id), key: keys.get(N(r.id)) })).filter(f => f.key);
-    return list.length ? list : [...new Set(conns.flatMap(c => c.fields.map(f => f.key)))].filter(k => field.get(k)).map(key => ({ id: N(field.get(key)), key }));
+    return list.length || part !== FIRST ? list : [...new Set(conns.flatMap(c => c.fields.map(f => f.key)))].filter(k => field.get(k)).map(key => ({ id: N(field.get(key)), key }));
   }
   /* The columns of a kind at one connection, and what each of these listings holds in them: { fields: [{ id, key, is, must, ro }], held: a listing → { a column → what it says; of a list, 1 where it has it } }. `ro`: its PMS takes no
      change of it. A choice (its property type) is said by what was chosen */
@@ -53,18 +55,18 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
      `active`: active, inactive or either), and what of it waits to be sent, was refused, or asks which of two values stands (`w`) */
   async function page(me, { part = '', genie = '', active = '' } = {}) {
     signedIn(me);
-    const at = Object.hasOwn(PARTS, part) ? part : 'content', kinds = PARTS[at], lists = kinds.every(k => LIST.has(k)), { got, conns, rows } = await mine(me);
+    const at = Object.hasOwn(PARTS, part) ? part : FIRST, kinds = PARTS[at], lists = kinds.every(k => LIST.has(k)), own = kinds[0] === OWN, { got, conns, rows } = await mine(me);
     if (!got) return { ok: true, ready: true, loading: true };
     if (!rows.length) return { ok: true, ready: true, none: !!got.none, may: !!got.any, part: at, connections: [], cols: [], rows: [] };
-    const fits = l => (!genie || (genie === 'on') === !l.off) && (!active || (active === 'active') === !l.inactive), shown = rows.filter(fits), cols = new Map(), cells = new Map(), content = at === 'content' ? await contentOf(conns) : [];
+    const fits = l => (!genie || (genie === 'on') === !l.off) && (!active || (active === 'active') === !l.inactive), shown = rows.filter(fits), cols = new Map(), cells = new Map(), content = own ? await contentOf(conns, at) : [];
     for (const [i, c] of conns.entries()) for (const kind of kinds) {
       const its = shown.filter(l => l.c === i).map(l => l.id), { fields, held } = await fieldsOf(c, kind, its, content);
       for (const f of fields) { const col = cols.get(f.id) || cols.set(f.id, { ...f, p: kind, n: 0, by: [] }).get(f.id); col.by.push(i); if (!f.ro) delete col.ro; }
       for (const id of its) { const all = cells.get(id) || cells.set(id, new Map()).get(id); for (const [f, v] of held.get(id) || []) if (cols.has(f)) { all.set(f, v); cols.get(f).n++; } }
     }
     const ids = [...cols.keys()], said = new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about`) : []).map(u => [N(u.id), u])), of = id => cols.get(id), first = new Map(ids.map((id, i) => [id, i]));
-    const list = ids.filter(id => said.has(id)).sort((a, b) => kinds.indexOf(of(a).p) - kinds.indexOf(of(b).p) || (at === 'content' ? first.get(a) - first.get(b) : of(b).n - of(a).n || names(said.get(a).name, said.get(b).name))), col = new Map(list.map((id, i) => [id, i]));
-    const waits = new Map(), key = at === 'content' ? (await E.ids()).field : new Map(); for (const c of conns) for (const w of (await pms.waitsOf(c.id)).filter(w => kinds.includes(w.part || OWN))) waits.set(w.obj, [...(waits.get(w.obj) || []), ...said$(w, id => col.get(id), key)]);
+    const list = ids.filter(id => said.has(id)).sort((a, b) => kinds.indexOf(of(a).p) - kinds.indexOf(of(b).p) || (own ? first.get(a) - first.get(b) : of(b).n - of(a).n || names(said.get(a).name, said.get(b).name))), col = new Map(list.map((id, i) => [id, i]));
+    const waits = new Map(), key = own ? (await E.ids()).field : new Map(); for (const c of conns) for (const w of (await pms.waitsOf(c.id)).filter(w => kinds.includes(w.part || OWN))) waits.set(w.obj, [...(waits.get(w.obj) || []), ...said$(w, id => col.get(id), key)]);
     return { ok: true, ready: true, may: true, part: at, connections: conns.map(c => ({ h: c.handle, name: c.name, pms: c.pms, own: c.own, may: c.may, running: c.running, perm: Object.fromEntries(kinds.map(k => [k, c.perm[k] || 'none'])), can: kinds.filter(k => (c.can.get(k) || {}).size), lent: c.own ? undefined : kinds.filter(k => c.lent.includes(k)) })),
       kinds: await calledOf(kinds.filter(k => k !== OWN)),
       cols: list.map(id => { const { key, p, is, must, ro, n, by } = of(id), u = said.get(id); return { k: key, p, e: id, h: u.handle, name: u.name, about: p === OWN ? u.about : '', is, must: must || undefined, ro, most: key === 'Title' ? MOST.title : undefined, n, by }; }),
@@ -73,7 +75,7 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
   }
   /* The same, as whoever has it open asks for it (apps/13790.live.js): whole, or what is new since the mark they have. A line is known by its listing. Where there is nothing to change yet it is asked afresh each time */
   const open = (me, { part = '', genie = '', active = '', since, wait, gone } = {}) => {
-    signedIn(me); const what = { part: Object.hasOwn(PARTS, part) ? part : 'content', genie: ['on', 'off'].includes(genie) ? genie : '', active: ['active', 'inactive'].includes(active) ? active : '' };
+    signedIn(me); const what = { part: Object.hasOwn(PARTS, part) ? part : FIRST, genie: ['on', 'off'].includes(genie) ? genie : '', active: ['active', 'inactive'].includes(active) ? active : '' };
     return !live ? page(me, what) : live.open(['editor', me.id, ...Object.values(what), stance(me, Object.values(RIGHTS).flat())].join(' '), () => page(me, what), { id: r => r.h, keeps: s => s.rows.length > 0, since, wait, gone });
   };
   // what these kinds are called: a kind → its name

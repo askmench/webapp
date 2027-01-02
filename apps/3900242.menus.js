@@ -6,8 +6,8 @@ module.exports = {
   ListingsTabs: { listings: 'Listings', mapping: 'Mapping', licenses: 'Licenses', listingchannels: 'ListingChannels', directrentals: 'DirectRentals', listingtags: 'ListingsByTag', listingstudio: 'ListingStudio', homefile: 'HomeFile', listingeditor: 'ListingEditor' },
   // what ties listings to one another: the row of tabs of Mappings, all of them first. The entity of each of the others is what a link's value names (apps/3900242.js)
   ListingLinks: { _: 'names tips', '': 'EveryListingLink', calendar: 'CalendarSync', price: 'MirrorPricing', unit: 'SameRentalUnit' },
-  // the three sheets of the tab Editor (PARTS, apps/3900242.editor.js). What stands under the first are its columns
-  EditorParts: { _: 'names', content: 'ListingContent', checklist: 'ListingChecklist', custom: 'CustomFieldsOfListings' },
+  // the sheets of the tab Editor (PARTS, apps/3900242.editor.js). What stands under one are its columns, but for the checklist and the custom fields, which are kinds of their own
+  EditorParts: { _: 'names', content: 'ListingContent', financials: 'ListingFinancials', property: 'ListingProperty', stay: 'ListingStay', checklist: 'ListingChecklist', custom: 'CustomFieldsOfListings' },
   ListingsFilters: { _: 'names', tag: 'ListingsFiltersTags', genie: 'ListingsFiltersGenieStatus', pms: 'ListingsFiltersInThePMS', listed: 'ListingsFiltersListed',
     src: 'ListingsFiltersSource' },
   ListingsGenieStatus: { _: 'names', '': 'ListingsGenieStatusOnOrOff', on: 'ListingsGenieStatusOn', off: 'ListingsGenieStatusOff' },
