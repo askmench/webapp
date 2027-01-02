@@ -261,12 +261,12 @@ async function lookUp(who, root, key, model, system, parts, opts, include = '') 
 /* A maker that keeps what it was asked for the next question that begins the same way (`keeps`: OpenAI, from GPT-5.6 on) charges a quarter more for all it keeps. What a question asked once would leave there is never read again, so
    nothing of it is to be kept: prompt_cache_options says so. `kept`: the models that do not take that choice, as each said itself */
 const kept = new Set();
-const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '', turns = false, keeps = false } = {}) => ({
-  who, video: false, url: true, draws, films, web: !!looks,
+const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = false, batches = false, draws = false, films = false, bytes: inBytes = false, edits = '', looks = '', shows = '', turns = false, keeps = false, hears = false } = {}) => ({
+  who, video: false, url: true, draws, films, hears, web: !!looks,
   mute: id => mute(maker, id),               // whether a model of this service plainly answers no intent
   // the model a key makes pictures or video with: Mench's list first (see drawModel)
   async pickMedia(key, kind, listed) {
-    if (!(kind === 'video' ? films : draws)) return '';
+    if (!(kind === 'sound' ? hears : kind === 'video' ? films : draws)) return '';
     const list = async () => { const r = await call(base(env, url) + '/models', { headers: { authorization: 'Bearer ' + key } }); return r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data.sort((a, b) => N(b.created || 0) - N(a.created || 0)).map(m => String(m.id)) : null; };
     return drawModel(who, maker, kind, key, list, listed);
   },
@@ -288,6 +288,18 @@ const openaiLike = (who, env, url, maker, tokens, { via: call = call0, exact = f
     const one = r.status === 200 && r.data && Array.isArray(r.data.data) ? r.data.data[0] : null, bytes = await bytesOf(one && { b64: one.b64_json, url: one.url });
     const u = (r.data && r.data.usage) || {};
     return bytes ? { bytes, model, used: used(u.input_tokens, u.output_tokens) || undefined } : fault(r.status === 200 ? 500 : r.status, who, r && r.data);
+  },
+  /* a piece of a recording in words: { text } or { error }. `piece`: { bytes, type }; `names`: whom and what they may name, as it is written, which is all it is told beside the sound */
+  async hear(key, model, piece, names = '') {
+    if (!hears) return { error: Sx('SayDoesNotPutSoundIntoWordsHere4dfh', "{} does not put sound into words here", who) };
+    if (!model) return { error: Sx('SayYourKeyOffersNoModelThatPutsSoundIntoWords97xx', "Your {} key offers no {model} that puts sound into words", who) };
+    for (let turn = 0; ; turn++) {
+      let r; try { const form = new FormData(); form.append('model', model); if (names) form.append('prompt', String(names).slice(0, 900)); form.append('file', new Blob([piece.bytes], { type: piece.type }), 'piece.m4a');
+        const got = await fetch(base(env, url) + '/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + key }, body: form, signal: AbortSignal.timeout(300000) }); r = { status: got.status, data: await got.json().catch(() => null) }; } catch (e) { r = { status: 0, data: null }; }
+      if (r.status === 200 && r.data && typeof r.data.text === 'string') return { text: r.data.text.trim() };
+      if (turn < 2 && (r.status === 0 || r.status === 429 || r.status >= 500)) { await new Promise(done => setTimeout(done, 2000 * (turn + 1))); continue; }      // one of many pieces: asked again, twice
+      return fault(r.status === 200 ? 500 : r.status, who, r.data);
+    }
   },
   /* one video (xAI): asked for, then waited on, up to ten minutes. { bytes, model, seconds } or { error }. `of`: a video there
      is, to change (up to 8.7 seconds long) or to go on from (2 to 15 seconds, by 2 to 10 more), which one of its models does;
@@ -490,7 +502,7 @@ const SERVICES = {
       return text.trim() ? { text, used: got, ...(short ? { short } : {}), ...(looked ? { web: true, pages, opened: seen, raw: is.map(c => String(c.text || '')).join('') } : {}) } : { ...fault(r && r.status === 200 ? 500 : r ? r.status : 0, 'Anthropic', r && r.data, r && r.status === 200 ? (r.data && r.data.stop_reason) || '' : undefined), ...(got ? { used: got } : {}) };
     }
   },
-  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', turns: true, keeps: true, shows: 'web_search_call.action.sources' }) },      // @ChatGPT
+  [ID.CHATGPT]: { ...openaiLike(Sx.late(() => Sx('SayOpenAI9wo9', "{OpenAI}")), 'AI_BASE_CHATGPT', 'https://api.openai.com/v1', ID.CHATGPT, 'max_completion_tokens', { draws: true, batches: true, edits: 'list', looks: 'responses', turns: true, keeps: true, hears: true, shows: 'web_search_call.action.sources' }) },      // @ChatGPT
   [ID.GROK]: { ...openaiLike(Sx.late(() => Sx('SayXAI3c03', "{xAI}")), 'AI_BASE_GROK', 'https://api.x.ai/v1', ID.GROK, 'max_tokens', { draws: true, films: true, bytes: true, edits: 'one', looks: 'responses' }) },      // @Grok
   // @Muse: Meta's Muse models, through the Meta Model API, which speaks OpenAI's Chat Completions. Pictures by Muse Image.
   muse: { ...openaiLike(Sx.late(() => Sx('SayMeta', "{Meta}")), 'AI_BASE_MUSE', 'https://api.meta.ai/v1', 'muse', 'max_completion_tokens', { draws: true, edits: 'file', looks: 'responses' }) },

@@ -2,7 +2,7 @@
 // What an answer took and what that cost, as the lines it ends with. What Mench is, in full: https://mench.com/about
 'use strict';
 /* Pure: nothing of Mench is read here. A price is what Mench's lists say of one version, for a million tokens, one picture, one second of
-   video or one search; `use` is what a service counted. The tokens, the pictures, the video and the searches of one answer each have a
+   video or of sound put into words, or one search; `use` is what a service counted. The tokens, the pictures, the video and the searches of one answer each have a
    price of their own, and what they come to is added up, one total for each currency. */
 const N = Number;
 
@@ -22,6 +22,7 @@ function costOf(p, u) {
   }
   if (u.images) { if (p.each === undefined) return null; c += u.images * p.each; }
   if (u.seconds) { if (p.second === undefined) return null; c += u.seconds * p.second; }
+  if (u.heard) { if (p.heard === undefined) return null; c += u.heard * p.heard; }
   if (u.searches) { if (p.search === undefined) return null; c += u.searches * p.search; }
   return c;
 }
@@ -36,7 +37,7 @@ function tally(f, text, media) {
   const u = text.used, sum = (kind, what) => media.filter(x => x.kind === kind).reduce((t, x) => t + N(x.use[what]), 0), says = (to, n) => { if (to && n) out.push('@' + to.handle + ' ' + n); };
   if (u && f.input && f.output) out.push('@' + f.input.handle + ' ' + u.input, '@' + f.output.handle + ' ' + u.output);
   if (u) { says(f.cached, u.cached); says(f.wrote, u.wrote); }
-  says(f.image, media.filter(x => x.kind === 'image').length); says(f.video, Math.round(sum('video', 'seconds') * 10) / 10); says(f.search, sum('search', 'searches'));
+  says(f.image, media.filter(x => x.kind === 'image').length); says(f.video, Math.round(sum('video', 'seconds') * 10) / 10); says(f.sound, sum('sound', 'heard')); says(f.search, sum('search', 'searches'));
   /** @type {Map<number, number>} */ const sums = new Map();
   const add = (currency, c) => { if (c !== null) sums.set(currency, (sums.get(currency) || 0) + c); };
   // a service that says what it charged for the answer is taken at its word, in US dollars (@OpenRouter); any other is priced from Mench's lists

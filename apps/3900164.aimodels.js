@@ -394,7 +394,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
         .map(c => String(String(c.value || '').split('\n')[1] || '').trim()));          // every icon the app has worn
       const rows = await q(`SELECT DISTINCT u.id, u.handle FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
           JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
-        WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels') ORDER BY u.id`, [app.id, INCLUDE]);
+        WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND (${BORN('v')} LIKE '%versions' OR ${BORN('v')} LIKE '%imagemodels' OR ${BORN('v')} LIKE '%videomodels' OR ${BORN('v')} LIKE '%soundmodels') ORDER BY u.id`, [app.id, INCLUDE]);
       const todo = rows.filter(r => !seen.has(N(r.id)) && seen.add(N(r.id)));
       if (!todo.length) continue;
       const made = await write(async run => {

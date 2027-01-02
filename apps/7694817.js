@@ -17,6 +17,8 @@
 //                    number or @DistilledSource with the number of what was kept of it, then the kind of each piece and of each name, in
 //                    their order, each an entity, and of a page its address (valueOf).
 //                    Taken back when the member takes the distillation off their list. With @DistilledName and a number: the entity chosen for that one of its names.
+//   a call           one whose recording its member chose, or whose words they pasted and said so: put into words, and written down as notes and
+//                    promises (apps/7694817.calls.js)
 //   what was read    pasted words and a web page are kept as a document only their member reads (apps/7694820.js, written): an intent
 //                    that references @Distill, as @DistilledSource with a mark of its words, and, of a page, the entity that page is
 //                    (apps/7722709.js), and leads to its parts. The same words are kept once. No AI model is told it, but where
@@ -32,7 +34,7 @@
 // Who reads a kept piece is its member's to choose, only they or everyone, but a piece taken from words only some may
 // read is always limited to its member: nothing private is opened by keeping it.
 // What a model sends back is information: no @handle or #hashtag in it becomes a link, and nothing it says is carried out.
-const mench = require('../interactions');
+const mench = require('../interactions'), spaces = require('../spaces');
 const often = require('../often');
 const together = require('../together');
 const { made } = require('../memory');
@@ -43,11 +45,11 @@ const skill = require('../skills').reads({ DistillWhatIsWorthKeeping: { needs: '
 const { idsOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 const { markOf } = require('./7694820');                       // a document, and the mark its words leave: Knowledge
-const aboutOf = require('./7694817.about');
+const aboutOf = require('./7694817.about'), calls = require('./7694817.calls');
 
-const { NEXT, MENTION, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
+const { NEXT, MENTION, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), given = require('../given');
 const N = Number, REPLIES = ANSWERS;
-const BORN = { app: 'Distill', list: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion' };
+const BORN = { app: 'Distill', list: 'Distilled', todo: 'todo', fact: 'Fact', decision: 'Decision', task: 'StepToTake', question: 'OpenQuestion', call: 'WordsOfACall', due: 'DueDate' };
 const KINDS = { f: 'fact', d: 'decision', t: 'task', q: 'question' };
 // what its links say, each an entity (named.js): what a reference to @Distill is, of which kind a piece is, and a name
 const named = require('../named'), { SAYS, NAMED } = aboutOf, PIECE = named({ f: BORN.fact, d: BORN.decision, t: BORN.task, q: BORN.question });
@@ -86,15 +88,16 @@ function valueRead(v) {
 // A kept piece as its member's intent: its words, its limit right under them, what it is, where it was distilled, the entities it is about, and what it leads back to: the intent
 // that was read, or, as an answer, the document that pasted words or a page were kept as (`answers`)
 const keptText = ({ me, text, alone, kind, is = 0, app, of, n, about = [], source, answers = 0 }) => [inert(oneLine(text, MOST.piece)).replace(/^[\s`~]+/, '') || '-', ...(alone ? [';@' + N(me)] : []), ...(kind ? ['@' + N(kind)] : []), '@' + N(app) + ' ' + SAYS.say('piece', N(of), N(n)), ...(is ? ['@' + N(is)] : []), ...about.map(id => '@' + N(id)), ...(source ? ['#' + N(source)] : []), ...(answers ? ['+#' + N(answers)] : [])].join('\n');
-// what a member typed to point at: a #hashtag, a web address, or words of their own
+// what a member pointed at: a #hashtag, a web address, a recording they chose, or words of their own
 function pointed(from) {
   const s = String(from || '').trim();
+  if (/^@[A-Za-z0-9]{1,80}$/.test(s)) return { from: 'r', handle: s.slice(1) };      // a recording, by the entity it is
   if (/^#?[A-Za-z0-9]{1,55}$/.test(s) && /[A-Za-z]/.test(s) && (s[0] === '#' || !/\s/.test(s)) && s.length <= 56 && (s[0] === '#' || /^[A-Z]/.test(s) && /[a-z]/.test(s) && /[A-Z0-9]/.test(s.slice(1)))) return { from: 'p', tag: s.replace(/^#/, '') };
   if (!/\s/.test(s) && /^(https:\/\/|[a-z0-9-]+(\.[a-z0-9-]+)+\/?)/i.test(s) && s.length <= MOST.address) return { from: 'w', url: s };
   return { from: 't', text: s };
 }
 
-module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], things, freeHandle, entities, webPages = null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _me => [], id: async me => N(me.id) }, LIMITS = [], things, freeHandle, entities, webPages = null, sounds = null, task = null, log = () => {} }) => {      // sounds: { file(me, handle), read(url), pieces(bytes, ext, most) }, the recordings of a member; task(site, me, text): makes one
   const { Say } = pub, whoAndWhat = aboutOf({ q, pub, things, freeHandle, may: entities });
   async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
@@ -111,6 +114,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   // What is to be read: { from, title, text, chars, cut, intents, limited, intent, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
     const at = pointed(typed);
+    if (at.from === 'r') return recorded(me, at.handle);
     if (at.from === 't') { const text = whole(at.text).trim(); if (text.length < 40) throw new Say(Sx('SayPointItAtAnIntentByItsHashtagAWebAddressOrPa2gka', "Point it at {an intent} by its #{hashtag}, a web address, or paste the words to read: 40 characters at least"));
       return { from: 't', title: oneLine(text.split('\n')[0], MOST.title), parts: knowledge.cut(text.slice(0, MOST.paste)), text: text.slice(0, MOST.paste), chars: Math.min(text.length, MOST.paste), cut: Math.max(0, text.length - MOST.paste), intents: 0, limited: false }; }
     if (at.from === 'w') { if (!fetch) return { from: 'w', url: at.url }; const got = await knowledge.fetched(me, at.url), text = got.parts.join('\n\n');
@@ -134,10 +138,25 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     if (!read) throw new Say(Sx('SayThatIntentIsNotYoursToRead', "That {intent} is not yours to read"));
     return { from: 'p', intent: root, title, text: parts.join('\n\n'), chars: size, cut, intents: read, limited, ids: order };
   }
+  // A recording of a member's: what was said in it where it was put into words before, else how long it is, what that is taken to cost and who does it
+  async function recorded(me, handle) {
+    const k = await known(), file = sounds ? await sounds.file(me, handle) : null; if (!file) throw new Say(Sx('SayThatIsNotARecordingOfYours', "That is not a recording of yours"));
+    const base = { from: 'r', file, title: '', text: '', chars: 0, cut: 0, intents: 0, limited: true }, [doc] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: file.id, entity_type: MENTION, 'p.entity_creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :app AND s.entity_out IS NULL AND s.intent_out IS NULL AND ${SAYS.at('s.value', 'source')})`, given: { app: k.app } }, 'p.id, p.body', 'l.id DESC', 1);
+    if (doc) { const ids = (await mench.links(q, { intent_in: doc.id, entity_type: NEXT, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_out', 'l.num, l.id')).map(l => N(l.intent_out)), said = new Map((await mench.intents(q, { id: ids }, 'id, body')).map(p => [N(p.id), String(p.body || '').split('\n\n').slice(1).join('\n\n')])), all = ids.map(id => said.get(id) || '').join('\n\n').trim(), text = all.slice(0, calls.CALL.read);
+      return { ...base, intent: N(doc.id), title: oneLine(String(doc.body).split('\n')[0], MOST.title), text, chars: text.length, cut: Math.max(0, all.length - text.length) }; }
+    const got = await sounds.read(file.url), cut = got && got.bytes ? await sounds.pieces(got.bytes, got.ext, calls.CALL.piece) : null; if (!cut) throw new Say(Sx('SayThatRecordingCouldNotBeRead', "That recording could not be read"));
+    const by = await ai.listener(me); return { ...base, pieces: cut.pieces, seconds: cut.length, by: by ? by.app.name : '', dollars: by && by.second !== null ? by.second * cut.length : null };
+  }
+  // ...put into words, and these kept at once, so that they are there whatever becomes of the rest
+  async function heard(site, me, k, src, { day, names }) {
+    const [app] = await mench.entities(q, { id: k.app }, 'handle'), r = await ai.hear(site, me, { pieces: src.pieces, names, length: src.seconds, title: Sx('SayOfACallPutIntoWords3ii1', "{} of a call put into words", calls.minuteOf(src.seconds)), refs: [app.handle], limits: [';@' + me.id] }), words = calls.wordsOf(src.pieces.map((p, i) => ({ at: p.at, text: r.texts[i] })));
+    if (words.length < 40) throw new Say(Sx('SayNothingCouldBeUnderstoodInThatRecording', "Nothing could be understood in that recording")); const text = words.slice(0, calls.CALL.read); Object.assign(src, { title: Sx('SayWhatWasSaidInACallOn0rtk', "What was said in a call on {}", day), text, parts: knowledge.cut(words), chars: text.length, cut: words.length - text.length });
+    src.intent = await write(run => readKept(run, site, me, k, src)); log('member ' + me.id + ' had ' + Math.round(src.seconds) + ' seconds of a call put into words');
+  }
   // The conversation a distillation read, as it stands: the intents in it, and whether anything in it is kept to a few (a reply can be, under an intent that is open)
   const wasRead = async (me, intent) => { const [p] = intent ? await mench.intents(q, { id: intent }, 'hashtag') : []; return p ? sourceOf(me, '#' + p.hashtag).then(s => ({ limited: s.limited, intents: s.ids }), () => ({ limited: true, intents: [] })) : { limited: false, intents: [] }; };
   const modelOf = async (me, to) => { const d = await ai.resolveModel(me, to); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it")); return d; };
-  const shownSource = src => ({ kind: src.from === 'p' ? 'intent' : src.from === 'w' ? 'web' : 'text', title: src.title, url: src.url || '', chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, intents: src.intents, limited: src.limited });
+  const shownSource = src => ({ kind: src.from === 'p' ? 'intent' : src.from === 'w' ? 'web' : src.from === 'r' ? 'sound' : 'text', title: src.title, url: src.url || '', ...(src.seconds ? { length: calls.minuteOf(src.seconds), by: src.by, dollars: src.dollars } : {}), chars: src.chars, tokens: Math.ceil(src.chars / 4), cut: src.cut, intents: src.intents, limited: src.limited });
 
   // What would be read, and by whom: nothing is asked of a model, and nothing is written
   async function read(site, me, body) {
@@ -151,19 +170,19 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     const value = SAYS.say('source', markOf(src.parts)), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, entity_type: MENTION, value, 'p.entity_creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
     if (had) return N(had.id);
     const [page] = src.from === 'w' && webPages ? await webPages.write(run, site, me.id, [{ url: src.url, title: src.title }], { looked: true }) : [], day = new Date().toISOString().slice(0, 10);
-    return (await knowledge.written(run, site, me, { only: me.id, title: src.title, about: page ? page.id : 0, app: k.app, value, parts: src.parts,
-      said: src.from === 'w' ? Sx('SayReadFromOnWithDistill5qjs', "Read from {} on {}, with {Distill}.", src.url, day) : Sx('SayPastedIntoDistillOn6a2d', "Pasted into {Distill} on {}.", day) })).id;
+    return (await knowledge.written(run, site, me, { only: me.id, title: src.title, about: page ? page.id : src.from === 'r' ? src.file.id : 0, app: k.app, value, parts: src.parts,
+      said: src.from === 'r' ? Sx('SayPutIntoWordsByDistillOn0c4m', "Put into words by {Distill} on {}.", day) : src.from === 'w' ? Sx('SayReadFromOnWithDistill5qjs', "Read from {} on {}, with {Distill}.", src.url, day) : Sx('SayPastedIntoDistillOn6a2d', "Pasted into {Distill} on {}.", day) })).id;
   }
   // Distill it: one question to the member's model, with their key; what came back is kept as an intent by that model, and the member is linked to it
   async function distill(site, me, body) {
     mayUse(me);
-    const k = await ready(), src = await sourceOf(me, body.from), d = await modelOf(me, body.to);
+    const k = await ready(), src = await sourceOf(me, body.from), d = await modelOf(me, body.to), call = src.from === 'r' || body.call === true, day = calls.isDay(String(body.day || '')) ? String(body.day) : new Date().toISOString().slice(0, 10), names = oneLine(String(body.names || ''), MOST.piece); if (call && !calls.ready()) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet")); if (src.from === 'r' && !src.text) await heard(site, me, k, src, { day, names });
     const [au] = await mench.entities(q, { id: k.app }, 'handle');      // what the intent says it is: a distillation, by the handle the app wears today
-    let pieces = [], about = [];
-    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...askFor(src), limits: [';@' + me.id],
-      title: Sx('SayDistilled5idp', "Distilled: {}", src.title || '-'), refs: [au.handle],
-      reshape: raw => { ({ pieces, about } = answerOf(raw)); return pieces.length ? bodyOf(pieces, about) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
-    await write(async run => { if (src.from !== 'p') src.intent = await readKept(run, site, me, k, src);
+    let pieces = [], about = [], title = ''; const own = call && k.call ? (await mench.entities(q, { id: k.call }, 'handle'))[0] : null;
+    const made = await ai.aside(site, me, { app: d.app.handle, model: d.model || '', may: () => pressed(me.id), ...(call ? { ...calls.askFor({ text: src.text, day, names, whose: me.name || me.handle }), reads: calls.CALL.read + 2000 } : askFor(src)), limits: [';@' + me.id],
+      title: call ? () => title || Sx('SayACallOn30eg', "A call on {}", day) : Sx('SayDistilled5idp', "Distilled: {}", src.title || '-'), refs: [au.handle, ...(own ? [own.handle] : [])],
+      reshape: raw => { if (call) { const a = calls.answerOf(raw, MOST.pieces); if (!a) return ''; title = a.title; pieces = [...a.notes.map(text => ({ kind: 'f', text })), ...a.promises.map(p => ({ kind: 't', text: p.what }))]; return pieces.length ? calls.bodyOf(a) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } ({ pieces, about } = answerOf(raw)); return pieces.length ? bodyOf(pieces, about) : Sx('SayNothingInItWasWorthKeeping8r3n', "Nothing in it was worth keeping."); } });
+    await write(async run => { if (src.from !== 'p' && !(src.from === 'r' && src.intent)) src.intent = await readKept(run, site, me, k, src);
       await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.list, intent_out: N(made.id), num: pieces.length, value: valueOf(src, pieces, about) }); });
     log('member ' + me.id + ' had ' + (src.from === 'p' ? 'a conversation of ' + src.intents + ' intents' : src.from === 'w' ? 'a web page' : 'pasted words') + ' distilled into ' + pieces.length + ' pieces about ' + about.length + ' names');
     return { ok: true, intent: made.hashtag, pieces: pieces.length, names: about.length, by: made.by };
@@ -175,12 +194,12 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, if: SAYS.at('l.value', 'piece') }, 'l.value, p.hashtag');
     const keptAt = new Map(); for (const r of kept) { const m = /^@\d+ (\d+) (\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
     const sources = rows.map(r => valueRead(r.value)), ps = sources.filter(s => s && s.intent).map(s => s.intent), names = new Map(ps.length ? (await mench.intents(q, { id: ps }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]) : []);
-    const out = [];
+    const ofCalls = new Set(k.call ? (await mench.links(q, { intent_in: rows.map(r => N(r.id)), entity_in: k.call, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(l => N(l.intent_in)) : []), out = [];
     for (let i = 0; i < rows.length; i++) { const r = rows[i], src = sources[i]; if (!src) continue;
-      const words = await ai.readAs(r, me), lines = String(words || '').split('\n'), pieces = bodyRead(lines.slice(1).join('\n'), src.kinds);
+      const words = await ai.readAs(r, me), lines = String(words || '').split('\n'), pieces = bodyRead(lines.slice(1).join('\n'), src.kinds), call = ofCalls.has(N(r.id)), said = call ? calls.saidOf(lines.slice(1).join('\n')) : new Map();
       out.push({ id: N(r.id), link: N(r.link), intent: r.hashtag, title: oneLine((lines[0] || '').replace(/[@#]/g, ''), 140), by: { handle: r.by, name: r.byname },
         source: { kind: src.from === 'p' ? 'intent' : src.from === 'w' ? 'web' : 'text', intent: src.intent ? names.get(src.intent) || '' : '', id: src.intent, url: src.url },
-        pieces: pieces.map(p => ({ n: p.n, kind: KINDS[p.kind], text: p.text, kept: keptAt.get(N(r.id) + ':' + p.n) || '' })), about: aboutOf.linesRead(lines.slice(1).join('\n'), src.names) }); }
+        pieces: pieces.map(p => ({ n: p.n, kind: KINDS[p.kind], text: p.text, ...(said.get(p.n) || {}), kept: keptAt.get(N(r.id) + ':' + p.n) || '' })), ...(call ? { call, notes: keptAt.get(N(r.id) + ':0') || '' } : {}), about: aboutOf.linesRead(lines.slice(1).join('\n'), src.names) }); }
     return out;
   }
   async function page(site, me, intent = '', of = '') {      // of: the entity whose Context this was opened from
@@ -190,22 +209,37 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     if (!k.app || !k.list) return { ...base, connected: false, choices: [], dflt: null, list: [] };
     if (intent) { const [p] = await mench.intents(q, { named: String(intent).replace(/^#/, '') }, 'id'), [one] = p ? await mine(me, k, N(p.id)) : [];
       if (!one) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
+      if (one.call) { const people = await peopleOf(me); return { ok: true, abouts: base.abouts, one: { ...one, id: undefined, link: undefined, limited: true, about: [], people: people.map(({ handle, name }) => ({ handle, name })), pieces: one.pieces.map(p => (p.kind === 'task' && !p.kept ? { ...p, to: calls.meant(p.who, people) } : p)) } }; }
       const { limited, intents } = await wasRead(me, one.source.kind === 'intent' ? one.source.id : 0), at = one.about.length ? await whoAndWhat.kinds() : {}, had = one.about.length ? await whoAndWhat.chosen(me, k.list, one.id) : new Map(), found = await whoAndWhat.found(me, one.about.filter(x => !had.has(x.n)).map(x => x.name), intents);
       const names = new Map(had.size ? (await mench.entities(q, { id: [...had.values()] }, 'id, handle')).map(u => [N(u.id), u.handle]) : []);
       const about = one.about.filter(x => at[x.kind]).map(x => ({ n: x.n, kind: { name: at[x.kind].name, cover: at[x.kind].cover }, name: x.name, says: x.says, pieces: x.pieces.length, kept: names.get(had.get(x.n)) || '', found: (found.get(x.name) || []).map(({ handle, name, cover, says, named }) => ({ handle, name, cover, says, named })) }));
       return { ok: true, abouts: base.abouts, one: { ...one, id: undefined, link: undefined, limited, about, mayMake: about.length ? await whoAndWhat.mayMake(me) : false } }; }
     const choices = await ai.modelChoices(me).catch(() => []), d = await ai.resolveModel(me, '').catch(() => null), list = await mine(me, k);
-    return { ...base, connected: !!d, choices, dflt: d ? { handle: d.handle, name: d.name } : null,
-      list: list.map(x => ({ intent: x.intent, title: x.title, by: x.by, source: { kind: x.source.kind, intent: x.source.intent, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
+    return { ...base, connected: !!d, calls: calls.ready(), choices, dflt: d ? { handle: d.handle, name: d.name } : null,
+      list: list.map(x => ({ intent: x.intent, title: x.title, by: x.by, call: x.call, source: { kind: x.source.kind, intent: x.source.intent, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.list) return 0;
     return N((await mench.links(q, { entity_type: LISTED, entity_out: k.list, entity_in: me.id, entity_creator: me.id, intent_out: mench.SOME, if: `NOT ${SAYS.at('l.value', 'chosen')}` }, 'count(*)::int AS n'))[0].n); };
+
+  // Whom a promise can be given to: its member, and who shares a space with them
+  async function peopleOf(me) { const p = await spaces.now(), ids = [N(me.id), ...spaces.mates(p, me.id).keys()]; return (await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`, 'id')).map(u => ({ id: N(u.id), handle: u.handle, name: u.name })).sort((a, b) => (N(b.id === N(me.id)) - N(a.id === N(me.id))) || a.name.localeCompare(b.name)); }
+  /* Of a call: its notes as one intent, and a task for each promise its member said yes to. Kept for a space they are in, both are for who is in it; else for its member alone. body: { notes: whether the notes are kept,
+     picks: [{ n, to: whom it is given to, by their handle, day }], of: what it is about } */
+  async function keepCall(site, me, body, k, d) {
+    const its = (Array.isArray(body.picks) ? body.picks : []).filter(x => x && typeof x === 'object').map(x => ({ to: String(x.to || '').replace(/^@/, '').toLowerCase(), day: calls.isDay(String(x.day || '')) ? x.day : '', p: d.pieces.find(p => p.n === N(x.n) && p.kind === 'task' && !p.kept) })).filter(x => x.p), notes = d.pieces.filter(p => p.kind !== 'task'), whole = body.notes === true && !d.notes && notes.length > 0;
+    if (!its.length && !whole) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep")); const people = await peopleOf(me), wrong = its.find(x => x.to && !people.some(u => u.handle.toLowerCase() === x.to)); if (wrong) throw new Say(Sx('SaySharesNoSpaceWithYou5zce', "@{} shares no {space} with you", wrong.to));
+    const of = body.of ? await abouts.id(me, body.of) : 0, space = of && spaces.stand(await spaces.now(), N(me.id)).opens.has(N(of)) ? N(of) : 0, h = new Map((await mench.entities(q, { id: [me.id, k.app, k.task, k.todo, k.due, k.call, of].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])), at = id => '@' + h.get(N(id)), reads = ';' + at(space || me.id), about = of && N(of) !== space && N(of) !== N(me.id) ? [at(of)] : [], made = [];
+    for (const { p, to, day } of its) { const who = people.find(u => u.handle.toLowerCase() === to);
+      const r = await task(site, me, [p.text, '', ...(p.who ? [p.at ? Sx('SaySaidSoInACallAt9enn', "{} said so in a call, at {}.", inert(p.who), p.at) : Sx('SaySaidSoInACall4705', "{} said so in a call.", inert(p.who)), ''] : []), at(k.task), at(k.app) + ' ' + SAYS.say('piece', d.id, p.n), ...about, at(k.todo), ...(who ? [given.now.mark + who.handle] : []), ...(day ? [at(k.due) + ' ' + day] : []), ...(d.notes ? ['+#' + d.notes] : []), reads].join('\n')); made.push({ id: N(r.id), tag: r.hashtag }); }
+    const one = whole ? await write(run => pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: calls.notesText({ title: d.title, reads: ';@' + (space || N(me.id)), marks: ['@' + k.app + ' ' + SAYS.say('piece', d.id, 0), '@' + k.call, ...(about.length ? ['@' + N(of)] : [])], notes: notes.map(p => p.text), tasks: made.map(m => m.id) }) })) : null; if (one && !one.limited) throw new Error('The notes of a call were not limited');
+    log('member ' + me.id + ' kept ' + (one ? 'the notes of a call and ' : '') + made.length + ' tasks of it' + (space ? ', for space ' + space : '')); return { ok: true, kept: (one ? 1 : 0) + made.length, notes: one ? one.hashtag : '', intents: [...(one ? [one.hashtag] : []), ...made.map(m => m.tag)], alone: !space };
+  }
 
   // Keep what its member ticked: each piece an intent of theirs, each name an entity, found or made, that the pieces about it reference. What is kept already is passed over.
   async function keep(site, me, body) {
     mayUse(me);
     const k = await ready(), [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '') }, 'id'), [d] = p ? await mine(me, k, N(p.id)) : [];
-    if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
+    if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours")); if (d.call) return keepCall(site, me, body, k, d);
     const picks = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(N))].filter(n => d.pieces.some(x => x.n === n && !x.kept));
     const ticked = new Map((Array.isArray(body.about) ? body.about : []).filter(x => x && typeof x === 'object').map(x => [N(x.n), x])), names = d.about.filter(x => ticked.has(x.n));
     if (!picks.length && !names.length) throw new Say(Sx('SayTickThePiecesToKeep', "Tick the pieces to keep"));

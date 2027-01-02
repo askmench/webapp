@@ -140,6 +140,14 @@ function sizeOf(b, ext) {
 }
 function orientedSideways(b) { const at = b.indexOf(Buffer.from('Exif\0\0', 'latin1')); const t = at > 0 && at < 64 ? orientationOf(b.subarray(at + 6)) : 0; return t >= 5 && t <= 8; }
 
+/** Where a recording is quiet, in seconds, as ffmpeg says it (silencedetect): [{ from, to }] @param {string} said */
+const quietIn = said => [...String(said || '').matchAll(/silence_start: (-?[\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map(m => ({ from: Math.max(0, Number(m[1])), to: Number(m[2]) }));
+/** The seconds its pieces begin at, none of them longer than `most`: cut in the middle of the longest quiet in the second half of what one may be, or at its end where nobody pauses @param {number} length @param {{ from: number, to: number }[]} quiet @param {number} most */
+function cutsOf(length, quiet, most) {
+  const at = [0]; for (let from = 0; length - from > most;) { const near = quiet.map(x => ({ mid: (x.from + x.to) / 2, long: x.to - x.from })).filter(x => x.mid > from + most / 2 && x.mid <= from + most).sort((a, b) => b.long - a.long)[0]; from = near ? near.mid : from + most; at.push(from); }
+  return at;
+}
+
 module.exports = ({ env = process.env, log = () => {}, store: given = null } = {}) => {
   const prefix = env.MEDIA_PREFIX === undefined ? 'm/' : env.MEDIA_PREFIX, dir = env.MEDIA_DIR || '';
   // Where files are kept (the AWS key is a connection, not a setting): the bucket of the AWS connection the home site
@@ -157,7 +165,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   const opened = () => { const s = at(); return s && openOf === s.bucket + '\n' + s.region ? open : null; };
 
   // The body of a request, written to a file of its own while it is hashed, and stopped the moment it is too large.
-  function receive(req, voice, data, paper) {
+  function receive(req, voice, data, paper, call) {      // call: a recording of a call, which may be as large as a video, since only its sound is kept (spoken)
     return new Promise((resolve, reject) => {
       const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex')), file = fs.createWriteStream(tmp, { mode: 0o600 });
       let size = 0, ext = null, limit = data ? LIMIT.data : LIMIT.video, head = Buffer.alloc(0), done = false;
@@ -179,7 +187,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
             if (voice) { ext = VOICE[ext] || ext; if (!ext || !KINDS[ext] || KINDS[ext][0] !== 'audio') return fail(new Refuse(Sx('SayThatIsNotAVoiceNoteThisSiteTakes', "That is not a voice note this {site} takes"))); }
             if (ext === 'heic') return fail(new Refuse(Sx('SayThatIsAHEICOrAVIFPictureWhichBrowsersDoNotSh02r9', "That is a HEIC or AVIF picture, which browsers do not show. Send it as a JPEG")));
             if (!ext) return fail(new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakesJPEGPNGG4ff2', "That is not a photo or a video this {site} takes: JPEG, PNG, GIF, WebP, MP4, MOV or WebM")));
-            limit = limitOf(ext);
+            limit = call ? LIMIT.video : limitOf(ext);
           }
         }
         if (size > limit) return fail(new Refuse(data ? Sx('SayThatFileIsTooLargeToKeepUpToMBAreKept83pb', "That file is too large to keep: up to {} MB are kept", (limit / MB)) : Sx('SayThatFileIsTooLargeACanBeUpToMB09tj', "That file is too large: a {} can be up to {} MB", (kindOf(ext || 'mp4')[0]), (limit / MB)), 413));
@@ -227,10 +235,10 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   // A file sent sealed (a photo or a video in a message): cleaned the same way, then sealed before it is kept, and named by a
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
   // read an intent that shows it. `paper`: it may be a PDF as well. Kept sealed or not at all.
-  async function takeSealed(req, base, sealing, voice, paper, data) {
+  async function takeSealed(req, base, sealing, voice, paper, data, call) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
     if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);
-    return store(await receive(req, voice, data, paper), base, sealing);
+    const got = await receive(req, voice, data, paper, call); return store(call ? await spoken(got) : got, base, sealing);
   }
   // The file of an import, sent as the body of a request: kept the same way, and named by a fingerprint that says
   // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
@@ -246,6 +254,14 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     if (!st || !st.size) { fs.unlink(out, () => {}); return { tmp, size }; }
     fs.unlink(tmp, () => {});
     return { tmp: out, size: st.size };
+  }
+  // A recording of a call, from a film or a sound: what was said, in one channel, as small as it can still be understood. An hour of it is about 14 MB
+  const sayOnly = (src, out, part = []) => ['-hide_banner', '-loglevel', 'error', '-y', ...part, '-i', src, '-vn', '-map_metadata', '-1', '-ac', '1', '-ar', '16000', '-c:a', 'aac', '-b:a', '32k', '-f', 'ipod', out];
+  async function spoken({ tmp, ext, size }) {
+    if (!(await hasFfmpeg())) { fs.unlink(tmp, () => {}); throw new Refuse(Sx('SayThisServerCannotReadRecordings', "This server cannot read recordings"), 503); }
+    const out = tmp + '.say', r = await run(sayOnly(tmp, out), 900000), st = r.ok ? await fs.promises.stat(out).catch(() => null) : null; fs.unlink(tmp, () => {});
+    if (!st || !st.size) { fs.unlink(out, () => {}); throw new Refuse(Sx('SayThereIsNoSoundInThatFile', "There is no sound in that file")); } if (st.size > LIMIT.audio) { fs.unlink(out, () => {}); throw new Refuse(Sx('SayThatRecordingIsTooLong', "That recording is too long"), 413); }
+    return { tmp: out, ext: 'm4a', size: st.size };
   }
   // Remove camera metadata before hashing, whether the picture is kept openly or sealed.
   async function cleanPhoto(tmp, ext) {
@@ -440,6 +456,17 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     });
   }
 
+  // A recording in pieces no longer than `most` seconds, for an AI that puts sound into words: { length, pieces: [{ at: the second it begins at, bytes, type }] }, cut where nobody speaks. null where there is no ffmpeg, or nothing to hear
+  async function pieces(bytes, ext, most) {
+    if (!(await hasFfmpeg())) return null;
+    return scratch(bytes, ext, async (src, base) => {
+      const { length } = measured((await run(['-hide_banner', '-i', src], 15000)).err); if (!length) return null;
+      const quiet = length > most ? quietIn((await run(['-hide_banner', '-nostats', '-i', src, '-vn', '-af', 'silencedetect=noise=-32dB:d=0.35', '-f', 'null', '-'], 600000)).err) : [], at = cutsOf(length, quiet, most), out = [];
+      for (const [i, from] of at.entries()) { const file = base + '.p' + i + '.m4a', r = await run(sayOnly(src, file, ['-ss', from.toFixed(2), '-t', ((at[i + 1] || length) - from).toFixed(2)]), 300000), b = r.ok ? await fs.promises.readFile(file).catch(() => null) : null; if (!b || !b.length) return null; out.push({ at: from, bytes: b, type: 'audio/mp4' }); }
+      return { length, pieces: out };
+    });
+  }
+
   // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
   // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
   // What that try came to, for whoever asks afterwards (Mench Tests): { ok: true | false | null (not tried yet), at, where, why, off, keeps: why nothing can be deleted }.
@@ -466,5 +493,6 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // where the bucket's files are read from ('' where there is none): an address in an intent that begins so is Mench's own
   const home = () => (at() ? publicUrl('') : '');
-  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, hasFfmpeg, measured, weighs, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
+  return { get on() { return isOn(); }, apart, drop, undeletable, namesIn, home, take, takeBytes, takeSealed, takeData, DATA, openSealedFile, SEALED_NAME, where, check, tried: () => ({ ...tried }), read, shrink, frames, pieces, hasFfmpeg, measured, weighs, Refuse, LIMIT, KINDS, sniff, sizeOf, cleanJpeg, cleanPng, cleanWebp, NAME };
 };
+Object.assign(module.exports, { quietIn, cutsOf });

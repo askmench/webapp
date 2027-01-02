@@ -190,6 +190,16 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
     s.listen(0, '127.0.0.1', () => ready({ root: 'http://127.0.0.1:' + s.address().port, seen, close: () => new Promise(done => { s.closeAllConnections(); s.close(done); }) })); });
   const fake = handler => fakeWith((one, n) => [200, handler(one.body, n)]);
   const { SERVICES } = require('./3467924.makers'), CLAUDE = SERVICES[3467909], GEMINI = SERVICES[3455007];
+  await test('a piece of a recording is sent with the names it may hold, asked for again when there is too much at once, and a key that is refused is not asked twice', async () => {
+    const said = [[429, { error: { message: 'Slow down' } }], [200, { text: ' The price is fixed. \n' }], [401, { error: { message: 'Incorrect API key provided' } }]], seen = [];
+    const s = http.createServer((req, res) => { const got = []; req.on('data', d => got.push(d)).on('end', () => { seen.push(req.url + ' ' + Buffer.concat(got).toString('latin1')); const [status, data] = said.shift(); res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); }); }); await new Promise(go => s.listen(0, '127.0.0.1', go));
+    process.env.AI_BASE_CHATGPT = 'http://127.0.0.1:' + s.address().port; const hear = (...a) => SERVICES[42858].hear('key', ...a), piece = { bytes: Buffer.from('the sound'), type: 'audio/mp4' };
+    try {
+      assert.deepStrictEqual(await hear('gpt-transcribe', piece, 'Ann, Sea View'), { text: 'The price is fixed.' }); assert.strictEqual(seen.length, 2); for (const x of ['/audio/transcriptions', 'gpt-transcribe', 'Ann, Sea View', 'the sound', 'audio/mp4']) assert.ok(seen[1].includes(x), x);
+      assert.strictEqual((await hear('gpt-transcribe', piece)).trouble, 'key'); assert.strictEqual(seen.length, 3); assert.ok(!/name="prompt"/.test(seen[2]), 'no names, nothing said of them'); assert.ok((await hear('', piece)).error); assert.strictEqual(seen.length, 3);
+    } finally { delete process.env.AI_BASE_CHATGPT; await new Promise(done => { s.closeAllConnections(); s.close(done); }); }
+    assert.ok((await SERVICES[3467909].hear?.('key', 'm', piece) || { error: 1 }).error, 'a service that puts none into words says so');
+  });
   await test('what each round of an answer found is a message of its own at OpenAI, which reads again only up to where one ended; Claude keeps the question and the last round; anybody else is sent one message', async () => {
     const parts = [{ text: 'What needs me?', cache: true }, { text: 'found one', turn: true, cache: false }, { text: 'found two', turn: true, cache: true }], sent = {}, env = { 42858: 'AI_BASE_CHATGPT', 3467909: 'AI_BASE_CLAUDE', 3423948: 'AI_BASE_GROK' };
     for (const [id, base] of Object.entries(env)) { const s = await fake(() => ({ choices: [{ message: { content: '{"title":"Done"}' } }], content: [{ type: 'text', text: '{"title":"Done"}' }], stop_reason: 'end_turn', usage: {} })); process.env[base] = s.root;

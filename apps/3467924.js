@@ -304,7 +304,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // The versions of an app, as Mench lists them: the entities under its list of versions (the entity under the app whose
   // handle ends in "Versions"), in the list's order, newest first. Each answers as one model: the model id is the value of
   // the link that lists it, or, for a version written as a model first answered, its name.
-  //   listedOn   every one an app's list holds ('chat': its versions; 'image', 'video'), the ones their makers shut down among them: what those wrote is still an AI's
+  //   listedOn   every one an app's list holds ('chat': its versions; 'image', 'video', 'sound'), the ones their makers shut down among them: what those wrote is still an AI's
   //   versions, mediaOf   the ones it can be asked as today. One that took the place of others says which (`was`), so that whoever chose one of those is answered by it
   const retired = retirement({ q, write: work => write(work) });
   const listedOn = async (app, kind = 'chat') => (await made('the ' + kind + ' models of ' + app.id, () => kind === 'chat' ? versionsRead(app) : mediaRead(app, kind))).map(v => ({ ...v }));
@@ -315,7 +315,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const versions = app => inUse(app, 'chat'), mediaOf = (app, kind) => inUse(app, kind);
   //   everListed   for several apps at once, what the lists of each hold or ever held, of every kind, and the models of other makers it is a route to: Map(app → { own, via }). What a model wrote is
   //                still its maker's once it was taken off the list
-  const LISTS = v => `(${BORN(v)} LIKE '%versions' OR ${BORN(v)} LIKE '%imagemodels' OR ${BORN(v)} LIKE '%videomodels')`;      // an app's lists of models, by the handles they were born with
+  const LISTS = v => `(${BORN(v)} LIKE '%versions' OR ${BORN(v)} LIKE '%imagemodels' OR ${BORN(v)} LIKE '%videomodels' OR ${BORN(v)} LIKE '%soundmodels')`;      // an app's lists of models, by the handles they were born with
   async function everListed(ids) {
     const out = new Map(ids.map(id => [N(id), { own: [], via: [] }])); if (!ids.length) return out;
     for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
@@ -330,12 +330,12 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE]))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model && !GENERIC(v.model));
   }
-  // The models an app makes pictures or video with, as Mench lists them: the entities under its list of image or video
-  // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
+  // The models an app makes pictures or video with, or puts sound into words with, as Mench lists them: the entities under its list of image, video or sound
+  // models (@GrokImageModels, @GeminiAIVideoModels, @ChatGPTSoundModels...), best first, each with its model id as the value of the link that lists it.
   async function mediaRead(app, kind) {
     return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
       JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
-      WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
+      WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, '%' + kind + 'models']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
   /* Who hears a reply to this intent, for the window of a reply, which says it before anything is written (apps/44403.page.window.js).
@@ -376,7 +376,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       WHERE c.entity_type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
         AND ${LISTS('v')}
       ORDER BY c.entity_out, c.entity_in, c.id DESC`, [ids, of, INCLUDE]))
-      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
+      .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : /soundmodels$/.test(String(r.list)) ? 'sound' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
     // one its maker shut down is asked as the model that took its place (`as`), and as its app where none did
     const off = await retired.off(); if (!rows.some(r => off.has(r.id))) return rows;
     return Promise.all(rows.map(async r => { if (!off.has(r.id)) return r; const to = (await inUse(all.find(a => a.id === r.app), r.kind)).find(v => v.id === off.get(r.id)); return to ? { ...r, model: to.model, was: r.model, listed: true, as: to.id } : { ...r, listed: false }; }));
@@ -1777,9 +1777,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // (`more`: further lines of references the caller knows are sound, each an entity of Mench with what the intent says of it:
   // what a reading of Genie AI's was asked, the skill it went by, the intent it goes on from. Made by the caller, never by the model)
   // (`web`: it may look things up and open pages before it answers, { searches, reads } of them at the most, or open those whose addresses stand in the question, where that is what its maker offers; `by`: the intent this is done for, whose own choices hold, such as how hard the model thinks)
+  // (`reads`: how much of the text it is shown, in characters)
   // (`light`: a small part of some work, such as finding what a message asks for before it is answered. The same AI app does it, in the cheapest version its key offers that is good enough for a light intent)
   const lighter = async (me, app, chars) => { const r = route.choose((await candidates(me, await fields())).filter(c => c.the.id === app.id), { weight: 'light', est: route.estimate('light', chars) }); return (r && r.pick && r.pick.h.model) || ''; };
-  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', light = false, may = null, reshape = null, words = false, web = null, by = 0, files = [] }) {
+  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', light = false, may = null, reshape = null, words = false, web = null, by = 0, files = [], reads = 60000 }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
@@ -1792,7 +1793,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
     if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
     const eyes = files.length ? await seeable(app.service, h.key, files, files.length) : { parts: [], said: [] };      // what it is to look at, each told of in words: that it is there, or why it is not
-    let got = null; try { got = await askWhole(app.service, h.key, model, system, [{ text: g.mask.out([String(text).slice(0, 60000), ...eyes.said].join('\n')) }, ...eyes.parts], { once: true, ...(by ? harness.asking(set) : {}), ...(words ? { words } : {}), ...(web ? { [app.service.web ? 'web' : 'opens']: ' ', searches: web.searches, reads: web.reads } : {}) }); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    let got = null; try { got = await askWhole(app.service, h.key, model, system, [{ text: g.mask.out([String(text).slice(0, reads), ...eyes.said].join('\n')) }, ...eyes.parts], { once: true, ...(by ? harness.asking(set) : {}), ...(words ? { words } : {}), ...(web ? { [app.service.web ? 'web' : 'opens']: ' ', searches: web.searches, reads: web.reads } : {}) }); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     // what came to nothing is paid for as well: written down at the AI itself, since no intent holds it
     const nothing = async kind => { if (got.used) { const f = await fields(), by = (await versions(app)).find(v => v.model === model); await failedAt(site, me, 0, app.id, model, kind, { used: got.used, cost: by ? await costNow(f, by.id, got.used).catch(() => null) : null }); } };
     if (got.error) { await nothing(got.trouble || 'error'); throw new Say(got.error); }
@@ -1808,9 +1809,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // What one use of an AI made and took, kept as an intent by the version that did it: its title, its words, what it is
   // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
   // is. { hashtag, id, by: { id, handle, name } }
-  async function kept(site, me, { app, h, model, got, title, body, refs = [], limits = [], more = [], language = 'en' }) {
-    const m = await marks(), f = await fields(), by = await modelEntity(site, app, model, h.key), price = await priceOf(f, by.id);
-    const took = got && got.used ? tally(f, { used: got.used, price }, []) : [];
+  async function kept(site, me, { app, h, model, as = null, got, media = [], title, body, refs = [], limits = [], more = [], language = 'en' }) {
+    const m = await marks(), f = await fields(), by = as || await modelEntity(site, app, model, h.key), price = await priceOf(f, by.id);      // (as: the entity of a model that stands on no list of versions, such as one that listens)
+    const took = (got && got.used) || media.length ? tally(f, { used: got && got.used, price }, media.map(x => ({ ...x, price }))) : [];
     const none = { marks: new Set(), settings: new Set(), intents: new Set() };
     const head = (await protocol(String(title || '').replace(/\n/g, ' ').slice(0, 140), none, { left: 0 })), words = await protocol(String(body || '').slice(0, 18000), none, { left: 0 });
     const full = [head, words, ...refs.map(r => m.mark(AI_LINKS[0]) + String(r).replace(/^@/, '')), peopleLines(me, h, true, m), ...limits, ...(more || []).map(l => String(l).replace(/[\r\n]+/g, ' ')), ...took].filter(x => x && String(x).trim()).join('\n');
@@ -1821,7 +1822,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
-    const c = got && got.used ? costOf(price, got.used) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
+    const c = got && got.used ? costOf(price, got.used) : media.length ? costOf(price, media[0].use) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
     return { hashtag: done.hashtag, id: N(done.id), by: { id: N(by.id), handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where Mench prices the model in them)
   }
 
@@ -1848,6 +1849,22 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return { text: said, cost: N(cost) || 0, by: d.name };
   }
 
+  /* Who puts a recording into words for a member, with their own key: the first AI app they connected that does (`hears`, apps/3467924.makers.js), in the first of its models on Mench's list that the key offers (@ChatGPTSoundModels). { app, h, model, second: what a second of it costs, in US dollars } or null */
+  async function listener(me) {
+    for (const app of me && me.id ? await mine(me) : []) { if (!app.service || !app.service.hears) continue; const h = await held(q, me, app.id); if (!h) continue;
+      const list = await mediaOf(app, 'sound'), model = await app.service.pickMedia(h.key, 'sound', list.map(v => v.model)), f = await fields(), at = list.find(v => v.model === model), price = at ? await priceOf(f, at.id) : null; if (model) return { app, h, model, as: at || null, second: price && price.heard !== undefined ? price.heard : null }; }
+    return null;
+  }
+  /* A recording put into words: its pieces asked for a few at once, and what it took kept as an intent of the model that heard it, limited as `limits` says: { texts: what was said in each piece, by, intent, cost }. `names`: whom and what it may name, as it is written. `length`: how many seconds all of it is */
+  async function hear(site, me, { pieces, names = '', length, title, refs = [], limits = [], more = [] }) {
+    const who = await listener(me); if (!who) throw new Say(Sx('SayConnectChatGPTWithYourOwnKeyFirstItPutsTheRe6tqs', "Connect {ChatGPT} with your own key first: it puts the recording into words"));
+    if (!asked(me.id, HOUR.answers)) throw new Say(manySays()); { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
+    const g = await guardOf(me), texts = [], left = pieces.map((p, i) => [i, p]); let error = '';
+    await Promise.all(Array.from({ length: 4 }, async () => { while (left.length && !error) { const [i, p] = left.shift(), r = await who.app.service.hear(who.h.key, who.model, p, g.mask.out(names)); if (r.error) error = r.error; else texts[i] = r.text; } }));
+    if (error) throw new Say(error); const words = texts.join('\n\n').trim(), barred = g.set.never.length ? guardRules.holds(words, g.set.never) : ''; if (barred) throw new Say(harness.neverSays(who.app.service.who, barred, g.field('never')));
+    const made = await kept(site, me, { app: who.app, h: who.h, model: who.model, as: who.as, media: [{ kind: 'sound', use: { heard: Math.round(length) } }], title, body: '', refs, limits, more });
+    return { texts, by: made.by, intent: made.hashtag, cost: made.cost };
+  }
   // One use of an AI feature of a member's (apps/3895805.js) by another app, asked of who does that feature for them with
   // their own key: Genie AI reading a guest's message (apps/7704294.js). null where nobody does it (turned off, or no AI
   // app connected); else what aside() hands back, with the app and the model that did it. What it made references the
@@ -1957,7 +1974,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, notebookFor, paidFor, paidForEach, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
+  return { notebooks: agents, notebookFor, paidFor, paidForEach, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp, listener, hear,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; apps/7723776.context.js)

@@ -16,12 +16,13 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // as the value of the link that lists the version), and logged to the cost entity of the currency those prices are in:
   // the entity listed both under @AIUsage and under that currency. All of these are entities and links on Mench (registry.js).
   // Pictures and video are measured the same way (@ImagesMade, @VideoSeconds) and priced from @ImagePrice (a picture) and
-  // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's.
-  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', perToken: 'characterspertoken', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
+  // @VideoPrice (a second), or by the token for a picture model priced that way; their cost is added to the answer's. Sound put
+  // into words is measured by @SoundSeconds and priced from @SoundPrice, a second of it.
+  const FIELD = { input: 'inputtokens', output: 'outputtokens', app: 'aiusage', inPrice: 'inputprice', outPrice: 'outputprice', perToken: 'characterspertoken', image: 'imagesmade', video: 'videoseconds', imgPrice: 'imageprice', vidPrice: 'videoprice', sound: 'soundseconds', soundPrice: 'soundprice', search: 'websearches', searchPrice: 'websearchprice', usd: 'usdollars', time: harness.BORN.seconds, rounds: harness.BORN.rounds,
     cached: 'cachedinputtokens', wrote: 'cachewritetokens', cachedPrice: 'cachedinputprice', writePrice: 'cachewriteprice',
     auto: harness.BORN.auto, batch: harness.BORN.batch, team: harness.BORN.team, flow: harness.BORN.flowRun, runs: harness.BORN.runs, sandbox: harness.BORN.sandbox, rank: harness.BORN.rank, things: harness.BORN.things, fell: harness.BORN.fallback, dayCap: harness.BORN.day, weekCap: harness.BORN.week, monthCap: harness.BORN.month, overCap: harness.BORN.spent, appCap: harness.BORN.appBudget, modelCap: harness.BORN.modelBudget };      // @PaymentCurrency lists the currencies
   // the entities an answer is measured by and says of itself: they are the platform's to reference, not an AI's in its own words
-  const measured = f => [f.rank, f.things, f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.auto, f.batch, f.team, f.flow, f.runs, f.sandbox, f.fell, f.dayCap, f.weekCap, f.monthCap, f.overCap, f.appCap, f.modelCap, f.time, f.rounds, f.search, ...f.costs].filter(Boolean).map(x => N(x.id));
+  const measured = f => [f.rank, f.things, f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, f.sound, f.soundPrice, f.auto, f.batch, f.team, f.flow, f.runs, f.sandbox, f.fell, f.dayCap, f.weekCap, f.monthCap, f.overCap, f.appCap, f.modelCap, f.time, f.rounds, f.search, ...f.costs].filter(Boolean).map(x => N(x.id));
   async function fields() {
     // found by the handles they were born with, so each can be renamed on Mench
     const ids = await idsOf(q, Object.values(FIELD)), rows = await mench.entities(q, { id: Object.values(ids) }, 'id, handle');
@@ -39,7 +40,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // a picture, { second } a second of video, and the one currency all of those lists are under. Null when unpriced. An AI app is
   // asked what a look at the web costs with a key of its maker: { search }.
   async function priceOf(f, entityId) {
-    const lists = [['input', f.inPrice], ['output', f.outPrice], ['cached', f.cachedPrice], ['wrote', f.writePrice], ['each', f.imgPrice], ['second', f.vidPrice], ['search', f.searchPrice]].filter(x => x[1]);
+    const lists = [['input', f.inPrice], ['output', f.outPrice], ['cached', f.cachedPrice], ['wrote', f.writePrice], ['each', f.imgPrice], ['second', f.vidPrice], ['heard', f.soundPrice], ['search', f.searchPrice]].filter(x => x[1]);
     if (!lists.length || !entityId) return null;
     const rows = await mench.links(q, { entity_in: lists.map(x => x[1].id), entity_out: entityId, entity_type: INCLUDE, alone: true }, 'entity_in, value', 'id DESC');
     const at = id => { const r = rows.find(x => N(x.entity_in) === N(id)), v = r ? Number(String(r.value || '').replace(/[$,\s]/g, '')) : NaN; return Number.isFinite(v) && v >= 0 ? v : null; };
@@ -154,7 +155,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function hiddenCounts(me) {
     if (!me || (await harnessOf(me)).showCost) return undefined;
     const f = await fields();
-    return [f.input, f.output, f.cached, f.wrote, f.time, f.rounds, f.runs, f.search, f.image, f.video, ...f.costs].filter(x => x && x.handle).map(x => String(x.handle).toLowerCase());
+    return [f.input, f.output, f.cached, f.wrote, f.time, f.rounds, f.runs, f.search, f.image, f.video, f.sound, ...f.costs].filter(x => x && x.handle).map(x => String(x.handle).toLowerCase());
   }
   const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent, harness.BORN.askedBy, harness.BORN.quiet, agentRules.BORN.limit, agentRules.BORN.price];      // an intent one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
   // The split (shared keys, and who an answer is billed to): what this member's keys paid for over a stretch of time, added

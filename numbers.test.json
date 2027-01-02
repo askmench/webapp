@@ -1156,5 +1156,7 @@
  "EmailsLookedAtInOneTurn": 60,
  "EmailsInOneQuestion": 12,
  "CharactersOfAnEmailLookedAt": 2500,
- "DaysForAnEmailThatNamesNoDay": 2
+ "DaysForAnEmailThatNamesNoDay": 2,
+ "SecondsOfSoundAtOnce": 180,
+ "CharactersOfACallRead": 200000
 }

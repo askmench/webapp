@@ -19,6 +19,11 @@ test('pictures and seconds of video are counted and priced, and what has no pric
   assert.deepStrictEqual(tally(f, { used: { input: 5, output: 5 }, price: null }, [{ kind: 'image', use: { images: 1 }, price: null }]), ['@In 5', '@Out 5', '@Images 1']);
   assert.deepStrictEqual(tally(f, { used: null, price: null }, [{ kind: 'video', use: { seconds: 8 }, price: { second: 0.1, currency: 7 } }]), ['@Video 8', '@CAD 0.8']);
 });
+test('sound put into words is counted and priced by the second', () => {
+  const heard = { ...f, sound: S('SoundSeconds') };
+  assert.deepStrictEqual(tally(heard, { used: { input: 1000, output: 100 }, price: fable }, [{ kind: 'sound', use: { heard: 3730 }, price: { heard: 0.000075, currency: USD } }]), ['@In 1000', '@Out 100', '@SoundSeconds 3730', '@USD 0.29175']);
+  assert.deepStrictEqual(tally(heard, { used: null, price: null }, [{ kind: 'sound', use: { heard: 60 }, price: null }]), ['@SoundSeconds 60'], 'what has no price is counted and not costed');
+});
 test('a service that says what it charged is taken at its word', () => {
   assert.deepStrictEqual(tally(f, { used: { input: 10, output: 20, cost: 0.0042 }, price: fable }, []), ['@In 10', '@Out 20', '@USD 0.0042']); assert.deepStrictEqual(tally(f, { used: { input: 10, output: 20, cost: 0 }, price: null }, []), ['@In 10', '@Out 20', '@USD 0']);
 });
