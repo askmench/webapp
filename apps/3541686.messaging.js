@@ -122,8 +122,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function saidIn(t) {
     const conns = [t.f.source.id, ...t.f.source.kin], rows = await engine.threadRows(q, conns, t.f.row.intent, t.f.source.id), ids = rows.filter(x => x.blind).slice(-400).map(x => x.id), said = [];
     let guest = 0;
+    const W = ids.length && inbox.went ? await inbox.went(ids) : new Map();                 // which way each went, where a link says it (apps/3900164.went.js)
     if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body', 'id')) {
-      const m = inbox.read(await inbox.opened(p)); said.push({ way: m.way, via: m.via });
+      const m = inbox.read(await inbox.opened(p)), w = W.get(N(p.id)); if (w) m.way = w.way; said.push({ way: m.way, via: m.via });
       if (m.way === 'in' && !conns.includes(N(p.creator))) guest = N(p.creator);
     }
     return { said, guest };

@@ -251,5 +251,20 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.strictEqual(await inbox.pending(me), null);
   });
 
+  await test('which way a message went is what its link says, and what its first line says where it has none', async () => {
+    const NOW = 1.8e9, me = { id: 1 }, site = { id: 1 }; require('../spaces').stub([]);
+    const threads = [{ id: 200, last: NOW - 60, way: '→', said: 'Thanks' }, { id: 201, last: NOW - 120, said: 'Hello there' }, { id: 202, last: NOW - 180, said: 'Anyone?' }, { id: 203, last: NOW - 240, ways: [801], came: [803], said: 'By mail' }];
+    const links = new Map([[200, [811, null]], [201, [812, null]], [203, [811, 803]]]), base = mench$({ threads }), asked = []; let away = false;
+    const q = async (sql, args = []) => { if (!/l\.intent_in, l\.entity_out, l\.entity_in/.test(sql)) return base(sql, args); if (away) throw new Error('the links are away'); const ids = args.flat().map(Number); asked.push(ids.filter(id => id >= 200 && id < 300).join()); return [...links].filter(([id]) => ids.includes(id)).map(([id, [list, by]]) => ({ intent_in: id, entity_out: list, entity_in: by })); };
+    const own = { index: async () => ({ rows: [] }), dress: async () => [], tags: async () => new Map(), listed: async () => [], viewOf: async () => null, faces: async () => new Map() }, logged = [];
+    const on = (extra, more = {}) => inboxOn({ threads }, { q, now: () => NOW * 1000, own: () => own, actions: () => told([], 0), pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G' }] }, engine: { ids: async () => ({ ...AT, extra }) }, log: l => logged.push(l), ...more });
+    const rows = async inbox => (await inbox.list(site, me, { state: 'all' })).threads.filter(t => /^T2/.test(t.tag)).map(t => [t.tag, t.done, t.last.way, (t.way || {}).name]);
+    const lists = { messagesthatcamein: 811, messagesthatwentout: 812, linesnotfortheotherside: 813 }, inbox = on(lists);
+    assert.deepStrictEqual(await rows(inbox), [['T200', false, 'in', undefined], ['T201', true, 'out', undefined], ['T202', false, 'in', undefined], ['T203', false, 'in', 'Email']], 'the link before the arrow, and the way the link names before what the line calls it');
+    assert.strictEqual(asked[0], '200,201,202,203', 'asked for all of them at once'); await rows(inbox); assert.ok(asked.length > 1 && asked.slice(1).every(a => a === '202'), 'what a link said is kept: only the one that has none is asked for again');
+    const had = asked.length; assert.deepStrictEqual(await rows(on({})), [['T200', true, 'out', undefined], ['T201', false, 'in', undefined], ['T202', false, 'in', undefined], ['T203', false, 'in', 'Airbnb']], 'a Mench that does not hold the lists reads the first lines, as before'); assert.strictEqual(asked.length, had, 'and asks for no link');
+    away = true; assert.deepStrictEqual((await rows(on(lists))).map(r => r[2]), ['out', 'in', 'in', 'in'], 'and so does one whose links cannot be asked for'); assert.ok(logged.length >= 1 && /^\[inbox\] which way some messages went was not read/.test(logged[0]));
+  });
+
   console.log(process.exitCode ? 'inbox: some tests failed' : 'inbox: ' + passed + ' tests passed');
 })();

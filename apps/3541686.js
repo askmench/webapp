@@ -43,6 +43,7 @@ const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs:
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('../spaces'), { may, through } = require('../rights');      // who opens a space, those above it among them; and who was given a key action
 const M = require('./3900164.pmsmodel');
+const went = require('./3900164.went');                    // which way each message went, as a link says it
 const { means } = require('../theirwords');         // what a line of a PMS's log says happened
 const bookings = require('./3900264.bookings');            // whether a stay was confirmed
 const viewsOf = require('./3541686.views');                // the views a member made for themselves
@@ -109,6 +110,19 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const aboutListing = new Set(threadKinds.filter(k => M.KINDS[k].rel && M.KINDS[k].rel.Listings));
   // the words of an intent
   const open = async p => String(p.body || '');
+  // Which way each of these messages went, by the link that says so (apps/3900164.went.js): Map(intent → { way, by: the way the other side wrote by, or 0 }). A message never goes another way, so what was found is kept.
+  // One that has no link is not among them, and is read by the arrow in its first line, as every message was: so is every one where the links cannot be asked for
+  const wents = new Map();
+  async function wentOf(ids) {
+    const lack = [...new Set(ids.map(N))].filter(id => id && !wents.has(id)); if (!lack.length || !engine || !engine.ids) return wents;
+    try {
+      const side = new Map(Object.entries(went.listsOf(((await engine.ids()) || {}).extra || {})).filter(x => x[1]).map(([way, id]) => [id, way])); if (!side.size) return wents;
+      if (wents.size > 200000) wents.clear();
+      for (const l of await mench.links(q, { intent_in: lack, entity_type: LISTED, entity_out: [...side.keys()] }, 'l.intent_in, l.entity_out, l.entity_in')) wents.set(N(l.intent_in), { way: side.get(N(l.entity_out)), by: N(l.entity_in) || 0 });
+    } catch (e) { log('[inbox] which way some messages went was not read, and their first lines say it: ' + String(e && e.message).slice(0, 120)); }
+    return wents;
+  }
+  const readAs = (x, w) => (w ? { ...x, way: w.way } : x);
   // Is this member told how whoever writes through a connection is reached? Whoever made it, runs a space it is shared with or was given the key action @MayReadContacts there; anybody else reads the conversation without it (hush)
   const tellsOf = async me => { const how = me ? await spaces.of(me) : null, all = may(me, 'MayReadPrivateValues'); return s => all || (!!how && through(me, 'MayReadContacts', s, how)); }, quiet = (x, told) => (told === false ? { ...x, title: hush(x.title), who: hush(x.who) } : x);
 
@@ -149,12 +163,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   async function spoke(rows, counts, trusted) {
     const said = [...counts].sort().join(), key = r => r.tail + '|' + said, lack = rows.filter(r => !ends.has(key(r))); if (!lack.length) return ends;
     if (ends.size > 50000) ends.clear();
-    const handed = handedOn((await markIds()).AssistantSteppedBack), item = (p, at) => { const x = read(String(p.body || '')); return { no: N(p.id), way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words, handed: handed(p.body) }; }, end = items => ({ ...endOf(items, counts), said: lastSaid(items) });
-    const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p])), deeper = [];
+    const handed = handedOn((await markIds()).AssistantSteppedBack), item = (p, at) => { const x = readAs(read(String(p.body || '')), wents.get(N(p.id))); return { no: N(p.id), way: x.way, by: trusted.has(N(p.creator)) ? 0 : N(p.creator), at, words: x.words, handed: handed(p.body) }; }, end = items => ({ ...endOf(items, counts), said: lastSaid(items) });
+    const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p])), deeper = []; await wentOf([...tails.keys()]);
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), end([x])); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
-      for (const m of await mench.links(q, { with: { p: 'intent_in' }, intent_out: part.map(r => r.intent), entity_type: REPLY, entity_creator: [...trusted], newest: { most: DEEP, each: 'intent_out', order: 'l.num DESC, l.id DESC', if: listOrder.WHEN('l') } }, 'l.intent_out AS thread, l.num, p.id, p.entity_creator AS creator, p.body', 'l.num DESC, l.id DESC')) of.get(N(m.thread)).push(item(m, N(m.num)));
-      const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p]));
+      const ms = await mench.links(q, { with: { p: 'intent_in' }, intent_out: part.map(r => r.intent), entity_type: REPLY, entity_creator: [...trusted], newest: { most: DEEP, each: 'intent_out', order: 'l.num DESC, l.id DESC', if: listOrder.WHEN('l') } }, 'l.intent_out AS thread, l.num, p.id, p.entity_creator AS creator, p.body', 'l.num DESC, l.id DESC');
+      const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p])); await wentOf([...ms.map(m => N(m.id)), ...firsts.keys()]);
+      for (const m of ms) of.get(N(m.thread)).push(item(m, N(m.num)));
       for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), end(list)); } }
     return ends;
   }
@@ -391,11 +406,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!rows.length) return new Map(); const conns = new Set(ix.sources.flatMap(s => [s.id, ...(s.kin || [])])), byId = new Map(ix.sources.map(s => [s.id, s])), at = await engine.ids();
     const intents = new Map((await mench.intents(q, { id: [...new Set(rows.flatMap(r => [r.intent, r.tail]))], body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body')).map(p => [N(p.id), p])), wrote = rows.map(r => N((intents.get(r.tail) || {}).creator)).filter(id => id && !conns.has(id));
     const who = [...new Set([...rows.map(r => r.guest), ...wrote].filter(Boolean))], [titles, names] = await Promise.all([named(at, who, [...conns]), wrote.length ? mench.entities(q, { id: [...new Set(wrote)] }, `id, coalesce(nullif(name, ''), handle) AS name`) : []]), plain = new Map(names.map(u => [N(u.id), u.name])), out = new Map();
-    const writers = await faces(rows.flatMap(r => writesNow(r).map(w => w.who))), tells = await tellsOf(me), newest = r => (r.fixed || []).filter(x => x.at >= r.last).slice(-1), did = await fixed.told(rows.flatMap(newest)); for (const r of rows) {
+    const writers = await faces(rows.flatMap(r => writesNow(r).map(w => w.who))), tells = await tellsOf(me), newest = r => (r.fixed || []).filter(x => x.at >= r.last).slice(-1), did = await fixed.told(rows.flatMap(newest)), W = await wentOf(rows.map(r => r.tail)); for (const r of rows) {
       const head = intents.get(r.intent), tail = intents.get(r.tail) || head; if (!head) continue;
-      const src = byId.get(r.source), told = tells(src), h = quiet(read(await open(head)), told), t = tail === head ? h : quiet(read(await open(tail)), told), by = N(tail.creator), l = r.listing ? ix.listings.get(r.listing) : null, fresh = (r.reviews || []).filter(v => v.last >= r.last), w = givenTo(r), task = newest(r).map(x => did.get(x.id)).find(Boolean);
+      const src = byId.get(r.source), told = tells(src), h = quiet(read(await open(head)), told), t = readAs(tail === head ? h : quiet(read(await open(tail)), told), W.get(N(tail.id))), by = N(tail.creator), l = r.listing ? ix.listings.get(r.listing) : null, fresh = (r.reviews || []).filter(v => v.last >= r.last), w = givenTo(r), task = newest(r).map(x => did.get(x.id)).find(Boolean);
       const line = fresh.length ? 'review' : task ? 'fixed' : t.way === 'note' && conns.has(by) ? happened(t.words) || 'log' : '', short = words => words.replace(/\s+/g, ' ').slice(0, ROWS.shown), called = (titles.get(r.guest) || {}).text || '';      // (line: the newest thing is a line of the log, a review, or a task of it that is done: shown as the action it is)
-      out.set(r.intent, { tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, called: called || undefined, way: wayOf(ix, r, t.via), time: r.last ? new Date(r.last * 1000).toISOString() : null, done: !waits(r), gone: r.gone,
+      out.set(r.intent, { tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, called: called || undefined, way: wayOf(ix, r, t.via, (W.get(N(tail.id)) || {}).by), time: r.last ? new Date(r.last * 1000).toISOString() : null, done: !waits(r), gone: r.gone,
         read: !!r.read, begun: r.begun ? short(r.begun) : undefined, writing: writingSaid(r, writers), priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined, assigned: w ? { handle: w.handle, name: w.name } : undefined, listing: l ? { handle: l.handle, name: l.name } : undefined,
         last: line === 'fixed' ? { act: { kind: line, ...task, said: Sx('SayTheTaskIsDone7uuk', "The {task} is done: {}", short(task.intent.title)) } } : line ? { act: { kind: line, said: line === 'review' ? '' : short(t.words) } } : { way: t.way, mine: by === me.id || undefined, who: called && (t.way === 'in' || conns.has(by)) ? '' : called ? (titles.get(by) || {}).text || plain.get(by) || t.who : t.who, via: t.via, text: short(t.words) } });
     }
@@ -482,9 +497,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const [titles, stay, reads] = await Promise.all([named(at, [...entities.keys()].filter(opaque), trusted), f.row.kind === 'Conversations' ? stayOf(at, about.filter(opaque), trusted) : null, readsOf(me, f)]);
     const said = id => { const u = entities.get(id); return u ? { handle: u.handle, name: (titles.get(id) || {}).text || u.name || u.handle, cover: u.cover, kind: opaque(id) ? u.name || '' : '' } : null; };
     const head = quiet(read(await open(f.intent)), f.told), items = [], iso = sec => (sec ? new Date(sec * 1000).toISOString() : null), K = await markIds(), handed = handedOn(K.AssistantSteppedBack);
+    const W = await wentOf(page.map(r => r.id));
     for (const r of page) {
       const p = intents.get(r.id); if (!p) continue;
-      const x = quiet(read(await open(p)), f.told), by = conns.has(N(p.creator)) ? null : said(N(p.creator)), what = x.way === 'note' && !by ? happened(x.words) || 'log' : '';
+      const x = readAs(quiet(read(await open(p)), f.told), W.get(N(r.id))), by = conns.has(N(p.creator)) ? null : said(N(p.creator)), what = x.way === 'note' && !by ? happened(x.words) || 'log' : '';
       if (what === 'silent' || (only === 'msgs' && what) || (only === 'acts' && !what)) continue;      // (a message with no words says nothing)
       items.push(what ? { type: 'act', kind: what, tag: p.hashtag, at: iso(r.at), sec: r.at, said: x.words } : { type: 'msg', no: r.id, tag: p.hashtag, time: iso(r.at), sec: r.at, way: x.way, who: x.who, via: x.via, text: x.words, by, handed: handed(p.body) || undefined, to: refs.filter(l => N(l.intent_in) === r.id && r.id !== f.row.intent && N(l.entity_in) !== K.AssistantSteppedBack).map(l => said(N(l.entity_in))).filter(Boolean).slice(0, 8) });
     }
@@ -497,8 +513,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     items.sort((a, b) => a.sec - b.sec); for (const x of items) { const one = new Map(); for (const r of reads) if (r.upto >= x.sec && !one.has(r.who) && !(x.by && x.by.handle === r.handle)) one.set(r.who, { handle: r.handle, name: r.name, you: r.you, at: r.at }); x.seen = [...one.values()]; }
     // its marks, who it can be given to, what was made of it, and the language its other side writes in
     const r = f.row, tm = await staffOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null, answered = Math.max(r.readAt, ...spoken$.filter(m => m.way === 'out').map(m => m.sec)), news = r.waits && !r.read ? items.find(x => x.sec > answered && (x.type === 'act' || x.way === 'in')) : null;
-    const theirs = spoken$.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? await pub.tongue(q, theirs) : null;
-    return { ok: true, tag: f.intent.hashtag, title: head.title, called: (titles.get(f.row.guest) || {}).text || undefined, way: wayOf(f.ix, f.row, (spoken$.filter(m => m.way !== 'note').pop() || {}).via), kind: f.row.kind, source: sourceSaid(f.source), done: !r.waits, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null, only: only || undefined,
+    const theirs = spoken$.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? await pub.tongue(q, theirs) : null, newest$ = spoken$.filter(m => m.way !== 'note').pop();
+    return { ok: true, tag: f.intent.hashtag, title: head.title, called: (titles.get(f.row.guest) || {}).text || undefined, way: wayOf(f.ix, f.row, (newest$ || {}).via, newest$ ? (W.get(N(newest$.no)) || {}).by : 0), kind: f.row.kind, source: sourceSaid(f.source), done: !r.waits, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null, only: only || undefined,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), items, stay: stay || undefined, fresh: news ? news.sec : undefined, older: cut - ROWS.thread > 0 ? String(cut - ROWS.thread) : '', readers: await namesOf([f.source.id, ...(f.source.spaces || [])]),
       read: !!r.read, begun: r.begun || undefined, writing: writingSaid(r, await faces(writesNow(r).map(w => w.who))), keeps: !!K.L.begun || undefined, look: !r.readAt || r.readAt < r.last || undefined, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
@@ -506,7 +522,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       ...(await asidesOf(me, f, all.length ? all[all.length - 1].id : 0)), primary: await primaryOf(me), spoken: spoken || undefined };
   }
   // where whoever is on the other side of a thread writes: of the channels it came by the one its last message says, or the first
-  const wayOf = (ix, r, via) => { const all = ix.channels.filter(x => r.ways.includes(x.id)), x = all.find(x => x.name === via) || all[0]; return x && { handle: x.handle, name: x.name, cover: x.cover }; };
+  const wayOf = (ix, r, via, by = 0) => { const all = ix.channels.filter(x => r.ways.includes(x.id)), x = (by && all.find(x => x.id === by)) || all.find(x => x.name === via) || all[0]; return x && { handle: x.handle, name: x.name, cover: x.cover }; };
   // what a connection and its spaces are called: who may read what it brought in
   const namesOf = async ids => { const at = new Map((await mench.entities(q, { id: ids.map(N) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return ids.map(id => at.get(N(id))).filter(Boolean); };
   // What was made of a thread: its newest summary (stale where newer messages came since), and the languages it was put into
@@ -564,7 +580,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const all = (await engine.threadRows(q, [f.source.id, ...f.source.kin], f.row.intent, f.source.id)).filter(r => r.blind).slice(-most);
     const intents = new Map((all.length ? await mench.intents(q, { id: all.map(r => r.id), body: mench.SOME }, 'id, hashtag, body') : []).map(p => [N(p.id), p]));
     const out = [];
-    for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = quiet(read(await open(p)), f.told); out.push({ id: r.id, tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
+    const W = await wentOf(all.map(r => r.id));
+    for (const r of all) { const p = intents.get(r.id); if (!p) continue; const x = readAs(quiet(read(await open(p)), f.told), W.get(N(r.id))); out.push({ id: r.id, tag: p.hashtag, way: x.way, who: x.who, time: r.at ? new Date(r.at * 1000).toISOString() : '', text: x.words }); }
     return out;
   }
   // the lines that limit a thread to its readers: what limits its first intent
@@ -744,6 +761,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tags = new Map((hit.length ? await mench.intents(q, { id: hit.map(x => x.r.intent) }, 'id, hashtag') : []).map(p => [N(p.id), p.hashtag]));
     return hit.map(({ r, names }) => ({ tag: tags.get(r.intent), time: r.last ? new Date(r.last * 1000).toISOString() : null, names, done: !r.waits })).filter(x => x.tag);
   }
-  return { list, choices, view, pending, waiting, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, staffOf, about, opened: open, turnOf };
+  return { list, choices, view, pending, waiting, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, staffOf, about, opened: open, turnOf, went: wentOf };
 };
 Object.assign(module.exports, { read, endOf, lastSaid, happened, spoken, hush, hushed });

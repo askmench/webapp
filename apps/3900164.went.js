@@ -18,7 +18,7 @@ const Sx = require('../say');                                  // what the serve
 const { MENTION, REPLY, LISTED_INTENT: LISTED } = require('../ids'), { WHEN } = require('../listorder');
 const N = Number, low = (/** @type {any} */ h) => String(h || '').toLowerCase(), squeezed = (/** @type {any} */ v) => low(v).replace(/[^a-z0-9]/g, '');
 const MOST = require('../numbers')({ links: 'MessagesSaidWhichWayAtATurn' });
-const LOOK = 500, LONG = 1500, AGAIN = 3600000, NAMES = 600000;      // the threads one question looks at; how many milliseconds a turn goes on looking where none lacks it; after how long all are gone through again; and for how long what a way was ever called is kept
+const LOOK = 2000, LONG = 1500, AGAIN = 3600000, NAMES = 600000;      // the threads one question looks at; how many milliseconds a turn goes on looking where none lacks it; after how long all are gone through again; and for how long what a way was ever called is kept
 const SIGNS = { '\u2190': 'in', '\u2192': 'out', '\u2022': 'note' };
 
 /** the three lists, by the side each is of, as the import holds them (`X`: entities by the handle they were born with, in small letters) @param {Record<string, number>} X */
@@ -64,22 +64,27 @@ function back({ q, write, ids, now = () => Date.now(), log = () => {} }) {
     const began = now(), kinds = new Map(Object.keys(M.KINDS).filter(k => M.KINDS[k].way).map(k => [N(at.kind.get(k)) || 0, M.KINDS[k].way]));
     let wrote = 0, none = 0;
     while (!wrote && now() - began < LONG) {
-      const heads = await mench.links(q, { entity_in: fAt, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, id: { over: after } }, 'l.id, l.intent_in AS head, l.entity_creator AS conn, (SELECT c.entity_domain FROM mench.interactions c WHERE c.id = l.id) AS site', 'l.id', LOOK);
+      const heads = await mench.links(q, { entity_in: fAt, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, id: { over: after } }, 'l.id, l.intent_in AS head, l.entity_creator AS conn', 'l.id', LOOK);
       if (!heads.length) { if (!ended) ended = now(); break; }
-      const of = new Map(heads.map((/** @type {any} */ h) => [N(h.head), { at: N(h.id), conn: N(h.conn), site: N(h.site), msgs: [{ id: N(h.head), by: N(h.conn) }] }]));
-      // every message of theirs: each answers the first one of its thread, in its connection's name, with the second it was sent
-      for (const r of await mench.links(q, { intent_out: [...of.keys()], entity_type: REPLY, entity_creator: [...new Set([...await connsOf(fAt), ...heads.map((/** @type {any} */ h) => N(h.conn))])], if: WHEN('l') }, 'l.intent_out AS head, l.intent_in AS id, l.entity_creator AS conn')) of.get(N(r.head)).msgs.push({ id: N(r.id), by: N(r.conn) });
-      const all = [...of.values()].flatMap(t => t.msgs.map(m => m.id)), had = new Set((await mench.links(q, { intent_in: all, entity_type: LISTED, entity_out: lists }, 'l.intent_in AS id')).map((/** @type {any} */ r) => N(r.id)));
+      const of = new Map(heads.map((/** @type {any} */ h) => [N(h.head), { at: N(h.id), conn: N(h.conn), lack: /** @type {{ id: number, by: number }[]} */ ([]) }])), theirs = [...of.keys()];
+      // Those of their messages that no link says it of, and nothing of the others: where all of them say it, which is nearly always, the database answers with no line at all.
+      // A first message by what stands on the lists; every later one answers it, in its connection's name, with the second it was sent
+      const told = new Set((await mench.links(q, { intent_in: theirs, entity_type: LISTED, entity_out: lists }, 'l.intent_in AS id')).map((/** @type {any} */ r) => N(r.id)));
+      for (const [head, t] of of) if (!told.has(head)) t.lack.push({ id: head, by: t.conn });
+      for (const r of await mench.links(q, { intent_out: theirs, entity_type: REPLY, entity_creator: [...new Set([...await connsOf(fAt), ...heads.map((/** @type {any} */ h) => N(h.conn))])],
+        if: `${WHEN('l')} AND NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = l.intent_in AND w.entity_type = ${LISTED} AND w.entity_out = ANY(:lists::bigint[]))`, given: { lists } }, 'l.intent_out AS head, l.intent_in AS id, l.entity_creator AS conn')) of.get(N(r.head)).lack.push({ id: N(r.id), by: N(r.conn) });
       // whole threads, in their order, until a turn has enough to write
       const due = []; let count = 0;
-      for (const [head, t] of of) { const lack = t.msgs.filter(m => !had.has(m.id)); if (count && count + lack.length > MOST.links) break; after = t.at; if (lack.length) { due.push({ head, t, lack }); count += lack.length; } }
+      for (const [head, t] of of) { if (count && count + t.lack.length > MOST.links) break; after = t.at; if (t.lack.length) { due.push({ head, t, lack: t.lack }); count += t.lack.length; } }
       if (!due.length) continue;
+      // the site each of these threads stands on: that of the link that says when it began
+      const sites = new Map((await mench.interactions(q, { id: due.map(d => d.t.at) }, 'c.id, c.entity_domain AS site')).map((/** @type {any} */ r) => [N(r.id), N(r.site)]));
       const ownWay = new Map((kinds.size ? await mench.links(q, { intent_in: due.map(d => d.head), entity_type: MENTION, entity_in: [...kinds.keys()].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in') : []).map((/** @type {any} */ r) => [N(r.intent_in), kinds.get(N(r.entity_in))]));
       const bodies = new Map((await mench.intents(q, { id: due.flatMap(d => d.lack.map(m => m.id)) }, 'id, body')).map((/** @type {any} */ p) => [N(p.id), String(p.body || '')])), by = await waysBy(X), groups = new Map();
       for (const d of due) for (const m of d.lack) {
         const x = lineOf(bodies.get(m.id)); if (!x.side) { none++; continue; }                                  // its line says no way: it is read as before, and nothing is made up of it
-        const row = linkOf(X, { way: ownWay.get(d.head) || '' }, { intent: m.id, side: x.side, way: by.get(squeezed(x.via)) || '' }), key = d.t.site + ':' + m.by;
-        if (row) (groups.get(key) || groups.set(key, { site: d.t.site, by: m.by, rows: [] }).get(key)).rows.push(row);
+        const row = linkOf(X, { way: ownWay.get(d.head) || '' }, { intent: m.id, side: x.side, way: by.get(squeezed(x.via)) || '' }), site = sites.get(d.t.at) || 0, key = site + ':' + m.by;
+        if (row && site) (groups.get(key) || groups.set(key, { site, by: m.by, rows: [] }).get(key)).rows.push(row);
       }
       for (const g of groups.values()) { await write(run => mench.writeAll(run, g.site, g.by, g.rows)); wrote += g.rows.length; }
     }
