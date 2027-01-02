@@ -1004,7 +1004,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     if (body.filter && typeof body.filter === 'object') { const { list } = await peopleFit(r, st, body.filter, now, undefined, all); picked = list.map(x => x.o).filter(Boolean); team = list.map(x => x.mate).filter(m => m && ENROLLED.includes(m.kind || 'TeamUsers')); }
     else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); team = alone.filter(m => want.has(low(m.handle)) && ENROLLED.includes(m.kind || 'TeamUsers')); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
-    if (!picked.length && !team.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberOrHomeOwnerYouRead', "None of those is a staff {member} or {home owner} you read"));
+    if (!picked.length && !team.length) throw new Say(Sx('SayNoneOfThoseIsAMemberOrAHomeOwnerYouRead', "None of those is {a member} or {a home owner} you read"));
     if (picked.length) (await sets(me, r)).only(picked); if (!team.every(m => m.runs)) throw new Refuse(Sx('SayOnlyWhoeverRunsASpaceTheyAreInChangesThis', "Only whoever runs {a space} they are in changes this"));
     const mine = on ? [] : (await mench.links(q, { entity_in: id, entity_creator: me.id, entity_type: INCLUDE, entity_out: [...picked, ...team].map(o => o.id), alone: true }, 'id')).map(x => N(x.id));
     const rows = on ? [...picked.filter(o => !now.has(o.id)), ...team.filter(m => !m.on)].map(o => ({ t: INCLUDE, a: id, b: o.id })) : [...new Set([...picked.flatMap(o => (now.get(o.id) || { links: [] }).links), ...team.flatMap(m => m.on || []), ...mine])].map(d => ({ t: REMOVAL, d }));
@@ -1993,8 +1993,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
       said = { channel: plan.name.get(cid), on: want };
     } else if (body.do === 'cells' || body.do === 'cell') {
       const list = body.do === 'cell' ? [{ listing: body.listing, channel: body.channel }] : Array.isArray(body.cells) ? body.cells : [];
-      if (!list.length) throw new Say(Sx('SayPickTheCellsToChangeFirst', "Pick the cells to change first"));
-      if (list.length > COUNTS.cells) throw new Say(Sx('SayThatIsMoreCellsThanOneChangeTakesPickFewer3qm8', "That is more cells than one change takes: pick fewer"));
+      if (!list.length) throw new Say(Sx('SaySelectTheCellsToChangeFirst', "Select the cells to change first"));
+      if (list.length > COUNTS.cells) throw new Say(Sx('SayThatIsMoreCellsThanOneChangeTakesSelectFewer6l70', "That is more cells than one change takes: select fewer"));
       const to = ['auto', 'na', 'counts'].includes(body.set) ? body.set : null;
       if (!to) throw new Say(Sx('SaySayHowTheCellsCountAutoNaOrCounts4qvo', "Say how the cells count: auto, na or counts"));
       const byHandle = new Map(props.map(p => [low(p.handle), p])), seen = new Set(), todo = [];
@@ -2040,7 +2040,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const K = plan.K;
     if (!tasks || !newSpace || !K.task || !K.spaces || !K.todo) throw new Say(Sx('SayTasksAreNotSetUpForChannelsOnThisMenchYet44np', "{Tasks} are not set up for {Channels} on this {Mench} yet"));
     const list = Array.isArray(body.cells) ? body.cells : [];
-    if (!list.length) throw new Say(Sx('SayPickTheCellsToMakeTasksOfFirst', "Pick the cells to make {tasks} of first"));
+    if (!list.length) throw new Say(Sx('SaySelectTheCellsToMakeTasksOfFirst', "Select the cells to make {tasks} of first"));
     if (list.length > COUNTS.tasks) throw new Say(Sx('SayThatIsMoreTasksThanOneGoMakesAtMost505i', "That is more {tasks} than one go makes: {} at most", COUNTS.tasks));
     const byHandle = new Map(props.map(p => [low(p.handle), p])), opened = await chanTasks(me, K, props.map(o => o.id), [...plan.name.keys()]), todo = [], seen = new Set();
     let had = 0, fine = 0;

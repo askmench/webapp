@@ -232,7 +232,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
   const kinds = [
     { born: 'PhoneNumbers', read: async c => { const all = await c.numbers(true); return { total: all.length, exact: true, sample: all.slice(0, 20), weigh: all.slice(0, 20) }; }, pull: async function* (c) { yield await c.numbers(true); }, shape: number },
     // WhatsApp keeps no history to ask for: a chat is written from the moment its number is answered on Mench. Ticked, it says those chats are to be kept
-    { born: 'PMSWhatsApp', read: async () => ({ total: 0, exact: true, sample: [], weigh: [], note: Sx('SayWhatsAppGivesNoHistoryChatsAreWrittenFromThe25g4', "{WhatsApp} gives no history. Chats are written from the moment a number is answered on {Mench}") }), pull: async function* () { /* nothing to read back */ }, shape: chat }];
+    { born: 'PMSWhatsApp', read: async () => ({ total: 0, exact: true, sample: [], weigh: [], note: Sx('SayWhatsAppGivesNoHistoryConversationsAreWritte5i8u', "{WhatsApp} gives no history. {Conversations} are written from the moment a number is answered on {Mench}") }), pull: async function* () { /* nothing to read back */ }, shape: chat }];
 
   // what read and write means here: a number may be switched over to Mench and back; a chat may be answered, by a person or by the number's assistant
   const sends = { PhoneNumbers: true, PMSWhatsApp: true };

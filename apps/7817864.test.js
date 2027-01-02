@@ -68,10 +68,10 @@ const ses = (verified, sent) => async from => {
     const m = mail.notice({ site: 'Atlas Camp', by: { handle: 'Ana', name: 'Ana\r\nBcc: x@y.example' }, words: 'Hello there\nsecond line ', files: 2, origin: 'https://atlascamp.org', messages: '/messages' });
     assert.strictEqual(m.subject, 'Ana Bcc: x@y.example (@Ana) sent you a message on Atlas Camp');
     assert.ok(!/[\r\n]/.test(m.subject));
-    assert.ok(m.text.includes('\n\nHello there\nsecond line\n\n[2 photos or videos: open the chat to see them]\n\nReply here: https://atlascamp.org/messages/@Ana\n\n'));
+    assert.ok(m.text.includes('\n\nHello there\nsecond line\n\n[2 photos or videos: open the conversation to see them]\n\nReply here: https://atlascamp.org/messages/@Ana\n\n'));
     assert.ok(m.text.endsWith('mute them on their profile: https://atlascamp.org/@Ana'));
     const bare = mail.notice({ site: 'Mench', by: { handle: 'bo', name: 'Bo' }, words: '', files: 1, origin: 'https://mench.com', messages: '/messages' });
-    assert.ok(bare.subject.startsWith('@bo sent you')); assert.ok(bare.text.includes('[1 photo or video: open the chat to see it]'));
+    assert.ok(bare.subject.startsWith('@bo sent you')); assert.ok(bare.text.includes('[1 photo or video: open the conversation to see it]'));
   });
   await test('a handle in an email leads to its entity, where somebody goes by it; an address and a word nobody goes by stay as they are', async () => {
     const AT = 'https://mench.com', known = new Set(['ana', 'nightcrew', 'bo']), a = h => '<a href="https://mench.com/@' + h + '" style="color:#';

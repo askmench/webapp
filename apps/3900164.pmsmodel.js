@@ -140,7 +140,7 @@ const KINDS = {
   // whoever runs a space it is shared with, and not to the others in that space
   PMSTransactions: { as: 'object', one: () => Sx('SayTransaction', "Transaction"), profiles: ['PMSTransactionProfile'], title: ['TransactionText'], sub: ['TransactionDate', 'TransactionAmount'], shut: true,
     about: () => Sx('SayMoneyThatCameIntoAConnectedAccountHowMuchItI9tgy', "Money that came into a connected account. How much it is and what it says are shown to whoever made the {connection} that brought it in, and to nobody else.") },
-  PMSTexts: { as: 'intent', one: () => Sx('SayTextThread2l46', "Text Thread"), group: 'intents', thread: true, way: 'sms', profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
+  PMSTexts: { as: 'intent', one: () => Sx('SayTextConversation9wjc', "Text {Conversation}"), group: 'intents', thread: true, way: 'sms', profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // (`arrives`: its service keeps no list of them to ask for. A chat is written as it arrives, so none is ever counted as gone from the service)
   PMSWhatsApp: { as: 'intent', one: () => Sx('SayWhatsAppChat7x4a', "{WhatsApp Chat}"), group: 'intents', thread: true, arrives: true, way: 'whatsapp', profiles: ['PMSMessageProfile'], rel: { PhoneNumbers: {} } },
   // a saved reply is a skill: it references Mench's own skill entity, so Genie knows it for one and it names the listings it

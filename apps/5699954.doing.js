@@ -25,7 +25,7 @@ const { inert } = require('./7663199');
 const MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAnAnswer', words: 'CharactersInAMessage', steps: 'TasksOfAPieceOfWork' });
 const N = Number, many = (v, most) => inert(String(v ?? '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, most));
 const dayOf = v => { const [d] = /^\d{4}-\d{2}-\d{2}/.exec(String(v ?? '').trim()) || ['']; return d && !isNaN(Date.parse(d)) ? d : ''; };
-const STATES = { pending: 'Pending', working: 'Working', finished: 'Finished', done: 'Finished', cancelled: 'Cancelled', canceled: 'Cancelled' }, LEADS = { teammate: 'TeamUsers', homeowner: 'HomeOwners', guest: 'Guests' }, GUIDES = { rule: 'RulesThatAreSkills', skill: 'Skill' }, REPORTS = { broken: 'fix', fix: 'fix', supplies: 'supplyorders', supply: 'supplyorders' };
+const STATES = { pending: 'Pending', working: 'Working', finished: 'Finished', done: 'Finished', cancelled: 'Cancelled', canceled: 'Cancelled' }, LEADS = { user: 'TeamUsers', member: 'TeamUsers', teammate: 'TeamUsers', homeowner: 'HomeOwners', guest: 'Guests' }, GUIDES = { rule: 'RulesThatAreSkills', skill: 'Skill' }, REPORTS = { broken: 'fix', fix: 'fix', supplies: 'supplyorders', supply: 'supplyorders' };
 const plus = (lines, sign = '+') => lines.filter(Boolean).map(l => sign + l);
 // how often something planned in Cash Flow comes again, by what that app calls each (apps/12779729.menus.js)
 const OFTEN = Object.keys(require('./12779729.menus').PlannedEvery).filter(k => k !== '_');
@@ -88,7 +88,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
 
     { key: 'add_lead', is: 'AddALeadOnceApproved', soon: true, takes: ['would_be', 'name?', 'place?', 'link?', 'email?', 'phone?', 'details?', 'next_step?', 'space?'],
       plan: async (client, g, { me }) => {
-        const kind = LEADS[low(g.would_be).replace(/\s+/g, '')]; if (!kind) refuse(Sx('SaySayWhatTheyWouldBeTeammateHomeownerOrGuest9j9h', "Say what they would be: teammate, homeowner or {guest}")); const p = given(g.space) ? await projectOf(me, g.space) : null;
+        const kind = LEADS[low(g.would_be).replace(/\s+/g, '')]; if (!kind) refuse(Sx('SaySayWhatTheyWouldBeMemberHomeOwnerOrGuest7pqc', "Say what they would be: {member}, {home owner} or {guest}")); const p = given(g.space) ? await projectOf(me, g.space) : null;
         const values = Object.fromEntries(Object.entries({ name: one(g.name, 120), place: one(g.place, 200), link: one(g.link, 1000), email: one(g.email, 200), phone: one(g.phone, 60), details: many(g.details, 4000), next: dayOf(g.next_step) }).filter(([, v]) => v)); if (!['name', 'place', 'link', 'email', 'phone'].some(k => values[k])) refuse(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them"));
         const called = values.name || values.place || values.link || values.email || values.phone; return { on: p ? p.name : '', with: { do: 'add', kind, space: p ? p.handle : '', values }, says: Sx('SayAddTheLead954u', "Add the {lead} {}", one(called, 140)), shows: [{ path: p ? p.name : '', what: 'change', lines: plus(Object.values(values).flatMap(v => String(v).split('\n'))) }] };
       },

@@ -292,7 +292,7 @@
       profile: () => barRow(mine, 'tabme'), button: () => (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '"><span>' + icon('plus') + '</span></a>' : '') };
     /* A visitor's bar is the one button that signs in, and nothing else. It leads where the site's own sign-in button leads,
        its login page, on every domain alike. */
-    $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
+    $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SaySignInOrJoin', "Sign in or join") + '</span></a>'
       : (LEGEND.phoneBar || []).map(k => inBar[k]()).join('');
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }

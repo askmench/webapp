@@ -99,7 +99,7 @@
       + (tucked ? '' : '<p class="chkey"><span class="chg-c live"><i class="chdot"></i>' + Hx('SayLive', "Live") + '</span><span class="chg-c live quiet q' + r.soonDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no {reservation} in {} days", r.soonDays) + '</span><span class="chg-c live quiet q' + r.quietDays + '"><i class="chdot"></i>' + Hx('SayLiveNoReservationInDays6qwk', "Live, no {reservation} in {} days", r.quietDays) + '</span><span class="chg-c attention"><i class="chdot"></i>' + Hx('SayNeedsAttentionThePMSDoesNotCallItLive03dk', "Needs attention: the {PMS} does not call it live") + '</span><span class="chg-c off"><i class="chdot"></i>' + Hx('SayConnectedNotLive334x', "Connected, not live") + '</span>'
         + '<span class="chg-c live reset"><b>62</b> ' + Hx('SayLiveRatingUnderTheListingNeedsAResetNeverAsk20q8', "Live {rating} under {}%: the {listing} needs a reset (never asked on {a channel} that does not allow it, as {Airbnb})", r.resetBelow || 75) + '</span>'
         + '<span class="chg-c none miss">– ' + Hx('SayMissingNotOnAChannelThatCountsAndCountedAgai75wl', "Missing: not on {a channel} that counts, and counted against the score") + '</span><span class="chg-c na na-live"><span>' + Hx('SayNA3wz7', "N/A") + '</span> ' + Hx('SayNotApplicableCountedNowhereItsColourAndRingS5zhx', "Not applicable: counted nowhere, its colour and ring still say how the {listing} stands") + '</span>'
-        + '<span class="dim">' + Hx('SayRestOnACellForItsLastReservationsPressCellsT266h', "Rest on a cell for its last {reservations}. Press cells to pick them, then change them together in the bar at the foot. Press a number that needs attention for the {listings} behind it.") + '</span></p>');
+        + '<span class="dim">' + Hx('SayRestOnACellForItsLastReservationsPressCellsT7aot', "Rest on a cell for its last {reservations}. Press cells to select them, then change them together in the bar at the foot. Press a number that needs attention for the {listings} behind it.") + '</span></p>');
   }
   function chFilters() {
     const s = chx, r = s.data, by = f => r.rows.filter(f).length;
@@ -160,7 +160,7 @@
     if (!r.booked && chx.tries < 6) { chx.tries++; setTimeout(() => { if (route()[0] === 'listingchannels') render(); }, 3000); } else if (r.booked) chx.tries = 0;
     ready = () => { chDraw(); const i = $('chq'); if (i) i.value = chx.q; };
     return appHead('ListingChannels') + '<div class="pf rt"><div class="rthead chhead">' + chHead(r) + '</div>' + (r.genie ? '<div class="pfbarq"><div id="chfilters"></div><div class="tfind pffind">' + icon('search') + '<input type="search" id="chq" class="field" placeholder="' + Hx('SaySearchByListingCityOrChannel3yv3', "Search by {listing}, city or {channel}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>'
-      + '</div><div id="chlist"></div><div id="chsel" class="selbar chsel" role="toolbar" aria-label="' + Hx('SayChangeThePickedCells', "Change the picked cells") + '" hidden></div>' : '') + '</div>';
+      + '</div><div id="chlist"></div><div id="chsel" class="selbar chsel" role="toolbar" aria-label="' + Hx('SayChangeTheSelectedCells', "Change the selected cells") + '" hidden></div>' : '') + '</div>';
   };
   // What a cell holds, for a quick audit: how it stands, the last reservation from that channel, and the last three with
   // their dates, guest and total; the latest booked first
@@ -181,7 +181,7 @@
     const box = document.createElement('div'); box.className = 'glance chpop'; box.setAttribute('role', 'tooltip');
     const c = x.channels.find(k => k.name === td.dataset.chname);
     box.innerHTML = chInfo(x, td.dataset.chname) + (c && c.page && c.page.url ? '<p class="chplink"><a class="at" href="' + esc(c.page.url) + '" target="_blank" rel="noopener">' + icon('arrow-up-right-from-square') + ' ' + Hx('SayOpenItsPageOn3nm3', "Open its page on {}", esc(chName(td.dataset.chname))) + '</a></p>' : '')
-      + '<p class="chphint dim">' + Hx('SayPressCellsToPickThemThenChangeThemTogetherIn1r0l', "Press cells to pick them, then change them together in the bar at the foot.") + '</p>';
+      + '<p class="chphint dim">' + Hx('SayPressCellsToSelectThemThenChangeThemTogether6qq2', "Press cells to select them, then change them together in the bar at the foot.") + '</p>';
     document.body.appendChild(box); chPop.box = box; chPop.for = td;
     const r = td.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
     let x0 = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.bottom + 6; if (y + h > window.innerHeight - 8 && r.top - h - 6 > 8) y = r.top - h - 6;
@@ -216,7 +216,7 @@
     if (!count) { bar.hidden = true; bar.innerHTML = ''; return; }
     const held = bar.querySelector('#chsetall'), was = held ? held.value : '';
     bar.hidden = false;
-    bar.innerHTML = '<b aria-live="polite">' + (count === 1 ? Hx('Say1CellPicked04qs', "1 cell picked") : Hx('SayCellsPicked4ohi', "{} cells picked", n(count))) + '</b>'
+    bar.innerHTML = '<b aria-live="polite">' + (count === 1 ? Hx('Say1CellSelected1b7s', "1 cell selected") : Hx('SayCellsSelected3ha7', "{} cells selected", n(count))) + '</b>'
       + '<select class="field" id="chsetall" aria-label="' + esc(W('ChannelsCellBecomes')) + '"' + (chx.data && chx.data.can ? '' : ' disabled') + '><option value="">' + Hx('SayChangeThemTo479f', "Change them to…") + '</option>'
       + menuOpts('ChannelsCellBecomes', null) + '</select>'
       + '<button type="button" class="btn small" data-chselapply' + (was ? '' : ' disabled') + '>' + Hx('SayApply', "Apply") + '</button>'
@@ -270,7 +270,7 @@
       // one press makes a task of each that has none open yet: given to the member, in their Channels space, with no due
       // date; those made before and still open are not made again
       + '<div class="col"><button type="button" class="btn" data-chneedtasks' + (fresh && r.can ? '' : ' disabled') + '>' + icon('check') + ' ' + (!fresh ? Hx('SayEveryOneHasATaskOpen', "Every one has {a task} open") : total === fresh ? Hx('SayCreateAllOfTheseIntoTasks', "Create all of these into {tasks}") : fresh === 1 ? Hx('SayCreateATaskForThe1WithoutOne2b3l', "Create {a task} for the 1 without one") : Hx('SayCreateTasksForTheWithoutOne53oc', "Create {tasks} for the {} without one", n(fresh))) + '</button>'
-      + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button><button type="button" class="btn line" data-chneedpick' + (total ? '' : ' disabled') + '>' + (total === 1 ? Hx('SayPickThisCell', "Pick this cell") : Hx('SayPickTheseCells44gq', "Pick these {} cells", n(total))) + '</button></div></div>';
+      + '<div class="row"><button type="button" class="btn line" data-no>' + Hx('SayClose', "Close") + '</button><button type="button" class="btn line" data-chneedpick' + (total ? '' : ' disabled') + '>' + (total === 1 ? Hx('SaySelectThisCell', "Select this cell") : Hx('SaySelectTheseCells9825', "Select these {} cells", n(total))) + '</button></div></div>';
     document.body.appendChild(d); d.showModal();
     const end = () => { d.close(); d.remove(); };
     d.addEventListener('cancel', ev => { ev.preventDefault(); end(); });
@@ -298,7 +298,7 @@
       if (!ev.target.closest('[data-chneedpick]')) return;
       // picked for the bar at the foot, to set them all at once (a listing that is not on a channel and never will be: not applicable)
       for (const { x, it } of items) { if (chx.pick.size >= decides('FieldsChangedAtOnce')) break; chPickSet(x.h + '|' + it.name, x.h, it.name, true); }
-      end(); chSelBar(); toast(total === 1 ? Tx('Say1CellPicked04qs', "1 cell picked") : Tx('SayCellsPicked4ohi', "{} cells picked", n(total)));
+      end(); chSelBar(); toast(total === 1 ? Tx('Say1CellSelected1b7s', "1 cell selected") : Tx('SayCellsSelected3ha7', "{} cells selected", n(total)));
     });
   }
   document.addEventListener('change', async e => {

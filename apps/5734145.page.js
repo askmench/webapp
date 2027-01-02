@@ -201,7 +201,7 @@
   /* At the end of a line, two numbers, each under its picture at the head of the list: the people, and the spaces under it.
      Resting on one says what it counts */
   const spacesPeople = w => { const all = w.members === 1 ? Tx('Say1Member437x', "1 {member}") : Tx('SayMembers2ptg', "{} {members}", n(w.members)), own = w.direct === undefined ? w.members : w.direct;
-    return (own < w.members ? Tx('SayInItOnlyInSpacesUnderIt8xz8', "{}: {} in it, {} only in {spaces} under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayStaffOfItsConnections1ycz', "{} staff of its {connections}", n(w.staff)) : ''); };
+    return (own < w.members ? Tx('SayInItOnlyInSpacesUnderIt8xz8', "{}: {} in it, {} only in {spaces} under it", all, n(own), n(w.members - own)) : all) + (w.staff ? '. ' + Tx('SayMoreFromItsConnections95nw', "{} more from its {connections}", n(w.staff)) : ''); };
   const spacesNums = w => { const put = spacesAway(w), under = spacesWith(w).slice(1).filter(x => put || !spacesAway(x)), k = under.length, near = under.filter(x => x.under === w.id).length;
     const cell = (num, say) => '<span class="wsnum" title="' + esc(say) + '">' + (num ? n(num) : '') + (num ? '<span class="vh"> ' + esc(say) + '</span>' : '') + '</span>';
     return cell(w.members, spacesPeople(w)) + cell(k, !k ? Tx('SayNoSpaceUnderIt', "No {space} under it") : k === near ? (k === 1 ? Tx('Say1SpaceUnderIt55vc', "1 {space} under it") : Tx('SaySpacesUnderIt5kq5', "{} {spaces} under it", n(k))) : Tx('SaySpacesUnderItOfThemRightUnderIt5r7j', "{} {spaces} under it, {} of them right under it", n(k), n(near))); };

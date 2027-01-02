@@ -963,7 +963,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
   async function create(site, me, body, form = null) {      // `form`: what the server itself gives the task, never read from a page's request: choices (apps/3900164.js: approve or decline), or the steps it begins with, written in the same change (apps/9884069.js: `leads`, handed the lines that keep them to whoever reads the task)
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!(body.importing && may$(me, 'MayGoPastLimits')) && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!(body.importing && may$(me, 'MayGoPastLimits')) && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndUpdatesInOneHourTryAgain19h2', "That is a lot of {tasks} and updates in one hour. Try again a little later"));
     const k = await ready();
     const fields = new Map((await mench.entities(q, { id: [k.todo, k.due, k.start].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));      // the handles they go by today
     const todoH = fields.get(k.todo) || 'todo', dueH = fields.get(k.due) || 'DueDate', startH = (k.start && fields.get(k.start)) || '';
@@ -1091,8 +1091,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const options = (await choicesOf(q, [String(node.id)], me, k)).get(String(node.id)) || [];
       const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).map(h => tag(h).toLowerCase()))], picked = options.filter(o => want.includes(o.hashtag.toLowerCase()));
       if (picked.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
-      if (pick === 'single' && options.length && (picked.length > 1 || (a.required && !picked.length))) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on"));
-      if (pick === 'multi' && a.required && !picked.length) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on"));
+      if (pick === 'single' && options.length && (picked.length > 1 || (a.required && !picked.length))) throw new Say(Sx('SayChooseOneToGoOn', "Choose one to go on"));
+      if (pick === 'multi' && a.required && !picked.length) throw new Say(Sx('SayChooseAtLeastOneToGoOn', "Choose at least one to go on"));
       const said = body.details && typeof body.details === 'object' ? body.details : {};
       for (const o of picked) {
         const w = words(said[o.hashtag] || said[o.hashtag.toLowerCase()]).replace(/\s+/g, ' ').slice(0, 1000);
@@ -1100,7 +1100,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         lines.push((pick === 'multi' ? '- ' : '') + o.title + (w ? ': ' + w : ''));
         refs.push('#' + o.hashtag);
       }
-      if (!picked.length) lines.push(pick === 'multi' ? Sx('SayNoneOfThese', "None of these") : Sx('SayNothingPicked', "Nothing picked"));
+      if (!picked.length) lines.push(pick === 'multi' ? Sx('SayNoneOfThese', "None of these") : Sx('SayNothingChosen', "Nothing chosen"));
     }
     // words, or a number, of the step's own
     const written = a.inputs.find(x => x === 'text' || x === 'number' || x === 'date' || x === 'url');
@@ -1120,10 +1120,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // A comment: a reply to the task that carries the task's own limits, so a private task's comments are as private as it is
   async function comment(site, me, body, ours = false) {      // `ours`: the server's own code says it (settle): whom the task is open to is not asked of it
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!ours && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!ours && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndUpdatesInOneHourTryAgain19h2', "That is a lot of {tasks} and updates in one hour. Try again a little later"));
     const words = pub.clean(String(body.text || '')).replace(/\s+$/, '');
-    if (!words.trim()) throw new Say(Sx('SayWriteACommentFirst', "Write a comment first"));
-    if (words.length > MAY.text) throw new Say(Sx('SayThatIsTooLongForOneCommentCharactersAtMost0gzi', "That is too long for one comment: {} characters at most", MAY.text.toLocaleString('en-US')));
+    if (!words.trim()) throw new Say(Sx('SayWriteAnUpdateFirst', "Write an update first"));
+    if (words.length > MAY.text) throw new Say(Sx('SayThatIsTooLongForOneUpdateCharactersAtMost60mi', "That is too long for one update: {} characters at most", MAY.text.toLocaleString('en-US')));
     const [task] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!ours && !may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
@@ -1373,7 +1373,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Pending, with none of the old one's checks, time or comments.
   async function duplicate(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
+    if (!allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndUpdatesInOneHourTryAgain19h2', "That is a lot of {tasks} and updates in one hour. Try again a little later"));
     await ready();
     const [row] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!row || !may(row, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));

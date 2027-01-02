@@ -224,7 +224,7 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
   async function sendMessage(site, me, body) {
     const to = handlesOf(body.to);
     if (!to.length) throw new pub.Say(Sx('SayChooseWhoTheMessageIsFor', "Choose who the {message} is for"));
-    if (to.length >= MAY.people) throw new pub.Say(Sx('SayAChatHoldsMembersAtMost5sln', "A chat holds {} {members} at most", MAY.people));
+    if (to.length >= MAY.people) throw new pub.Say(Sx('SayAConversationHoldsMembersAtMost0b1c', "{A conversation} holds {} {members} at most", MAY.people));
     const at = f => to.indexOf(f.handle.toLowerCase()), found = (await mench.entities(q, { named: to }, 'id, handle')).sort((a, b) => at(a) - at(b));      // in the order they were named
     const missing = to.filter(h => !found.some(f => f.handle.toLowerCase() === h));
     if (missing.length) throw new pub.Say(Sx('SayIsNotOnMench6z7s', "@{} is not on {Mench}", (missing[0])));

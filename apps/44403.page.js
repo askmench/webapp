@@ -710,7 +710,7 @@
     const PICKS = [LEGEND.ids.SINGLE, LEGEND.ids.MULTI], twin = u && PICKS.includes(Number(u.id)) ? formsOf().find(x => x !== u && PICKS.includes(Number(x.id)) && on.has(x.handle.toLowerCase())) : null;
     if (twin) refTake([twin.handle]);
     insLine('@' + h);                                       // (its settings show with it: setsSync, as the words change)
-    if (twin) aiNote(Tx('SayAnIntentAsksToPickOneOrToPickSeveralNotBothS38c1', "{An intent} asks to pick one or to pick several, not both. So {} left your {intent}.", twin.name));
+    if (twin) aiNote(Tx('SayAnIntentAsksToChooseOneOrToChooseSeveralNotB1xtu', "{An intent} asks to choose one or to choose several, not both. So {} left your {intent}.", twin.name));
   }
   // an AI app's versions open under it, from the number at its right
   const gOpen = (b, open) => { const list = $(b.getAttribute('aria-controls')); if (!list) return;

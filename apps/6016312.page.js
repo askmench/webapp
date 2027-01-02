@@ -28,7 +28,7 @@
       + '<p class="fmgo">' + (steps.length > 1 || first.input ? '<button type="button" class="btn" data-focus="' + esc(d.root) + '">' + icon('list-check') + '<span>' + (done ? Hx('SayGoOnWithTheForm', "Go on with the {form}") : Hx('SayFillInTheForm', "Fill in the {form}")) + '</span></button>' : '<span class="dim">' + Hx('SayThisFormHasOneStepAndAsksNothingYetGiveItsIn1a96', "This {form} has one {step} and asks nothing yet: give its {intent} a question, or {intents} to lead to.") + '</span>')
         + (d.app ? (d.app.href ? ' <a class="btn line" href="' + esc(d.app.href) + '">' + Hx('SayAllAtOnceIn3jww', "All at once in {}", esc(d.app.name)) + '</a>' : '') : ME && (d.mine || given('MayReadPrivateValues')) ? ' <a class="btn line" href="' + appOn('sheet', d.root) + '">' + Hx('SaySeeTheAnswers', "See the answers") + '</a>' : '') + '</p>'
       + '<h3 class="sec"><span>' + Hx('SaySteps', "{Steps}") + '</span><b>' + n(steps.length) + '</b></h3><ol class="fmsteps">' + steps.map(row).join('') + '</ol>'
-      + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich44uh', "The {steps} are read from the tree as it stands now. Which ones you meet depends on what you pick.") + '</p></div>';
+      + '<p class="hint">' + Hx('SayTheStepsAreReadFromTheTreeAsItStandsNowWhich4cox', "The {steps} are read from the tree as it stands now. Which ones you meet depends on what you choose.") + '</p></div>';
   };
 
   views.forms = formView;      // Drive, and the presentation of an intent (drawn above, beside Recently Created)

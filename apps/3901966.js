@@ -6,7 +6,7 @@
 //
 // In the source such a text is written through one of a few small functions, always in the same shape:
 //
-//     Hx('SayOpenTheChat', "Open the chat")                       inside HTML: escaped
+//     Hx('SayOpenTheChat', "Open the {conversation}")                       inside HTML: escaped
 //     Mx('SayPressNewMessag1k2j', "Press <b>New message</b>.")   inside HTML: escaped, with <b>, <i>, <code>… kept
 //     Tx('SaySavedItemsq0f3', "Saved {} items", n)                a place that takes plain text; {} is where a value goes
 //     Sx('SayEnterAName', "Enter a name")                         what the server answers (say.js)

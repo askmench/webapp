@@ -165,7 +165,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     const set = await legend(), called = oneLine(name, MAY.name), typed = [[EMAIL, oneLine(email, 254), siteKey.email], [PHONE, oneLine(phone, 60), siteKey.phone]].filter(([, text]) => text), contacts = [];
     if (called.length < (set.nameMin || 2)) throw new pub.Say(Sx('SayEnterTheirName', "Enter their name"));
     for (const [field, text, tidy] of typed) { const plain = tidy(text); if (plain) contacts.push([field, plain]); else throw new pub.Say(field === PHONE ? Sx('SayIsNotAPhoneNumberOutsideCanadaAndTheUnitedSt78m9', "{} is not a phone number. Outside Canada and the United States, begin with + and the number of the country", text) : Sx('SayIsNotAnEmailAddress9g36', "{} is not an email address", text)); }
-    if (!contacts.length) throw new pub.Say(Sx('SayEnterAnEmailAddressOrAPhoneNumberItIsWhatThe30x2', "Enter an email address or a phone number. It is what they log in with"));
+    if (!contacts.length) throw new pub.Say(Sx('SayEnterAnEmailAddressOrAPhoneNumberItIsWhatThe8xc6', "Enter an email address or a phone number. It is what they sign in with"));
     const has = []; for (const [field, text] of contacts) { const id = Number(await memberBy(q, field, text)); if (id && !has.some(x => x.id === id)) has.push({ id, field, text }); }
     return { name: called, contacts, has };
   }

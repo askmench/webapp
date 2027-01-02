@@ -1449,7 +1449,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         for (const o of part) {
           await run('SAVEPOINT pms_intent');
           try {
-            if (!o.edit && !o.first && !head) throw new pub.Say(Sx('SayTheIntentThatStartsItsThreadWasNotWritten', "The {intent} that starts its thread was not written"));
+            if (!o.edit && !o.first && !head) throw new pub.Say(Sx('SayTheIntentThatStartsItsConversationWasNotWrit6o1i', "The {intent} that starts its {conversation} was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.toIds } : { head, to: others(o.m) });
             if (o.first) t.text = intoHead(t.text, [...await loopLines(run, c, o.edit), ...await fileLines(run, o.edit)]);      // the loop whose run brought it in, answered by the thread's first intent
             // written the way a member's intent is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own

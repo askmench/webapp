@@ -18,8 +18,8 @@
     if (ac.at !== key) { ac.at = key; ask('/api/aichats').then(r => { if (r && r.rows) { ac.rows = r.rows; ac.total = r.total; aiChatsDraw(); } }); }
     box.setAttribute('aria-label', on.name);
     // drawn even with no chat yet, so the plus is there to start the first one
-    footPut(box, ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + wdgTitle('aichats', on.name, ac.total) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '" title="' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '">' + icon('plus') + '</button></h2>'
-      + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoChatsYetPressToAskAllYourAIAgents3r8s', "No chats yet. Press + to ask all your {AI agents}.") + '</p>') : '');
+    footPut(box, ac.rows ? '<h2><a href="' + esc(on.href) + '">' + coverIcon(on.cover, 'comments') + '<span>' + wdgTitle('aichats', on.name, ac.total) + '</span></a><button type="button" class="tdots acplus" data-ainew aria-label="' + Hx('SayNewConversationWithAllYourAIAgents02hx', "New {conversation} with all your {AI agents}") + '" title="' + Hx('SayNewConversationWithAllYourAIAgents02hx', "New {conversation} with all your {AI agents}") + '">' + icon('plus') + '</button></h2>'
+      + (ac.rows.length ? '<ul>' + ac.rows.map(acRow).join('') + '</ul>' : '<p class="dim acnone">' + Hx('SayNoConversationsYetPressToAskAllYourAIAgents2ig1', "No {conversations} yet. Press + to ask all your {AI agents}.") + '</p>') : '');
   }
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-ainew]')) { e.preventDefault(); return acNew(); }
@@ -36,10 +36,10 @@
     const threads = ((m && m.ai) || []).filter(t => t && t.app);
     return appHead('AIChats', '<b class="hnum">' + n(r.total) + '</b>')
       + '<p class="sample">' + Hx('SayEveryConversationYouStartedWithAnAIAgentAVer88hr', "Every {conversation} you started with {an AI agent}, {a version} of one, or all of them at once, newest first.") + '</p>'
-      + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewChatWithAllYourAIAgents77i4', "New chat with all your {AI agents}") + '</span></button></p>'
-      + '<h2 class="sec"><span>' + Hx('SayChats', "Chats") + '</span><b>' + n(r.total) + '</b></h2>'
+      + '<p class="acgo"><button type="button" class="btn" data-ainew>' + icon('plus') + '<span>' + Hx('SayNewConversationWithAllYourAIAgents02hx', "New {conversation} with all your {AI agents}") + '</span></button></p>'
+      + '<h2 class="sec"><span>' + Hx('SayConversations', "{Conversations}") + '</span><b>' + n(r.total) + '</b></h2>'
       + (r.rows.length ? '<ul class="rclist aclist" id="aclist">' + r.rows.map(acLine).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-aimore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNoChatsYet', "No chats yet"), Tx('SayReferenceAnAIAgentInAnIntentOrPressTheButton36kp', "Reference {an AI agent} in {an intent}, or press the button above, and the {conversation} shows here.")))
+        : empty(Tx('SayNoConversationsYet', "No {conversations} yet"), Tx('SayReferenceAnAIAgentInAnIntentOrPressTheButton36kp', "Reference {an AI agent} in {an intent}, or press the button above, and the {conversation} shows here.")))
       + (threads.length ? '<h2 class="sec"><span>' + Hx('SayByAgent', "By {agent}") + '</span><b>' + n(threads.length) + '</b></h2><ul class="rclist aclist">' + threads.map(t => '<li><a href="' + chatHref('ai:' + t.app.handle) + '">' + avatar(t.app, 's') + '<span class="acl">' + esc(t.app.name) + '</span><b class="dim">' + n(t.count) + '</b><time class="dim">' + (t.last && t.last.time ? ago(t.last.time) : '') + '</time></a></li>').join('') + '</ul>' : '');
   };
   views.aichats = aiChatsView;                                 // Recently Created (drawn with its list at the foot of the menu, above)

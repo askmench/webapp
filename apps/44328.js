@@ -155,8 +155,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
         const want = [...new Set((Array.isArray(body.picks) ? body.picks : []).slice(0, 200).map(tag))];
         picks = open.filter(k => want.includes(k.hashtag.toLowerCase()));
         if (picks.length !== want.length) throw new Say(Sx('SayOneOfThoseAnswersIsNoLongerThereOpenTheTreeA7t3w', "One of those answers is no longer there. Open the tree again"));
-        if (pickKind === 'single' && picks.length !== 1) { if (!many || picks.length > 1) throw new Say(Sx('SayPickOneToGoOn', "Pick one to go on")); missing.push(Sx('SayAChoice9jyv', "a choice")); }
-        if (pickKind === 'multi' && !picks.length) { if (!many && m.required) throw new Say(Sx('SayPickAtLeastOneToGoOn', "Pick at least one to go on")); if (many) missing.push(Sx('SayAChoice9jyv', "a choice")); }
+        if (pickKind === 'single' && picks.length !== 1) { if (!many || picks.length > 1) throw new Say(Sx('SayChooseOneToGoOn', "Choose one to go on")); missing.push(Sx('SayAChoice9jyv', "a choice")); }
+        if (pickKind === 'multi' && !picks.length) { if (!many && m.required) throw new Say(Sx('SayChooseAtLeastOneToGoOn', "Choose at least one to go on")); if (many) missing.push(Sx('SayAChoice9jyv', "a choice")); }
       }
       if (asksFile) {
         const h = String(body.file || '').replace(/^@/, '');

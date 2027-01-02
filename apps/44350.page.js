@@ -27,6 +27,6 @@
           return '<section class="psl' + (j ? '' : ' first') + '"' + (j === pres.i ? '' : ' hidden') + ' aria-label="' + Hx('SaySlideOf7rd7', "Slide {} of {}", j + 1, slides.length) + '"><h2>' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '<p class="pslf"><a class="dim" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a></p></section>'; }).join('')
       + '<div class="presnav"><button type="button" class="btn line" data-pnav="-1"' + (pres.i === 0 ? ' disabled' : '') + ' aria-label="' + Hx('SayPreviousSlide', "Previous slide") + '">' + icon('chevron-left') + '</button><span id="presn" class="dim">' + (pres.i + 1) + ' / ' + pres.n + '</span><button type="button" class="btn" data-pnav="1"' + (pres.i >= pres.n - 1 ? ' disabled' : '') + ' aria-label="' + Hx('SayNextSlide', "Next slide") + '">' + icon('chevron-right') + '</button>'
       + '<button type="button" class="btn line small" data-pfull>' + Hx('SayFullScreen', "Full screen") + '</button></div>'
-      + (t.more ? '<p class="hint">' + Hx('SayTheSequenceGoesOnBeyondTheSlidesShownHere5kem', "The sequence goes on beyond the slides shown here.") + '</p>' : '') + '</div>';
+      + (t.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondTheSlidesShownHere65in', "The tree goes on beyond the slides shown here.") + '</p>' : '') + '</div>';
   };
   views.presentation = presView;

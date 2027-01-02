@@ -7,7 +7,7 @@
   const lcExp = d => d ? pfDay(d, true) : '';
   const lcSoon = r => new Date(Date.parse(r.today + 'T00:00:00Z') + r.soonDays * 86400000).toISOString().slice(0, 10);
   const lcStateSaid = s => s === 'none' ? Tx('SayNoLicense', "No {license}") : s === 'soon' ? Tx('SayExpiresSoon', "Expires soon") : s === 'expired' ? Tx('SayExpired', "Expired") : s === 'cityno' ? Tx('SayNotValidAtTheCity', "Not valid at the city") : s === 'exempt' ? Tx('SayLicenseExempt', "{License} exempt") : s === 'unread' ? Tx('SayNotRead', "Not read") : Tx('SayLicensed', "Licensed");
-  const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'TeamUsers' ? Tx('SayStaffMember', "Staff {member}") : k === 'LicenseHolders' ? Tx('SayLicenseHolder', "{License holder}") : '';
+  const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'TeamUsers' ? Tx('SayMember', "{Member}") : k === 'LicenseHolders' ? Tx('SayLicenseHolder', "{License holder}") : '';
   const lcChanSaid = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const lcPms = x => (x.from && x.from.pms) || Tx('SayThePMS0ymo', "the {PMS}");
   // a license's fields a PMS may take a change of: what each is called, and where its value is in what the PMS holds (x.pms)
@@ -49,7 +49,7 @@
     const cell = {
       // its license page at the PMS, a press away
       listing: x => ({ t: x.t, x: (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its {license} in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the {license} of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + '<button type="button" class="linkbtn" data-lc="' + esc(x.h) + '" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button>' }),
-      holder: (x, L) => !L ? null : L.holder ? { t: L.holder.name, x: esc(L.holder.name) + small(L.holder.h ? lcKind(L.holder.kind) : Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) } : { t: '', x: '<span class="dim">' + Hx('SayNotNamedIn0pcb', "Not named in {}", esc(lcPms(x))) + '</span>' },
+      holder: (x, L) => !L ? null : L.holder ? { t: L.holder.name, x: esc(L.holder.name) + small(L.holder.h ? lcKind(L.holder.kind) : Tx('SayNotAmongYourMembersAndHomeOwners', "Not among your {members} and {home owners}")) } : { t: '', x: '<span class="dim">' + Hx('SayNotNamedIn0pcb', "Not named in {}", esc(lcPms(x))) + '</span>' },
       local: (x, L) => !L ? { t: '', x: '<span class="lc-none">' + none(x) + '</span>' } : !L.local ? null : { t: L.local, x: esc(L.local) + (L.also ? small(Tx('SayAlso4zyh', "Also {}", L.also)) : '') + (L.city ? small(Tx('SayCity00lq', "City: {}", L.city.state), 'lcexp' + (L.city.stands ? '' : ' past')) : '') },
       expires: (x, L) => !L || !L.localExp ? null : { t: lcExp(L.localExp), v: L.localExp, x: '<span class="lcexp' + (L.localExp < r.today ? ' past' : L.localExp <= lcSoon(r) ? ' soon' : '') + '">' + esc(lcExp(L.localExp)) + '</span>' },
       federal: (x, L) => (L && L.fed ? { t: L.fed } : null) }, cols = menuChoices('LicensesColumns').filter(e => cell[e.key]);
@@ -63,7 +63,7 @@
     const by = new Map();
     for (const x of r.rows) { if (!x.license || !x.license.holder || !lcFits(x)) continue; const w = x.license.holder, k = w.h || low(w.name); const t = by.get(k) || { who: w, rows: [] }; t.rows.push(x); by.set(k, t); }
     const list = [...by.values()].sort((a, b) => b.rows.length - a.rows.length || a.who.name.localeCompare(b.who.name));
-    return list.length ? '<ul class="lcholders">' + list.map(t => '<li><div class="lchh"><b>' + esc(t.who.name) + '</b><small>' + esc([t.who.h ? lcKind(t.who.kind) : Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}"), t.who.email, t.rows.length === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(t.rows.length))].filter(Boolean).join(' · ')) + '</small></div><ul>'
+    return list.length ? '<ul class="lcholders">' + list.map(t => '<li><div class="lchh"><b>' + esc(t.who.name) + '</b><small>' + esc([t.who.h ? lcKind(t.who.kind) : Tx('SayNotAmongYourMembersAndHomeOwners', "Not among your {members} and {home owners}"), t.who.email, t.rows.length === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(t.rows.length))].filter(Boolean).join(' · ')) + '</small></div><ul>'
       + t.rows.map(x => '<li data-lc="' + esc(x.h) + '" tabindex="0" role="button"><span>' + esc(x.t) + '</span><small>' + esc([x.license.local, x.license.fed].filter(Boolean).join(' · ')) + '</small>' + (x.state === 'ok' ? '' : '<i class="lcst ' + (x.state === 'cityno' ? 'expired' : x.state) + '">' + esc(lcStateSaid(x.state)) + '</i>') + '</li>').join('') + '</ul></li>').join('') + '</ul>'
       : nothingFits() || empty(Tx('SayNoLicenseHolderYet', "No {license} holder yet"), Tx('SayAHolderShowsHereOnceThePMSNamesOneForAListin1fym', "A holder shows here once the {PMS} names one for {a listing}'s {license}."));
   }
@@ -127,7 +127,7 @@
     const L = x.license, g = x.pms || {}, src = x.from, pms = lcPms(x);
     const line = (label, v) => v ? '<div class="lcline"><span>' + esc(label) + '</span><b>' + v + '</b></div>' : '';
     const said = [
-      line(Tx('SayLicenseHolder', "{License holder}"), L && L.holder ? esc(L.holder.name) + (L.holder.h ? ' <small>' + esc(lcKind(L.holder.kind)) + '</small>' : ' <small>' + esc(Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) + '</small>') : ''),
+      line(Tx('SayLicenseHolder', "{License holder}"), L && L.holder ? esc(L.holder.name) + (L.holder.h ? ' <small>' + esc(lcKind(L.holder.kind)) + '</small>' : ' <small>' + esc(Tx('SayNotAmongYourMembersAndHomeOwners', "Not among your {members} and {home owners}")) + '</small>') : ''),
       line(Tx('SayLicenseeEmail', "Licensee email"), L && L.holder && L.holder.email ? esc(L.holder.email) : ''), line(Tx('SayLicenseePhone', "Licensee phone"), L && L.holder && L.holder.phone ? esc(L.holder.phone) : ''),
       line(Tx('SayLocalLicenseNumber', "Local {license} number"), L && L.local ? esc(L.local) + (L.also ? ' <small>' + esc(Tx('SaySOwn3msd', "{}'s own: {}", pms, L.also)) + '</small>' : '') : ''),
       line(Tx('SayTheCitySays', "The city says"), L && L.city ? esc(L.city.state) + (L.city.holder ? ' <small>' + esc(L.city.holder) + '</small>' : '') : ''), line(Tx('SayExpires', "Expires"), L && L.localExp ? esc(lcExp(L.localExp)) : ''), line(Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), L && L.fed ? esc(L.fed) : ''),

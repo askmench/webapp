@@ -20,7 +20,7 @@
     const count = sel.items.size;
     bar.innerHTML = !sel.on ? '<button type="button" class="btn line small" data-sel="on">' + icon('check') + Hx('SaySelect', "Select") + '</button>'
       : '<b aria-live="polite">' + Hx('SaySelected4dip', "{} selected", n(count)) + '</b><button type="button" class="btn line small" data-sel="all" data-short="' + Hx('SayAll', "All") + '">' + Hx('SayAllOnThisPage', "All on this page") + '</button>'
-        + '<select class="field" id="selact" aria-label="' + Hx('SayWhatToDoWithTheSelected', "What to do with the selected") + '"' + (count ? '' : ' disabled') + '><option value="">' + (count ? Hx('SayChooseWhatToDo075y', "Choose what to do…") : Hx('SayPickRowsFirst', "Pick rows first")) + '</option>'
+        + '<select class="field" id="selact" aria-label="' + Hx('SayWhatToDoWithTheSelected', "What to do with the selected") + '"' + (count ? '' : ' disabled') + '><option value="">' + (count ? Hx('SayChooseWhatToDo075y', "Choose what to do…") : Hx('SaySelectRowsFirst', "Select rows first")) + '</option>'
         + bulkOf().map(a => '<option value="' + a.id + '">' + esc(a.name) + '</option>').join('') + '</select>'
         + '<button type="button" class="btn small" data-sel="off">' + Hx('SayDone', "Done") + '</button>';
   }
@@ -39,7 +39,7 @@
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
     if (!p) return;
-    if (sel.kind && sel.kind !== p.kind) return toast(sel.kind === 'entities' ? Tx('SayPickEntitiesOnlyOrPressDoneAndStartAgain46b9', "Pick {entities} only, or press {[Done]} and start again") : Tx('SayPickIntentsOnlyOrPressDoneAndStartAgain81ql', "Pick {intents} only, or press {[Done]} and start again"));
+    if (sel.kind && sel.kind !== p.kind) return toast(sel.kind === 'entities' ? Tx('SaySelectEntitiesOnlyOrPressDoneAndStartAgain7qvj', "Select {entities} only, or press {[Done]} and start again") : Tx('SaySelectIntentsOnlyOrPressDoneAndStartAgain3yi4', "Select {intents} only, or press {[Done]} and start again"));
     if (sel.items.has(p.key)) sel.items.delete(p.key); else { if (sel.items.size >= ((LEGEND.menus || {}).many || 200)) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go")); sel.items.set(p.key, p); }
     if (!sel.items.size) sel.kind = ''; else sel.kind = p.kind;
     selBar();

@@ -4,7 +4,7 @@
      the top of their profile and on no other page, so that every app is as they see it. */
   async function loginAsAsk(handle) {
     if (!handle) return;
-    if (!(await sure(Tx('SayLogInAs3bcj', "Log in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "{Login As}"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI7oaw', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me at the top of their {profile}.", handle)))) return;
+    if (!(await sure(Tx('SaySignInAs4lfr', "Sign in as @{}?", handle), W('LoginAs') || Tx('SayLoginAs0wl1', "{Login As}"), Tx('SayYouWillBeSignedOutOfYourOwnAccountAndSignedI7oaw', "You will be signed out of your own account and signed in as @{}. Everything you do from then on is done as them. To come back, press Back to me at the top of their {profile}.", handle)))) return;
     const r = await post('/api/loginas', { entity: handle, confirmed: true }).catch(() => null);
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     location.href = '/';                                     // the whole page again, as them

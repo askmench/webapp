@@ -138,8 +138,8 @@
       met.add(k);
       const at = [...path, k], parts = tbdParts(id), others = tbdMade(id) ? [] : p.others || [], say = what => found.push({ path: at, title: tbdTitle(id), what });
       if (tbdMade(id) ? !p.words.trim() : p.blank) say(Tx('SayItHasNoWords6xn3', "It has no words."));
-      if (tbdPicks(id) && !parts.length && !others.length) say(Tx('SayItAsksToPickAndThereIsNothingToPickFrom48pi', "It asks to pick, and there is nothing to pick from."));
-      if (tbdPicks(id) && parts.length > tbd.most) say(Tx('SayChoicesOnOnePageAReaderPicksBetterFromOrFewe3llx', "{} choices on one page. A reader picks better from {} or fewer.", n(parts.length), n(tbd.most)));
+      if (tbdPicks(id) && !parts.length && !others.length) say(Tx('SayItAsksToChooseAndThereIsNothingToChooseFrom4cx6', "It asks to choose, and there is nothing to choose from."));
+      if (tbdPicks(id) && parts.length > tbd.most) say(Tx('SayChoicesOnOnePageAReaderChoosesBetterFromOrFe9hi6', "{} choices on one page. A reader chooses better from {} or fewer.", n(parts.length), n(tbd.most)));
       const titles = parts.map(x => tbdAt(x) ? tbdTitle(x).toLowerCase() : tbdId(x));
       if (new Set(titles).size < titles.length) say(Tx('SayTwoOfItsPartsSayTheSame8sjx', "Two of its parts say the same."));
       if (parent && tbdPicks(parent) && !tbdForm(id) && parts.length + others.length === 1 && !tbdSays(id)) say(Tx('SayItOnlySaysTheChoiceAgainBeforeTheNextOneAPag0p6x', "It only says the choice again before the next one: a page with nothing new."));

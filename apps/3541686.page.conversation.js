@@ -282,7 +282,7 @@
     if (btn) btn.disabled = false;
     if (!r || !r.ok) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     for (const tag of r.tags) if (on) chatState.picked.add(tag); else chatState.picked.delete(tag);
-    if (r.cut) toast(Tx('SayTheFirstArePickedPickTheRestOnceTheseAreDone88vt', "The first {} are picked: pick the rest once these are done", n(r.tags.length)));
+    if (r.cut) toast(Tx('SayTheFirstAreSelectedSelectTheRestOnceTheseAre29k8', "The first {} are selected: select the rest once these are done", n(r.tags.length)));
     sideDraw(true, true);
   }
   document.addEventListener('click', async e => {
@@ -336,7 +336,7 @@
      them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
   async function ownRead(who, before, only, how) {
     const said = '/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }), r = await how(said);
-    if (!r || !r.ok) return { says: '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment.")) };
+    if (!r || !r.ok) return { says: '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment.")) };
     return { key: r.tag.replace(/@/g, ''), r, before, only, html: ownHtml, from: [said] };
   }
   function ownHtml(r, { key, before, only }) {
@@ -357,7 +357,7 @@
         + '</li>';
     };
     // a request: said above the chat, with the two answers to it
-    const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> ' + Hx('SayIsNotSomeoneYouFollowAcceptToKeepThisChatWit31v6', "is not someone you follow. Accept to keep this chat with your {messages}. Answering accepts it too.") + '</span>'
+    const asking = !r.request ? '' : '<div class="chatask" role="status">' + pic('MessageRequests', 'comment') + '<span><b>@' + esc(r.request.from) + '</b> ' + Hx('SayIsNotSomeoneYouFollowAcceptToKeepThisConvers6eiy', "is not someone you follow. Accept to keep this {conversation} with your {messages}. Answering accepts it too.") + '</span>'
       + '<span class="row"><button type="button" class="btn small" data-maccept="' + esc(r.request.from) + '">' + Hx('SayAccept', "Accept") + '</button><button type="button" class="btn line small" data-mblock="' + esc(r.request.from) + '">' + Hx('SayBlock', "Block") + '</button></span></div>';
     const says = self ? Hx('SayWhatOnlyYouAndAdministratorsCanRead', "What only you and {administrators} can read") : beside ? Hx('SayYouReadThisBecauseYouRunTheySeeThatYouLooked5iz5', "You read this because you run {}. They see that you looked at it", esc(beside.name)) : group ? Hx('SayOnlyYouThesePeopleAndAdministratorsCanReadWh4ayd', "Only you, these {} people and {administrators} can read what is written here", r.with.length) : r.app ? Hx('SayWhatItDidForYouByItself', "What it did for you by itself") : ai ? Hx('SayWhatYouAskedWhatItAnsweredAndWhatItDid3yad', "What you asked @{}, what it answered, and what it did", handle) : r.space ? (r.space.reads === 1 ? Hx('SayOnlyYouAreInThisSpaceSoFar', "Only you are in this {space} so far") : Hx('SayReadByThePeopleInThisSpaceAndInThoseUnderIt5n2m', "Read by the {} people in this {space} and in those under it", n(r.space.reads))) : '@' + handle;
     const faces = (self ? [ME] : r.with).slice(0, faceMany()).map(u => '<a href="' + (r.agent || (r.agents || []).includes(u.handle) ? esc(appOn('apps', '@' + u.handle)) : '/@' + esc(u.handle)) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('');      // (the page of an agent in Marketplace says what it is linked to)

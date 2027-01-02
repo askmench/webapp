@@ -164,7 +164,7 @@
     if (chosen) return '<div class="hero cvhero' + lit + '"><div>' + heroSays(heroGo(given('MayPlaceEntities') ? '<button type="button" class="btn line" data-cvpick>' + icon('pen') + Hx('SayChooseWhatStandsHere', "Choose what stands here") + '</button>' : '')) + '</div></div><section class="cvhome" id="covers">'
       + (chosen.covers.length ? coverList(chosen.covers) : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayTheTreesThatAreChosenForThisPageStandHere249s', "The trees that are chosen for this page stand here."))) + '</section>' + (walk ? groveHtml(forest, true) : '');
     const hero = '<div class="hero' + lit + '"><div>' + heroSays() + '</div></div>';
-    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartASequenceOnWillAppearHere700z', "{Intents} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
+    return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartATreeOnWillAppearHere6lo3', "{Intents} that start a tree on {} will appear here.", SITE.name))) + '</div>'
       + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
   };
   leaving.push(() => { if (grove.stop) grove.stop(); });

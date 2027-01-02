@@ -81,10 +81,10 @@
       const names = Object.fromEntries(['single', 'multi', 'file', 'sign', 'text', 'date', 'number', 'url'].map(k => [k, menuSay('FormStillMissing', k)]));
       return Tx('SayThisStepAsksForAllOfItsAnswersTogetherStillM5wgp', "This {step} asks for all of its answers together. Still missing: {}", parts.filter(x => !x.given).map(x => names[x.kind]).join(', '));
     }
-    if (p.input === 'single') return Tx('SayPickOneToGoOn', "Pick one to go on");
+    if (p.input === 'single') return Tx('SayChooseOneToGoOn', "Choose one to go on");
     if (p.input === 'sign') { const a = fxAns(p.hashtag); return !fx.data.signed ? Tx('SaySignInToSignThis', "Sign in to sign this") : !a.value.trim() ? Tx('SayWriteYourFullNameToSign', "Write your full name to sign") : a.mode === 'draw' && !a.drawn ? Tx('SayDrawYourSignatureInTheBoxOrWriteItInstead43jr', "Draw your signature in the box, or write it instead") : Tx('SayAgreeToTheTermsOfSigningToSign', "Agree to the terms of signing to sign"); }
     if (!p.required) return '';
-    return fxLocked(p.input) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this {step}") : p.input === 'multi' ? Tx('SayPickAtLeastOneToGoOn', "Pick at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This {step} asks for an answer");
+    return fxLocked(p.input) ? Tx('SaySignInToAnswerThisStep', "Sign in to answer this {step}") : p.input === 'multi' ? Tx('SayChooseAtLeastOneToGoOn', "Choose at least one to go on") : p.input === 'file' ? Tx('SayThisStepAsksForAPhotoOrAVideo', "This {step} asks for a photo or a video") : Tx('SayThisStepAsksForAnAnswer', "This {step} asks for an answer");
   }
   // where the way leads from a step: what was picked (or everything it leads to), then what was waiting, each intent once
   function fxAfter(c) {
@@ -257,7 +257,7 @@
     const several = fxMulti(p), mark = several ? '' : must, pk = fxPickKind(p);
     // each thing an intent can ask, drawn the same whether it asks one of them or several
     const longs = Math.max(0, ...(p.options || []).map(o => (o.title || '').length)), close = (p.options || []).length < 9 || p.options.some(o => o.money || (fxStep(p.hashtag).says || {})[o.hashtag]) ? '' : longs < 13 ? ' tight' : longs < 31 ? ' close' : '';      // many short ones stand beside each other: the days of a month, the countries of a continent
-    const opts = () => '<div class="fxopts' + close + '" role="group" aria-label="' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayPickOne', "Pick one") : Hx('SayPickAnyThatApply', "Pick any that apply")) + mark + '</p>'
+    const opts = () => '<div class="fxopts' + close + '" role="group" aria-label="' + (pk === 'single' ? Hx('SayChooseOne', "Choose one") : Hx('SayChooseAnyThatApply', "Choose any that apply")) + '"><p class="fxhow">' + (pk === 'single' ? Hx('SayChooseOne', "Choose one") : Hx('SayChooseAnyThatApply', "Choose any that apply")) + mark + '</p>'
       + p.options.map((o, i) => '<button type="button" class="fxopt" data-pick="' + esc(o.hashtag) + '" aria-pressed="' + a.picks.includes(o.hashtag) + '">' + (i < 9 ? '<kbd>' + (i + 1) + '</kbd>' : '<kbd></kbd>') + '<span>' + esc(o.title) + fxDay(p.hashtag, o.hashtag) + ((fxStep(p.hashtag).says || {})[o.hashtag] ? '<small>' + sapText(fxStep(p.hashtag).says[o.hashtag]) + '</small>' : '') + (o.money ? ' <small class="fxcost">' + fxCosts(o.money) + '</small>' : '') + '</span>' + icon('check') + '</button>').join('') + '</div>';
     const file = () => '<div class="fxfile"><p class="fxhow">' + esc(W('FileUpload')) + mark + '</p><button type="button" class="btn line" data-fx="file">' + icon('image') + Hx('SayChooseAPhotoOrAVideo', "Choose a photo or a video") + '</button><input type="file" id="fxup" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" hidden>'
       + '<p class="fxfiled" id="fxfiled"' + (a.file ? '' : ' hidden') + '>' + icon('check') + '<span>' + (a.file ? Hx('SaySent90d1', "Sent: @{}", esc(a.file)) : '') + '</span></p></div>';

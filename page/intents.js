@@ -610,7 +610,7 @@
     if (opt && multi) { opt.setAttribute('aria-pressed', String(opt.getAttribute('aria-pressed') !== 'true')); const v = el.querySelector('[data-pvote]'); if (v) v.hidden = false; return; }
     const picks = multi ? [...el.querySelectorAll('[data-pick][aria-pressed="true"]')].map(b => b.dataset.pick) : [opt.dataset.pick];
     if (!multi && was.length === 1 && was[0] === picks[0]) return;
-    if (!picks.length) return toast(Tx('SayPickAtLeastOne', "Pick at least one"));
+    if (!picks.length) return toast(Tx('SayChooseAtLeastOne', "Choose at least one"));
     const vote$ = to => { const from = JSON.parse(el.dataset.was || '[]'); for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick; b.dataset.votes = (Number(b.dataset.votes) || 0) + Number(to.includes(t)) - Number(from.includes(t)); b.setAttribute('aria-pressed', String(to.includes(t))); }
       el.dataset.voters = (Number(el.dataset.voters) || 0) + Number(!!to.length) - Number(!!from.length); el.dataset.was = JSON.stringify(to); el.classList.toggle('shown', !!to.length); const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true; pollPaint(el); };
     atOnce({ on: 'poll/' + el.dataset.poll, show: is => vote$(is ? picks : was), to: '/api/step', body: { root: el.dataset.poll, intent: el.dataset.poll, picks }, no: r => { if (!r) toast(Tx('SayThatVoteDidNotReachTheServerTryAgain8rpr', "That vote did not reach the server. Try again")); return !r; } });

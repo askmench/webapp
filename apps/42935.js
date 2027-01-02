@@ -123,7 +123,7 @@ function callWords(c) {
     if (legs.length) return taken ? Sx('SayCallAnswered0c9i', "Call answered, {}", lasted(taken.duration)) : Sx('SayMissedCall', "Missed call");
     return means('taken', c.status) ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : means('busy', c.status) ? Sx('SayCallTheLineWasBusy4wiz', "Call: the line was busy") : means('failed', c.status) ? Sx('SayCallFailed', "Call failed") : Sx('SayMissedCall', "Missed call");
   }
-  return means('taken', c.status) ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : means('busy', c.status) ? Sx('SayCallTheirLineWasBusy776z', "Call: their line was busy") : means('silent', c.status) ? Sx('SayCallNoAnswer08xl', "Call: no answer") : means('off', c.status) ? Sx('SayCallCanceled', "Call canceled") : Sx('SayCallFailed', "Call failed");
+  return means('taken', c.status) ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : means('busy', c.status) ? Sx('SayCallTheirLineWasBusy776z', "Call: their line was busy") : means('silent', c.status) ? Sx('SayCallNoAnswer08xl', "Call: no answer") : means('off', c.status) ? Sx('SayCallCancelled', "Call cancelled") : Sx('SayCallFailed', "Call failed");
 }
 // One text as a message of its thread, and, when it did not arrive, the note that says so. `their` is the other side's
 // address. `all`: a text a person sent from Mench is kept whatever it opens with.

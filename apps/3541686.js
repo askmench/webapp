@@ -681,7 +681,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
         const tm = await staffOf(me, f.source, 15000);
         if (!tm) throw new Say(Sx('SayYourTeamIsStillBeingReadTryAgainInAMoment3qb0', "Your team is still being read. Try again in a moment"));
         to = tm.find(t => String(t.handle).toLowerCase() === String(body.to || '').replace(/^@/, '').toLowerCase());
-        if (!to) throw new Say(Sx('SayChooseAStaffMemberGenieIsOnForOfThisConversa5k86', "Choose a staff {member} {Genie} is on for, of this {conversation}'s {connection}"));
+        if (!to) throw new Say(Sx('SayChooseAMemberGenieIsOnForOfThisConversations5uih', "Choose {a member} {Genie} is on for, of this {conversation}'s {connection}"));
         if (r.assigned === N(to.id)) continue;
       }
       // what does not change is not written again

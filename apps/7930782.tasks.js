@@ -31,7 +31,7 @@ const sums = list => { const by = new Map(); for (const x of list) by.set(x.cur,
 function wordsOf(name, list, all) {
   const what = inert(name), more = list.length - TELLS.most;
   return [list.length === 1 ? Sx('SayCollect1OverduePayoutOfReservations06ae', "Collect 1 overdue payout of {} {reservations}: {}", what, sums(list)) : Sx('SayCollectOverduePayoutsOfReservations4vi8', "Collect {} overdue payouts of {} {reservations}: {}", list.length, what, sums(list)), '',
-    Sx('SayThisMoneyShouldHaveArrivedByNowALineGoesAsSo5rvk', "This money should have arrived by now. A line goes as soon as its payout is there, or was settled in {Payout Monitor}, and with the last of them this {task} is finished by itself. These words are written anew as that changes, so say what you found out in a comment."), '',
+    Sx('SayThisMoneyShouldHaveArrivedByNowALineGoesAsSo7p80', "This money should have arrived by now. A line goes as soon as its payout is there, or was settled in {Payout Monitor}, and with the last of them this {task} is finished by itself. These words are written anew as that changes, so say what you found out in an update."), '',
     ...list.slice(0, TELLS.most).map(x => '- ' + [x.code, x.t].map(inert).filter(Boolean).join(', ') + ': ' + Sx('SayDueBy8nkd', "{}, due by {}", money(x.cents, x.cur), said(x.by)) + ' @' + x.h), ...(more > 0 ? ['', Sx('SayAndMore32k4', "And {} more.", more)] : []), '',
     Sx('SayAllOfThemWithWhatToDoAboutEach3i5r', "All of them, with what to do about each: {}", all)];
 }

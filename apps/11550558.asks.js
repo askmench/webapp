@@ -7,7 +7,7 @@
 const mench = require('../interactions'), zones = require('../zones'), { INCLUDE } = require('../ids'), { heard, Later } = require('./3904955.says');
 const Sx = require('../say');
 const N = Number, low = s => String(s || '').toLowerCase(), day = v => String(v || '').slice(0, 10);
-const reading = () => new Later(Sx('SayNotLookedAtWhatTheBookingSystemsHoldIsStillB5789', "Not looked at: what the booking systems hold is still being read"));
+const reading = () => new Later(Sx('SayNotLookedAtWhatEachPMSHoldsIsStillBeingRead1r13', "Not looked at: what each {PMS} holds is still being read"));
 /** What the store of the homes says, once it is read @template T @param {T} got @returns {NonNullable<T>} */
 const read = got => { if (!got || /** @type {any} */ (got).loading) throw reading(); return /** @type {any} */ (got); };
 const soon = (p, ms, other = null) => Promise.race([Promise.resolve(p).catch(() => other), new Promise(done => { const t = setTimeout(() => done(other), ms); if (t.unref) t.unref(); })]);

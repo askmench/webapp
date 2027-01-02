@@ -161,7 +161,7 @@
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'
-    + '<p class="hint polhint">' + Hx('SayTheAnswersToPickAmongTypeWordsForANewAnswerW3mpw', "The answers to pick among. Type words for a new answer, which becomes {an intent} of its own, or the #{hashtag} of {an intent} that exists.") + '</p>'
+    + '<p class="hint polhint">' + Hx('SayTheAnswersToChooseAmongTypeWordsForANewAnswe9fpl', "The answers to choose among. Type words for a new answer, which becomes {an intent} of its own, or the #{hashtag} of {an intent} that exists.") + '</p>'
     + draft.poll.options.map((o, i) => '<div class="popt"><input data-popt="' + i + '" maxlength="' + longest('CharactersInAName') + '" value="' + esc(o) + '" placeholder="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" aria-label="' + Hx('SayAnswer1jfi', "Answer {}", (i + 1)) + '" autocomplete="off">'
       + (draft.poll.options.length > 1 ? '<button type="button" class="ins" data-pdrop="' + i + '" aria-label="' + Hx('SayRemoveAnswer9jfj', "Remove answer {}", (i + 1)) + '">' + icon('times') + '</button>' : '') + '</div>').join('')
     + '<div class="pollrow">' + (draft.poll.options.length < 20 ? '<button type="button" class="linkish" data-padd>' + icon('plus') + ' ' + Hx('SayAddAnAnswer', "Add an answer") + '</button>' : '<span></span>') + '</div></fieldset>';
