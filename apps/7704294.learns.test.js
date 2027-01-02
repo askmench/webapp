@@ -1,7 +1,7 @@
 // What Genie AI learns from the answers a person wrote, and which topics ask to go out alone (apps/7704294.learns.js). What Mench is, in full: https://mench.com/about
 'use strict';
-const test = require('node:test'), assert = require('node:assert'), ID = require('../ids'), skills = require('../skills'); skills.stub();
-const make = require('./7704294.learns'), { answeredWith, byPeople, readProposal, sureEnough, wrongLately } = make, is = assert.deepStrictEqual;
+const test = require('node:test'), assert = require('node:assert'), ID = require('../ids'), skills = require('../skills');
+const make = require('./7704294.learns'), { answeredWith, byPeople, readProposal, sureEnough, wrongLately } = make, is = assert.deepStrictEqual; skills.stub();      // (once it is loaded: a skill stands in from when it is asked for)
 const msg = (no, way, sec, text, by = null) => ({ type: 'msg', no, way, sec, text, by }), talk = (...items) => ({ ok: true, items }), ANA = { handle: 'Ana', name: 'Ana' };
 
 test('what a person answered is what the team wrote before the guest wrote again; where nobody is named, the first that went out', () => {

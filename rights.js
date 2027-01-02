@@ -19,7 +19,7 @@
    Somebody who was given the same in two ways has the better of them: by themselves before with a yes first.
 
    Whoever signs up on a site that takes companies on (one listed under @GenieHome) starts one there, and may connect to it what it runs on. What they may do besides what everybody may is the list @WhatACompanyMayDo, an administrator's to say as the others
-   are, and it holds for whoever runs such a company, for as long as they do (begun).
+   are, and it holds for whoever runs such a company, for as long as they do (begun). One that was made for them elsewhere counts as well, where an administrator placed it in the list @CompaniesTakenOn.
 
      may(me, action)    may they? `me` as their session says them: `powers` are the actions they were given. Never through a key, an agent or a loop,
                         which do what their own member's rights say, one by one. The action is named by the handle it was born with
@@ -69,7 +69,7 @@ const { INCLUDE, FOLLOW, HUMANS, MENCH, LISTED_INTENT: LISTED } = require('./ids
 // How somebody was given one, where it is not for everything they do and by themselves: the value of the link that gives it. Its number is the space it is for. And what became of something that waited for a yes (apps/10957.asks.js)
 const HOW = named({ one: 'GivenForOneSpace', first: 'GivenWithAYesFirst' }), STANDS = named({ approved: 'ActionApproved', declined: 'ActionDeclined', done: 'ActionCarriedOut', refused: 'ActionNotTaken' });
 const TAKES = require('./numbers')({ yes: ['MinutesAYesTakes', 60000] });      // how long what somebody said yes to may take to be carried out
-const N = Number, LENT = 'maykeeppasswords', GIVES = 'MayGiveSuperpowers', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', 'whatallmaydoonanewmench', 'heldwithinspaces', 'canwaitforayes', 'whatacompanymaydo', ...OPEN];
+const N = Number, LENT = 'maykeeppasswords', GIVES = 'MayGiveSuperpowers', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', 'whatallmaydoonanewmench', 'heldwithinspaces', 'canwaitforayes', 'whatacompanymaydo', 'companiestakenon', ...OPEN];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[], first?: string[], at?: Record<string, Record<string, string>>, looks?: boolean, lacks?: { action: string, space: number, waits: boolean, app?: string, power?: number } } | null | undefined} Me */
@@ -172,11 +172,11 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return out;
   };
   const mayGive = async (/** @type {Me} */ me, /** @type {any} */ id) => mayAll(me) || (!!me && may(me, GIVES) && !!(await givers())?.get(N(id))?.has(N(me.id)));
-  /* Does this member run a company that was started on a site which takes companies on? And what whoever does may do there */
+  /* Does this member run a company that was started on a site which takes companies on, or that an administrator took on there (@CompaniesTakenOn)? And what whoever does may do there */
   const hosts = () => made('the sites that take companies on', async () => { const list = N((await born.idsOf(q, ['GenieHome'])).geniehome) || 0; return new Map((list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, UNDER('l')) : []).map(r => [N(r.id), String(r.name)])); });
   const begun = async (/** @type {any} */ id) => {
     const sites = await hosts(); if (!sites.size) return false;
-    const p = await spaces.now(); return [...p.byId.values()].some(t => sites.has(t.on) && !t.up && !t.site && !t.archived && t.people.get(N(id)) === 'admin');
+    const p = await spaces.now(), taken = await listed('CompaniesTakenOn'); return [...p.byId.values()].some(t => (sites.has(t.on) || taken.has(t.id)) && !t.up && !t.site && !t.archived && t.people.get(N(id)) === 'admin');
   };
   const company = () => listed('WhatACompanyMayDo');
   /** @param {number} id @param {number[]} [as] whom an action is given to that they may take: themselves, or everybody @param {Set<number>} [also] the actions they may take besides @returns {Promise<{ powers?: string[], opens?: string[], first?: string[], at?: Record<string, Record<string, string>> }>} */
