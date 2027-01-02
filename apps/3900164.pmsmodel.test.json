@@ -220,6 +220,7 @@
 "PMSRecordPrint"
 ],
 "PMSReviewProfile": [
+"PMSReviewID",
 "PMSReviewRating",
 "PMSRatingOutOf",
 "PMSReviewedAt",
@@ -455,6 +456,7 @@
 "PMSTaskNumber": "text",
 "PMSConversationStatus": "text",
 "PMSConversationID": "text",
+"PMSReviewID": "text",
 "PMSReplyFolder": "text",
 "PMSReplyType": "text",
 "PMSNumberType": "text",

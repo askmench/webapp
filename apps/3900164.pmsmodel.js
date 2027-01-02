@@ -100,9 +100,9 @@ const KINDS = {
   // `thread`: each message is an intent of its own, written in the name of whoever sent it, and each answers the one before it. The
   // first message starts the thread and stands for the whole: it names what the thread is about, and it is what a person tags
   // @PMSConversationDone. A review is a thread too: the guest's words, then the host's answer. (`known`: the field its first intent
-  // says the app's own id of it in)
+  // says the app's own id of it in; `thing`: a thread that is one thing by itself, and no talk with somebody)
   Conversations: { as: 'intent', one: () => Sx('SayConversation', "{Conversation}"), group: 'intents', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
-  GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
+  GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, thing: true, known: 'ReviewID', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on Mench
   // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
   PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, way: 'email', profiles: ['PMSEmailProfile'], rel: {} },

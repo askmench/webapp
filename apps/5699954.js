@@ -122,7 +122,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
   // What an action is of, as its skill says it, and whether it changes something. The tools of an MCP server and what a described connector looks up say their kind themselves
   const refsOf = a => (a.is && skill.has(a.is) ? skill.names(a.is) : []), isOf = (a, b) => refsOf(a).some(x => x.born === b), appsOf = a => refsOf(a).filter(x => !MARKS.has(x.born)).map(x => x.id), alters = a => typeof a.plan === 'function';
   const kindsOf = (adapter, a) => (a.kind ? [a.kind] : ((adapter && adapter.kinds) || []).map(k => k.born).filter(b => isOf(a, b.toLowerCase())));
-  const actsOf = adapter => (adapter ? [...(Array.isArray(adapter.acts) ? adapter.acts : []), ...(beside[adapter.born] || [])] : []);
+  const actsOf = adapter => (adapter ? [...(Array.isArray(adapter.acts) ? adapter.acts : []), ...(beside[adapter.born] || (beside.described ? beside.described(adapter) : []))] : []);
   const entity = async id => (await mench.entities(q, { id: N(id) }, 'id, handle, name'))[0] || null;
   const listEntity = async at => at[LIST] ? entity(at[LIST]) : null;
 
@@ -327,7 +327,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
             const client = c.client || await pms.clientFor(c.conn.id);
             if (!alters(act)) { const got = { ...note, read: c, found: cut(await act.run(client, w.with, { me, site, conn: c.conn, agent })) }; found.push(got); reads.push(got); continue; }
             if (proposed.length >= MOST.proposals) { found.push({ ...note, found: problem('proposed enough', { most: MOST.proposals }) }); continue; }
-            const plan = await act.plan(client, w.with, { signs, me, site, conn: c.conn, agent });
+            const plan = await act.plan(client, w.with, { signs, me, site, conn: c.conn, agent, named: async (kind, words) => (beside.named ? beside.named(me, c.conn, kind, words) : null) });
             // (what its member declined before is no proposal any more, whichever model made it, unless it is proposed once more by one that was told so)
             const no = declined ? await declined.before(me, { tells: tellsOf(act), tool: act.key, with: plan.with }).catch(() => null) : null; if (no && !heard.has(no.key)) { heard.add(no.key); found.push({ ...note, found: JSON.stringify({ problem: no.says }) }); continue; }
             proposed.push({ conn: c.self ? N(me.id) : c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, handle: c.conn.handle, ...await planned(act, plan, w.until), keep: !!act.keeps, now: !!c.self && !!act.soon && !me.viaKey && goes(c, act) === 'do' });
@@ -433,7 +433,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
       const may = r.self ? ['write'] : await Promise.all(kindsOf(adapter, act).map(k => pms.permOf(r.conn.id, k))); if (!may.length || may.some(x => x !== 'write')) throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This {connection} reads and does not change anything. In {Connectors}, give it {Read and write} for this, then approve again"));
       const until = !act.keeps ? '' : holds === 'day' ? p.until : holds === 'week' ? keeping.dayAfter(await zones.today(q, 0, now()), 7) : '', client = r.self ? { me, site } : await pms.clientFor(r.conn.id); let state = 'done', said = '';
       await kept.stand(r.own.id, agent || me.id, p, 'approved');
-      try { const did = await act.run(client, given(p.with), { me, site, conn: r.conn, until, answer: p.answer }); said = [did && did.said, did && did.address].filter(Boolean).join(' '); }
+      try { const did = await act.run(client, given(p.with), { me, site, conn: r.conn, until, answer: p.answer }); said = [did && did.said, did && did.address].filter(Boolean).join(' '); if (did && did.read && !r.self && pms.readSoon) pms.readSoon(r.conn.id, did.read.born, did.read.id); }      // (what it changed is read back)
       catch (e) {
         // one that got no answer may have been taken all the same: it is not sent again, and the member is told to look
         if (!(e instanceof PmsError)) { await kept.stand(r.own.id, r.conn.id, p, 'refused', unknown(whoOf(r))); throw e; }

@@ -48,6 +48,9 @@ class PmsError extends Error { constructor(message, more = {}) { super(message);
 // exact, as text. What stands inside a string is left alone.
 const parse = text => JSON.parse(String(text).replace(/"(?:[^"\\]|\\.)*"|(?<![\d.eE+\-])(\d{16,})(?![\d.eE])/g, (m, big) => big ? '"' + big + '"' : m));
 
+// A message as its intent holds it, whichever app it came from: when it was sent, by whom and which way in its first line, then its words, and how many files came with it (3541686.js, read)
+const spoken = (at, who, via, words, files = 0) => '[' + [at ? String(at).slice(0, 16).replace('T', ' ') + ' UTC' : '', who, via].filter(Boolean).join(' · ') + ']\n' + (words || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files)));
+
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN_URL, perMinute = 60, atOnce = 2,
   sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now, note = () => {} } = {}) => {
   const laneFor = lanes({ gap: Math.ceil(60000 / perMinute), atOnce, sleep, now });      // one for each account (apps/3900164.lanes.js)
@@ -410,7 +413,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const own = m.isAutomatic === true || logged, side = noted || logged ? 'note' : asked ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
       const member = side === 'in' || own ? undefined : first(idOf(m.from), text(m.sentById), idOf(m.user), text(m.userId), idOf(m.createdBy));
       return { id: first(m._id, m.id), at: when(m.createdAt), side, way: side === 'in' ? wayOf(via) : '', files: sent.map(fileIn).filter(Boolean), from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
-        text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, viaOf(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
+        text: spoken(when(m.createdAt), said, viaOf(via), body, files) };
     };
     return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en',      // its words are in as many languages as its guests and templates: none is named for it
       fields: { ConversationID: String(first(cv._id, cv.id) || '') },      // what Guesty knows it by: what an answer from Messages is sent to
@@ -954,3 +957,4 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;
+Object.assign(module.exports, { spoken, WHY });

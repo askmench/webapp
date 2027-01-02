@@ -2795,6 +2795,9 @@ const homeFile = require('./apps/7970731')({ q, pool, pub, portfolio, editor: li
 // Listing Studio: how good each listing is on each channel, by the rules on Mench
 const studio = require('./apps/7970733')({ q, pub, portfolio, editor: listingEditor, born, byWhom: byRules, tasks, spaces, readable: id => READABLE({ id }), as: id => memberAs(id), past: me => may(me, 'MayGoPastLimits'), log: line => console.log(line) });
 pms.engine.onInbound(e => { sets.after('WhenAGuestWrites', { heard: e }); });
+// What a connected app brings in that is new, and what it changes: a loop may wait for it (apps/3904406.news.js)
+const appNews = require('./apps/3904406.news')({ q, engine: pms.engine, readBy: id => pms.readBy(id), looked: () => privateFields(), hidden: r => hiddenValue(r) });
+pms.engine.onNews(e => { for (const x of appNews.split(e)) if (x.made) sets.after('WhenAnAppBringsSomethingNew', { news: x }); else sets.after('WhenAnAppChangesSomething', { news: x }); });
 // The photos and files that come with the messages of a connection (apps/3541686.files.js)
 const sentFiles = require('./apps/3541686.files')({ q, pms, among: ids => filesOn(ids), keep: (site, by, bytes) => keepBytes(site, by, bytes, true, true), siteOf: async id => (await loadSites()).find(s => Number(s.id) === id) || HOME, log: line => console.log(line), moved: () => { beat.at = 0; } }); pms.engine.onFiles(e => { sentFiles.brought(e); });
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
@@ -3023,7 +3026,7 @@ const state = { mench: false, ready: false, trouble: '', tries: 0 };
 // what of the tray Mench holds by now: asked as a start lays it, and nothing is written (apps/3904406.trayout.js)
 const trayOut = require('./apps/3904406.trayout')({ q, born, own: async () => ({ raw: tray, laid: terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({}))) }), lays: what => registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, ...what, dry: true }), says: changes => engine.sayAnew({ pool, q, pub, site: HOME, changes, dry: true }) });
 const { loopLinks, loopsWork, loopsBetween, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopSays, saysOf: loopSaysOf, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, repairs, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
+  loopNow, loopSays, saysOf: loopSaysOf, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, repairs, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, news: appNews, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, source: (...a) => api.source(...a), state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck, lawSecond, ties, clashes, photoLines, past: () => until.past(),

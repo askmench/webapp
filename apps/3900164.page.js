@@ -174,7 +174,7 @@
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoSpaceYetAConnectionIsPlac9nh8', "This {connection} has no {space} yet. {A connection} is placed under its {site}, its {space} and you before it brings anything in, so the {space} comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
       // one whose app is set up as it is connected: how far that is
       + (!c.reads ? '<div data-pmssetup="' + h + '">' + pmsSetup(c).html + '</div>'
-        : pmsAsksWhich(c) + pmsMay(c) + (c.company ? pmsServes(c) : '') + pmsUses(c, r) + pmsMail(c, r) + pmsCfLine(c) + (first ? '' : pmsStands(c))
+        : pmsAsksWhich(c) + pmsMay(c) + (c.company ? pmsServes(c) : '') + pmsUses(c, r) + pmsMail(c, r) + pmsCfLine(c) + pmsTells(c) + (first ? '' : pmsStands(c))
         + (c.changes && (c.changes.waiting || c.changes.refused) ? '<p class="pmsev"><span>' + pic('PMSChanges', 'right-left') + ' ' + Hx('SayChangedHereWaitingToBeSentNotTaken0565', "Changed here: {} waiting to be sent, {} not taken.", String(c.changes.waiting), String(c.changes.refused)) + '</span></p>' : '')
         + (c.lines ? pmsLines(c) : '')
         // an app signed in to at its maker: when its maker stops taking the sign-in, it is signed in to again from here

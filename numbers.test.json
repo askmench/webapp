@@ -691,6 +691,8 @@
  "TimesARunIsTakenUpAgain": 2,
  "ChangesALoopFollowsOneByOne": 300,
  "TimesALoopIsStartedInAnHour": 25,
+ "ThingsToldToALoopOneByOne": 3,
+ "ThingsToldToALoopAtOnce": 25,
  "ConversationsOfATemplate": 5,
  "QuestionsOnLinksAtOnce": 4,
  "NamesInAQuestionOnLinks": 400,

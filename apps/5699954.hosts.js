@@ -166,6 +166,18 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
       },
       run: async (client, w, { me, site }) => { await as(() => messaging.send(site, me, w)); return { said: Sx('SaySent', "Sent") }; } }
   ]);
-  return { Guesty, PriceLabs, twilio: Twilio };                 // (by the name each adapter was born with)
+  // What of this an app can do that is described on Mench: what its description says it takes, and no more (3900164.does.js)
+  const does = A => (A.books && A.books.changes) || {}, CAN = { nights: A => !!does(A).nights, block_nights: A => !!does(A).nights, open_nights: A => !!does(A).nights, cancel_reservation: A => !!does(A).end, change_nights: A => !!does(A).dates, answer_guest: A => !!A.answers, listing: A => !!(A.writes && A.writes.Listings), change_listing: A => !!(A.writes && A.writes.Listings) };
+  const described = A => (A && typeof A.said === 'string' ? Guesty.filter(a => CAN[a.key] && CAN[a.key](A)) : []);
+  /** The one of a kind that a name, a handle or an address means to this member, by the number it has at the app of this connection: { id, name }; null where it is such a number already, as one the model looked up
+      @param {any} me @param {any} conn @param {string} kind @param {string} asked */
+  async function named(me, conn, kind, asked) {
+    const typed = line(asked, 300), [, at] = /^@([A-Za-z0-9]+)$/.exec(typed) || [], [, tag] = /^(?:https?:\/\/[^/\s]+\/|[#/])([A-Za-z0-9]+)$/.exec(typed) || [], its = async (id, name) => { const own = id ? await pms.engine.pmsIdOf(N(conn.id), kind, N(id)) : ''; return own ? { id: own, name } : null; };
+    if (at || tag) { const [x] = at ? await mench.entities(q, { named: at }, 'id') : await mench.intents(q, { named: tag }, 'id'); return (x && await its(x.id, typed)) || refuse(Sx('SayIsNothingThisConnectionBroughtInWithANumberO7k1z', "{} is nothing this {connection} brought in with a number of its own", typed)); }
+    const look = { Listings: async () => { const { l } = await listingOf(me, conn, typed); return its(l.id, home(l)); }, Reservations: async () => { const { b } = await bookingOf(me, conn, typed); return its(b.id, [b.guest, b.code].filter(Boolean).join(', ')); },
+      Guests: async () => { const P = await homesOf(me), got = await portfolio.people(me, { q: typed, kind: 'Guests' }), p = meant((got.rows || []).filter(x => (P.person(x.h) || { keepers: [] }).keepers.includes(N(conn.id))), typed, x => x.name, x => [x.h], Sx('SayNoGuestOfThisConnectionIsCalled2ft2', "No {guest} of this {connection} is called {}", typed)); return its(P.person(p.h).id, p.name); } }[kind];
+    return look ? look().catch(e => { if (e instanceof PmsError && /\d/.test(typed) && !/\s/.test(typed)) return null; throw e; }) : null;
+  }
+  return Object.defineProperties({ Guesty, PriceLabs, twilio: Twilio }, { described: { value: described }, named: { value: named } });      // (by the name each adapter was born with)
 };
 Object.assign(module.exports, { fits });

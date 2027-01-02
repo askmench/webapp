@@ -19,6 +19,7 @@ const Sx = require('../say');
 const { made } = require('../memory');
 const { PmsError } = require('./43017'), { noKey } = require('../rights');
 const CHANGES = 'MayChangeReservations', ENDS = 'MayCancelReservations', BLOCKS = 'MayBlockNights';
+const TAKES = { dates: 'dates', home: 'home', late: 'leaves', early: 'comes', add: 'charge', end: 'end' }, ASKS = { [CHANGES]: ['dates', 'home', 'leaves', 'comes', 'charge'], [ENDS]: ['end'], [BLOCKS]: ['nights'] };      // what an app has to take for each: one that is described on Mench takes what its description says (3900164.does.js)
 const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, KINDS = ['dates', 'home', 'late', 'early', 'add', 'end'], BORN = 'Reservations';
 const HOUR = require('../numbers')({ changes: 'ReservationsChangedAnHour' });
 const NIGHTS = require('../numbers')({ stay: 'NightsInAStay', blocked: 'NightsBlockedAtOnce' });
@@ -39,7 +40,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   async function wayOf(me, keepers, P, action) {
     let why = '';
     for (const id of keepers) {
-      const r = await pms.reach(id).catch(() => null), A = r ? pms.adapterOf(r.conn) : null; if (!r || !A || !A.books || !A.books.changes) continue;
+      const r = await pms.reach(id).catch(() => null), A = r ? pms.adapterOf(r.conn) : null; if (!r || !A || !A.books || !A.books.changes || !ASKS[action].some(f => A.books.changes[f])) continue;
       const way = { id: N(r.conn.id), site: r.conn.site, handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, does: A.books.changes, reasons: A.books.reasons || {} };
       if (!P.manages(way.id, action)) { why = why || noKey(); continue; }
       if (await pms.permOf(way.id, BORN) !== 'write') { why = N(r.conn.creator) !== N(me.id) ? Sx('SayReadsReservationsAndDoesNotChangeThemWhoever30z5', "{} reads {reservations} and does not change them. Whoever made that {connection} can give it {Read and write} for {Reservations} in {Connectors}", way.name) : Sx('SayReadsReservationsAndDoesNotChangeThemInConne9i9x', "{} reads {reservations} and does not change them. In {Connectors}, give it {Read and write} for {Reservations}", way.name); continue; }
@@ -114,7 +115,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   async function change(site, me, body = {}) {
     signed(me); if (body.confirm) byHand(me);
     const what = KINDS.includes(body.do) ? body.do : 'dates', why = line(body.why, TYPED.why); if (why.length < 3) throw new Say(Sx('SaySayInALineWhyItIsKeptWithTheChange8lop', "Say in a line why: it is kept with the change"));
-    const x = await open(me, body.booking, [what === 'end' ? ENDS : CHANGES]), { P, b, way, id, client, is, home } = x, warnings = [], terms = !!body.terms, today = home ? home.day : new Date(now()).toISOString().slice(0, 10);
+    const x = await open(me, body.booking, [what === 'end' ? ENDS : CHANGES]), { P, b, way, id, client, is, home } = x, warnings = [], terms = !!body.terms; if (!way.does[TAKES[what]]) throw new Say(Sx('SayDoesNotTakeThatFromHereChangeItThere46mp', "{} does not take that from here. Change it there", way.app)); const today = home ? home.day : new Date(now()).toISOString().slice(0, 10);
     const then = { in: is.in, out: is.out, listing: is.listing, money: is.money }, asked = standing.stageOf(is.status) === 'asked'; let to = home, taken = [], extra = null;
     if (what === 'dates') {
       then.in = String(body.in || ''); then.out = String(body.out || ''); if (![then.in, then.out].every(d => DAY.test(d) && !isNaN(Date.parse(d)))) throw new Say(Sx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));
@@ -140,7 +141,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     taken = await nights();
     const price = wants && ['same', 'set'].includes(body.price) ? body.price : 'app', wanted = price === 'set' ? amountOf(body.amount) : price === 'same' ? is.money && is.money.fare : null; if (price !== 'app' && !(wanted >= 0)) throw new Say(price === 'set' ? Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450") : Sx('SaySaysNoPriceForItNow79pj', "{} says no price for it now", way.app));
     if (wants) {
-      then.money = taken.length ? null : await way.does.price(client, { listing: then.listing, in: then.in, out: then.out, guests: is.guests, party: is.party, source: 'manual' }).catch(e => { if (!(e instanceof PmsError)) throw e; return null; });
+      then.money = taken.length || !way.does.price ? null : await way.does.price(client, { listing: then.listing, in: then.in, out: then.out, guests: is.guests, party: is.party, source: 'manual' }).catch(e => { if (!(e instanceof PmsError)) throw e; return null; });
       if (!taken.length && !then.money && price === 'app') warnings.push(Sx('SayDoesNotSayWhatTheseNightsCostItWorksThePrice6cxf', "{} does not say what these nights cost. It works the price out as it changes them", way.app));
       if (wanted !== null) then.money = { ...(then.money || { cur: is.money ? is.money.cur : '', cleaning: null }), fare: wanted, taxes: null, total: null, payout: null };      // (what the PMS adds to a fare of one's own it says once it is changed)
     }

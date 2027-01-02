@@ -14,8 +14,8 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const OUTSIDE = /^(apps\/(3904955\.broke|43017|42935|20382|20326|19997|7694820(\.browser)?|7663199(\.browser)?|5707369(\.a2a)?|5711512|6290|3900252\.ratings|3904545|7930792|5840354|5700030|20144\.folder|5706500|12524|7694841\.oauth)|outbound|registry)\.js$/;
-// words of formats, not of a language: addresses, kinds of file, tags, keys, statements to the database, names of the platform
-const FORMAT = new Set(`http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench interactions links with begin
+// words of formats, not of a language: addresses, kinds of file, tags, keys, how a request is made, statements to the database, names of the platform
+const FORMAT = new Set(`post patch form base http https html json true false null javascript svg jpeg webp webm weba woff xlsx ascii select insert update delete table sequence function view schema create replace from where join order group limit append mench interactions links with begin
   image video audio plain markdown application bearer basic textarea button input checkbox radio iframe arrow left right home meta property description content title class href appref iphone ipad ipod macintosh windows cros android linux brave script style width head charame charset nbsp quot apos code strong small mark email time datetime month color font family text null numbers before find name look pmsr
   render github gitlab bitbucket cloudflare googledomains squarespacedns hostinger local localhost internal corp invalid example onion arpa node_modules coverage extension access secret signature password token auth test page browser each else const import public private include auto scroll session menchx`.split(/\s+/));
 const REASONS = {
@@ -36,7 +36,7 @@ const ACCEPTED = {
     '/^Mench-Chat:\\s*@?(\\w{2,60})\\s*$/im', '/^Mench-Step:\\s*([\\d, ]+)$/im',      // the last lines of a commit: which chat made it, and for what (AGENTS.md)
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/\\b(?:(?:rights|readers|sitekey)\\.\\w+|(?:can|may[A-Z]\\w*|allowed|holds|seeable|readable|refused|Refuse|lock|unlock|seal\\w*|blind)(?=\\()|(?:LIMITS|limits|private\\w*|secret\\w*|password\\w*)\\b)/g',      // what this code calls whatever looks after who may see or do something: no model changes how often it is asked (apps/3904406.codecheck.js)
-    '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi',      // a day, as an intent that describes a connector asks for one
+    '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi', '/\\{\\{(call|time|header:[a-z0-9-]+)\\}\\}/gi',      // a day, as an intent that describes a connector asks for one, and what is signed of a call, as it says that
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
   born: ['/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/', '/(versions|imagemodels|videomodels)$/', '/imagemodels$/', '/videomodels$/'],
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],

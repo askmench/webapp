@@ -48,7 +48,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     memo.set(connId, way);
     return way;
   }
-  const usable = w => !!(w && w.mine && w.perm === 'write'), shuts = w => !!(w && w.blocks && w.perm === 'write' && w.books.changes);
+  const usable = w => !!(w && w.mine && w.perm === 'write' && w.books.make), shuts = w => !!(w && w.blocks && w.perm === 'write' && w.books.changes && w.books.changes.nights);
   const waysOf = async (me, l, memo, P) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo, P)))).filter(Boolean);
   // why none of a listing's connections can be used, in the member's words
   const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeAReservat0fxp', "The app this {listing} came from cannot make {a reservation} from {Mench} yet")

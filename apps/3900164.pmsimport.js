@@ -208,6 +208,10 @@ async function cameBy(run, X, site, by, head, ways) {
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
   let filesBy = null;                                        // who fetches the photos and files that came with messages (onFiles)
+  // Who is told of what an app brought in that is new, or changed of what Mench held: { conn, site, born, list: [{ id or intent, made, gone?, says: [{ f, text } or { f, a }], of: [what it belongs to] }] }, once it is written (onNews). A loop may wait
+  // for it (apps/3904406.news.js). Nothing is said of a first reading, of which everything is new, nor of what was read back after a change made here (`quiet`); and what somebody writes in a talk is told as a message (onInbound)
+  let newsBy = null;
+  const news = (c, born, list) => { if (newsBy && list && list.length && !c.quiet) try { newsBy({ conn: c.by, site: c.site, born, list }); } catch (e) { /* told, not waited for */ } };
   class Stop extends Error {}
   // `batch`: how many records one change holds (some three hundred interactions, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
@@ -264,7 +268,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // conn: { id, handle }; pmsId: the PMS's entity; account: its account's id at the PMS; others: the member's other connections.
   // adopt: for a connection that makes nothing of its own (a pricing tool), the PMS connections of the same company whose objects
   // its records stand for: [{ id, pmsId, account, names }]. Its records are written on those objects, and never as new ones.
-  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false, turn = null, leave = null }) {
+  async function open({ site, me, conn, company = 0, pmsId, account, others = [], kin = [], state, wanted: picked = null, adopt = null, few = false, quiet = false, turn = null, leave = null }) {
     const at = await ids();
     if (!at.ready) throw new Error('Mench does not hold the PMS model yet: ' + at.lacks.slice(0, 5).join(', '));
     const k = await keys();
@@ -286,7 +290,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     const c = { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
       ident: new Map(), elder: new Map(), opts: new Map(), cf: null, people: new Map(), intents: new Map(), space: 0, interactions: 0, placed: 0, holders, under, stop: () => !!(state && state.stop),
-      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few,
+      adopt: Array.isArray(adopt) ? adopt : null, unmet: [], few: !!few, quiet: !!quiet, news: null,
       // a whole run writes a few records at a time and lets what is read on its own through between them (`turn`), and leaves alone whatever was read on its own since it began (`leave`): that is newer than what its list said
       leave: leave || (() => false), said: { in: 0, team: 0, own: 0, lost: 0 }, lost: new Map(), marks: new Map(),      // lost: { a kind → the ids, at the app, of the records its whole list left out }
       // a kind left unticked is not brought in through another: no tags on a listing when tags were left out
@@ -821,7 +825,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           fresh.forEach((t, n) => { t.obj = made[n]; });
           const rows = [], marks = [], before = c.placed;
           for (const t of part) {
-            const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj), from = rows.length;
+            const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj), from = rows.length; t.says = []; t.of = want.filter(w => w.text === undefined && !w.f && w.b === obj).map(w => w.a);
+            const say$ = w => { rows.push(valued(c, w)); if (w.b === obj && !t.of.includes(w.a)) t.says.push(w.text === undefined ? { f: w.f, a: w.a } : { f: w.a, text: w.text }); };
             // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
             const now = t.had || t.same ? await mench.links(run, { entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id') : [];
             for (const h of c.holders) if (now.some(l => N(l.entity_in) === h && N(l.entity_out) === obj)) c.under.get(h).add(obj);
@@ -840,10 +845,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               };
               for (const w of want) {
                 const same = now.find(l => !keep.has(N(l.id)) && N(l.entity_in) === w.a && N(l.entity_out) === w.b && (w.text === undefined ? !l.value : l.value === w.text) && (!w.its || N(l.num || 0) === (w.n || 0)));
-                if (same) keep.add(N(same.id)); else rows.push(valued(c, w));
+                if (same) keep.add(N(same.id)); else say$(w);
               }
               for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && saysOf(l) && !says.has(saysOf(l)) && N(l.entity_in) !== c.at.field.get('DeletedAt'))) rows.push(gone(N(l.id)));
-            } else for (const w of want) rows.push(valued(c, w));
+            } else for (const w of want) say$(w);
             rows.push(...await under(run, c, born, t.rec, t.s, obj));
             const its = (marked.get(t.blind) || []).filter(m => m.id === obj), stays = its.find(m => m.pid === String(t.rec.id) && m.fp === t.fp);      // one mark is left, and it says what the record is now
             rows.push(...its.filter(m => m !== stays).map(m => gone(m.link))); const at = stays ? -1 : rows.length;
@@ -862,6 +867,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           if (spec.people) for (const b of t.rec.blinds || []) if (!c.people.has(b)) c.people.set(b, { id: obj, name: t.rec.name || '' });
           if (second) continue;
           if (!any) row.same++; else if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
+          if (c.news && any && !t.same && (!t.had || t.says.length)) c.news.push({ id: obj, made: !t.had, says: t.says, of: t.of });
         }
         row.interactions = (row.interactions || 0) + wrote.interactions;
         await breathe();
@@ -1143,7 +1149,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (c.leave(born, t.id)) { row.same++; continue; }
             await run('SAVEPOINT pms_intent');
             try {
-              const wrote = { t, interactions: 0, made: 0, changed: 0, keep: [] };
+              const wrote = { t, interactions: 0, made: 0, changed: 0, keep: [], head: 0 };
               let head = t.had ? t.had.intent : 0;
               for (const part of t.parts) {
                 const had = held.get(part.blind), text = intentLines(c, born, t.rec, t.s, part.k, part.body, part.blind, head);
@@ -1173,7 +1179,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 if (want && want !== c.at.extra.pending && !now.some(l => N(l.state) === want)) { await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: want, intent_in: head, intent_out: head }); wrote.interactions++; }
               }
               if (t.mark) wrote.interactions += await lined(run, c.site, c.by, head, '@' + c.at.field.get('DeletedAt'), false);
-              await run('RELEASE SAVEPOINT pms_intent');
+              await run('RELEASE SAVEPOINT pms_intent'); wrote.head = head;
               out.push(wrote);
             } catch (e) {
               await run('ROLLBACK TO SAVEPOINT pms_intent');
@@ -1187,6 +1193,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           for (const [blind, h] of w.keep) held.set(blind, h);
           c.interactions += w.interactions; row.interactions = (row.interactions || 0) + w.interactions; row.intents += w.made;
           if (!w.made && !w.changed) row.same++; else if (w.t.had) { if (w.t.had.own) row.changed++; else row.matched++; } else row.made++;      // one an earlier connection to this account brought in is taken up: already on Mench
+          if (c.news && w.head && (w.made || w.changed) && !(w.t.had && !w.t.had.own)) c.news.push({ intent: w.head, made: !w.t.had });
         }
         if (todo.length) await breathe();
       }
@@ -1237,7 +1244,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         h.link = ids[ids.length - 1]; h.fp = DELETED;
         return ids.interactions;
       });
-      c.interactions += interactions;
+      c.interactions += interactions; news(c, born, [{ id: h.id, made: false, gone: true, says: [], of: [] }]);
       return { marked: 1, was: false, interactions };
     }
     if (spec.as !== 'intent') return none;
@@ -1255,7 +1262,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: off, intent_in: h.intent, intent_out: h.intent });
       return n + 1 + rows.length;
     });
-    c.interactions += interactions;
+    c.interactions += interactions; news(c, born, [{ intent: h.intent, made: false, gone: true }]);
     return { marked: 1, was: false, interactions };
   }
 
@@ -1469,6 +1476,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // what came with its messages, those Mench held already among them: whoever fetches files is told and never waited for, and leaves out what is there
     if (filesBy) { const sent = msgs.filter(m => m.files.length).map(m => ({ intent: m.intent || N((byBlind.get(m.blind) || {}).id), at: m.at, files: m.files })).filter(m => m.intent); if (sent.length) try { filesBy({ conn: c.by, site: c.site, head, msgs: sent }); } catch (e) { /* told, not waited for */ } }
     if (heardBy) { const came = msgs.filter(m => m.intent && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)), newest = ![...intents, ...msgs.filter(m => m.intent)].some(x => x.at > last.at); try { heardBy({ conn: c.by, site: c.site, born, head, intent: last.intent, at: last.at, newest }); } catch (e) { /* told, not waited for */ } } }
+    if (c.news && spec.thing && wrote && !fresh && was !== 'matched') c.news.push({ intent: head, made: was === 'made' });
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
   async function threads(c, born, row, pages) {
@@ -1508,7 +1516,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   const WAYS = { object: objects, part: parts, option: options, field: fields, self, intent: (c, born, row, pages) => (M.KINDS[born].thread ? threads : intents)(c, born, row, pages) };
   // Write one kind: `pages` gives arrays of records. Counts go on `row`: read, made, matched, changed, same, failed, gone, interactions.
-  const kind = (c, born, row, pages) => WAYS[M.KINDS[born].as](c, born, row, pages);
+  async function kind(c, born, row, pages) {
+    const as = M.KINDS[born].as, first = !c.few && !(as === 'object' ? (await identOf(c, born)).map : as === 'intent' ? await intentsOf(c, born) : new Map([[0, 0]])).size;
+    c.news = first ? null : []; try { await WAYS[as](c, born, row, pages); } finally { news(c, born, c.news); c.news = null; }
+  }
 
   /* ---------- reading back, for the member the connection belongs to ---------- */
   // How many of each kind a connection has brought in, counted on Mench each time: { kinds: { born: n }, properties, people, reservations }.
@@ -1691,7 +1702,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return N(r && r.n) || 0;
   }
   return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
-    attach, onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; }, onFiles: fn => { filesBy = typeof fn === 'function' ? fn : null; } };
+    attach, onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; }, onFiles: fn => { filesBy = typeof fn === 'function' ? fn : null; }, onNews: fn => { newsBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;
