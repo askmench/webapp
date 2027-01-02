@@ -322,7 +322,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       list.push(row);
     }
     // what it is told of each entity it references: how much, and how many of its intents
-    const said = got.entities.map(x => ({ handle: x.handle, name: x.name, tokens: previewRules.tokensOf(x.chars), intents: x.intents, of: x.of, asks: x.asks, answers: (agent && x.id === N(agent.id)) || undefined })), off = (await faces([...shut].filter(id => id !== record$))).map(u => ({ handle: u.handle, name: u.name, asks: N(u.id) === N(me.id) || undefined })), total = previewRules.sumOf(parts);
+    const said = got.entities.map(x => ({ handle: x.handle, name: x.name, tokens: previewRules.tokensOf(x.chars), intents: x.intents, of: x.of, asks: x.asks, via: x.via ? x.by || x.via : undefined, answers: (agent && x.id === N(agent.id)) || undefined })), off = (await faces([...shut].filter(id => id !== record$))).map(u => ({ handle: u.handle, name: u.name, asks: N(u.id) === N(me.id) || undefined })), total = previewRules.sumOf(parts);
     // the connections line, where it is told: how many, how large, and which (theirs to see)
     const lineSaid = lined ? { n: lined.n, tokens: previewRules.tokensOf(lined.chars), list: lined.list, keys: lined.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
     const { depths } = await context.known();                // how far the entities are followed, and the choices there are

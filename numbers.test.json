@@ -453,6 +453,7 @@
  "CharactersOfAnAgentToldWhole": 5000,
  "TitlesToldOfAnAgent": 80,
  "LinksToldOfWhatBelongsTogether": 30,
+ "RecordsFollowedFromARecord": 4,
  "CorrectionsToldOfLinks": 40,
  "ActionsToldInFull": 10,
   "AgentsAskedInAnAnswer": 3,

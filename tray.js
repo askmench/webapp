@@ -176,6 +176,8 @@ module.exports = {
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
+    // a record a connection brought in brings the records it stands under, a stay its home and its guest (apps/7723776.context.js, of)
+    { handle: 'RecordsFollowedFromARecord', name: 'Records Followed from a Record', cover: 'far fa-diagram-project', under: [['ContextLimits', 54, '4']], bio: 'How many records {an AI model} is told of beside a record an {intent} references, such as the home and the {guest} of a {reservation}, each with what it says of itself.' },
   ],
   /** @type {any[][]} */ links: [
     ...genie.links,
@@ -301,6 +303,8 @@ module.exports = {
     { intent: 'AnswerEveryoneFromOneInbox', was: 'A green one says that it became one, and opens it.\n- The three dots beside', now: 'A green one says that it became one, and opens it. Once the {task} is done, the {conversation} of the {guest} who wrote that {message} is pending again, so that somebody tells them.\n- The three dots beside' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
+    // a reservation an intent references brings its home and its guest (apps/7723776.context.js, of)
+    { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what {AI models} answered.', now: 'what people wrote before what {AI models} answered. {A reservation} brings its home and its {guest} along, each with what is known of it, for whoever may read them.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

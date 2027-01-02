@@ -79,7 +79,7 @@ const MOST = require('../numbers')({ tree: 'IntentsToldOfATree', treeChars: 'Cha
   scan: 'IntentsLookedThroughOfAnEntity', entities: 'EntitiesToldOfAnIntent', beside: 'EntitiesToldBesideThem', card: 'CharactersAboutAnEntity',
   value: 'CharactersInAField', matched: 'CharactersInAFieldThatFits', fields: 'FieldsToldOfAnEntity', under: 'EntitiesToldUnderAnEntity',
   line: 'CharactersAboutEachOfThem', kin: 'EntitiesToldAboveAnEntity', each: 'CharactersToldOfAnIntentOfAnEntity',
-  short: 'CharactersToldOfAnIntentInShort', answers: 'EarlierAnswersTold', small: 'CharactersOfAnAgentToldWhole', titles: 'TitlesToldOfAnAgent', came: 'CharactersToldOfWhatCameOfATask', ties: 'LinksToldOfWhatBelongsTogether' });
+  short: 'CharactersToldOfAnIntentInShort', answers: 'EarlierAnswersTold', small: 'CharactersOfAnAgentToldWhole', titles: 'TitlesToldOfAnAgent', came: 'CharactersToldOfWhatCameOfATask', ties: 'LinksToldOfWhatBelongsTogether', linked: 'RecordsFollowedFromARecord' });
 
 const oneLine = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
 const cut = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
@@ -395,7 +395,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     if ((intents.titles || []).length) { Object.assign(say, { titles: intents.titles, 'titles count': intents.titles.length }); left -= intents.titles.reduce((t, x) => t + x.one.length + 3, 0); }
     if (intents.list.length) Object.assign(say, { intents: intents.list, 'intents count': intents.n + (intents.more ? '+' : ''), 'intents here': intents.here < intents.n || intents.more ? intents.here : '', settled: intents.settled || '', until: intents.until || '' });
     const empty = !say.name && !say.about && !say.above && !say.fields.length && !(say.under || []).length && !say.from && !say.kin && !intents.list.length;      // a handle and nothing more
-    return { id: u.id, handle: u.handle, name: u.name, text: [kept, empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say)].filter(Boolean).join('\n\n'), ids: [...planned, ...keeps.map(r => r.id), ...intents.ids], tops: [...keeps.map(r => ({ id: r.id, chars: r.says.length })), ...intents.tops], intents: intents.list, kept: keeps.length, under: entities, chars: chars(), n: intents.n, within: intents.within || 0 };      // (kept: how many of `tops` are its rules)
+    return { id: u.id, handle: u.handle, name: u.name, text: [kept, empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say)].filter(Boolean).join('\n\n'), ids: [...planned, ...keeps.map(r => r.id), ...intents.ids], tops: [...keeps.map(r => ({ id: r.id, chars: r.says.length })), ...intents.tops], intents: intents.list, kept: keeps.length, under: entities, linked: reading ? over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id).map(r => N(r.id)) : [], chars: chars(), n: intents.n, within: intents.within || 0 };      // (kept: how many of `tops` are its rules. linked: the records a record stands under, a stay its home and its guest, for who reads it)
   }
 
   /* ---------- what belongs together ---------- */
@@ -440,8 +440,10 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     }
     const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, said, told: not, skip, shut, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
     if (asker && !cards && !named.includes(N(me.id)) && !shut.has(N(me.id))) { const [who] = await readEntities([N(me.id)]); if (who) await tell(who, { asker: true, room: Math.floor(left / 4) }); }      // (where the intent references its own writer, they are told as any entity is)
-    const own = await readEntities(mine, N(me.id)); let next = [];
-    for (const [i, u] of own.entries()) { if (left < 400) break; const got = await tell(u, { level: cards ? 1 : Math.min(depth, 2), alone: cards, outside: !asker, room: Math.floor(left / (own.length - i)), agent: !!agent && u.id === N(agent.id) && (agent.by ? { by: agent.by, off: agent.off, swaps: agent.swaps, more: agent.more, from: agent.from, all: agent.all, titles: agent.titles } : true) }); if (got) next.push(...got.under, ...(depth > 2 ? await namedBy(got.ids, { most: 1 }) : [])); }
+    const own = await readEntities(mine, N(me.id)), links = []; let next = [];
+    for (const [i, u] of own.entries()) { if (left < 400) break; const got = await tell(u, { level: cards ? 1 : Math.min(depth, 2), alone: cards, outside: !asker, room: Math.floor(left / (own.length - i)), agent: !!agent && u.id === N(agent.id) && (agent.by ? { by: agent.by, off: agent.off, swaps: agent.swaps, more: agent.more, from: agent.from, all: agent.all, titles: agent.titles } : true) }); if (got) { next.push(...got.under, ...(depth > 2 ? await namedBy(got.ids, { most: 1 }) : [])); if ((got.linked || []).length) links.push([{ handle: u.handle, name: got.name || u.handle }, got.linked]); } }
+    // a record a connection brought in brings the records it stands under, each with what it says of itself: a stay its home and its guest. Each says which reference brought it (`via`), and one that two of them share is told once
+    if (!cards) for (const [from, ids] of links) for (const u of (await readEntities(ids.filter(id => !done.has(id) && !no.has(id)), N(me.id))).filter(isBrought).slice(0, MOST.linked)) { if (left < 400 || done.has(u.id)) break; const got = await tell(u, { level: 1, alone: true, outside: !asker, room: Math.floor(left / 3) }); if (got) { got.via = from.handle; got.by = from.name; got.text = Sx('SayStandsUnderThis6drr', "@{} stands under this:", from.handle) + '\n' + got.text; } }
     // further: the entities that stand under those and those their intents name, each as far, while there is room
     if (depth > 2 && !cards) for (const u of (await readEntities(await subjects(next.filter(id => !done.has(N(id)) && !shut.has(N(id))).slice(0, 80)), N(me.id))).slice(0, MOST.entities * 2)) { if (left < 1200) break; await tell(u, { level: 2, outside: !asker, room: Math.floor(left / 2) }); }
     // the entities the other intents told name, in a line each: those of the conversation, of the tree and of what an entity brought
@@ -449,7 +451,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const ties = cards ? '' : await belongs([...told], { me, them, under: done, not: shut }).catch(e => { log('what belongs together was not told: ' + e.message); return ''; });
     const words = [...out.map(x => x.text), rest.join('\n'), skip && ties ? ties.split('\n').filter(l => !skip(l)).join('\n') : ties].filter(Boolean).join('\n\n');
     return { text: words, ids: out.flatMap(x => x.ids), told: out.flatMap(x => [{ entity: x.id, chars: Math.max(0, x.chars - x.tops.reduce((t, y) => t + y.chars, 0)) }, ...x.tops.map(y => ({ intent: y.id, chars: y.chars }))]),
-      entities: out.map(x => ({ id: x.id, handle: x.handle, name: x.name, chars: x.chars, intents: x.tops.length, of: x.n, asks: x.id === N(me.id) || undefined })), intents: out.reduce((t, x) => t + x.tops.length, 0), chars: words.length };
+      entities: out.map(x => ({ id: x.id, handle: x.handle, name: x.name, chars: x.chars, intents: x.tops.length, of: x.n, asks: x.id === N(me.id) || undefined, ...(x.via ? { via: x.via, by: x.by } : {}) })), intents: out.reduce((t, x) => t + x.tops.length, 0), chars: words.length };
   }
   /* ---------- what an answer was told ---------- */
   const toldList = async () => N((await idsOf(q, [BORN.told]))[BORN.told.toLowerCase()]) || 0;

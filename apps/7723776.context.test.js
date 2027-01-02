@@ -117,7 +117,11 @@ async function whole(url) {
       const named = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them, who) => (who && who.reads ? rows.map(r => ({ ...r, value: String(r.value) })) : []), hidden: async () => hidden, says: require('./3895805.tally').SAYS, broughtIn: async () => a => `(${a}.id = ${U.Rosa})` });
       const of = async (h, o) => (await named.entity((await named.readEntities([U[h]], 0))[0], o)).text, reads = { me: { ...me, reads: true }, them: alone };
       assert.ok(/@Town/.test(await of('Rosa', reads))); for (const o of [{ me: null, them: all }, { me, them: alone }, { me: { ...me, reads: true }, them: all }]) assert.ok(!/@Town|Stands under/.test(await of('Rosa', o)) && !/Rosa/.test(await of('Town', o)), await of('Town', o));
-      await q('DELETE FROM mench.active_links WHERE intent_in = $1', [P.Boiler]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P.Boiler]);
+      // an intent that references the stay brings its home with what the home says of itself, once, and says what brought it; to nobody who does not read the connection
+      await intent('Owes', 'What does this guest owe?', { at: [STAY] }); const pack = async (o, m = { ...me, reads: true }) => kept.of({ me: m, p: { id: P.Owes }, text: 'What does this guest owe?', them: alone, asker: false, ...o }), got = await pack({});
+      assert.ok(/@S0000000000000f stands under this:\n@S0000000000000e[^\n]*\n(.*\n)*Nights: 30/.test(got.text), got.text); assert.strictEqual(got.text.split('@S0000000000000f stands under this:').length, 2, 'once'); assert.deepStrictEqual(got.entities.map(e => [e.handle, e.by]), [[STAY, undefined], [HOME, 'Flat 3']]);
+      assert.ok(!/stands under this|Nights: 30/.test((await pack({}, me)).text), 'not to whoever does not read it'); assert.ok(!/stands under this/.test((await pack({ cards: true })).text), 'nor for a picture');
+      await q('DELETE FROM mench.active_links WHERE intent_in = ANY($1::bigint[])', [[P.Boiler, P.Owes]]); await q('DELETE FROM mench.active_intents WHERE id = ANY($1::bigint[])', [[P.Boiler, P.Owes]]);
     });
     await test('only an intent that references an entity is part of its context: not one it wrote, made or pinned, and not what an answer says of itself', async () => {
       const said = async (tag, words, o = {}) => { const id = await intent(tag, words, { by: 'Claude', ...o }); await link(AT, { ui: U.Shervin, pi: id, v: SAID.asked }, U.Claude); return id; };
