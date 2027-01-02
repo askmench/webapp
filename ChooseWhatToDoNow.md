@@ -173,7 +173,7 @@ Any intent can be a task: give it to somebody, say when it is due, and see when 
 ### Put people in projects, and projects under projects
 
 Starting a project is for members who were given it, as Superpowers says. Type a name in Projects and you have one. Type @ and choose an entity that exists, and that one is a project. Drag a project onto another to put it under it, up to five levels deep, or between two to sort them. Press the pictures of several to move them together. On a phone, the menu of a project moves it.
-Whoever is in a project opens its intents, tasks and connections, and those of every project under it. Whoever runs a project runs every project under it. Whoever is only in a project below reads the intents kept to the project above, and no more. A project can be closed to the projects above it, for pay or for HR. It has a time zone, its own or that of the one above it: its payroll, its cleanings and its invoices from Genie begin and end their days by it, and a home whose PMS says where it stands by the clock there.
+Whoever is in a project opens its intents, tasks and connections, and those of every project under it. Whoever runs a project runs every project under it. Whoever is only in a project below reads the intents kept to the project above, and no more. A project can be closed to the projects above it, for pay or for HR. It has a time zone, its own or that of the one above it: its payroll, its cleanings and its invoices from Genie begin and end their days by it, and a home whose PMS says where it stands by the clock there. Its currency and its language come down the same way: a project that says none goes by those of the one above it, and its settings say whose they are.
 You can tell an AI model or an agent such as Genie as well: reference @Projects in your intent, and say who is to be in a project, where one is to stand, or that you want a new one. It shows what would change and who would see what, and does it once you say yes.
 
 #PutPeopleInProjects @Projects
@@ -316,8 +316,8 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 - **Report Entity** (@ReportEntity): A member reported an entity to the moderators, written with ?@. Hidden.
 - **Includes All** (@IncludesAll): Limit: only members under every entity named with :@ can read the intent.
 - **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
-- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
-- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
+- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other user. Alone, it opens an intent to every other member.
+- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other user. Alone, it opens an intent to every other member.
 - **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits, unless one of them leaves them out. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
 - **Entity Exclude** (@EntityExclude)
 - **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
@@ -359,6 +359,7 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 - @ViewedAll only people who read all of them
 - @UnviewedAny nobody who read any of them
 - @UnviewedAll nobody who read all of them
+The first four say who, the last four say when. Where you use both, both have to fit. An intent that says only who must not read it, or only when, opens to every other user, and to nobody who is not signed in, who may be the very person you leave out.
 The first four say who, the last four say when. Where you use both, both have to fit. An intent that says only who must not read it, or only when, opens to every other member, and to nobody who is not signed in, who may be the very person you leave out.
 
 #LimitAnIntentToAGroup
@@ -1174,6 +1175,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **South Carolina Short-Term Rental Law** (@SouthCarolinaRentalLaw): The law of short-term rentals in South Carolina: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **South Dakota Short-Term Rental Law** (@SouthDakotaRentalLaw): The law of short-term rentals in South Dakota: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Stats** (@stats): Mench in numbers: how many interactions are active, how many are archived, and how many of the active ones are nodes and links.
+- **Story** (@Story): All that happened to a home, a guest or a reservation, in order and with who did it: reservations, messages, tasks, repairs, reviews and changes.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): The cleaning tasks of the days ahead on one calendar: a line for each listing Genie is on for, with every intent and every entity its custom fields name, a column for each day, and where a guest leaves, the task made for it, by the day it was made. One that was cancelled or moved stays in sight, with why. At the end stands how many each listing and each day has. What needs a look is marked.
 - **Tasks** (@tasks): Your tasks: every intent that references @ToDo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. See them as a list, or on a calendar.
@@ -1828,7 +1830,7 @@ Reading, writing, following, forms and search need nothing but an account. You n
 
 #### See what works today, and what comes next
 
-Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
+Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Mench Tests checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
 Next come more of the connectors people ask for, and AI models that walk a path and answer its questions.
 
 #SeeWhatWorksToday @MenchTests

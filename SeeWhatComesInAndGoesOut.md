@@ -28,5 +28,3 @@ A project can have days of its own: an intent like this one that is kept to it, 
 - @HomeownersArePaidOn 15
 
 #KnowWhenEachBillIsPaid @BillDays
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

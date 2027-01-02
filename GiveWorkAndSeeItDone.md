@@ -6,6 +6,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, the days they are off, on which task their clock runs at this moment, and how many of their tasks they did not open yet.
@@ -64,7 +65,7 @@ It moves from what is owed to what is late, in the list of your invoices. Nobody
 
 ### Call the work Mench does by itself late once it missed a run
 
-One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test of Mench Tests fails, and a task is made of it.
 
 - @PacesSinceItsLastRun > 2
 

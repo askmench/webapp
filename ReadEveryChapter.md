@@ -722,6 +722,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **South Carolina Short-Term Rental Law** (@SouthCarolinaRentalLaw): The law of short-term rentals in South Carolina: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **South Dakota Short-Term Rental Law** (@SouthDakotaRentalLaw): The law of short-term rentals in South Dakota: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Stats** (@stats): Mench in numbers: how many interactions are active, how many are archived, and how many of the active ones are nodes and links.
+- **Story** (@Story): All that happened to a home, a guest or a reservation, in order and with who did it: reservations, messages, tasks, repairs, reviews and changes.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): The cleaning tasks of the days ahead on one calendar: a line for each listing Genie is on for, with every intent and every entity its custom fields name, a column for each day, and where a guest leaves, the task made for it, by the day it was made. One that was cancelled or moved stays in sight, with why. At the end stands how many each listing and each day has. What needs a look is marked.
 - **Tasks** (@tasks): Your tasks: every intent that references @ToDo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. See them as a list, or on a calendar.
@@ -1376,7 +1377,7 @@ Reading, writing, following, forms and search need nothing but an account. You n
 
 ### See what works today, and what comes next
 
-Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
+Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Mench Tests checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
 Next come more of the connectors people ask for, and AI models that walk a path and answer its questions.
 
 #SeeWhatWorksToday @MenchTests

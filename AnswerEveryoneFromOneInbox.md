@@ -5,7 +5,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run, a change to an intent of yours. Once you read it, it stays. What was taken back since says so.
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
 - What you write in a conversation is read by whoever is in it. What you write to one person you share a project with is read by whoever runs that project too: the line over the box says who. What everyone can read is answered on its own page.
-- What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it.
+- What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it. While you write to a guest, whoever may answer that guest as well sees that you are, over the box and in the list, and nothing of what you write. So no two of you answer the same one.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
 - Press New message, the plus beside the name, and your teammates are offered, one press from a chat.
 - So are the agents. Write to one, or to an AI model, as you would to a person: it goes on from what you said last, knows what you talked about before, says what it found, and what it would change waits there for your yes.
@@ -14,6 +14,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- The photos and files they send stand with their message. One press reports it as something to be mended.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.

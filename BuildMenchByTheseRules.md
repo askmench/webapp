@@ -44,7 +44,7 @@ Asked for by Shervin, 22 December 2026.
 Whenever the code has to name something.
 
 Whatever the code names, an app, a field, a kind of link, a choice, a text, is an entity on Mench with a name, a picture and a description of its own. The code knows it by its number, or by the handle it was born with, and says nothing else of it.
-Test Cases looks for each of them on Mench every day and says which is missing.
+Mench Tests looks for each of them on Mench every day and says which is missing.
 Asked for by Shervin, 22 December 2026.
 
 #PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @MenchTests
@@ -623,7 +623,7 @@ Shervin, 22 December 2026: "simplify the codebase and minimize it as much as pos
 Whenever a file is added.
 
 Every file belongs to one entity on Mench, and says which by its number. What is one entity's own, an app's, a list's, a command's, begins its name with that number and lies in `apps/`: `apps/43017.js` is of Guesty. What the whole site stands on keeps a name that says what it does, and its first line is the address of its entity: `// https://mench.com/@4341 Interactions`.
-So a file leads to its entity, and an entity to its files: its text at `/@Handle.md` lists them, and so does the page of an app. `layout.test.js` takes no file that says nobody's number, and a test case asks every fifteen minutes that both sides still hold.
+So a file leads to its entity, and an entity to its files: its text at `/@Handle.md` lists them, and so does the page of an app. `layout.test.js` takes no file that says nobody's number, and Mench Tests asks every fifteen minutes that both sides still hold.
 Shervin, 15 December 2026: "for me as a human, I can always know which file on the server is mapping to which app on Mench."
 
 #NameAnAppsFilesByItsNumber @Skills @MENCH @Marketplace
@@ -640,7 +640,7 @@ Mench is plain JavaScript and plain SQL, run as it is written. What it needs fro
 
 Whenever the code of Mench is changed.
 
-A test lies beside the file it tests. All of them run before a change is pushed and again on every push. What only a live site can show, Test Cases looks at by the clock.
+A test lies beside the file it tests. All of them run before a change is pushed and again on every push. What only a live site can show, Mench Tests looks at by the clock.
 
 #TestEveryChangeBesideWhatItTests @Skills @MENCH @MenchTests
 

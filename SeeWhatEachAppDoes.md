@@ -156,7 +156,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run, a change to an intent of yours. Once you read it, it stays. What was taken back since says so.
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
 - What you write in a conversation is read by whoever is in it. What you write to one person you share a project with is read by whoever runs that project too: the line over the box says who. What everyone can read is answered on its own page.
-- What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it.
+- What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it. While you write to a guest, whoever may answer that guest as well sees that you are, over the box and in the list, and nothing of what you write. So no two of you answer the same one.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
 - Press New message, the plus beside the name, and your teammates are offered, one press from a chat.
 - So are the agents. Write to one, or to an AI model, as you would to a person: it goes on from what you said last, knows what you talked about before, says what it found, and what it would change waits there for your yes.
@@ -165,6 +165,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- The photos and files they send stand with their message. One press reports it as something to be mended.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
@@ -379,6 +380,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, the days they are off, on which task their clock runs at this moment, and how many of their tasks they did not open yet.
@@ -437,7 +439,7 @@ It moves from what is owed to what is late, in the list of your invoices. Nobody
 
 ##### Call the work Mench does by itself late once it missed a run
 
-One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test case fails, and a task is made of it.
+One run may wait until another is done. Once more than two of its paces went by since its last run, something is wrong: a test of Mench Tests fails, and a task is made of it.
 
 - @PacesSinceItsLastRun > 2
 
@@ -823,7 +825,7 @@ Everything about how your AI models work for you, in one place. One intent can s
 - How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
 - Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
 - Quiet hours, and which of your loops, keys and agents may ask a model at all.
-- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs. One of them builds new apps for members who have no AI model of their own, on your key.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs. One of them builds new apps for users who have no AI model of their own, on your key. One of them builds new apps for members who have no AI model of their own, on your key.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
 - @AIConnectors the AI models you connected
@@ -1184,7 +1186,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Listings shows how each listing does on each channel.
 - An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
-- Patterns shows what comes up again and again, and at which listings.
+- Patterns shows what comes up again and again, and at which listings. What guests tick beside their scores on Airbnb counts there too, even where they wrote nothing: each word they can tick stands under its pattern, and counts where you put it.
 - Each rating leads to its listing, its reservation and its guest.
 - A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
@@ -2746,10 +2748,10 @@ Most of what can be done on Mench, every member can do. What not everybody may d
 - Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
 - An administrator gives a superpower, or a key action by itself, to somebody with the plus, and takes it back after being asked once more. Whoever was given that gives the superpowers they hold themselves.
 - One can be given for less than everything. For one project: it holds there and in the projects under it, and whoever runs that project gives it to their own people. Or with a yes first: what they want to do waits in Messages, a yes carries it out, and a no ends it. Later you let them do it by themselves.
-- Whoever may not do a thing asks for it where they meet it. Whoever may say yes reads in Messages who asks and what for, and their yes gives it.
+- Whoever may not do a thing asks for it where they meet it, or presses Follow on the superpower, which asks for it as well. Whoever may say yes reads in Messages who asks and what for, and their yes gives it.
 - Write once how something is done here: a skill that names the superpower on a line of its own. The AI models of whoever holds it go by that, until it is taken back.
 - Whoever signs up with a company of their own where Genie is offered may connect a booking system and an AI model to it, for as long as they run it.
-- Every night each superpower is tried on a new Mench, with it and without. A door that stands open and should be shut is told by email.
+- Every night, and after every change of the code, each superpower is tried on a new Mench, with it and without. A door that stands open and should be shut is told by email.
 - An administrator also chooses who may do each of the other things, such as create an account or open Tasks. It holds within seconds.
 - Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
 - An app that only some may open is opened by the superpower or the action it stands under.
@@ -3252,6 +3254,7 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 - After a call, say how it went. What has to be mended becomes a task with one tick.
 - Once enough guests were called, it says what the calls changed: what they gave their stay, beside everybody else.
 - **Reviews missing** lists stays that can still be reviewed, with the days that are left. Write a friendly reminder, read it, and send it. Sending one is for whoever may write to that guest.
+- **Answers** says how fast guests are answered, home by home: half of them within how long, how many of 100 in time, and the longest wait on top, with the conversation it stands in. Beside it stands what they ask most there. Two of these can be the number of a goal.
 - **Month** is a report for everybody you work with: how guests rated you, what they praised and missed, the homes rated lowest, what was mended and what they wrote about most. Send it to a project, or have it sent every month.
 - What you write down is kept to the project that looks after the home.
 
@@ -3261,7 +3264,7 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 
 In Alerts, whoever runs a project says who hears of what, and how.
 
-- **What**: a booking nobody paid for, a payout that is late, a home whose rating is low, a guest who writes that something is wrong, or an answer of Genie AI that waits for a yes.
+- **What**: a booking nobody paid for, a payout that is late, a home whose rating is low, a guest who writes that something is wrong, a guest nobody answered for as many minutes as you say, or an answer of Genie AI that waits for a yes.
 - **Who**: anybody in the project. What a stay earns is said to those who run the project alone.
 - **How**: by email, by a notification, by text, or in a channel in Slack.
 - In Slack, an answer that waits comes with what the guest wrote and three buttons: Yes sends it, No leaves it, and Change lets you write another. A booking nobody paid for asks whether its nights are to be free again. Whoever presses needs the same email address on Mench, and it is done as them.
@@ -3357,5 +3360,21 @@ A project can have days of its own: an intent like this one that is kept to it, 
 - @HomeownersArePaidOn 15
 
 #KnowWhenEachBillIsPaid @BillDays
+
+## Read all that happened to a home, a guest or a reservation
+
+Every home, every guest and every reservation has a story: all that happened to it, the newest first, with when and by whom. Press Story in the window of a listing, a guest or a reservation, or in Home File.
+
+- Reservations: made, moved, called off or put in another home, the arrival and the departure.
+- Messages: of a home a line for each guest and day, of a guest and of a reservation each message, with the photos that came with it.
+- Tasks: cleanings, repairs and anything else that was to be done there, who has it and when it was done.
+- Reviews, as they were written.
+- Changes: what a price, a rule or a date was before, and who changed it from here.
+
+Nothing is written to keep it: each of these stands on Mench already, and Story puts it in order. So you see there what you may see where it stands, and nothing more.
+
+An AI model you ask about a home, a guest or a reservation is told the last days by itself, as long as nobody but you reads the answer, and looks further back where your question needs it.
+
+#ReadAllThatHappenedToAHome @Story
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

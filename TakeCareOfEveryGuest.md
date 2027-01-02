@@ -7,6 +7,7 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 - After a call, say how it went. What has to be mended becomes a task with one tick.
 - Once enough guests were called, it says what the calls changed: what they gave their stay, beside everybody else.
 - **Reviews missing** lists stays that can still be reviewed, with the days that are left. Write a friendly reminder, read it, and send it. Sending one is for whoever may write to that guest.
+- **Answers** says how fast guests are answered, home by home: half of them within how long, how many of 100 in time, and the longest wait on top, with the conversation it stands in. Beside it stands what they ask most there. Two of these can be the number of a goal.
 - **Month** is a report for everybody you work with: how guests rated you, what they praised and missed, the homes rated lowest, what was mended and what they wrote about most. Send it to a project, or have it sent every month.
 - What you write down is kept to the project that looks after the home.
 

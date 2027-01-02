@@ -169,7 +169,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Listings shows how each listing does on each channel.
 - An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
-- Patterns shows what comes up again and again, and at which listings.
+- Patterns shows what comes up again and again, and at which listings. What guests tick beside their scores on Airbnb counts there too, even where they wrote nothing: each word they can tick stands under its pattern, and counts where you put it.
 - Each rating leads to its listing, its reservation and its guest.
 - A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
