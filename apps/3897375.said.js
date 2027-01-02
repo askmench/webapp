@@ -26,10 +26,10 @@ function begins(words, most) {
   for (const s of all.slice(Math.max(0, from) + 1)) { if (out.length + s.length + 1 > most) break; out += ' ' + s; }
   return out.replace(/[\s.,;:]+$/, '');
 }
-/** The words of the task, a line for each thing it names. Pure @param {{ words: string, home?: { h: string, t: string } | null, stay?: string, message: string }} m @param {number} most */
-const written = ({ words, home = null, stay = '', message }, most) => {
-  const title = begins(words, home ? most - Math.min(MOST.home, home.t.length) - 2 : most), quote = String(words || '').trim().split('\n').map(l => ('> ' + l.trim()).trimEnd());
-  return [(home ? home.t.slice(0, MOST.home).trim() + ': ' : '') + title, '', ...(title === String(words || '').trim() ? [] : [...quote, '']), ...(home ? ['@' + home.h] : []), ...(stay ? ['@' + stay] : []), '+#' + message].join('\n');
+/** The words of the task, a line for each thing it names. `title`: what is to be done, where somebody said that already, and else what the message says first. Pure @param {{ words: string, title?: string, home?: { h: string, t: string } | null, stay?: string, message?: string }} m @param {number} most */
+const written = ({ words, title: does = '', home = null, stay = '', message = '' }, most) => {
+  const title = begins(does || words, home ? most - Math.min(MOST.home, home.t.length) - 2 : most), quote = String(words || '').trim().split('\n').map(l => ('> ' + l.trim()).trimEnd());
+  return [(home ? home.t.slice(0, MOST.home).trim() + ': ' : '') + title, '', ...(title === String(words || '').trim() ? [] : [...quote, '']), ...(home ? ['@' + home.h] : []), ...(stay ? ['@' + stay] : []), ...(message ? ['+#' + message] : [])].join('\n');
 };
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   homes  3900242.homes.js
@@ -54,13 +54,17 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   /** POST /api/tasks/message { message, thread, before, fix }: { ok, hashtag, had } */
   async function make(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const m = await message(site, me, body), had = (await of(me, [m.tag]))[m.tag.toLowerCase()]; if (had) return { ok: true, hashtag: had, had: true };
+    return makeOf(site, me, await message(site, me, body), { fix: !!body.fix });
+  }
+  /** The same of what is at hand already: m: { tag: the message, or '', words, about: the handles of the home and the stay, kept }, and, where somebody said it, what is to be done (`title`). `fix`: a report of what is wrong in the home. For the answer Genie AI wrote to a guest (7704294.js) */
+  async function makeOf(site, me, m, { title = '', fix = false } = {}) {
+    const had = m.tag ? (await of(me, [m.tag]))[m.tag.toLowerCase()] : ''; if (had) return { ok: true, hashtag: had, had: true };
     if (m.files) m.words = [m.words, m.files === 1 ? Sx('Say1PictureOrFile8qwm', "(1 picture or file)") : Sx('SayPicturesOrFiles3e86', "({} pictures or files)", m.files)].filter(Boolean).join('\n'); if (!m.words) throw new Say(Sx('SayThatMessageHasNoWordsToMakeATaskOf', "That {message} has no words to make {a task} of"));
     const rows = m.about.length ? await mench.entities(q, { named: m.about }, 'id, handle') : [], ids = rows.map(r => N(r.id)), home = ids.length ? await homes.among(me, ids) : null, list = await bookings();
-    if (body.fix) { if (!home || !fixes) throw new Say(Sx('SayItIsAboutNoHomeThatSomebodyLooksAfterHere', "It is about no home that somebody looks after here")); const r = await fixes(site, me, { home: home.h, words: m.words, says: '+#' + m.tag }); return { ok: true, hashtag: r.hashtag }; }
+    if (fix) { if (!home || !fixes) throw new Say(Sx('SayItIsAboutNoHomeThatSomebodyLooksAfterHere', "It is about no home that somebody looks after here")); const r = await fixes(site, me, { home: home.h, words: [title, m.words].filter(Boolean).join('\n'), says: m.tag ? '+#' + m.tag : '' }); return { ok: true, hashtag: r.hashtag }; }
     const [stay] = list && ids.length ? await mench.links(q, { entity_in: list, entity_out: ids, entity_type: INCLUDE, alone: true }, 'entity_out AS id', '', 1) : [], held = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => N(t.id)));
     const at = home && home.at.length ? home.at[0] : m.kept.find(id => theirs.has(id)), space = at ? (held.byId.get(N(at)) || {}).handle : '';
-    const r = await tasks.create(site, me, { text: written({ words: m.words, home, stay: stay ? (rows.find(x => N(x.id) === N(stay.id)) || {}).handle : '', message: m.tag }, MOST.title), space: space || '', private: true });
+    const r = await tasks.create(site, me, { text: written({ words: m.words, title, home, stay: stay ? (rows.find(x => N(x.id) === N(stay.id)) || {}).handle : '', message: m.tag }, MOST.title), space: space || '', private: true });
     return { ok: true, hashtag: r.hashtag };
   }
   /** A task, as its window is told it, with `kin`: the tasks that were made of it, and the one it was made of, such as a claim and the report it is about. Each answers the other, and none is the next one of a task that repeats: [{ h, title }] @param {any} me @param {any} t */
@@ -79,6 +83,6 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   }
   /** The messages of a conversation, each that became a task with it @param {any} me @param {any} r @param {string} key what holds the hashtag of one */
   const told = async (me, r, key) => { const msgs = r && r.ok ? (r.items || []).filter(x => x[key] && (x.type === undefined || x.type === 'msg')) : []; if (!msgs.length) return r; const at = await of(me, msgs.map(x => x[key])); for (const x of msgs) if (at[x[key].toLowerCase()]) x.became = at[x[key].toLowerCase()]; return r; };
-  return { make, of, told, from, kin, message };
+  return { make, makeOf, of, told, from, kin, message };
 };
 Object.assign(module.exports, { begins, written });

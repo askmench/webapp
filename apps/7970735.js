@@ -4,8 +4,8 @@
 
      an answer          a reading with a reply, from a skill or from what is known of the home and the stay. One nothing answers is read, and is no answer
      by itself          Genie AI sent it, with nobody reading it first
-     right              somebody sent it as it was written, or says that it was right. Not right: it was changed before it was sent, or set aside, or somebody says that it was not. What somebody says counts over
-                        what became of it, and an answer nobody dealt with is not known to be either
+     right              somebody sent it as it was written, says that it was right, or answered the same in all that counts, as an AI model held it against what was sent (apps/7704294.holds.js). Not right: somebody answered
+                        otherwise, changed it, set it aside, or says that it was not. What somebody says counts over all of that, and an answer nobody dealt with is not known to be either
      asked again        it was sent, and what the guest wrote next was about the same: it did not settle it
      a topic            what a guest wants, as the tree has it (@GuestWants). It is ready to go out alone once enough of its answers were looked at (@AnswersBeforeATopicGoesAlone) and enough of those were right
                         (@PercentRightForATopicToGoAlone). Whoever runs the space lets it out or takes it back (setAuto, apps/7704294.js); nothing here does that by itself
@@ -19,7 +19,7 @@ const NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', rig
 /* ---------- the rules: pure: no database ---------- */
 const BECAME = { sent: 'good', edited: 'bad', dismissed: 'bad' }, standsAs = x => (x.states[0] || {}).state || '', went = x => x.states.some(s => s.state === 'sent' || s.state === 'edited' || s.state === 'auto');
 /** was an answer right: 'good', 'bad', or '' where nobody can tell @param {any} x a line of lookBack */
-const wasRight = x => (!x.reply ? '' : x.said || BECAME[standsAs(x)] || '');
+const wasRight = x => (!x.reply ? '' : x.said || (standsAs(x) === 'sent' ? 'good' : '') || (x.held === 'good' || x.held === 'bad' ? x.held : '') || BECAME[standsAs(x)] || '');
 /** the ones that did not settle it: the next message of the conversation was about the same @param {any[]} list @returns {Set<number>} */
 function askedAgain(list) { const last = new Map(), out = new Set(); for (const x of [...list].sort((a, b) => a.id - b.id)) { const had = last.get(x.head); if (had && had.want && x.want && had.want.tag === x.want.tag && went(had)) out.add(had.id); last.set(x.head, x); } return out; }
 /** Readings added up: { read, answers, alone, looked, right, again, sure (of a hundred, on average), cost, priced: how many say what they took } @param {any[]} list @param {Set<number>} again */
@@ -56,7 +56,7 @@ module.exports = ({ q, pub, genie, skills }) => {
       const one = rows.find(r => r.w.tag.toLowerCase() === String(topic).replace(/^#/, '').toLowerCase()), of = topic === '-' ? other : one ? one.of : null; if (!of) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
       const some = of.slice(0, NEED.shown), heads = new Map((some.length ? await mench.intents(q, { id: [...new Set(some.map(x => x.head))] }, 'id, hashtag') : []).map(h => [N(h.id), h.hashtag]));
       return { ...out, topic: { ...(one ? line(one) : { tag: '-', name: '', skill: null, goes: 0, fit: 'none', ...tally(of, again) }), more: of.length - some.length,
-        list: some.map(x => ({ reading: x.tag, time: x.time, thread: heads.get(x.head) || '', listing: x.listing, asked: x.asked, intent: x.intent, skill: x.skill, known: x.known, confidence: x.confidence, reply: x.reply || '', note: x.note || '', became: standsAs(x) === 'read' ? '' : genie.STANDS.name(standsAs(x)), said: x.said, again: again.has(x.id) || undefined, cost: x.cost })) } };
+        list: some.map(x => ({ reading: x.tag, time: x.time, thread: heads.get(x.head) || '', listing: x.listing, asked: x.asked, intent: x.intent, skill: x.skill, known: x.known, confidence: x.confidence, reply: x.reply || '', note: x.note || '', became: standsAs(x) === 'read' ? '' : genie.STANDS.name(standsAs(x)), said: x.said, held: x.held || undefined, why: x.why || undefined, again: again.has(x.id) || undefined, cost: x.cost })) } };
     }
     return { ...out, all: tally(list, again), topics: rows.map(line), other: other.length ? tally(other, again) : undefined, sure: bySure(list) };
   }

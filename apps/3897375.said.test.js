@@ -13,6 +13,7 @@ is(begins('one two three four five six seven eight nine ten', 20), 'one two thre
 // the whole task: the home before its words, the message as a quote, the home, the stay and the message it answers
 is(written({ words: 'Hi!\nThe heating is off.\n\nIt is cold.', home: { h: 'S1a', t: 'Kitsilano 2BR' }, stay: 'S2b', message: 'S3c' }, 100),
   'Kitsilano 2BR: The heating is off. It is cold\n\n> Hi!\n> The heating is off.\n>\n> It is cold.\n\n@S1a\n@S2b\n+#S3c'); ok();
+is(written({ words: 'We need towels please', title: 'Bring two bath towels', home: { h: 'S1a', t: 'Kitsilano 2BR' } }, 100), 'Kitsilano 2BR: Bring two bath towels\n\n> We need towels please\n\n@S1a'); ok();      // (what is to be done, said already, of something that is no message)
 is(written({ words: 'Order more linen', message: 'Linen' }, 100), 'Order more linen\n\n+#Linen'); ok();      // (what the title says whole is not said twice)
 
 // where it goes, and what it is made of, for a guest's message and for a member's
@@ -29,6 +30,7 @@ is(written({ words: 'Order more linen', message: 'Linen' }, 100), 'Order more li
   is(await S.make({}, { id: 1 }, { message: '#Linen' }), { ok: true, hashtag: 'T2' }); is([made[1].space, made[1].text], ['Canada', 'We need **more** linen for the loft\n\n> We need **more** linen\n> for the loft\n\n+#Linen']); ok();      // (the project the message is kept to, of those its reader is in)
   had.smsg = 'T1'; is(await S.make({}, { id: 1 }, { message: 'Smsg', thread: 'Head' }), { ok: true, hashtag: 'T1', had: true }); is(made.length, 2); ok();
   is((await S.told({ id: 1 }, { ok: true, items: [{ type: 'act', tag: 'A' }, { type: 'msg', tag: 'Smsg' }, { type: 'msg', tag: 'B' }] }, 'tag')).items.map(x => x.became), [undefined, 'T1', undefined]); ok();
+  is(await S.makeOf({}, { id: 1 }, { tag: 'Sother', words: 'We need towels', about: ['Home1', 'Stay1'], kept: [] }, { title: 'Bring two bath towels' }), { ok: true, hashtag: 'T3' }); is(made[2], { text: 'Yaletown Loft: Bring two bath towels\n\n> We need towels\n\n@Home1\n@Stay1\n+#Sother', space: 'Usa', private: true }); is((await S.makeOf({}, { id: 1 }, { tag: 'Smsg', words: 'x', about: [], kept: [] }, { title: 'y' })).hashtag, 'T1', 'a message that is a task already stays that one'); ok();
   await assert.rejects(S.make({}, null, {}), /Sign in/); await assert.rejects(S.make({}, { id: 1 }, { message: 'Nope' }), /not there/); await assert.rejects(S.make({}, { id: 1 }, { message: 'Nope', thread: 'Head' }), /not there/); ok();
   Object.assign(mench, { entities: was.entities, links: was.links }); Object.assign(spaces, { now: was.now, told: was.told });
   // from the task back to its message: in the conversation a connection brought in, with whoever wrote it, or its own page where that is the reader

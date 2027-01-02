@@ -120,11 +120,13 @@
     return tellAt({ on: 'fact/' + f.handle + '/' + l.h, ...gaPut({ do: 'fact', field: f.handle, value: says, homes: [l.h] }, Tx('SaySaved', "Saved")), show: is => { if (is) row.before(line); else line.remove(); pick.value = is ? '' : chosen; words.value = is ? '' : says; } });
   }
   const gaSure = v => v >= decides('PercentSureToAnswerByItself') ? ' good' : v >= decides('PercentSureThatIsLow') ? '' : ' warn';
-  // what an answer stands on, a skill or the listing and the stay alone, and how sure it is; where there is none, a way to add a skill. Then what is left for a person
-  const gaMeta = t => (t.reply ? (t.skill ? '<a class="skchip" href="/' + esc(t.skill.tag) + '">' + icon('book') + ' ' + esc(t.skill.name) + '</a>' : t.review ? '' : '<i class="skchip">' + pic('GenieAnsweredFromFacts') + ' ' + esc(W('GenieAnsweredFromFacts')) + '</i>') + '<i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
+  // what an answer stands on, a skill or the listing and the stay alone, and how sure it is; where there is none, a way to add a skill. Then what is left for a person. Of several things a guest asked for at once, each says what answers it
+  const gaBy = (t, a) => (a.skill ? '<a class="skchip" href="/' + esc(a.skill.tag) + '">' + icon('book') + ' ' + esc(a.skill.name) + '</a>' : t.review ? '' : t.asks && !a.known ? '<i class="skchip warn">' + pic('GenieWaitsForAPerson') + ' ' + esc(W('GenieWaitsForAPerson')) + '</i>' : '<i class="skchip">' + pic('GenieAnsweredFromFacts') + ' ' + esc(W('GenieAnsweredFromFacts')) + '</i>');
+  const gaMeta = t => (t.reply && t.asks ? t.asks.map(a => '<span class="gaeach"><small>' + esc(a.says) + '</small>' + gaBy(t, a) + gaWant(a.want) + '</span>').join('') + '<i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>' : gaOne(t));
+  const gaOne = t => (t.reply ? gaBy(t, t) + '<i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
       : '<i class="skchip warn">' + Hx('SayNothingAnswersThisYet', "Nothing answers this yet") + '</i>' + (((ga.data || {}).can || {}).teach ? '<button type="button" class="linkish" data-gaskill="' + esc(t.intent || t.asked) + '" data-want="' + esc(t.want ? t.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>' : ''))
     + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '');
-  const gaLeft = t => (t.reply && t.person ? '<p class="galeft">' + pic('GenieWaitsForAPerson') + ' <span>' + esc(t.person) + '</span></p>' : '');
+  const gaLeft = t => (t.reply && t.person ? '<p class="galeft">' + pic('GenieWaitsForAPerson') + ' <span>' + esc(t.person) + '</span></p>' : '') + (t.task && !t.reading ? '<p class="galeft">' + pic('GenieAsksForATask') + ' <span>' + esc(t.task) + '</span></p>' : '');
   const gaTurn = t => '<div class="gaturn"><div class="gamsg in"><p>' + gaText(t.asked) + '</p></div><div class="gamsg out' + (t.reply ? '' : ' none') + '"><p>' + gaText(t.reply || t.note || '') + '</p>' + gaLeft(t) + '<div class="gameta">' + gaMeta(t) + '</div>' + gaStands(t) + lawKept(t.law) + '</div></div>';
   /* What it asks whoever runs the space (apps/7704294.learns.js): a skill it learned from what guests were answered by a person, to read whole, change and approve, with the one it betters and those answers a press away; and
      a topic it was right about often enough to answer it alone */
@@ -162,6 +164,7 @@
       + '<div class="gamsg in"><p>' + gaText(w.asked) + '</p></div>'
       + '<p class="gameta">' + gaMeta(w) + '</p>' + gaStands(w) + lawKept(w.law) + gaLeft(w)
       + '<textarea class="field" data-gawtext rows="4"' + (r.can.answer ? '' : ' readonly') + ' maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + esc(w.reply ? w.review ? Tx('SayTheAnswerToPublish', "The answer to publish") : Tx('SayTheAnswerToSend', "The answer to send") : w.note || Tx('SayWriteTheAnswerYourself', "Write the answer yourself")) + '">' + esc(w.reply || '') + '</textarea>'
+      + (w.task && r.can.answer ? '<label class="skopt gatask"><input type="checkbox" data-gawtask checked><span>' + Hx('SayMakeTheTaskToo1jcw', "Make the {task} too: {}", '<b>' + esc(w.task) + '</b>') + '</span></label>' : '')
       + (w.review && w.reply ? '<p class="hint">' + Hx('SayEveryoneReadsItBesideTheReviewCopyItAndPubli7q1j', "Everyone reads it beside the {review}. Copy it, and publish it where the {review} stands.") + '</p>' : '')
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span>' + (r.can.answer ? '<button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button>' + (w.review ? '<button type="button" class="btn small" data-gawcopy>' + icon('copy') + ' ' + Hx('SayCopyTheAnswer', "Copy the answer") + '</button>' : '<button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button>') : '') + '</p></li>').join('') + '</ul>';
   }
@@ -247,8 +250,8 @@
     const say = li.querySelector('[data-gawsay]'), box = li.querySelector('[data-gawtext]'), text = box ? box.value.trim() : '';
     const tell = (words, bad) => { if (say) { say.hidden = !words; say.className = 'exsay' + (bad ? ' bad' : ''); say.textContent = words; } };
     if (what === 'send' && !text) return tell(Tx('SayWriteTheAnswerFirst', "Write the answer first"), true);
-    const send = what === 'send'; tell('');
-    goneTell(li, { to: '/api/genieai', body: { do: what, reading: li.dataset.gaw, text }, again: !send, says: send ? '' : Tx('SaySetAside', "Set aside"), yes: () => { if (send) toast(Tx('SaySentToTheGuest', "Sent to the {guest}")); },
+    const send = what === 'send', task = send && !!(li.querySelector('[data-gawtask]') || {}).checked; tell('');
+    goneTell(li, { to: '/api/genieai', body: { do: what, reading: li.dataset.gaw, text, ...(task ? { task } : {}) }, again: !send, says: send ? '' : Tx('SaySetAside', "Set aside"), yes: r => { if (send) !r || !r.task ? toast(Tx('SaySentToTheGuest', "Sent to the {guest}")) : r.task.why ? toast(Tx('SaySentToTheGuestTheTaskWasNotMade28rd', "Sent to the {guest}. The {task} was not made: {}", r.task.why)) : toast(Tx('SaySentToTheGuestAndTheTaskIsMade7stj', "Sent to the {guest}, and the {task} is made"), '/' + r.task.tag, Tx('SayOpenTheTask', "Open the {task}")); },
       no: r => { tell((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"), true); return true; } });
   }
   document.addEventListener('input', e => {

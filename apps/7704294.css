@@ -16,6 +16,8 @@
 .ga .ganote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: var(--muted); }
 .ga .ganote .bad, .ga .gawgo .bad { color: var(--red); }
 .ga .galist { margin: 0; padding: 0; list-style: none; }
+.ga .gaeach { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ga .gatask { margin-top: 6px; }
 .ga .galeft { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: 13.5px; color: var(--muted); }
 .ga .gawait { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .ga .gawait .gamsg.in { justify-self: start; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; border-bottom-left-radius: 5px; }

@@ -89,6 +89,10 @@ async function whole(url) {
       S.urgent = [{ tag: 'Leak', title: 'Report an issue: Loft 5: The tap drips', why: 'Today', names: ['loft5', 'FixRequest'], time: then }, { tag: 'Elsewhere', title: 'Report an issue: Other', names: ['Other'], time: then }, { tag: 'Old', title: 'Old', names: ['Loft5'], time: '2026-01-01T00:00:00Z' }];
       await app.look(); assert.deepStrictEqual(sent.map(x => x.slice(0, 2)), [['email', U.Ana], ['text', '+16045550100']]); assert.match(sent[0][2].text, /Report an issue: Loft 5: The tap drips \(Today\)\n\nhttps:\/\/test\.com\/fix/); assert.doesNotMatch(sent[0][2].text, /Other|Old/); clear(); clock += 3600000; await app.look(); assert.strictEqual(sent.length, 0);
     });
+    await test('a guest who asks for a person is said by itself, and of the answers that wait only that one', async () => {
+      clear(); const then = new Date(clock + 1000).toISOString(), were = S.waiting, r = await save({ what: 'person', who: ['Ana'], how: ['email'] }); await add(U.Zed, ID.INTENT, { v: '#Reading7\nx' }); S.waiting = [{ reading: 'Reading7', thread: 'Talk7', listing: 'Loft 5', asked: 'Please call me at +16045550123', reply: 'A person takes over.', calls: true, time: then }, { reading: 'Reading1', listing: 'Loft 5', asked: 'Can we leave at 1 pm?', reply: 'Yes', time: then }];
+      clock += 36e5; await app.look(); const mine = sent.filter(x => x[0] === 'email'); assert.strictEqual(mine.length, 1); assert.match(mine[0][2].text, /Loft 5: Please call me at •••• 0123/); assert.ok(!/leave at 1/.test(mine[0][2].text)); await act({ do: 'remove', tag: r.tag }); S.waiting = were; clear();
+    });
   } finally { await pool.end(); }
 }
 

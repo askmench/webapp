@@ -93,7 +93,7 @@ t('its scope: every property where it names none, the ones it names, and the uni
 /* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
-const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, RECRUITER = 778, MENCH = 2738, YES = 901, NO = 902, RULES = 950, KIND = 951, MONITOR = 952, SET = 903001;
+const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, RECRUITER = 778, MENCH = 2738, YES = 901, NO = 902, IDEA = 903, RULES = 950, KIND = 951, MONITOR = 952, SET = 903001;
 // intents: id → { hashtag, body, creator }, links: [intent, type, entity, value] and [intent, NEXT, intent]
 // `said`: what was said of an intent somebody else wrote, [intent, yes or no, by, the version it was said to]
 function world({ loop = false, core = false, said = [], offers = false, old = false, crew = false, rules = false, set = false } = {}) {
@@ -134,6 +134,7 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
     add(403, 'LookAtPayouts', 1, 'Look at the payouts\n\nEvery day.\n@Skill\n@PayoutMonitor what came in\n;@Superhost', [[MENTION, SKILL], [MENTION, MONITOR, 'what came in'], [ONLY, SPACE]]);
   }  // what comes with Genie, and what somebody else says does
   if (set) { add(120, 'GetOnline', 1, 'Help with the wifi\nThe guest cannot connect.\n\nSend them the password.\n@Skill\n@GenieSkillSet\n@Guesty', [[MENTION, SKILL], [MENTION, SET], [MENTION, GUESTY]]);      // (it names an app it works with)
+    add(122, 'AskForAPerson', 1, 'Bring in a person\n\nSay that somebody comes.\n@ProposedSkill\n@GenieSkillSet', [[MENTION, IDEA], [MENTION, SET]]);      // (it waits for the yes of whoever runs Mench)
     add(121, 'NotOurs', 555, 'Give it away\n\nAll free.\n@Skill\n@GenieSkillSet', [[MENTION, SKILL], [MENTION, SET]]); }
   if (old) add(111, 'Juggling', 555, 'Juggling\n@Skills', [[MENTION, OLD]]);      // (what somebody can do, on their profile)
   const askers = { 301: 1, 302: 99, 303: 1, 305: 1 };
@@ -166,7 +167,7 @@ function app({ loop = false, core = false, old = false, said = [], offers = fals
   const spacesApp = { among: async ids => new Set(ids.filter(id => [SPACE, OTHER, MENCH].includes(id))), mine: async m => [{ id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [runs ? 1 : 7], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
       , { id: 501, handle: 'Empty', name: 'Empty', cover: '', runs: true, runners: [1], members: [], connections: [] }] };
   const pms = { engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
-  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, approvedskills: YES, declinedskills: NO, ...(core || rules ? { mench: MENCH } : {}), ...(rules ? { rulesthatareskills: RULES } : {}), ...(set ? { genieskillset: SET } : {}) }) };
+  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, approvedskills: YES, declinedskills: NO, ...(core || rules ? { mench: MENCH } : {}), ...(rules ? { rulesthatareskills: RULES } : {}), ...(set ? { genieskillset: SET, proposedskill: IDEA } : {}) }) };
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
@@ -267,7 +268,7 @@ t('what comes with Genie is there from the first day, by whoever runs Mench alon
   await say('GetOnline', 120, false); await say('S3d19ce333b2a7e', 103, false);
   assert.deepStrictEqual([await genie(), await out()], [['LateCheckoutRoom', 'LateCheckout'], [['GetOnline', 120, 'Help with the wifi'], ['S3d19ce333b2a7e', 103, 'TV Issues']]]);
   assert.deepStrictEqual((await a.list(ME)).skills.filter(s => s.waits && s.waits[0].no).map(s => s.tag), ['GetOnline', 'S3d19ce333b2a7e'], 'and Skills has them among what was declined');
-  await say('GetOnline', 120, true); assert.deepStrictEqual([await genie(), answers.length, told], [['GetOnline*', 'LateCheckoutRoom', 'LateCheckout'], 2, []]);
+  await say('GetOnline', 120, true); assert.deepStrictEqual([await genie(), answers.length, told], [['GetOnline*', 'LateCheckoutRoom', 'LateCheckout'], 2, []]);      // (AskForAPerson, which is only proposed, comes with Genie once whoever runs Mench said yes to it)
   await refused(say('LateCheckout', 101, true), /in place already/);
 });
 t('a yes holds for the words that were read: one that was changed since is asked for again, and nobody says yes to words they did not see', async () => {

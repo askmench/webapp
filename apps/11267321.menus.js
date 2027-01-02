@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   // what an alert can be about. What each means is its description
-  AlertsAbout: { _: 'names tips', unpaid: 'AlertNotPaid', late: 'AlertPayoutLate', rating: 'AlertRatingFalls', care: 'AlertGuestNeedsCare', waits: 'AlertGuestWaits', draft: 'AlertAnswerWaits', fix: 'AlertReportCannotWait' },
+  AlertsAbout: { _: 'names tips', unpaid: 'AlertNotPaid', late: 'AlertPayoutLate', rating: 'AlertRatingFalls', care: 'AlertGuestNeedsCare', waits: 'AlertGuestWaits', person: 'AlertGuestAsksForAPerson', draft: 'AlertAnswerWaits', fix: 'AlertReportCannotWait' },
   // how somebody hears of it
   AlertWays: { _: 'names tips', email: 'AlertByEmail', phone: 'AlertOnAPhone', text: 'AlertByText', slack: 'AlertInSlack' },
   // what a question is answered with that came with an alert

@@ -394,6 +394,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 }
 .ingenie h3 .btn { margin-left: auto; }
 .ingenie p { white-space: pre-wrap; }
+.ingenie .intask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; white-space: normal; font-size: 13.5px; }
 /* the head of a conversation: the first picture keeps its place (only a second face lies over the first), and the buttons go under a name they leave no room for */
 .chathead > .mback + a { margin-left: 0; }
 .inhead > div:not(.inmenu) { flex: 1 1 150px; }

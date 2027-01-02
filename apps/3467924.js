@@ -1852,11 +1852,13 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // feature, so it is listed and counted as that feature's. `born`: the handle the feature was born with.
   // (`own`: a question of the member's own, asked at their press. Where they have not chosen who does the feature, the AI
   // app they connected first answers it, as it answers any question of theirs: nothing that runs by itself passes this.)
-  async function feature(site, me, born, { own = false, ...opts } = {}) {
+  // (`light`: a small part of the work, such as finding what a message asks for before it is answered. The same AI app does it, in the cheapest version its key offers that is good enough for a light intent.)
+  async function feature(site, me, born, { own = false, light = false, ...opts } = {}) {
     const key = String(born || '').toLowerCase();
     let d = me && me.id ? await featureDoer(me, key) : null;
     if (!d && own && me && me.id && !(await features.isOff(me, key).catch(() => true))) { const app = (await mine(me))[0], h = app ? await held(q, me, app.id) : null; if (h) d = { app, h: { key: h.key, model: await latest(me, app, h), conn: h.conn } }; }
     if (!d) return null;
+    if (light) { const r = route.choose((await candidates(me, await fields())).filter(c => c.the.id === d.app.id), { weight: 'light', est: route.estimate('light', String(opts.system || '').length + String(opts.text || '').length) }); if (r && r.pick) d = { app: d.app, h: r.pick.h }; }
     const fid = (await idsOf(q, [key]))[key], [fu] = fid ? await mench.entities(q, { id: fid }, 'handle') : [];
     if (!fu) return null;
     const made = await aside(site, me, { ...opts, app: d.app.handle, model: d.h.model, refs: [fu.handle, ...(opts.refs || [])] });

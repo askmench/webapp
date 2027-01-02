@@ -124,11 +124,11 @@ t('what comes under a rule that beats every skill never goes by itself', () => {
 
 /* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
-const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieDraftWasGood: 19, GenieDraftWasNotGood: 20, AICostUSD: 21, GenieAnsweredFromFacts: 22, GenieWaitsForAPerson: STANDS.id('read') };
-const MENTION = 31835, NEXT = 4228, ONLY = 27984, INCLUDE = 4230, REMOVAL = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
-function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true, laws = null, beats: held = false, two = false } = {}) {
-  const out = { told: [], stays: [], held: [], beats: held };
-  const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
+const ID = { GenieAI: 7704294, GenieAsked: 11, GenieIntent: 12, GenieSkillUsed: 13, GenieConfidence: 14, GenieAutoReply: 15, ConversationAside: 16, GenieGuestReplies: 17, GenieTells: 18, GenieDraftWasGood: 19, GenieDraftWasNotGood: 20, AICostUSD: 21, GenieAnsweredFromFacts: 22, GenieWaitsForAPerson: STANDS.id('read'), GenieAsksForATask: 23, NeedsCare: 24, GenieDraftCannotBeHeld: 25, BringsAPerson: 26 };
+const MENTION = 31835, NEXT = 4228, REPLY = require('../ids').REPLY, ONLY = 27984, INCLUDE = 4230, REMOVAL = 44395, LISTED = 3112531, ME = { id: 1 }, CONN = 10, SPACE = 500, HEAD = 9000;
+function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence: 92, reply: 'Until 1 pm it is free.', person: '' }, featureOn = true, connected = true, auto = '', runs = true, laws = null, beats: held = false, two = false, makes = null, ...told$ } = {}) {
+  const out = { told: [], stays: [], held: [], firsts: [], beats: held };
+  const entities = new Map([[1, { handle: 'Shervin', name: 'Shervin' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [77, { handle: 'GPT6', name: 'GPT 6' }], [501, { handle: 'S00000000000001', name: 'Listing' }], [502, { handle: 'S00000000000002', name: 'Reservation' }], ...Object.entries(ID).map(([h, id]) => [id, { handle: h, name: h }])]);
   const intents = new Map([[HEAD, { id: HEAD, hashtag: 'Thread1', body: 'Ana, 18 to 21 December\n;@GuestyCanada', creator: CONN }], [9001, { id: 9001, hashtag: 'Msg1', body: 'x', creator: CONN }], [9002, { id: 9002, hashtag: 'Msg2', body: 'x', creator: CONN }],
     [8000, { id: 8000, hashtag: 'LateCheckout', body: 'Late checkout\n\nUntil 1 pm it is free.', creator: 1 }]]);
   const links = [{ id: 1, type: ONLY, creator: CONN, entity_in: CONN, intent_in: HEAD }], asks = [], sent = [];
@@ -138,18 +138,20 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
   const index = { sources: [{ id: CONN, creator: 1, spaces: [SPACE], company: SPACE }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, spoke: { no: 9002, way: 'in', at: Date.parse('2026-12-16T09:00:00Z') / 1000 }, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.replaces); if (old >= 0) links.splice(old, 1); if (c.type !== REMOVAL) links.push({ id: ++next, creator: c.by, ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.replaces); if (old >= 0) links.splice(old, 1); if (c.type !== REMOVAL) links.push({ id: ++next, creator: c.by, at: out.now || Date.parse('2026-12-16T09:01:00Z'), ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
     if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
     if (/SELECT id FROM mench\.active_entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
     if (/FROM mench\.active_intents p JOIN mench\.active_entities u ON u\.id = p\.entity_creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
-    if (/SELECT intent_in, entity_in, value FROM mench\.active_links l/.test(sql)) return about();
-    if (/SELECT l\.intent_in, l\.intent_out, p\.hashtag, p\.body FROM mench\.active_links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, intent_out: l.intent_out, ...intents.get(l.intent_out) }));
+    if (/SELECT intent_in, entity_in, value, num FROM mench\.active_links l/.test(sql)) return about();
+    if (/SELECT l\.intent_in, l\.intent_out, l\.num, p\.hashtag, p\.body FROM mench\.active_links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, intent_out: l.intent_out, num: l.num, ...intents.get(l.intent_out) }));
+    if (/^SELECT l\.intent_in, l\.intent_out FROM/.test(sql)) return about();
     if (/SELECT hashtag, body FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
     if (/^SELECT l\.value FROM mench\.active_links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
     if (/SELECT l\.intent_in AS id, l\.value FROM mench\.active_links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : null, me = args[args.length - 1];
       return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? key.includes(l.value) : WHERE.of(l.value) === 'chat') && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
-    if (/^SELECT u\.handle, u\.name FROM mench\.active_links l/.test(sql)) return [];      // the skills a reading weighed
+    if (/^SELECT u\.handle, u\.name FROM mench\.active_links l/.test(sql)) return links.filter(l => l.intent_in === args[0] && l.type === MENTION && [501, 502].includes(l.entity_in)).map(l => ({ handle: entities.get(l.entity_in).handle, name: entities.get(l.entity_in).name }));      // the home and the stay a reading is about
+    if (/^SELECT l\.intent_in, l\.num, p\.hashtag FROM/.test(sql)) return about().map(l => ({ intent_in: l.intent_in, num: l.num, hashtag: intents.get(l.intent_out).hashtag }));
     if (/^SELECT DISTINCT l\.num FROM/.test(sql)) return [...new Set(about().map(l => l.num))].map(num => ({ num }));
     if (/^SELECT l\.intent_in, l\.entity_in FROM/.test(sql)) return about().filter(l => !l.value).sort((a, b) => a.id - b.id);
     if (/SELECT DISTINCT ON \(l\.num\)/.test(sql)) return last('num').map(l => ({ field: l.num, value: l.value }));
@@ -157,28 +159,34 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/SELECT handle FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ handle: entities.get(id).handle }));
     if (/SELECT DISTINCT ON \(l\.intent_in\)/.test(sql)) return last('intent_in');
     if (/^SELECT l\.intent_in, l\.intent_out, l\.entity_in AS stands/.test(sql)) return about().sort((a, b) => b.id - a.id).map(l => ({ ...l, stands: l.entity_in, time: '2026-12-16T09:0' + (l.id % 10) + ':00Z' }));
-    if (/^SELECT l\.intent_in, l\.(entity_out|value) FROM/.test(sql)) return about().sort((a, b) => a.id - b.id);
+    if (/^SELECT l\.intent_in, l\.(entity_out(, l\.entity_creator AS creator, l\.value)?|value) FROM/.test(sql)) return about().sort((a, b) => a.id - b.id);
     if (/SELECT DISTINCT ON \(l\.intent_out\)/.test(sql)) return last('intent_out').map(l => ({ ...l, stands: l.entity_in }));
-    if (/^SELECT l\.id FROM mench\.active_links l/.test(sql)) return about().sort((a, b) => a.id - b.id);
+    if (/^SELECT l\.id(, l\.entity_creator AS creator)? FROM mench\.active_links l/.test(sql)) return about().sort((a, b) => a.id - b.id);
+    if (/^SELECT l\.intent_in FROM mench\.active_links l/.test(sql)) return about().filter(l => !l.value);
+    // whether a reading of this conversation in the last hours led to one of these wants
+    if (/^SELECT 1 FROM mench\.active_links l/.test(sql) && /FROM mench\.active_links w/.test(sql)) { const since = args.find(a => a instanceof Date), ids = args.filter(Array.isArray).pop(), head = args.find(a => a === HEAD); return links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside && l.intent_out === head && l.at > since.getTime() && links.some(w => w.type === NEXT && w.intent_in === l.intent_in && ids.includes(w.intent_out))).slice(0, 1); }
     if (/^SELECT 1 FROM mench\.active_links l/.test(sql)) return about().slice(0, 1);
     if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(Number(args[0])); return p ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT id FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase())).map(p => ({ id: p.id }));
     if (/SELECT id FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = \$1/.test(sql)) return [...intents.values()].filter(p => p.hashtag.toLowerCase() === String(args[0]).toLowerCase()).map(p => ({ id: p.id }));
     if (/SELECT u\.handle FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return about().map(l => ({ handle: entities.get(l.entity_in).handle }));
     if (/SELECT id, hashtag, body FROM mench\.active_intents p WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => intents.get(id));
     throw new Error('a query the stand-in does not know: ' + sql.slice(0, 100));
   };
   // the member's AI, as apps/3467924.js hands a feature out: what it is asked is kept, and what it made is written as an intent with its lines
-  const ai = { featureOnFor: async () => (connected && featureOn ? [1] : []), featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
+  const ai = { modelsAmong: async ids => ids.filter(id => id === 77).map(id => ({ id })), featureOnFor: async () => (connected && featureOn ? [1] : []), featureBy: async (me, born, own) => !connected ? null : featureOn ? { name: 'ChatGPT', handle: 'ChatGPT', on: true } : own ? { name: 'ChatGPT', handle: 'ChatGPT', on: false } : null,
     feature: async (site, me, born, o) => {
       if (!connected || (!featureOn && !o.own)) return null;
+      if (o.light) { out.firsts.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, own: !!o.own }); if (!o.may()) throw new Say('That was a lot in one hour'); const said = out.first ? o.reshape(JSON.stringify(out.first)) : ''; if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
+        const id = ++next; intents.set(id, { id, hashtag: 'First' + id, body: [o.title(said), said, ...o.limits].join('\n'), creator: 78 }); links.push({ id: ++next, type: MENTION, creator: 78, entity_in: ID.AICostUSD, intent_in: id, value: '0.0004' }); return { text: said, hashtag: 'First' + id, id, cost: 0.0004, by: { handle: 'GPT6Luna', name: 'GPT 6 Luna' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6-luna' }; }
       if (out.onAsk) out.onAsk();
       asks.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, files: o.files, own: !!o.own });
       const said = o.reshape(typeof answer === 'string' ? answer : JSON.stringify(answer));
       if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
       const id = ++next, lines = o.more(said), title = o.title(said); asks[asks.length - 1].lines = lines;
       intents.set(id, { id, hashtag: 'Reading' + id, body: [title, said, ...o.limits, ...lines].join('\n'), creator: 77 });
-      for (const line of lines) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...entities].find(([, x]) => x.handle === m[1]); if (u) links.push({ id: ++next, type: MENTION, creator: 77, entity_in: u[0], intent_in: id, value: m[2] === undefined ? null : m[2] });
-        const to = [...intents.values()].find(p => '#' + p.hashtag === line); if (to) links.push({ id: ++next, type: NEXT, creator: 77, intent_in: id, intent_out: to.id }); }
+      for (const [i, line] of lines.entries()) { const m = /^@(\S+)(?: (.*))?$/.exec(line), u = m && [...entities].find(([, x]) => x.handle === m[1]), num = i + 1; if (u) links.push({ id: ++next, type: MENTION, creator: 77, entity_in: u[0], intent_in: id, value: m[2] === undefined ? null : m[2], num });
+        const to = [...intents.values()].find(p => line.endsWith('#' + p.hashtag)); if (to) links.push({ id: ++next, type: line[0] === '+' ? REPLY : NEXT, creator: 77, intent_in: id, intent_out: to.id, num }); }
       for (const l of o.limits) { const u = [...entities].find(([, x]) => ';@' + x.handle === l); if (u) links.push({ id: ++next, type: ONLY, creator: 77, entity_in: u[0], intent_in: id }); }
       return { text: said, hashtag: 'Reading' + id, id, by: { handle: 'GPT6', name: 'GPT 6' }, app: { handle: 'ChatGPT', name: 'ChatGPT' }, model: 'gpt-6' };
     } };
@@ -204,7 +212,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /mench\./.test(sql) ? await q(sql, args) : [] }), release: () => {} }) };
   const beats = [{ id: 8200, tag: 'NeverPromiseOrRefuseMoney', says: 'Never promise or refuse money.' }, { id: 8201, tag: 'NeverChargeForAServiceAnimal', says: 'Never charge for a service animal.' }]; if (out.beats) for (const r of beats) intents.set(r.id, { id: r.id, hashtag: r.tag, body: r.says, creator: 1 });
   const rules = { of: async () => (out.beats ? beats : []), among: async ids => new Map(beats.filter(r => ids.includes(r.id)).map(r => [r.id, { tag: r.tag, says: r.says }])) };
-  const a = make({ q, pool, pub: { Say, tongue: async () => null }, wants, laws, rules, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
+  const a = make({ q, pool, pub: { Say, tongue: async () => null }, wants, laws, rules, makes, ...told$, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
     sent: async ids => new Map(ids.filter(id => (out.photos || {})[id]).map(id => [id, out.photos[id]])), now: () => out.now || Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
@@ -230,6 +238,51 @@ t('it is told what guests want, with the skill that answers each, and the readin
   // two skills for one want: the newest is told and the other is not
   const y = world(); y.tree = w.tree; y.skillsList.push({ ...y.skillsList[0], id: 8001, hashtag: 'Newer', name: 'Newer rule', how: 'Until noon.' }); y.replies = { 8000: [7001], 8001: [7001] }; await y.a.consider(EVENT);
   assert.ok(y.asks[0].text.includes('Newer rule') && !y.asks[0].text.includes('Late checkout\n'));
+});
+t('two things asked in one message: each is found first, answered by its own skill, and read back with it; what one answer took is both questions', async () => {
+  const w = world({ answer: { asks: [{ number: 1, says: 'x', skill: 2, confidence: 92 }, { number: 2, says: 'x', skill: 1, confidence: 88 }], reply: 'Until 1 pm it is free. Your stall is 12.', person: '', task: 'Put the parking pass in the mailbox', facts: ['Check-out time'] } });
+  w.tree = treeOf([{ id: 7001, tag: 'StayPast', name: 'Stay past the check-out time', says: '' }, { id: 7002, tag: 'ParkACar', name: 'Park a car', says: '' }], []); for (const x of w.tree) w.intents.set(x.id, { id: x.id, hashtag: x.tag, body: x.name, creator: 2738 });
+  w.skillsList.unshift({ ...w.skillsList[0], id: 8001, hashtag: 'Parking', name: 'Parking', when: '', how: 'Stall 12.' }, { ...w.skillsList[0], id: 8002, hashtag: 'Pets', name: 'Pets', when: '', how: 'No pets.' }); w.intents.set(8001, { id: 8001, hashtag: 'Parking', body: 'Parking', creator: 1 }); w.replies = { 8000: [7001], 8001: [7002] };
+  w.first = { asks: [{ says: 'They want to leave at 1 pm.', want: '1' }, { says: 'They ask where to park.', want: '2' }], facts: ['Check-out time'] }; assert.strictEqual(await w.a.consider(EVENT), 'read');
+  // the first is told the names of what is known, and the second the two skills that answer, each beside what it answers; never what is far from it
+  assert.deepStrictEqual([w.firsts.length, w.asks.length, w.firsts[0].limits], [1, 1, [';@GuestyCanada']]); assert.ok(/known = Check-out time\nGuest/.test(w.firsts[0].text) && !/11:00|No pets/.test(w.firsts[0].text + w.firsts[0].system));
+  assert.match(w.asks[0].text, /asks: number = 1; says = They want to leave at 1 pm\.; skill = 2;\s+asks: number = 2; says = They ask where to park\.; skill = 1;/); assert.ok(!/wants: /.test(w.asks[0].text) && !w.asks[0].text.includes('No pets'));
+  assert.deepStrictEqual(w.asks[0].lines.slice(2, 9).map(l => l.replace(/\d+$/, 'n')), ['@GenieIntent They want to leave at 1 pm.', '#StayPast', '@GenieSkillUsed LateCheckout', '@GenieIntent They ask where to park.', '#ParkACar', '@GenieSkillUsed Parking', '+#Firstn']);
+  const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual(x.asks.map(a => [a.says, a.want.tag, a.skill.name]), [['They want to leave at 1 pm.', 'StayPast', 'Late checkout'], ['They ask where to park.', 'ParkACar', 'Parking']]);
+  assert.deepStrictEqual([x.intent, x.want.tag, x.skill.tag, x.confidence, x.task, x.reply], ['They want to leave at 1 pm.', 'StayPast', 'LateCheckout', 88, 'Put the parking pass in the mailbox', 'Until 1 pm it is free. Your stall is 12.']);
+  w.links.push({ id: 90000, type: MENTION, creator: 77, entity_in: ID.AICostUSD, intent_in: [...w.intents.values()].find(p => p.hashtag === x.reading).id, value: '0.05' }); const [back] = await w.a.lookBack(ME); assert.ok(Math.abs(back.cost - 0.0504) < 1e-9);
+  // where the first is not answered, or cannot be read, everything is told and the answer finds it
+  const y = world(); y.tree = w.tree; y.replies = { 8000: [7001] }; assert.strictEqual(await y.a.consider(EVENT), 'read'); assert.strictEqual(y.firsts.length, 1); assert.match(y.asks[0].text, /wants: number = 1; name = Stay past the check-out time; skill = 1;/); assert.ok(!y.asks[0].lines.some(l => l.startsWith('+#')));
+});
+t('what somebody has to do for it becomes a task with the same yes: about the home and the stay, answering the message; one thing that is wrong there is reported, and each answer makes one', async () => {
+  const said = [], answer = { asks: [{ number: 0, says: 'They need two towels.', want: '1', skill: 1, confidence: 60 }], reply: 'We bring you two.', person: '', task: 'Bring two bath towels', facts: [] }, of = async more => { const w = world({ answer, makes: async (site, me, m, o) => { said.push([me.id, m, o]); return { ok: true, hashtag: o.fix ? 'T2' : 'T1' }; }, ...more });
+    w.tree = treeOf([{ id: 7001, tag: 'AskForTowels', name: 'Ask for towels', says: '' }], []); w.intents.set(7001, { id: 7001, hashtag: 'AskForTowels', body: 'Ask for towels', creator: 2738 }); for (const [id, h] of [[9500, 'T1'], [9501, 'T2']]) w.intents.set(id, { id, hashtag: h, body: 'x', creator: 1 }); await w.a.consider(EVENT); return w; };
+  const w = await of(), [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.task, x.confidence], ['Bring two bath towels', 60]);
+  const sent = await w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading, text: x.reply, task: true }); assert.deepStrictEqual([sent.state, sent.task, w.sent.length], ['sent', { tag: 'T1' }, 1]);
+  assert.deepStrictEqual(said, [[1, { tag: 'Msg2', words: 'Can we leave at 1 pm?', about: ['S00000000000001', 'S00000000000002'], kept: [] }, { title: 'Bring two bath towels' }]]); const id = [...w.intents.values()].find(p => p.hashtag === x.reading).id;
+  assert.ok(w.links.some(l => l.type === LISTED && l.entity_out === ID.GenieAsksForATask && l.intent_in === id && l.intent_out === 9500), 'which task it became is said by a link'); assert.deepStrictEqual((await w.a.act({ id: 3 }, ME, { do: 'task', reading: x.reading })).task, { tag: 'T1', had: true });
+  // without the tick there is none; and by itself it is made without the answer
+  const y = await of(), [v] = await y.a.waitingFor(ME, y.p); assert.strictEqual((await y.a.act({ id: 3 }, ME, { do: 'task', reading: v.reading })).task.tag, 'T1'); assert.strictEqual(y.sent.length, 0); assert.strictEqual('task' in (await y.a.act({ id: 3 }, ME, { do: 'send', reading: v.reading, text: v.reply })), false);
+  // something that is wrong in the home is reported there
+  const z = await of(); z.links.push({ id: 7, type: MENTION, creator: 2738, entity_in: ID.NeedsCare, intent_in: 7001 }); const [u] = await z.a.waitingFor(ME, z.p); said.length = 0; assert.strictEqual((await z.a.act({ id: 3 }, ME, { do: 'task', reading: u.reading })).task.tag, 'T2'); assert.deepStrictEqual(said.map(x => x[2]), [{ title: 'Bring two bath towels', fix: true }]);
+  // an answer that could not become a task is sent all the same, and says why
+  const q = await of({ makes: async () => { throw new Say('No project takes it'); } }), [s] = await q.a.waitingFor(ME, q.p); assert.deepStrictEqual((await q.a.act({ id: 3 }, ME, { do: 'send', reading: s.reading, text: s.reply, task: true })).task, { why: 'No project takes it' }); assert.strictEqual(q.sent.length, 1);
+});
+t('a guest who asks for a person: whoever answers guests is told at once, nothing goes out by itself, and for a day nothing more in that conversation', async () => {
+  const told = [], mailed = [], of = async more => { const w = world({ auto: '60', answer: { asks: [{ number: 0, says: 'They want to talk to somebody.', want: '1', skill: 1, confidence: 95 }], reply: 'A person takes over now.', person: '', task: '', facts: [] },
+      tell: async (id, x) => { told.push([id, x]); return id === 1 ? 1 : 0; }, mail: async (id, x) => { mailed.push([id, x.title, x.to]); return ''; }, offs: async () => id => (more || []).includes(id), chatAt: async tag => '/messages/' + tag });
+    w.tree = treeOf([{ id: 7001, tag: 'TalkToAPerson', name: 'Talk to a person', says: '' }, { id: 7002, tag: 'StayPast', name: 'Stay past', says: '' }], []); for (const x of w.tree) w.intents.set(x.id, { id: x.id, hashtag: x.tag, body: x.name, creator: 2738 }); w.links.push({ id: 7, type: MENTION, creator: 2738, entity_in: ID.BringsAPerson, intent_in: 7001 }); return w; };
+  require('../rights').stub({ mayanswerguests: [{ who: 99, from: 1, to: 0, at: SPACE }] }); require('../zones').stub({ site: 'UTC' });
+  try {
+    const w = await of(); assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.deepStrictEqual(told.map(x => x[0]), [1, 99]); assert.deepStrictEqual(told[0][1], { title: 'A guest asks for a person', body: 'Suite 201: Can we leave at 1 pm?', to: '/messages/Thread1', tag: 'person9000' });
+    assert.deepStrictEqual(mailed, [[99, 'A guest asks for a person', '/messages/Thread1']], 'whoever is told on no device is told by email'); assert.strictEqual(w.sent.length, 0, 'however sure it is');
+    const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.calls, x.person, x.reply], [true, 'They ask for a person: take over', 'A person takes over now.']);
+    // what they write next is not answered by it either, though it goes out by itself elsewhere; a day later it does again
+    w.answerWith({ intent: 'Wants to leave later', want: '2', skill: 1, confidence: 95, reply: 'Until 1 pm it is free.', person: '' }); told.length = 0; let id = 9100; const next = async at => { w.now = at; id++; w.intents.set(id, { id, hashtag: 'Msg' + id, body: 'x', creator: CONN }); w.thread.items.push({ type: 'msg', tag: 'Msg' + id, way: 'in', who: 'Ana', text: 'And later?', time: new Date(at).toISOString() }); return w.a.consider({ ...EVENT, intent: id }); };
+    await next(Date.parse('2026-12-16T10:00:00Z')); assert.deepStrictEqual([w.sent.length, told.length], [0, 0]); await next(Date.parse('2026-12-18T10:00:00Z')); assert.strictEqual(w.sent.length, 1);
+    // who is off that day is not told; where everybody is, all are
+    told.length = 0; await (await of([99])).a.consider(EVENT); assert.deepStrictEqual(told.map(x => x[0]), [1]); told.length = 0; await (await of([1, 99])).a.consider(EVENT); assert.deepStrictEqual(told.map(x => x[0]), [1, 99]);
+  } finally { require('../rights').stub(null); require('../zones').stub(); }
 });
 t('the law of the place stands before it, and beside the draft the rules it kept to: a person sees them, and what goes to the guest holds none', async () => {
   const rule = { tag: 'SayYouAreAnAI', name: 'Say that you are an AI', at: 'California' }, laws = { toldFor: async homes => (homes.includes(880) ? [{ ...rule, says: 'Say that you are an AI. [California, s. 1]' }] : []), rulesAmong: async ids => new Map(ids.filter(id => id === 7100).map(id => [id, rule])) };
@@ -490,8 +543,21 @@ t('what became of each answer is read back: changed before it was sent, who says
   await w.a.act({ id: 3 }, ME, { do: 'send', reading: x.reading, text: 'Until 2 pm it is free.' }); assert.deepStrictEqual(w.stands(), ['read 9002', 'edited 9002']); assert.strictEqual((await w.a.ofThread(ME, 'Thread1')).state, 'sent', 'to whoever reads the conversation it was sent');
   assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'good', reading: x.reading }), { ok: true, said: 'good' }); assert.deepStrictEqual((await back())[0].slice(1, 3), [['edited', 'read'], 'good']);
   await w.a.act({ id: 3 }, ME, { do: 'bad', reading: x.reading }); assert.deepStrictEqual([(await back())[0][2], w.links.filter(l => [ID.GenieDraftWasGood, ID.GenieDraftWasNotGood].includes(l.entity_out)).length], ['bad', 1], 'the newest word stands');
+  // what an AI model made of it by what the team answered stands beside what a person says, and never in its place; what anybody else writes there is nothing
+  w.links.push({ id: 31000, type: LISTED, creator: 77, entity_out: ID.GenieDraftWasGood, intent_in: id }, { id: 31001, type: LISTED, creator: 404, entity_out: ID.GenieDraftWasGood, intent_in: id }); const both$ = async () => (await w.a.lookBack(ME)).map(r => [r.said, r.held, r.why])[0]; assert.deepStrictEqual(await both$(), ['bad', 'good', '']);
+  await w.a.act({ id: 3 }, ME, { do: 'good', reading: x.reading }); assert.deepStrictEqual(await both$(), ['good', 'good', ''], 'a person changes their own word'); assert.ok(w.links.some(l => l.id === 31000), 'and the model keeps its own');
+  w.links.push({ id: 31002, type: LISTED, creator: 77, entity_out: ID.GenieDraftCannotBeHeld, intent_in: id, value: 'They only said they would call.' }); assert.deepStrictEqual(await both$(), ['good', 'none', 'They only said they would call.']);
   const both = world({ two: true }); await both.a.consider(EVENT); assert.deepStrictEqual((await both.a.lookBack(ME)).map(r => r.space), [SPACE], 'where a connection is in two spaces, it counts in the one it was made for, whose skills answered');
   const none = world({ answer: { intent: 'Asks where to buy skis', skill: 0, confidence: 0, reply: '', person: '' } }); await none.a.consider(EVENT); const [y] = await none.a.waitingFor(ME, none.p); await refused(none.a.act({ id: 3 }, ME, { do: 'good', reading: y.reading }), /not an answer of Genie AI's/);
 });
 
-Promise.all(waiting).then(() => console.log('genie ai: ' + passed + ' passed'));
+// by itself, once the others are through: what the site works by is one for all of them
+Promise.all(waiting).then(async () => {
+  const has = S.say.has, late = []; try { S.say.has = k => !late.includes(k) && has(k); waiting.length = 0;
+    t('until whoever runs Mench said yes to answering everything at once, a message is answered from one skill as before; and until they did to finding it first, the answer finds it', async () => {
+      const of = async (answer = undefined) => { const w = world(answer ? { answer } : {}); w.tree = treeOf([{ id: 7001, tag: 'StayPast', name: 'Stay past the check-out time', says: '' }], []); w.intents.set(7001, { id: 7001, hashtag: 'StayPast', body: 'Stay past', creator: 2738 }); w.replies = { 8000: [7001] }; w.first = { asks: [{ says: 'They want to leave at 1 pm.', want: '1' }], facts: [] };
+        assert.strictEqual(await w.a.consider(EVENT), 'read'); const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.skill.tag, x.confidence, x.reply], ['LateCheckout', 92, 'Until 1 pm it is free.']); return [w.firsts.length, w.asks[0].system.split('\n')[0], /wants: number = 1;/.test(w.asks[0].text)]; };
+      late.push('AnswerEverythingAGuestAsks'); assert.deepStrictEqual(await of(), [0, '(AnswerAGuestFromOneSkill)', true]); late[0] = 'FindWhatAGuestAsksFor'; assert.deepStrictEqual(await of(), [0, '(AnswerEverythingAGuestAsks)', true]); late.length = 0; assert.deepStrictEqual(await of({ asks: [{ number: 1, skill: 1, confidence: 92 }], reply: 'Until 1 pm it is free.' }), [1, '(AnswerEverythingAGuestAsks)', false]);
+    }); await Promise.all(waiting); } finally { S.say.has = has; }
+  console.log('genie ai: ' + passed + ' passed');
+});

@@ -14,6 +14,7 @@
      rating    a home whose latest reviews are under the number the alert says, on average (apps/3900176.js)
      care      a guest who wrote that something is wrong in their stay (apps/11211337.js)
      waits     a guest who wrote, and whom nobody answered for so many minutes (apps/3541686.js). What counts as answered is what Messages goes by: a conversation that is done waits for nobody
+     person    a guest who asks for a person, as Genie AI read it (apps/7704294.js). Whoever may answer guests there is told of it without any alert; this is for whoever wants it by text or in Slack as well
      draft     an answer of Genie AI's that waits for somebody (apps/7704294.js), asked with Yes, No and Change
 
    It is looked every few minutes (@JobAlerts). What an alert has said stands on Mench, a link each, from the alert to the reservation, the home or the answer it was about: so it is said once, whichever server runs. A rating is said again once
@@ -102,6 +103,10 @@ module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent 
       const r = await unanswered(site, me, a.at); if (!r) return null; const out = [], after = a.after || MAY.after;
       for (const x of r) { if (!inIts(p, x.home)) continue; const first = x.said.find(m => m.at > a.at), mins = Math.floor((now() - x.said[0].at) / 60000); if (!first || now() - first.at < after * 60000) continue;
         const long = mins < 120 ? Sx('SayAGuestHasWaitedMinutesForAnAnswer5uq1', "{}: {a guest} has waited {} minutes for an answer.", x.t, mins) : Sx('SayAGuestHasWaitedHoursForAnAnswer1a6k', "{}: {a guest} has waited {} hours for an answer.", x.t, Math.floor(mins / 60)), words$ = hush(line(x.said.map(m => m.text).join(' '), 160)); out.push({ of: { intent: first.tag }, home: x.t, says: long + (words$ ? ' “' + words$ + '”' : ''), url: await at(site, 'waits', x) }); }
+      return out;
+    },
+    async person(me, p, a, site) {
+      const out = []; for (const w of await waiting(me, p)) if (w.calls && Date.parse(w.time) > a.at) out.push({ of: { intent: w.reading }, home: w.listing || '', says: (w.listing ? w.listing + ': ' : '') + hush(line(w.asked, 160)), url: w.thread ? await at(site, 'waits', { tag: w.thread }) : await at(site, 'draft', w) });
       return out;
     },
     async draft(me, p, a, site) {

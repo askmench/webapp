@@ -21,7 +21,7 @@ const mench = require('../interactions'), zones = require('../zones');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { MENTION, NEXT, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), { within, wrote, among, no } = require('../rights');
 const SENDS = 'MayLetGenieSend', APPROVES = 'MayApproveSkills';      // who says whether a topic goes out alone, and who says yes to a skill it suggests: whoever runs the space, and whoever was given that there (rights.js)
-const { parse } = require('./7704290'), { spoken } = require('./3541686'), S = require('./7970735'), Wants = require('./7704294.wants');
+const { parse } = require('./7704290'), { spoken } = require('./3541686'), S = require('./7970735'), Wants = require('./7704294.wants'), Holds = require('./7704294.holds');
 const skill = require('../skills').reads({ ProposeASkillFromAnswers: { needs: 'want, guests', may: 'says, space, name, when, how, facts', lists: { cases: 'asked, answered, draft?' }, holds: ['"change"', '"why"', '"name"', '"when"', '"how"'], both: true } });      // what the model is told, as Mench has it
 const MAY = require('../numbers')({ back: 'DaysGenieLearnsFrom', better: 'GuestsBeforeABetterSkill', anew: 'GuestsBeforeANewSkill', most: 'SkillsGenieSuggestsADay', again: 'AnswersBeforeGenieAsksAgain', wrong: 'WrongAnswersBeforeATopicWaits', from: 'HourMembersAreToldFrom', until: 'HourMembersAreToldUntil' });
 const N = Number, BORN = { learned: 'GenieLearned', because: 'GenieSuggestsBecause', asks: 'GenieAsksToAnswerAlone', kept: 'GenieKeepsAsking', yes: 'ApprovedSkills', no: 'DeclinedSkills' };
@@ -56,6 +56,7 @@ function wrongLately(list, sure) { const last = list.filter(x => x.reply && x.co
 /* `genie`: { lookBack, autoOf, setAuto, person, entities, withHandle, feature } of apps/7704294.js */
 module.exports = ({ q, pool, pub, born, skills, wants, inbox, ai, genie, tell = () => {}, page = async () => '', log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say, NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', right: 'PercentRightForATopicToGoAlone' });
+  const holds = Holds({ q, inbox, ai, genie, answered: answeredWith, people: byPeople, log, now });
   const ids = async () => { const at = await born.idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); };
   // what was said for a space by whoever could say it then
   const listed = async (p, action, lists, more = {}) => mench.links(q, { entity_type: LISTED, entity_out: lists, entity_in: N(p.id), if: await wrote('l', action, p.runners, undefined, p.id), ...more }, 'l.id, l.intent_in, l.entity_out, l.num, l.value', 'l.id');
@@ -76,7 +77,7 @@ module.exports = ({ q, pool, pub, born, skills, wants, inbox, ai, genie, tell = 
   // that is. What was answered before the latest word about a want was looked at then
   async function cases(site, me, all, had, least) {
     const last = new Map(), by = new Map(), open = new Map(); for (const s of had) last.set(s.want, Math.max(last.get(s.want) || 0, Date.parse(s.time) / 1000 || 0));
-    for (const x of all) { const state = (x.states[0] || {}).state; if (x.wantId && x.said !== 'good' && !['sent', 'auto'].includes(state)) open.set(x.wantId, [...(open.get(x.wantId) || []), { ...x, edited: state === 'edited' }]); }
+    for (const x of all) { const state = (x.states[0] || {}).state; if (x.wantId && x.said !== 'good' && (x.said || x.held !== 'good') && !['sent', 'auto'].includes(state)) open.set(x.wantId, [...(open.get(x.wantId) || []), { ...x, edited: state === 'edited' }]); }
     const guests = list => new Set(list.map(x => x.head)).size, some = [...open].filter(([w, list]) => guests(list) >= least(w)).flatMap(([, list]) => list).sort((a, b) => b.id - a.id).slice(0, OPENED); if (!some.length) return by;
     const heads = new Map((await mench.intents(q, { id: [...new Set(some.map(x => x.head))] }, 'id, hashtag')).map(h => [N(h.id), h.hashtag])), threads = new Map(), out = [];
     for (const x of some) { const tag = heads.get(x.head); if (!tag) continue; if (!threads.has(tag)) threads.set(tag, await inbox.thread(site, me, tag).catch(() => null)); const th = threads.get(tag), a = th && th.ok ? answeredWith(th, x.message, (x.by || {}).handle) : null;
@@ -98,6 +99,8 @@ module.exports = ({ q, pool, pub, born, skills, wants, inbox, ai, genie, tell = 
   async function look(site, me, p) {
     const out = { skills: [], asks: [], waits: [] }, all = p.listings === null ? null : await genie.lookBack(me, { days: MAY.back }); if (!all) return out;      // (the listings are still being read: which home a skill is for is not known yet)
     const tree = await wants.tree(p), at = new Map(tree.map(w => [w.tag.toLowerCase(), w.id])), mine = all.filter(x => x.space === p.id).map(x => ({ ...x, wantId: (x.want && at.get(x.want.tag.toLowerCase())) || 0 })); if (!mine.length) return out;
+    // what the team answered without a draft says whether it would have done: first, since an answer that says the same is none to learn from
+    await holds.hold(site, me, p, mine).catch(e => log('[genie] no draft of space ' + p.id + ' was held against what was sent: ' + String(e && e.message).slice(0, 200)));
     // the skills: what most guests asked about first, some a day, and nothing about what waits for a yes already
     const U = await ids(), had = await suggested(p), waits = new Set(had.filter(s => s.guests && !s.said).map(s => s.want)), right = Wants.answering(tree, await wants.linked(p, await skills.forSpace(p, p.listings || []), tree), null), guests = its => new Set(its.map(c => c.head)).size;
     let left = MAY.most - had.filter(s => now() - Date.parse(s.time) < DAY).length;
