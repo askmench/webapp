@@ -177,5 +177,7 @@ a listing takes @PMSExtraPersonFee: a number, never empty
 a listing takes @PMSGuestsIncluded: a whole number, never empty
 a listing takes @PMSMinNights: a whole number, never empty
 a listing takes @PMSMaxNights: a whole number, never empty
+a listing takes @PMSHouseManual: words
+a listing takes @PMSTrashCollectedOn: words
 
 #KnowWhichFieldOfGuestyIsWhich @Skills @MENCH @Guesty @Connectors

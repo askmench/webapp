@@ -17,7 +17,7 @@ Airbnb asks for fewer than 50 and shortens a longer title in its search results,
 - @StudioTitle <= 50
 - @StudioPoints 15
 
-#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules
+#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSTitle
 
 ## Show at least 24 photos
 
@@ -35,7 +35,7 @@ Vrbo takes no shorter one: https://help.vrbo.com/articles/What-are-the-listing-g
 - @StudioDescription >= 400
 - @StudioPoints 15
 
-#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules
+#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote
 
 ## Fill in at least four parts of the description
 
@@ -44,7 +44,7 @@ The space, what guests may use, the neighborhood, how to get around: each answer
 - @StudioDescriptionParts >= 4
 - @StudioPoints 10
 
-#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules
+#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote
 
 ## Tick every amenity the home has, 20 or more
 
@@ -62,7 +62,7 @@ Whoever reads them before they book knows what they agree to. They stand in the 
 - @StudioHouseRules >= 100
 - @StudioPoints 10
 
-#SayTheHouseRulesWhereGuestsReadThem @StudioRules
+#SayTheHouseRulesWhereGuestsReadThem @StudioRules @ListingEditor @AuditData @PMSHouseRules
 
 ## Be rated 9 out of 10 or more
 

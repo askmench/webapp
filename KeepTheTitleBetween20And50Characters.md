@@ -6,4 +6,4 @@ Airbnb asks for fewer than 50 and shortens a longer title in its search results,
 - @StudioTitle <= 50
 - @StudioPoints 15
 
-#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules
+#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSTitle

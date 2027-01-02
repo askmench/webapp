@@ -5,4 +5,4 @@ The space, what guests may use, the neighborhood, how to get around: each answer
 - @StudioDescriptionParts >= 4
 - @StudioPoints 10
 
-#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules
+#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote

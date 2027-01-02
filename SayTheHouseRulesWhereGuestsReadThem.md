@@ -5,4 +5,4 @@ Whoever reads them before they book knows what they agree to. They stand in the 
 - @StudioHouseRules >= 100
 - @StudioPoints 10
 
-#SayTheHouseRulesWhereGuestsReadThem @StudioRules
+#SayTheHouseRulesWhereGuestsReadThem @StudioRules @ListingEditor @AuditData @PMSHouseRules

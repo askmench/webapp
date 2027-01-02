@@ -5,4 +5,4 @@ Vrbo takes no shorter one: https://help.vrbo.com/articles/What-are-the-listing-g
 - @StudioDescription >= 400
 - @StudioPoints 15
 
-#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules
+#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote

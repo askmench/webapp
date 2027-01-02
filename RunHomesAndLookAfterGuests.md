@@ -12,7 +12,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - A building with several units is one line, with its units under it.
 - Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
-- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your PMS. It stays up to date by itself: what somebody else changes, here or in your PMS, shows about a second after it is on Mench.
+- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, what it charges, what kind of home it is, how a stay goes there, a checklist of its amenities and tags, and its custom fields, each in a part of its own. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your PMS. Nothing is saved by itself: leave a part or the page with changes that are not saved, and you are asked first. It stays up to date by itself: what somebody else changes, here or in your PMS, shows about a second after it is on Mench.
 - Whoever made the connection changes its listings in Editor, and so does whoever runs a project it is shared with. Others can be given it, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
@@ -1200,7 +1200,7 @@ Airbnb asks for fewer than 50 and shortens a longer title in its search results,
 - @StudioTitle <= 50
 - @StudioPoints 15
 
-#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules
+#KeepTheTitleBetween20And50Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSTitle
 
 #### Show at least 24 photos
 
@@ -1218,7 +1218,7 @@ Vrbo takes no shorter one: https://help.vrbo.com/articles/What-are-the-listing-g
 - @StudioDescription >= 400
 - @StudioPoints 15
 
-#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules
+#DescribeTheHomeInAtLeast400Characters @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote
 
 #### Fill in at least four parts of the description
 
@@ -1227,7 +1227,7 @@ The space, what guests may use, the neighborhood, how to get around: each answer
 - @StudioDescriptionParts >= 4
 - @StudioPoints 10
 
-#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules
+#FillInFourPartsOfTheDescription @Airbnb @VRBO @StudioRules @ListingEditor @AuditData @PMSSummary @PMSSpace @PMSGuestAccess @PMSNeighborhood @PMSGettingAround @PMSOtherThingsToNote
 
 #### Tick every amenity the home has, 20 or more
 
@@ -1245,7 +1245,7 @@ Whoever reads them before they book knows what they agree to. They stand in the 
 - @StudioHouseRules >= 100
 - @StudioPoints 10
 
-#SayTheHouseRulesWhereGuestsReadThem @StudioRules
+#SayTheHouseRulesWhereGuestsReadThem @StudioRules @ListingEditor @AuditData @PMSHouseRules
 
 #### Be rated 9 out of 10 or more
 
