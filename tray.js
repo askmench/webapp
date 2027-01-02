@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // an app that is a list of what stands on Mench (apps/7938657.list.js)
+    { handle: 'AppEntities', name: 'List an App Shows', cover: 'far fa-table-list', under: [['AppPage', 3]], bio: 'The list the page of {an app} is.\nWrite {an entity} after this reference, on the same line. What stands under that {entity} is shown, a line each, such as every country under @Countries. The columns are what is said of each: after @AppColumns, a field, a fact that names another such as @Capital, or an {entity} others stand under, of which each line says the one it stands under too. Such {an app} needs no form and no code.' },
     // who counts as somebody where it is asked who may know on which lists a person stands (spaces.js, SOMEBODY)
     { handle: 'ListsOfPeople', name: 'Lists of People', cover: 'far fa-users-rectangle', under: [['PlatformDefault', 32]], bio: 'Whoever stands on one of these lists is a person, with an account on {Mench} or without one. Where a person stands is told to them, to whoever runs that list, and to {administrators}, and to nobody else. Whoever has an account is one anyway.' },
     // how close the guess of Cash Flow was (checked, apps/12779729.weeks.js)
@@ -214,7 +216,7 @@ module.exports = {
     { handle: 'WhatAChatKnows', name: 'What Each Chat Knows', cover: 'far fa-brain', under: [['apps'], ['AppsOfMench'], ['InputsNothing'], ['RequireMemberApps']], bio: 'The working memory of each chat in which Claude builds {Mench}: what it is doing, what it found out, and what comes next. {An intent} that names it and the chat, each on a line of its own, is what that chat knows. The newest one counts. Another chat reads it to go on where that one stopped.' },
     // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
     { handle: 'IconCircleNodes', name: 'Tied together', cover: 'far fa-circle-nodes', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconStopwatch', name: 'Clock running', cover: 'far fa-stopwatch', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },      // (whose clock runs now, in Workload: apps/11662710.page.js)
+    { handle: 'IconStopwatch', name: 'Clock running', cover: 'far fa-stopwatch', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },      // (whose clock runs now, in Workload: apps/11662710.page.js),
     { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'users', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
     { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
     { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The last of the days somebody is off.' },
@@ -350,6 +352,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // an app that is a list of Mench (apps/7938657.list.js)
+    { intent: 'MakeAnAppWithoutCode', was: 'Saved, Moderation and Recently Created are said this way.', now: 'Saved, Moderation and Recently Created are said this way.\n\nOr an app shows a list that stands on {Mench} already, such as the countries or the makers of apps: choose that in the same window, name the list, and tick what is said of each thing in it. Each is a column, with search, filters and counts. Whoever may change the list changes a value right where it stands, and anybody else proposes it.' },
     // where somebody stands is told to them, to whoever runs that list and to administrators (spaces.js, UNTOLD)
     { intent: 'KeepPrivateWhatIsPrivate', was: 'Your credentials are locked with', now: "On which lists you stand, such as who came to a camp, is told to you, to whoever runs the list and to the site's {administrators}. Whom you follow is for everyone. Your {credentials} are locked with" },
     { intent: 'ShowAPrivateValueToNobodyElse', by: '', was: 'A credential is opened one at a time', now: 'On which lists somebody stands is told to them, to whoever runs that list and to {administrators}, and whom they follow to everybody. {A credential} is opened one at a time' },

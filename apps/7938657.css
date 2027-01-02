@@ -43,6 +43,13 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
 .sap .saptab a:has(> .av) { display: flex; align-items: center; gap: 10px; }
 .sap .saptab .av { flex: none; width: 24px; height: 24px; font-size: 11px; }
 .sap .saptab td small { color: var(--muted); }
+.sap .saptab td[data-salat] { position: relative; cursor: text; }
+.sap .saptab td[data-salat]:hover { background: var(--hover); }
+.sap .salpen { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); padding: 4px; border: 0; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 11px; cursor: pointer; opacity: 0; }
+.sap .saptab td[data-salat]:hover .salpen, .sap .salpen:focus-visible { opacity: 1; }
+@media (hover: none) { .sap .saptab td[data-salat]:hover { background: none; } .sap .saptab td[data-salat]:hover .salpen { opacity: 0; } }
+.sap .salbox { display: block; min-width: 130px; }
+.sap .salbox .field { width: 100%; padding: 4px 8px; font-size: 14px; }
 .sap .sapnone { padding: 6px 16px 24px; }
 @media (max-width: 690px) { .sap .sapfind select { flex: 1 1 calc(50% - 4px); max-width: none; min-width: 0; } }
 /* a list that is wider than its page (sapFit, apps/7938657.page.js), as on a phone: what a line is about first and how it stands beside it, the rest of it under that, each with what it is called, and what can be done about it at the end */

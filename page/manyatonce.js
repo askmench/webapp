@@ -69,12 +69,12 @@
     render();
     return r;
   }
-  // A box a member is named in: whoever it may be stands in the list under it while their name or their handle is typed
+  // A box a member is named in: whoever it may be stands in the list under it while their name or their handle is typed. data-whom="any": any entity
   const whomBox = (name, say, hint = '@' + Tx('SayHandle72zy', "{handle}")) => '<input class="field" name="' + name + '" list="whom' + name + '" data-whom placeholder="' + esc(hint) + '" aria-label="' + esc(say) + '" maxlength="' + longest('CharactersInANameLookedUp') + '" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="whom' + name + '"></datalist>';
   let whomTimer = 0;
   document.addEventListener('input', e => {
     const box = e.target.matches && e.target.matches('[data-whom]') ? e.target : null, typed = box ? box.value.trim().replace(/^@/, '') : ''; if (!box) return; clearTimeout(whomTimer); if (typed.length < 2) return;
-    whomTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&of=members&q=' + encodeURIComponent(typed)).catch(() => null); if (got && box.isConnected && box.list) box.list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
+    whomTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@' + (box.dataset.whom === 'any' ? '' : '&of=members') + '&q=' + encodeURIComponent(typed)).catch(() => null); if (got && box.isConnected && box.list) box.list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
   });
 
   // A reply is an intent like any other, whose text names the intent it answers with the mark of Public Reply ("+#").
