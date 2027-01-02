@@ -195,7 +195,7 @@ class WalkTest {
         wait("dismiss"); seen("refused"); on("dismiss").performClick(); settled("nothing is left of it") { Phone.refused.isEmpty() }; while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
 
         // a task that is free is theirs with one press
-        val before = did().size; on("menu Tasks").performClick(); wait("which free"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("task 2h CLEAN PINE-11").performClick(); wait("take"); on("take").performClick(); wait("begin"); settled("the site knows whose it is") { did().size == before + 1 }; wait("mute"); seen("taken"); rule.runOnUiThread { Way.back() }; wait("task 2h CLEAN PINE-11")
+        val much = { did().count { it["type"].long() != Phone.world!!.held.key("opened") } }; val before = much(); on("menu Tasks").performClick(); wait("which free"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("task 2h CLEAN PINE-11").performClick(); wait("take"); on("take").performClick(); wait("begin"); settled("the site knows whose it is") { much() == before + 1 }; wait("mute"); seen("taken"); rule.runOnUiThread { Way.back() }; wait("task 2h CLEAN PINE-11")
 
         // it rings by itself before a task begins, and once, though nobody let the app set alarms (the phone that runs here is as new as any): the one of tomorrow is laid to begin in half an hour. Then signing out: nothing of it stays
         ask("/trial/soon?task=3484813&in=1"); runBlocking { withContext(Dispatchers.Main) { Phone.sync() } }; assertEquals(1, Phone.world!!.reminders(java.time.Instant.now(), java.time.ZoneId.systemDefault()).count { it.task == 3484813L })

@@ -192,7 +192,8 @@ final class WalkTest: XCTestCase {
         settled("the photo goes out with the app put away", 120) { did().count == sent + 1 }; app.activate(); wait("say"); seen("sent-while-away"); back()
 
         // a task that is free is theirs with one press
-        let before = did().count; app.tabBars.buttons["Tasks"].tap(); press("which free"); press("task 2h CLEAN PINE-11"); press("take"); wait("begin"); settled("the site knows whose it is") { did().count == before + 1 }; back(); wait("task 2h CLEAN PINE-11")
+        let much = { self.did().filter { self.id($0["type"]) != 1309378 }.count }, before = much(); app.tabBars.buttons["Tasks"].tap();      // (that it was looked at is written too)
+        press("which free"); press("task 2h CLEAN PINE-11"); press("take"); wait("begin"); settled("the site knows whose it is") { much() == before + 1 }; back(); wait("task 2h CLEAN PINE-11")
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
         wait("task 3h CLEAN BEACH-2"); let was = on("task 3h CLEAN BEACH-2").label; ask("/trial/soon?task=3484813&in=2"); drag(up: true); settled("the phone was told of the change", 100) { on("task 3h CLEAN BEACH-2").label != was }; seen("tomorrow-is-soon")

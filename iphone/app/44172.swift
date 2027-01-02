@@ -106,15 +106,16 @@ struct Pressed: View {
 struct Walk: View {
     let w: World?, page: Obj; @State private var tree: Tree?; @State private var told: [String: Reply] = [:]; @State private var way: [Tree.At] = []; @State private var at: String?; @State private var over = false; @State private var keys: CGFloat = 0; @Environment(\.openURL) private var web
     private var own: [Tree.At] { way.filter { !$0.passed } }
-    /// what was gone through is written as it is left behind, each once as it stands
+    /// what was gone through is written as it is left behind, each once as it stands: here for whoever has no account, and on Mench for everybody else
     private func left(_ t: Tree, _ tag: String) {
-        let r = told[tag] ?? Reply(); if r.done && Walked.sent[t.root + tag] == r { return }
-        var now = r; now.done = true; now.photos = []; now.sent = r.sent || !r.photos.isEmpty; told[tag] = now; Walked.sent[t.root + tag] = now; Walked.keep(t, told)
-        if let w, let s = t.stops[tag] { Phone.shared.did(Did(app: slide, type: w.k("went"), entityIn: w.held.me, intentIn: s.id, intentOut: t.id, links: t.links(tag, r, w.k), photos: r.photos)) }
+        let r = told[tag] ?? Reply(); if r.done && (w == nil || Walked.sent[t.root + tag] == r) { return }
+        var now = r; now.done = true; now.photos = []; now.sent = r.sent || !r.photos.isEmpty; told[tag] = now; Walked.keep(t, told)
+        if let w { Walked.sent[t.root + tag] = now; guard let s = t.stops[tag] else { return }; Phone.shared.did(Did(app: slide, type: w.k("went"), entityIn: w.held.me, intentIn: s.id, intentOut: t.id, links: t.links(tag, r, w.k), photos: r.photos)) }
     }
     private func set(_ t: Tree, _ tag: String, _ r: Reply) { var x = r; x.done = false; told[tag] = x; if let i = way.firstIndex(where: { $0.tag == tag }), i < way.count - 1 { way = Array(way[...i]) }; Walked.keep(t, told) }
     /// the page that came to the front: the step after the last is gone into, and the way is one longer. One before: the way is that much shorter
     private func moved(_ t: Tree, _ now: String) {
+        keysAway()
         let own = self.own; if now == "end" { if !over { over = true; left(t, own.last!.tag) }; return }
         if let i = own.firstIndex(where: { $0.tag == now }) { over = false; if i < own.count - 1, let j = way.firstIndex(of: own[i]) { way = Array(way[...j]) } }
         else if let next = t.after(way, told), next.last!.tag == now { left(t, own.last!.tag); way = next }

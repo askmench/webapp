@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -98,14 +99,16 @@ private fun shown(r: Obj): List<Pair<String, Boolean>> = r["photos"].list().map 
     // (the page is read again while somebody goes through it, and says by then what they answered meanwhile: where they are stays)
     val tree = remember(page["walk"].obj()["steps"]) { Tree(page["walk"].obj()) }; val told = remember(tree) { mutableStateMapOf<String, Reply>().apply { putAll(tree.before); putAll(Walked.of(tree)) } }; var way by remember(tree) { mutableStateOf(tree.reach(told)) }; var over by remember(tree) { mutableStateOf(false) }; val web = LocalUriHandler.current; val scope = rememberCoroutineScope()
     val own = way.filter { !it.passed }; val next = tree.after(way, told); val lacks = tree.lacks(way.last().tag, told); val count = own.size + (if (lacks.isEmpty()) 1 else 0); val at = rememberPagerState(own.size - 1) { count }
-    /** what was gone through is written as it is left behind, each once as it stands */
-    fun left(tag: String) { val r = told[tag] ?: Reply(); if (r.done && Walked.sent[tree.root + tag] == r) return; val now = r.copy(done = true, photos = emptyList(), sent = r.sent || r.photos.isNotEmpty()); told[tag] = now; Walked.sent[tree.root + tag] = now; Walked.keep(tree, told)
-        if (w != null) tree.stops[tag]?.let { s -> Phone.did(Did(0, "", SLIDE, w.held.key("went"), entityIn = w.held.me, intentIn = s.id, intentOut = tree.id, links = tree.links(tag, r, w.held::key), photos = r.photos)) } }
+    /** what was gone through is written as it is left behind, each once as it stands: here for whoever has no account, and on Mench for everybody else */
+    fun left(tag: String) { val r = told[tag] ?: Reply(); if (r.done && (w == null || Walked.sent[tree.root + tag] == r)) return; val now = r.copy(done = true, photos = emptyList(), sent = r.sent || r.photos.isNotEmpty()); told[tag] = now; Walked.keep(tree, told); if (w == null) return; Walked.sent[tree.root + tag] = now
+        tree.stops[tag]?.let { s -> Phone.did(Did(0, "", SLIDE, w.held.key("went"), entityIn = w.held.me, intentIn = s.id, intentOut = tree.id, links = tree.links(tag, r, w.held::key), photos = r.photos)) } }
     fun set(tag: String, r: Reply) { told[tag] = r.copy(done = false); val i = way.indexOfFirst { it.tag == tag }; if (i >= 0 && i < way.size - 1) way = way.take(i + 1); Walked.keep(tree, told) }
     // (what was gone through before they signed in goes with them)
     LaunchedEffect(tree, w != null) { if (w != null) for ((tag, r) in told.toMap()) if (r.done && tag !in tree.before && Walked.sent[tree.root + tag] == null) { told[tag] = r.copy(done = false); left(tag) } }
     // (the pager has come to rest on the step after the last: that one is gone through, and the way is one longer. On one before: the way is that much shorter)
     LaunchedEffect(at.settledPage, way.size) { val i = at.settledPage; if (i == own.size && !over) { left(own.last().tag); if (next != null) way = next else over = true } else if (i < own.size - 1) { val to = way.indexOf(own[i]); way = way.take(to + 1); over = false } else if (i < own.size) over = false }
+    // (whoever goes on is done typing)
+    val typing = LocalFocusManager.current; LaunchedEffect(at.targetPage) { typing.clearFocus() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         VerticalPager(at, Modifier.fillMaxSize().testTag("walk"), key = { i -> own.getOrNull(i)?.tag ?: next?.last()?.tag ?: "end" }) { i ->
             val s = tree.stops[own.getOrNull(i)?.tag ?: next?.last()?.tag ?: ""]; val under = own.take(i).lastOrNull { x -> tree.stops[x.tag]?.shows?.any { !it.second } == true }?.let { x -> tree.stops[x.tag]!!.shows.first { !it.second }.first } ?: ""

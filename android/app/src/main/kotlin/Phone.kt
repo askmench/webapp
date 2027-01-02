@@ -156,5 +156,5 @@ object Phone {
     fun has(word: String) = word in words
     fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
     /** nothing of Mench stays on this phone once nobody is signed in */
-    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; Pages.clear(); world = null; at = 0; signed = false; bare(); Reminders.clear(context); Widget.draw(context); scope.launch { greet() } }
+    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; Pages.clear(); Way.pages.clear(); Way.app = 0; world = null; at = 0; signed = false; bare(); Reminders.clear(context); Widget.draw(context); scope.launch { greet() } }
 }

@@ -136,5 +136,5 @@ import SwiftUI
     }
     func signOut() { Task { _ = await ask("/api/logout", [:]); site.forget(); leave() } }
     /// nothing of Mench stays on this phone once nobody is signed in
-    private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); Pages.shared.clear(); world = nil; at = .distantPast; signed = false; bare(); Reminders.set(nil); Shown.next(nil, old: false); Task { await greet() } }
+    private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); Pages.shared.clear(); Way.shared.pages = [:]; Way.shared.app = 0; world = nil; at = .distantPast; signed = false; bare(); Reminders.set(nil); Shown.next(nil, old: false); Task { await greet() } }
 }

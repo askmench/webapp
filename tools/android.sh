@@ -8,6 +8,8 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 # the bar over every picture is that of a phone that is charged and has a signal
 adb shell settings put global sysui_demo_allowed 1; for c in 'enter' 'clock -e hhmm 0941' 'battery -e level 100 -e plugged false' 'notifications -e visible false'; do adb shell am broadcast -a com.android.systemui.demo -e command $c > /dev/null; done
 only=$(git log -1 --format=%B | sed -n 's/^Only the walk: //p' | tr -d ' ' | tr ',' '\n' | sed 's/^/com.mench.phone.WalkTest#/' | paste -sd, -)      # (a commit whose message names one of the walks, or several with a comma between them, is tried on those alone: WalkTest.kt)
+# (for the stores it is a quarter past nine or so, as the bar over the pictures says: what an app says of the hour fits it)
+[ "$only" = com.mench.phone.WalkTest#forTheStores ] && { o=$((9 - 10#$(date -u +%H) - ($(date -u +%-M) > 40))); [ $o -ge -12 ] && adb shell cmd alarm set-timezone "Etc/GMT$([ $o -gt 0 ] && echo "-$o" || echo "+$((-o))")"; }
 adb shell am instrument -w $([ -n "$only" ] && echo "-e class $only" || echo "-e notClass com.mench.phone.WalkTest#forTheStores") com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null
 adb logcat -d -s mench AndroidRuntime | tail -40; tail -25 /tmp/site.log
