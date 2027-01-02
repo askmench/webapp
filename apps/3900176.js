@@ -696,6 +696,30 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     for (const id of also.map(N)) { const o = st.objs.get(id); told.set(id, o && o.kind === 'Reservations' ? stand(o) : { id, state: 'gone' }); }
     return { rows, also: told };
   }
+  /* For the work that keeps one unit of a license-exempt multi-unit on sale at a time (apps/3900264.oneopen.js): the multi-units Genie is on for that are active and listed, each with its units, the bookings that wait on it for one, and what its
+     license says, read as Licenses reads it. rows: [{ id, h, t, keepers, day: today there, exempt: true where its PMS says it is exempt and holds no number, false where it says otherwise, null where its licenses are
+     not read, units: [{ id, h, t, active, keepers }] as they are listed, parked: [{ id, in, out }] the soonest first }]. units: of the listings asked about besides (`also`), Map(id → { id, h, t, active, keepers, day, multi:
+     the multi-unit it is a unit of, 0 where of none }), one that is no listing any more left out. of(bookings): the multi-units among the rows that these stand on, by themselves or through a unit. null while it is still being read */
+  async function multis(me, { wait = 8000, also = [] } = {}) {
+    const { r, st } = await begin(me);
+    if (!st) return { rows: [], units: new Map(), of: () => [] };
+    if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
+    const on = await genieOf(st), { props, units } = propertiesOf(st, on, await waitsAt()), some = props.filter(o => counts_(o) && (units.get(o.id) || []).length), days = await daysOf(r, st), today = await siteDay(), src = await licSources(me, some), nobody = { of: () => ({}) };
+    const unitOf = u => ({ id: u.id, h: u.handle, t: titleOf(u) || '@' + u.handle, active: !u.gone && yes(u.f.Active) !== false, keepers: [...u.keepers].map(N) });
+    const rows = some.map(o => {
+      const us = [...units.get(o.id)].sort((a, b) => listOrder.titles(titleOf(a) || a.handle, titleOf(b) || b.handle)), c = src.of.get(o.id) || null, reads = !!(c && c.perm !== 'none'), g = reads ? licPms(o, us) : null;
+      return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, keepers: [...o.keepers].map(N), day: days.at(o), exempt: reads ? licState(licOf(st, g, nobody), g, today) === 'exempt' : null, units: us.map(unitOf), parked: [] };
+    });
+    const at = new Map(rows.map(x => [x.id, x])), over = new Map(rows.flatMap(x => x.units.map(u => [u.id, x.id]))), homes = o => (o.rel || []).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings');
+    for (const o of st.objs.values()) {
+      if (o.kind !== 'Reservations' || !standing.taken(String((o.o.ReservationStatus || [])[0] || ''))) continue;
+      const ls = homes(o), m = ls.find(x => at.has(x.id)); if (!m || ls.some(x => over.get(x.id) === m.id)) continue;      // (one given a unit names the unit and its multi-unit)
+      const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate), x = at.get(m.id); if (a && z && z > x.day) x.parked.push({ id: o.id, in: a, out: z });
+    }
+    for (const x of rows) x.parked.sort((a, b) => a.in.localeCompare(b.in) || a.id - b.id);
+    const asked = new Map(also.map(N).map(id => st.objs.get(id)).filter(u => u && u.kind === 'Listings').map(u => [u.id, { ...unitOf(u), day: days.at(u), multi: (parentOf(st, u) || {}).id || 0 }]));
+    return { rows, units: asked, of: ids => [...new Set(ids.map(N).flatMap(id => { const o = st.objs.get(id); return o && o.kind === 'Reservations' ? homes(o).map(x => (at.has(x.id) ? x.id : over.get(x.id))).filter(Boolean) : []; }))] };
+  }
   /* Task Mapper (apps/7691979.js): every listing Genie is on for, with its cleaning fields and what any of its custom fields names (namedIn), and every reservation of those
      listings, whatever its status or days, each under the listing it shows under elsewhere (a room of a multi-unit before the
      multi-unit). null while the store is still being read. */
@@ -2317,7 +2341,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const all = await Promise.all(shut.map(async x => { const but = x.but.map(k => N(E.kind.get(k))).filter(Boolean); return { fields: new Set(x.keys.map(k => N(E.field.get(k))).filter(Boolean)), of: new Set(x.of), free: new Set((but.length ? await mench.links(q, { entity_in: but, entity_creator: x.of, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out') : []).map(l => N(l.entity_out))) }; }));
     return { far, keepers: r.keepers, told: (field, by, about) => !all.some(x => x.fields.has(N(field)) && x.of.has(N(by)) && !x.free.has(N(about))), sql: (l = 'l') => all.map(x => ` AND NOT (${l}.entity_in = ANY(${list(x.fields)}) AND ${l}.entity_creator = ANY(${list(x.of)}) AND coalesce(${l}.entity_out, 0) <> ALL(${list(x.free)}))`).join('') };
   }
-  return { warm, mayChange, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, homesOn, genieChoices, wholeOf, genieFacts, genieTells, genieStays, arrivals, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, lineage, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, mayChange, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, homesOn, genieChoices, wholeOf, genieFacts, genieTells, genieStays, arrivals, staysBy, parked, multis, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, lineage, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, beside: besideOf, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

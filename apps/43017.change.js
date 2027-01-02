@@ -31,6 +31,16 @@ function money(m) {
     day it is asked on (too soon, too far ahead) and from a multi-unit's units, which is nobody's night? `enders`: what Guesty calls whoever ends a booking, by the key each has here */
 module.exports = ({ one, status, closed, booked, itself = () => false, enders = () => ({}) }) => {
   const terms = w => (w.terms ? { ignoreTerms: true, ignoreBlocks: true } : {});
+  const whose = b => String(first(b.reservationId, pick(b, 'reservation', '_id'), pick(b, 'reservation', 'id')) || '');
+  const night = (day, k, b) => ({ day, why: booked(k) ? 'booked' : closed(k) || 'closed', booking: b ? whose(b) : '', note: (b && typeof b.note === 'string' && b.note.replace(/\s+/g, ' ').trim().slice(0, 200)) || '' });
+  // A listing's calendar from `from` to before `to`, a line for each night it gives: [{ day, named: the blocks that close it, bare: the letters it is closed by with no block named }], what Guesty works out itself left out. null where it gives none
+  async function calendar(c, listing, from, to) {
+    const r = await c.get('/availability-pricing/api/calendar/listings/minified/' + at(listing), { startDate: from, endDate: before(to), view: 'full' }), of = [r, pick(r, 'days'), pick(r, 'data'), pick(r, 'data', 'days')].find(x => x && Array.isArray(x.calendar));
+    if (!of) return null;                                      // a calendar that is not given is not taken for a free one
+    const held = of.blocks && typeof of.blocks === 'object' ? of.blocks : {};
+    return of.calendar.filter(x => x && typeof x.date === 'string' && x.date >= from && x.date < to).map(x => { const named = list(x.blockIds).map(i => held[i]).filter(b => b && typeof b === 'object' && !itself(b.type)), said = new Set(named.map(b => b.type));
+      return { day: x.date, named, bare: Object.entries(x.blocks || {}).filter(([k, on]) => on === true && !itself(k) && !said.has(k)).map(([k]) => k) }; });
+  }
   return {
     // A booking as Guesty holds it at this moment. It gives one in two places: the list with its money, which Mench is kept by and which is a moment behind, and its search, which is not, and which can still
     // say the nights an older booking was made with after they were changed. So the search is believed for what was changed just now (AFTER), and the list for all else
@@ -43,16 +53,16 @@ module.exports = ({ one, status, closed, booked, itself = () => false, enders = 
     },
     // Which of the nights from `from` to before `to` cannot be had on a listing at this moment: [{ day, why, booking, note }], one for each night. What `own`, a booking's id, takes itself is not counted
     async taken(c, listing, from, to, own = '') {
-      const r = await c.get('/availability-pricing/api/calendar/listings/minified/' + at(listing), { startDate: from, endDate: before(to), view: 'full' }), of = [r, pick(r, 'days'), pick(r, 'data'), pick(r, 'data', 'days')].find(x => x && Array.isArray(x.calendar));
-      if (!of) return null;                                    // a calendar that is not given is not taken for a free one
-      const held = of.blocks && typeof of.blocks === 'object' ? of.blocks : {}, days = of.calendar.filter(x => x && typeof x.date === 'string' && x.date >= from && x.date < to), whose = b => String(first(b.reservationId, pick(b, 'reservation', '_id'), pick(b, 'reservation', 'id')) || '');
+      const days = await calendar(c, listing, from, to); if (!days) return null;
       const out = [];
-      for (const x of days) {
-        const named = list(x.blockIds).map(i => held[i]).filter(b => b && typeof b === 'object' && !itself(b.type)), by = named.filter(b => !own || whose(b) !== String(own)), said = new Set(named.map(b => b.type));
-        const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && !itself(k) && !said.has(k)).map(([k]) => k), b = by[0], k = b ? b.type : bare[0];
-        if (k) out.push({ day: x.date, why: booked(k) ? 'booked' : closed(k) || 'closed', booking: b ? whose(b) : '', note: (b && typeof b.note === 'string' && b.note.replace(/\s+/g, ' ').trim().slice(0, 200)) || '' });
-      }
+      for (const x of days) { const b = x.named.filter(y => !own || whose(y) !== String(own))[0], k = b ? b.type : x.bare[0]; if (k) out.push(night(x.day, k, b)); }
       return days.length ? out : null;
+    },
+    // Everything that holds a night of a listing at this moment, a line for each: where `taken` says one thing of a night, a night two things close has two lines here. { nights: how many its calendar gave, from: the first
+    // of them, to: the day after the last, list }; null where it gives none
+    async holds(c, listing, from, to) {
+      const days = await calendar(c, listing, from, to); if (!days) return null; const all = days.map(x => x.day).sort();
+      return { nights: days.length, from: all[0] || '', to: all.length ? new Date(Date.parse(all[all.length - 1] + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : '', list: days.flatMap(x => [...x.named.map(b => night(x.day, b.type, b)), ...x.bare.map(k => night(x.day, k, null))]) };
     },
     // What a stay would cost there now. The nights and the rules are not asked about here (they were, by themselves): a stay is priced that this same booking already holds
     async price(c, w) {

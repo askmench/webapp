@@ -12,7 +12,7 @@ module.exports = {
   LoopLines: { _: 'tips', when: 'LoopLinesWhen', if: 'LoopLinesOnlyIf', do: 'LoopLinesDo', ask: 'LoopLinesAskFirst' },
   // the works themselves (WORKS of 3904406.run.js, and the two a run does in its own place). One that does not stand there is done by no loop: a new one is laid under it, and named here
   LoopLinesDo: { _: 'server', checkoutcleaningsync: 'CheckoutCleaningSync', unassigned: 'Unassigned', liveratings: 'LiveRatings', pacereading: 'PaceReading', payrollnextperiod: 'PayrollNextPeriod', newmodels: 'NewModels', newemojis: 'NewEmojis', codecheck: 'CodeCheck', lawcheck: 'LawCheck', lawsecondlook: 'LawSecondLook',
-    inspectiontasks: 'InspectionTasks', longstaycleanings: 'LongStayCleanings', damageclaims: 'DamageClaims', payouttasks: 'PayoutTasks', disputetasks: 'DisputeTasks', whatbelongstogether: 'WhatBelongsTogether', yourday: 'YourDay', errorrepair: 'ErrorRepair', whichoneholds: 'WhichOneHolds', whatitshows: 'WhatItShows', emailtasks: 'EmailTasks', sendingreport: 'SendingReport', olderwords: 'OlderWords' },
+    inspectiontasks: 'InspectionTasks', longstaycleanings: 'LongStayCleanings', damageclaims: 'DamageClaims', payouttasks: 'PayoutTasks', disputetasks: 'DisputeTasks', whatbelongstogether: 'WhatBelongsTogether', yourday: 'YourDay', errorrepair: 'ErrorRepair', whichoneholds: 'WhichOneHolds', whatitshows: 'WhatItShows', emailtasks: 'EmailTasks', sendingreport: 'SendingReport', olderwords: 'OlderWords', oneunitonsale: 'OneUnitOnSale' },
   // what a loop can ask of a measure that is yes or no, each as its line says it
   LoopYesOrNo: { _: 'names', '= 1': 'YesOrNoYes', '= 0': 'YesOrNoNo', '>= 0': 'LoopYesOrNoEitherWay' }
 };

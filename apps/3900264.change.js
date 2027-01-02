@@ -212,6 +212,13 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     const back = () => { try { pms.readSoon(way.id, 'PMSBlocks', id); } catch (e) { /* the next reading of the calendars brings it in */ } }; soon(back, 1500); soon(back, 20000);
     return { ok: true, done: preview, app: way.app };
   }
-  return { may, form, mine, change, nights, held };
+  // For a work that closes and opens nights by itself (3900264.oneopen.js): the connection this member may do so through, for each listing, and the listing's id there. It is the same right, on the same connection,
+  // as for nights closed by hand. of({ id, keepers }) → { way, id, client }, or { why } where they may not or the connection keeps the listing no more
+  async function hands(me) {
+    signed(me); const P = await menchSays(me), ways = new Map();
+    return async l => { const key = [...l.keepers].join(' '); if (!ways.has(key)) ways.set(key, await wayOf(me, l.keepers, P, BLOCKS)); const { way, why } = ways.get(key); if (!way) return { why };
+      const id = await engine.pmsIdOf(way.id, 'Listings', l.id); return id ? { way, id, client: await pms.clientFor(way.id) } : { why: Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name) }; };
+  }
+  return { may, form, mine, change, nights, held, hands, said };
 };
 Object.assign(module.exports, { runs, stands });

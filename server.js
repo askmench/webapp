@@ -2821,6 +2821,7 @@ async function warmUp() {
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 // and one of one's own changed there, and nights closed by hand (apps/3900264.change.js)
 const rebook = require('./apps/3900264.change')({ q, pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
+const oneOpen = require('./apps/3900264.oneopen')({ q, pool, pms, rebook, portfolio, born, Say: pub.Say, host: site => hostOf(site).replace(/^https:\/\//, ''), log: m => console.log(m) });      // one unit of a license-exempt multi-unit on sale at a time, kept by a loop
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const cleaned = require('./apps/3900252.cleaned')({ q, pool, portfolio, members, born, engine: pms.engine, called: (me, rows) => calledFor(me, rows), opens: me => READABLE(me), log: m => console.log(m) });      // whose cleaning each review is of
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; }, goesTo: me => tasks.makers.of('Channels', me) });      // (Reviews, by the handle it was born with)
@@ -3010,7 +3011,7 @@ const { loopLinks, loopsWork, loopsBetween, loopsDid, loopsEnd, loopPaused, loop
   loopNow, loopSays, saysOf: loopSaysOf, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, repairs, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, news: appNews, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
-  realPeople, social, source: (...a) => api.source(...a), state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, emails, writeTo, ours: () => ownLoops, lawCheck, lawSecond, ties, clashes, photoLines, olderWords, past: () => until.past(),
+  realPeople, social, source: (...a) => api.source(...a), state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, oneOpen, payouts: reconcile, disputes, emails, writeTo, ours: () => ownLoops, lawCheck, lawSecond, ties, clashes, photoLines, olderWords, past: () => until.past(),
   readers, who: act => rights.who(act), spent: r => JSON.stringify({ spent: Number(r.spent).toFixed(2) + ' USD', of: Number(r.cap).toFixed(2) + ' USD' }), asks: yesOrNo,
   trayOut,
   failing: async () => { const r = await health.run({ old: 240000, me: await anAdministrator() }); return [...new Map((r.groups || []).flatMap(g => g.cases || []).filter(c => !c.ok && watch.state.found.has(c.handle)).map(c => [c.handle, c])).values()]; },      // the tests that fail, and failed before (apps/3904406.repair.js)
