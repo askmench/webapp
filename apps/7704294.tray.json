@@ -135,7 +135,7 @@
  ],
  "apart": [],
  "changes": [
-  {"intent":"StartWithOneHomeOrAHundred","was":"#YouRunABuilding","now":"#YouRunABuilding\n#YouCleanHomesForManagers"},
+  {"intent":"StartWithOneHomeOrAHundred","by":"TalkToGenieAI","was":"#YouRunABuilding","now":"#YouRunABuilding\n#YouCleanHomesForManagers"},
   {"intent":"KnowWhatOtherServicesMean","by":"","was":"a machine sent it:","now":"a program wrote a message: hook, channel, system, automation, automated, autoresponder, autopilot\na machine sent it:"},
   {"intent":"TakeCareOfEveryGuest","was":"- **Month** is a report for everybody you work with:","now":"- **Answers** says how fast {guests} are answered, home by home: half of them within how long, how many of 100 in time, and the longest wait on top, with the {conversation} it stands in. Beside it stands what they ask most there. Two of these can be the number of a goal.\n- **Month** is a report for everybody you work with:"},
   {"intent":"KnowWhichFieldOfGuestyIsWhich","by":"","was":"publicDescription.interactionWithGuests","now":"publicDescription.interactionWithGuests\n{a listing} has @PMSHostName: hostName\n{a listing} has @PMSHouseManual: houseManual\n{a listing} has @PMSTrashCollectedOn: trashCollectedOn"},
