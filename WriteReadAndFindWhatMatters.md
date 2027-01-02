@@ -16,7 +16,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 - Never made a tree? #MakeYourFirstTree asks you six short questions and writes one for you.
 - The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
 - Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
-- An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench.
+- An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench. Where somebody else changes the same intent while you do, both changes are kept, and of a line you both changed you are shown the two and choose.
 
 #WriteAnIntentInOneWindow @New
 
@@ -165,6 +165,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
 - Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record.
+- What you name in plain words is found while you write to another user, a project, an AI model or an agent: a home by what you call it, a company, a place. It stands under the box as a link, and one press leaves it out. Somebody who would be told is asked for first, and what you write to a guest stays words.
 - Press the brain beside a message, and your AI models and agents remember what it says: of a guest, a home, a project or you. You choose who may know it, and change it or take it away whenever you want.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What AI models and loops report by themselves waits for nobody: it shows in its conversation, and what your loops did stands with Loops. What needs your word, or went wrong, waits. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.

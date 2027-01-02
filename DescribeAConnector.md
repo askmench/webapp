@@ -62,7 +62,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 @Connectors:
 
-- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect, and Hostaway the second.
 - **Connections** (@Connections): Every connection a member made to a PMS. A connection is an entity: what it imports is written as that entity, so every data point says where it came from.
 - **PMS Credentials** (@PMSCredentials): The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept locked, as a private value.
 - **PMS Objects** (@PMSObjects): The kinds of things a PMS holds, in the order they are read.

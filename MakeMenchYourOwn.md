@@ -175,7 +175,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 
 @ConnectorGroups:
 
-- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect, and Hostaway the second.
 - **Email** (@EmailConnectors): The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as intents.
 - **Hospitality Finance** (@FinanceConnectors): Books, owner payouts and card payments of homes and hotels.
 - **Messaging** (@MessagingConnectors): The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number. What comes to a number is answered by you, or by the assistant you switch on for it. What is said through a connected number is read and answered in Messages.

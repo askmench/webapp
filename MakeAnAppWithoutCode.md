@@ -12,4 +12,6 @@ What its page shows is said in one intent. The button at the foot of the page op
 
 Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Where its form asks for a listing, it goes to the project that takes care of that one. Order Supply works this way: #ShowTheSuppliesOrdered is all there is to its page. An app can also list what whoever opens it saved or made: Saved, Moderation and Recently Created are said this way.
 
+Or an app shows a list that stands on Mench already, such as the countries or the makers of apps: choose that in the same window, name the list, and tick what is said of each thing in it. Each is a column, with search, filters and counts. Whoever may change the list changes a value right where it stands, and anybody else proposes it.
+
 #MakeAnAppWithoutCode @AppPage

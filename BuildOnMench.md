@@ -35,6 +35,8 @@ What its page shows is said in one intent. The button at the foot of the page op
 
 Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Where its form asks for a listing, it goes to the project that takes care of that one. Order Supply works this way: #ShowTheSuppliesOrdered is all there is to its page. An app can also list what whoever opens it saved or made: Saved, Moderation and Recently Created are said this way.
 
+Or an app shows a list that stands on Mench already, such as the countries or the makers of apps: choose that in the same window, name the list, and tick what is said of each thing in it. Each is a column, with search, filters and counts. Whoever may change the list changes a value right where it stands, and anybody else proposes it.
+
 #MakeAnAppWithoutCode @AppPage
 
 ### Make a connector without code
@@ -101,7 +103,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 @Connectors:
 
-- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect, and Hostaway the second.
 - **Connections** (@Connections): Every connection a member made to a PMS. A connection is an entity: what it imports is written as that entity, so every data point says where it came from.
 - **PMS Credentials** (@PMSCredentials): The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept locked, as a private value.
 - **PMS Objects** (@PMSObjects): The kinds of things a PMS holds, in the order they are read.

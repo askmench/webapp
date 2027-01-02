@@ -23,7 +23,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 - Never made a tree? #MakeYourFirstTree asks you six short questions and writes one for you.
 - The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
 - Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
-- An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench.
+- An intent is shown as you wrote it, and a date, a number or a setting in it as a person says it: press one, and you change it there. A change is a new version, and the ones before it stay on Mench. Where somebody else changes the same intent while you do, both changes are kept, and of a line you both changed you are shown the two and choose.
 
 #WriteAnIntentInOneWindow @New
 
@@ -172,6 +172,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
 - Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record.
+- What you name in plain words is found while you write to another user, a project, an AI model or an agent: a home by what you call it, a company, a place. It stands under the box as a link, and one press leaves it out. Somebody who would be told is asked for first, and what you write to a guest stays words.
 - Press the brain beside a message, and your AI models and agents remember what it says: of a guest, a home, a project or you. You choose who may know it, and change it or take it away whenever you want.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What AI models and loops report by themselves waits for nobody: it shows in its conversation, and what your loops did stands with Loops. What needs your word, or went wrong, waits. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
@@ -382,15 +383,13 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
-- A message becomes a task with one press on the list beside it, whether a guest wrote it or an user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
-- A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, the days they are off, on which task their clock runs at this moment, and how many of their tasks they did not open yet.
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the window of a task of a project you run stands who opened it, and when they last did. In the list an eye on the faces says that everybody who has it opened it.
-- In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
+- In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Where somebody else set the same thing just before you, you see what they set and choose. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and so does the first line you check on its checklist. Setting it to Finished stops it, and the time adds up for each person. A clock that was left running counts up to the last thing you did there.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
 - Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
@@ -3232,6 +3231,14 @@ What a rule of Listing Studio asks can be made into a task, with a step for each
 - @Loops 3600
 
 #FinishWhatWasAskedOfAListing @JobListingTasks @ListingStudio @tasks
+
+#### See which films are to be drawn anew
+
+Some films are drawn by the code of Mench: each stands under @DrawnFilms. Such a film shows words of the intent that shows it, a date or a name. Once an hour the server looks whether an intent that shows one of them was changed after the film was drawn, and makes a task of that film for whoever sent it: to see whether the film still says what the intent says, and to draw it anew where it does not. The task is finished by itself once the film is as new as what it shows again.
+
+- @Loops 3600
+
+#SeeWhichFilmsAreToBeDrawnAnew @JobDrawnFilms @tasks
 
 ### Look at what was reported
 

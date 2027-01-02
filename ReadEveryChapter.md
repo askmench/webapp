@@ -348,7 +348,7 @@ An AI Job is for work too long for one answer. One model plans it in steps, you 
 ### Have an intent written again
 
 In the menu of an intent, AI Edit has up to three AI models write it again: shorter, clearer, brought up to date with its replies, or as you ask. You see what each one changed and press the words you want to keep. Then you go on from there ("now shorter"), save it as the new version of the intent, or publish it as your reply, which leaves the intent as it was.
-An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent press Propose a Change in the same menu, and write how it should read and why. Whoever may change it takes all of it, some of it or none, and the new version says whose idea it was.
+An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Where two people change it at once, both changes are in the newest, and whoever comes second chooses where they changed the same line. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent press Propose a Change in the same menu, and write how it should read and why. Whoever may change it takes all of it, some of it or none, and the new version says whose idea it was.
 
 #HaveAnIntentWrittenAgain @AIEdit
 
@@ -758,7 +758,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 
 @ConnectorGroups:
 
-- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect, and Hostaway the second.
 - **Email** (@EmailConnectors): The email services Connectors lists, in order: Google Workspace and Gmail, Microsoft 365 and Outlook.com, and any mailbox reached by IMAP and SMTP. A connected mailbox brings its email onto Mench as intents.
 - **Hospitality Finance** (@FinanceConnectors): Books, owner payouts and card payments of homes and hotels.
 - **Messaging** (@MessagingConnectors): The texting, calling and chat services Connectors lists, in order: Twilio for texts and calls through its phone numbers, and WhatsApp for a business number. What comes to a number is answered by you, or by the assistant you switch on for it. What is said through a connected number is read and answered in Messages.
@@ -984,6 +984,8 @@ What its page shows is said in one intent. The button at the foot of the page op
 
 Whoever may read that intent may open the app. What is filled in there is an intent of whoever wrote it, kept to the project they choose. It can be a task of somebody at once, or go to an AI model. Where its form asks for a listing, it goes to the project that takes care of that one. Order Supply works this way: #ShowTheSuppliesOrdered is all there is to its page. An app can also list what whoever opens it saved or made: Saved, Moderation and Recently Created are said this way.
 
+Or an app shows a list that stands on Mench already, such as the countries or the makers of apps: choose that in the same window, name the list, and tick what is said of each thing in it. Each is a column, with search, filters and counts. Whoever may change the list changes a value right where it stands, and anybody else proposes it.
+
 #MakeAnAppWithoutCode @AppPage
 
 #### Make a connector without code
@@ -1050,7 +1052,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 
 @Connectors:
 
-- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect.
+- **PMS** (@PMSConnectors): The property management systems Connectors lists, in order. Guesty is the first it can connect, and Hostaway the second.
 - **Connections** (@Connections): Every connection a member made to a PMS. A connection is an entity: what it imports is written as that entity, so every data point says where it came from.
 - **PMS Credentials** (@PMSCredentials): The fields a PMS asks for when it is connected. Each PMS lists the ones it needs, and what a member enters is kept locked, as a private value.
 - **PMS Objects** (@PMSObjects): The kinds of things a PMS holds, in the order they are read.
