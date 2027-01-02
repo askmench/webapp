@@ -181,7 +181,7 @@
   const post = async (path, body, how) => {
     const words = JSON.stringify(body || {}), what = path + ' ' + words, sent = unheard.get(what) || { name: [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(36).padStart(2, '0')).join(''), n: 0 };
     sent.n++; unheard.delete(what); unheard.set(what, sent); if (unheard.size > 40) unheard.delete(unheard.keys().next().value);
-    const got = await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json', 'x-mench-once': sent.name + '.' + sent.n, ...(yesFirst() ? { 'x-mench-saw': encodeURIComponent((how && how.saw) || saw.says) } : {}) }), body: words, ...how }), r = await got.json(); if (r && r.error && (r.lacks || r.waits)) Object.assign(refusal, { says: r.error, lacks: r.lacks, waits: r.waits });
+    const got = await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json', 'x-mench-once': sent.name + '.' + sent.n, ...(yesFirst() ? { 'x-mench-saw': encodeURIComponent((how && how.saw) || saw.says) } : {}) }), body: words, ...how }), r = await got.json(); codeSaid(got); if (r && r.error && (r.lacks || r.waits)) Object.assign(refusal, { says: r.error, lacks: r.lacks, waits: r.waits });
     unheard.delete(what); if (!got.headers.get('x-mench-still')) { wroteLast.at = Date.now(); setTimeout(menuNums); } return r;      // (the numbers of the left menu are asked for once whoever wrote this knows that it was written)
   };
   /* What a member keeps for themselves (apps/5736774.keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
@@ -217,9 +217,18 @@
   const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });
     if (!r.ok && r.status !== 404) { const no = await r.json().catch(() => ({})); throw Object.assign(new Error(no.error || Tx('SayTheServerDidNotAnswer', "The server did not answer")), { lacks: no.lacks }); }
-    const text = r.ok ? await r.text() : 'null'; marked(path, r); if (heard) heard.push(path + ' ' + text); return text;
+    const text = r.ok ? await r.text() : 'null'; marked(path, r); codeSaid(r); if (heard) heard.push(path + ' ' + text); return text;
   };
   const get = async path => JSON.parse(await readText(path));
+  /* A page that stays open hears of an update of the site and takes it by itself. Every answer of the server names the code it runs (x-mench-code), and the page knows the code it was
+     sent with (MENCH_CODE). Once the two have differed for a while, so that the update is live for good and no longer one server of two, the page loads whole at the next step that leaves
+     it anyway: a press that goes to another page (go, page/current.js), or coming back to a tab that was left. Never under a window that is open or a field somebody is writing in,
+     where what was typed would be lost. A page that is loaded again always gets the newest: it is never kept by a browser, and every file it names has a version in its address. */
+  const update = { since: 0, left: 0 }, UPDATED = 60000, AWAY = 30000;
+  const codeSaid = r => { const c = r && r.headers && r.headers.get('x-mench-code'); if (!c || !window.MENCH_CODE) return; if (c === window.MENCH_CODE) update.since = 0; else if (!update.since) update.since = Date.now(); };
+  const typing = () => { const a = document.activeElement; return !!document.querySelector('dialog[open]') || !!(a && (a.isContentEditable || /^(TEXTAREA|INPUT)$/.test(a.tagName)) && String(a.value || a.textContent || '').trim()); };
+  const updateWaits = () => !!update.since && Date.now() - update.since > UPDATED && !typing();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { update.left = Date.now(); return; } if (update.left && Date.now() - update.left > AWAY && updateWaits()) location.reload(); });
   // The address a profile is read at, from the page's own address (views.entity) or from a link's. (soon: without the numbers that take long to count, which the page asks for once it is drawn)
   const entityPath = (handle, sp) => '/api/entity/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') + '&soon=1';
   // A profile asked early: as the pointer comes to rest on a link to one, or a finger touches it, so the page that opens

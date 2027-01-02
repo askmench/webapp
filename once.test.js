@@ -21,7 +21,7 @@ let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e)
   });
   await test('the page names what it sends, goes by the same name until it hears an answer, and by another after that', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8'), i = src.indexOf('  const unheard = new Map();'), sent = []; let down = true;
-    const post = new Function('crypto', 'asked', 'fetch', 'menuNums', 'yesFirst', 'saw', 'refusal', 'wroteLast', src.slice(i, src.indexOf('\n  };\n', i) + 6) + 'return post;')(require('crypto').webcrypto, h => h, async (p, o) => { sent.push(o.headers['x-mench-once']); if (down) throw new Error('gone'); return { headers: { get: () => null }, json: async () => ({ ok: true }) }; }, () => {}, () => false, { says: '' }, {}, {});
+    const post = new Function('crypto', 'asked', 'fetch', 'menuNums', 'yesFirst', 'saw', 'refusal', 'wroteLast', 'codeSaid', src.slice(i, src.indexOf('\n  };\n', i) + 6) + 'return post;')(require('crypto').webcrypto, h => h, async (p, o) => { sent.push(o.headers['x-mench-once']); if (down) throw new Error('gone'); return { headers: { get: () => null }, json: async () => ({ ok: true }) }; }, () => {}, () => false, { says: '' }, {}, {}, () => {});
     await assert.rejects(post('/api/intents', { text: 'Hi' })); await assert.rejects(post('/api/intents', { text: 'Ho' })); down = false; await post('/api/intents', { text: 'Hi' }); await post('/api/intents', { text: 'Hi' });
     const [a, b, c, d] = sent; assert.ok(/^[a-z0-9]{8,}\.1$/.test(a) && c === a.replace(/1$/, '2') && b !== a && d.endsWith('.1') && d !== a, sent.join(' '));
   });

@@ -109,7 +109,8 @@
     const me = await ask('/api/me');
     if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; render(); }
   });
-  function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
+  function go(href, keep) { if (!keep && updateWaits()) return location.assign(href);      /* (the site was updated since this page was loaded: the next page is loaded whole, and is the new one; page/start.js) */
+    if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   // Last of all, on the window: what an app answers itself, on the document, comes first, whenever its code came
   window.addEventListener('click', e => {
     if (!e.target.closest || e.target.closest('.dd, .ddmenu, dialog, [data-lbar], [data-act], [data-zoom], [data-left], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
