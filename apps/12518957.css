@@ -11,6 +11,7 @@
 .fcof { font-weight: 600; color: inherit; text-decoration: none; }
 .fcof:hover { text-decoration: underline; }
 .fcsays { overflow-wrap: anywhere; }
+.fcsays b, .fcsays s { white-space: pre-line; }
 .fcsays small { display: inline-block; margin-right: 6px; color: var(--muted); }
 .fcsays small a { color: inherit; text-decoration: none; }
 .fcsays s { margin-left: 4px; }

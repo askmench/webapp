@@ -66,7 +66,7 @@
     if (does === 'linkMap' || does === 'asItWas') return go(appOn(does.toLowerCase(), c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
-      if (does === 'propose' && c.entity) return await late('factProposeOpen', String(c.entity).replace(/^@/, ''), entry);      // (of an entity: a fact, a list or a picture it should have; apps/12518957.page.js)
+      if (does === 'propose' && c.entity) return await late('factProposeOpen', String(c.entity).replace(/^@/, ''), entry);      // (of an entity: its name, its description, its picture, a fact or a list it should have; apps/12518957.page.js)
       if (OPENS[does]) return await late(OPENS[does], String(c.entity || c.intent).replace(/^[@#]/, ''), entry, c);
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
         if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure(Tx('SayUnsubscribeFrom9boh', "Unsubscribe from @{}?", c.entity), Tx('SayUnsubscribe', "Unsubscribe")))) return;

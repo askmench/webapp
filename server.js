@@ -2911,7 +2911,7 @@ const factCheck = require('./apps/12518957')({ q, pool, Say: pub.Say, Refuse: pu
 const factFill = require('./apps/12518957.fill')({ q, pool, Say: pub.Say, Refuse: pub.Refuse, facts: factCheck, apps: () => Number(APPS_HOME), ai: { lookerOf: (...a) => ai.lookerOf(...a), aside: (...a) => ai.aside(...a) }, found: (...a) => things.found(...a), moved: () => { beat.at = 0; }, log: line => console.log('[facts] ' + line) });
 const factsHeld = require('./apps/12518957.check')({ q, pool, site: () => HOME.id, propose: (...a) => factCheck.propose(...a), moved: () => { beat.at = 0; }, log: line => console.log('[facts] ' + line) });
 async function factPage(me, arg) {
-  const view = arg('view'), low = h => String(h || '').replace(/^@/, '').toLowerCase(); if (view === 'fields') return { ok: true, fields: await factCheck.offers() };
+  const view = arg('view'), low = h => String(h || '').replace(/^@/, '').toLowerCase(); if (view === 'fields') return { ok: true, fields: await factCheck.offers(), itself: arg('of') ? await factCheck.itself(arg('of')) : undefined };
   if (view === 'lists' || arg('list')) return { ok: true, ...(await factFill.complete(me, arg('list') || '')) };
   const [lists, fields] = await Promise.all([factFill.lists(), require('./apps/5736774.facts').fields(q)]), of = (all, h) => (h ? (all.find(x => low(x.handle) === low(h)) || { id: -1 }).id : 0);
   const [got, far] = await Promise.all([factCheck.waiting(me, { list: of(lists, arg('of')), field: of(fields, arg('field')), after: arg('after') }), factsHeld.far()]); return { ok: true, ...got, far, choices: lists.map(l => ({ handle: l.handle, name: l.name })) };

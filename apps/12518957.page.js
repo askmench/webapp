@@ -69,15 +69,19 @@
   /* ---------- at one entity ---------- */
   // what waits for it, on its own page: with a yes and a no for whoever may change it, and to whoever proposed it that it waits
   const fcWaits = w => '<section class="fcwaits"><h3>' + pic('FactCheck', 'clipboard-check') + ' ' + (w.yours ? Hx('SayProposedForIt', "Proposed for it") : Hx('SayYouProposedThisItWaitsForAYesOrANo9f96', "You proposed this. It waits for a yes or a no")) + '</h3><ul class="fclist">' + w.rows.map(x => fcRow(x, false, !w.yours)).join('').replace(/<label><input[^>]*><\/label>/g, '<label></label>') + '</ul></section>';
-  // what it should say, proposed by whoever may not change it
+  // what it should say, proposed by whoever may not change it: its name, its description and its picture first, with what it says today, then the facts and the lists
+  const fcAsks = { fields: [], its: {} };
+  const fcValue = f => { const its = (f.own && fcAsks.its[f.own]) || '', box = (at, more) => '<input class="field" id="fcv" name="value" ' + at + ' autocomplete="off"' + (more || '') + '>', says = Tx('SayWhatItShouldSay', "What it should say");
+    return f.list ? '' : f.own === 'bio' ? fl('fcv', says, '<textarea class="field" id="fcv" name="value" rows="4" maxlength="' + longest('CharactersInADescription') + '">' + esc(its) + '</textarea>') : f.own === 'name' ? fl('fcv', says, box('maxlength="' + longest('CharactersInAName') + '"', ' value="' + esc(its) + '"'))
+      : fl('fcv', says, box('maxlength="' + longest('CharactersInAValue') + '"'), f.own ? Hx('SayAnEmojiOrTheAddressOfAPictureOnTheWeb85l1', "An emoji, or the address of a picture on the web") : f.names ? Hx('SayAnotherEntityByItsHandleAsInCanada3w01', "Another {entity} by its {handle}, as in @Canada") : ''); };
   let factProposeOpen = async (handle, entry) => {
-    const r = await get('/api/factcheck?view=fields').catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const pick = of => of.map(f => '<option value="' + esc(f.handle) + '">' + esc(f.name) + '</option>').join('');
+    const r = await get('/api/factcheck?view=fields&of=' + plainly(handle)).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); Object.assign(fcAsks, { fields: r.fields, its: r.itself || {} });
+    const pick = (of, label) => { const all = r.fields.filter(of).map(f => '<option value="' + esc(f.handle) + '">' + esc(f.name) + '</option>').join(''); return label && all ? '<optgroup label="' + label + '">' + all + '</optgroup>' : all; };
     dialog((entry && entry.name) || doName('propose'), coverIcon(entry && entry.cover, 'feather'), '<p class="hint">' + Hx('SaySayWhatShouldSayWhoeverMayChangeItSaysYesOrN92c7', "Say what {} should say. Whoever may change it says yes or no.", '<b>@' + esc(handle) + '</b>') + '</p>'
-      + fl('fcf', Tx('SayWhatItIs', "What it is"), '<select class="field" id="fcf" name="field">' + pick(r.fields.filter(f => !f.list && !f.cover)) + pick(r.fields.filter(f => f.cover)) + '<optgroup label="' + Hx('SayAListItBelongsIn', "A list it belongs in") + '">' + pick(r.fields.filter(f => f.list)) + '</optgroup></select>')
-      + fl('fcv', Tx('SayWhatItShouldSay', "What it should say"), '<input class="field" id="fcv" name="value" maxlength="' + longest('CharactersInAValue') + '" autocomplete="off">', Hx('SayAnotherEntityByItsHandleAsInCanada3w01', "Another {entity} by its {handle}, as in @Canada"))
+      + fl('fcf', Tx('SayWhatItIs', "What it is"), '<select class="field" id="fcf" name="field">' + pick(f => f.own) + pick(f => !f.own && !f.list, Hx('SayAFact', "A fact")) + pick(f => f.list, Hx('SayAListItBelongsIn', "A list it belongs in")) + '</select>') + '<div id="fcvbox">' + fcValue(r.fields[0] || {}) + '</div>'
       + fl('fcs', Tx('SayAPageThatSaysSo', "A page that says so"), '<input class="field" id="fcs" name="source" type="url" autocomplete="off">') + dlgEnd(Tx('SayProposeIt', "Propose it")), { save: 'factPropose', entity: handle });
   };
+  document.addEventListener('change', e => { const box = e.target.id === 'fcf' && $('fcvbox'), f = box && fcAsks.fields.find(x => x.handle === e.target.value); if (f) box.innerHTML = fcValue(f); });
   factProposeOpen = windowOnce(factProposeOpen);
   saves.factPropose = async (form, d) => {
     const r = await post('/api/factcheck', { do: 'propose', entity: form.dataset.entity, field: d.get('field'), value: d.get('value'), source: d.get('source') }); if (!r.ok) return r.error || '';

@@ -21,6 +21,7 @@
 .tbdbody .text { overflow-wrap: anywhere; }
 .tbdbody p { margin: 0; }
 .tbdbody textarea.field { resize: vertical; line-height: 1.45; }
+.tbdbody textarea[data-tb-words] { field-sizing: content; min-height: 84px; max-height: 50vh; }
 .tbdask select.field { max-width: 100%; }
 .tbdadd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: start; }
 .tbdsug, .tbdpick { display: flex; flex-wrap: wrap; gap: 2px 8px; }

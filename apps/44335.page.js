@@ -2,7 +2,7 @@
      places sits under the first and is named again where it is reached once more. A press on an intent opens it. */
   async function treeMap(tag, entry) {
     tbdHead = entry;
-    const d = dialog(entry.name, coverIcon(entry.cover, 'circle'), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
+    const d = dialog(entry.name, entry.cover ? coverIcon(entry.cover, 'circle') : pic('TreeMap', 'sitemap'), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     const t = await get('/api/tree/' + encodeURIComponent(tag));
     if (!d.open) return;

@@ -67,7 +67,7 @@
 
   // `back`: where the builder was before the composer was opened over an intent, to open there again. `id`: a draft by its number, which a tree that is not there yet has alone; neither: a new one, whose first intent says `words`
   async function treeBuild(tag, back, id = 0, words = '') {
-    const d = dialog(tbdHead ? tbdHead.name : W('TreeMap'), coverIcon(tbdHead ? tbdHead.cover : '', 'circle'), '<div data-tb><p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div>' + dlgEnd(''), {}), on = tag || '*' + id;
+    const d = dialog(tbdHead ? tbdHead.name : W('TreeMap'), tbdHead && tbdHead.cover ? coverIcon(tbdHead.cover, 'circle') : pic('TreeMap', 'sitemap'), '<div data-tb><p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div>' + dlgEnd(''), {}), on = tag || '*' + id;
     d.classList.add('wide'); d.dataset.tb = on; if (!d.dataset.tbs) { d.dataset.tbs = '1'; d.addEventListener('close', () => { if (d.dataset.tb === undefined) return; delete d.dataset.tb; Promise.resolve(tbd && tbdSend()).then(() => { if (route()[0] === 'treemap' && !document.querySelector('dialog[open]')) render(); }); }); }
     await tbdWrites.going; let t = null; try { t = await get('/api/treemap/build?' + (tag ? 'intent=' + encodeURIComponent(tag) : 'draft=' + (id || ''))); } catch (e) { t = { ok: false, error: e.message }; }
     const box = d.open && d.dataset.tb === on && d.querySelector('[data-tb]'); if (!box) return;
