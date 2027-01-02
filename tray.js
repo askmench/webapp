@@ -259,17 +259,6 @@ module.exports = {
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // the forks there are, and what each says of itself (apps/5705313.forks.js)
-    { handle: 'ForksOfMench', name: '{Forks} of {Mench}', cover: 'far fa-code-fork', under: [['fork', 4]], bio: 'Each {Mench} of its own that began as a copy of this one and says how it is doing. What the link says is the address it runs at. Whoever runs one adds it in {Fork}, once they let it tell there.' },
-    { handle: 'TellsWhereItBegan', name: 'Tells Where It Began', cover: 'far fa-tower-broadcast', under: [['fork', 5]], bio: 'Placed over {a site}: where {a Mench} began as a copy of another one, it says at /fork.json how it is doing. Whoever runs it turns that on and off in {Fork}.' },
-    { handle: 'ForkSays', name: 'What {a Fork} Says', cover: 'far fa-table-columns', under: [['Menus', 62]], named: 'fork', bio: 'What {a fork} says of itself, in this order. Nobody is named, and nothing else is told.' },
-    { handle: 'ForkVersion', name: '{Version}', cover: 'far fa-code-commit', under: [['ForkSays', 1]], bio: 'Which {version} of the code {a fork} runs.' },
-    { handle: 'ForkUpdated', name: 'Last Updated', cover: 'far fa-calendar-check', under: [['ForkSays', 2]], bio: 'The day {a fork} last took over what was new where it began.' },
-    { handle: 'ForkTests', name: 'Tests', cover: 'far fa-vial-circle-check', under: [['ForkSays', 3]], bio: 'How many of the tests of {a fork} passed when they last ran, and of how many.' },
-    { handle: 'ForkCustomers', name: 'Customers', cover: 'far fa-buildings', under: [['ForkSays', 4]], bio: 'How many companies {Genie} works for on {a fork}.' },
-    { handle: 'ForksOfOneMember', name: '{Forks} of One {Member}', cover: 'far fa-hashtag', under: [['MemberLimits', 97, '5']], bio: 'How many {forks} somebody can add to those this {Mench} shows.' },
-    { handle: 'JobForks', name: 'Ask Each {Fork}', cover: 'far fa-code-fork', under: [['BackgroundJobs', 62]], bio: 'The work of the {loop} #SeeHowEachForkIsDoing.' },
-    { handle: 'PictureOfAFork', name: '{A Fork}', cover: 'far fa-code-fork', under: [['PicturesForNewThings', 22]], bio: '{A Mench} of its own that somebody added in {Fork}.' },
   ],
   /** @type {any[][]} */ links: [
     ['CountTreesBegun', 'TreeMap', 1], ['AppPageReads', 'TreeMap', 20, 'treemap/drafts'], ['SuperpowerOfTreeBuilding', 'TreeMap'], ['SuperpowerOfTreeBuilding', require('./born').OWNER], ['WhatAllMayDoOnANewMench', 'SuperpowerOfTreeBuilding'],
@@ -289,8 +278,6 @@ module.exports = {
     ['AppAddresses', 'search', 40, 'asklinks'], ['SourcesMenus', 'QuestionsByLinks', 6], ['SourcesMenus', 'WaysAFactIsAsked', 7], ['SourcesMenus', 'AskedBesideFacts', 8], ['SourcesMenus', 'AskedOfGuests', 9], ['SourcesMenus', 'AskedOfHomes', 10],
     // what is only proposed stands in no list of an entity, and no AI model is told it as though it held
     ['PrivateValues', 'ProposedFacts'], ['PrivateValues', 'DeclinedFacts'], ['PrivateValues', 'LookedUpInVain'], ['PrivateValues', 'WhereItSaysSo'], ['PrivateValues', 'FactsChecked'], ['FieldsNoAIIsTold', 'FactCheckMenus'],
-    // Talk To Genie's own Mench says how it is doing where it began, from its first day (apps/5705313.forks.js)
-    ['TellsWhereItBegan', 3585139],
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -444,8 +431,6 @@ module.exports = {
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
-    // the forks there are (apps/5705313.forks.js)
-    { intent: 'TakeACopyToStartYourOwn', was: 'and leaves alone whatever was changed on yours.', now: 'and leaves alone whatever was changed on yours.\n- Let others see that it is there, if you like: turn on in Fork on yours that it says how it is doing, and add its address in Fork on mench.com. It then has a page there with its version, when it was last updated, how many of its tests pass and how many customers it has. Nobody on it is named.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
@@ -540,6 +525,5 @@ module.exports = {
     { key: 'KeepWhatIsKnownTrue', title: 'Keep what is known true, and let it grow', refs: ['FactCheck'], after: 'WriteReadAndFindWhatMatters', words: '{Fact Check} holds what people and {AI models} propose that Mench should say of anything: the capital of a country, who makes {an app}, the website of a company. Nothing of it holds before somebody said yes.\n\n- On the page of {an entity}, its three dots offer to propose a fact, a list it belongs in, or a picture. Whoever may change it finds that on its page, with a yes and a no, and with the page on the web that says so.\n- {An AI model} that learns something in an answer proposes it the same way: you press yes, and everybody who asks later is told it, people and models.\n- Lists says how much of each list is known: how many companies say their website, how many apps say who makes them. Press a fact, and {an AI model} of yours looks it up for the best known that lack it, with your key.\n- Once a week every fact that came from Wikidata is held against what stands there now. A number that Wikidata has a newer one for is brought up to date where it moved a little. The rest, such as a new chief executive, waits for a yes.\n- A whole page of proposals is taken with one press, without those you untick. What got a no is not proposed again, and History says who said yes to what, and when.' },
     { key: 'FindWhatIsNearEachHome', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Find what is near each home, and how far', words: 'The server looks around every home that is in use: the nearest grocery stores, pharmacy, station and bus stop, the airport and the sights, and how far each is. {Genie AI} tells {guests}, the page of their stay shows it, and a question by the {links} finds it. What {Mench} does not know it asks of OpenStreetMap, the map anybody may use: for a box some kilometers wide, and never for an address. What is looked for stands in @@LookedForNearHomes.\n\n@@Loops 1800\n@@JobNearHomes' },
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
-    { key: 'SeeHowEachForkIsDoing', by: '', after: 'WatchWhatMenchDoesByItself', title: 'See how each {fork} is doing', words: 'A few times a day the server asks each {fork} under @@ForksOfMench which {version} of the code it runs, when it was last updated, how many of its tests pass and how many customers it has. What changed is written on the {entity} of that {fork}, so its history says how it did over time. One that does not answer keeps what it said last, and {Fork} says since when it is silent. Nobody on it is named, and nothing else is asked.\n\n@@Loops 21600\n@@JobForks' },
   ]
 };
