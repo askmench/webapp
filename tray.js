@@ -227,6 +227,8 @@ module.exports = {
     { handle: 'RulesToldWholeOfAnAnswer', name: '{Rules} Told Whole of an Answer', cover: 'far fa-scale-balanced', under: [['ContextLimits', 55, '8']], bio: 'How many {rules} that bear on what is asked one answer is told with all they say. {A rule} for what the question references, or for the {agent} that answers, is always told whole, and of any other its first line, which says what always or never happens.' },
     // a setting of a space that comes down to the spaces under it (apps/5734145.js, comesDown). It stands with the lists of Spaces, which is 7755031 on mench.com
     { handle: 'SettingsThatComeDown', name: 'Settings That Come Down', cover: 'far fa-arrow-down-to-line', under: [[7755031, 3]], bio: 'What {a space} says of one of these holds for the {spaces} under it as well, until one of them says its own. Place a setting of {a space} here, and it comes down from then on. Its time zone always does.' },
+    // a stay an intent references brings its home and its guest along (apps/11550558.js)
+    { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
   ],
   /** @type {any[][]} */ links: [
     // the currency and the language of a space come down to the spaces under it (apps/5734145.js)
@@ -424,6 +426,7 @@ module.exports = {
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what {AI models} answered.', now: 'what people wrote before what {AI models} answered. {A reservation} brings its home and its {guest} along, each with what is known of it, for whoever may read them.' },
     // of a rule that does not bear on what is asked, its first line (apps/10430366.js, of)
     { intent: 'SayWhatMustAlwaysOrNeverHappen', was: '- Every answer shows which {rules} it was told, under what it was told.', now: '- The first line of {a rule} is always told. What stands below it is told where the {rule} is for what you ask about, or bears on your question, so write in the first line what must hold.\n- Every answer shows which {rules} it was told, under what it was told.' },
+    { intent: 'CheckThatEveryHomeIsLookedAfter', was: 'nobody waits long for an answer, and a stay is here what it is at your booking system.', now: 'nobody waits long for an answer, a stay is here what it is at your booking system, and {an AI model} that is asked about a stay is told of its home and its {guest}.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

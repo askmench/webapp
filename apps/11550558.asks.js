@@ -59,6 +59,8 @@ module.exports = x => {
     homesThere: c => asking(c, async client => { const found = []; for (let skip = 0; skip < 2000; skip += 100) { const r = await client.get('/listings', { limit: 100, skip, fields: '_id active' }), rows = r && r.results; if (!Array.isArray(rows)) return null; found.push(...rows.filter(l => l.active !== false).map(l => String(l._id))); if (rows.length < 100) break; }
       const at = await ids(['Listings']), had = new Set((await mench.links(q, { entity_in: N(at.listings), entity_creator: c.id, entity_type: INCLUDE, alone: true, if: `split_part(l.value, E'\\n', 1) = ANY(:found::text[])`, given: { found } }, `split_part(l.value, E'\\n', 1) AS id`)).map(l => l.id)); return { n: found.length, lacks: found.filter(id => !had.has(id)).length }; }),
     /** the conversations whose guest wrote last: [{ time }] */
+    /** which entities an AI model is told of where an intent of this member references this one alone: a Set of their numbers (apps/7723776.context.js, of) */
+    packageOf: async (me, id) => new Set((await x.context.of({ me, p: { id: 0 }, them: { who: [N(me.id)] }, drafted: [N(id)], asker: false })).entities.map(e => N(e.id))),
     waiting: async (m, me) => { const b = read(await x.inbox.list(m.home, me, { kind: 'Conversations', order: 'oldest' })); if (b.waiting) throw reading(); return (b.threads || []).map(t => ({ time: t.time })); },
     /** the link of one stay whose space has pages for its guests: its word, or null */
     guestPage: async me => { const p = read(await x.stay.page(me)), row = p.on && (p.rows || []).find(r => r.link); return row ? { word: String(row.link).replace(/^.*#/, '') } : null; },

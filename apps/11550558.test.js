@@ -20,7 +20,7 @@ function world(over = {}) {
     people: async () => [{ id: 60, handle: 'Sam', name: 'Sam' }, { id: 51, handle: 'Eva', name: 'Eva' }], reachable: async () => true, runs: async () => false, onlyIn: async () => true, homesOf: async () => ['L1'], pathsOf: async born => born.map(b => ({ path: '/' + b, data: '/api/' + b })),
     as: async (m, who, path) => { w.as.push([who, path, m.host]); return path === '/api/tasks' ? json({ tasks: (mine[who] || []).map(hashtag => ({ hashtag })) }) : path === '/api/listings' ? json({ listings: [{ h: 'L1' }] }) : json({ ok: true, rows: [] }); },
     get: async () => page, sources: async () => [{ id: 99, handle: 'Guesty', updates: true, checked: new Date(T0 - 600000).toISOString() }], changed: async () => STAYS.map(b => ({ code: b.code, in: b.in, out: b.out, sure: true, at: T0 - 7200000 })), homesThere: async () => ({ n: 3, lacks: 0 }),
-    waiting: async () => [], guestPage: async () => ({ word: 'S11.abcD' }), openStay: async word => word === 'S11.abcD', loops: async () => [{ hashtag: 'Clean', trouble: false }], payrolls: async () => [{ hashtag: 'P1', sum: 100, said: 100 }], fee: async () => ({ month: 'December', homes: 2, rate: 2.5, sum: 10, said: 10.01 }), agents: async () => [{ handle: 'Concierge', stands: true }], ...over };
+    waiting: async () => [], packageOf: async (me, id) => new Set([id, 1, 2, 3]), guestPage: async () => ({ word: 'S11.abcD' }), openStay: async word => word === 'S11.abcD', loops: async () => [{ hashtag: 'Clean', trouble: false }], payrolls: async () => [{ hashtag: 'P1', sum: 100, said: 100 }], fee: async () => ({ month: 'December', homes: 2, rate: 2.5, sum: 10, said: 10.01 }), agents: async () => [{ handle: 'Concierge', stands: true }], ...over };
   return Object.assign(w, { g, mine });
 }
 const look = async w => { const r = await run$(w.g, { under: 'GenieTests', cases: RUN, keep: 0, again: 0 }).run({ me: { id: 1, handle: 'Ana' } }); return { r, of: h => r.groups[0].cases.find(c => c.handle === h) }; };
@@ -76,6 +76,8 @@ const one = async (h, change = () => {}, over = {}) => { const w = world(over); 
   });
   await test('guests who wait, and a page of a stay that opens by another link', async () => {
     const late = await one('GenieGuestsAreAnswered', () => {}, { waiting: async () => [{ time: new Date(T0 - 7200000).toISOString() }, { time: new Date(T0 - 60000).toISOString() }] }); assert.ok(late.waits && /^1 guest has been waiting/.test(late.says) && /2 hours|120 minutes/.test(late.says), late.says);
+    const brings = sets => one('GenieAStayBringsItsHomeAndGuest', w => { w.STAYS[0].gid = 9; }, { packageOf: async (me, id) => new Set(sets[id] || []) });
+    assert.ok((await brings({ 11: [11, 1, 9], 12: [12, 2], 13: [13, 3] })).ok); const lacks = await brings({ 11: [11, 1], 12: [12], 13: [13, 3] }); assert.ok(!lacks.ok && /@S11 \(its guest\)/.test(lacks.says) && /@S12 \(its home\)/.test(lacks.says) && !/S13/.test(lacks.says), lacks.says);
     assert.ok(!(await one('GenieGuestPagesHold', () => {}, { openStay: async () => true })).ok); assert.ok(!(await one('GenieGuestPagesHold', () => {}, { openStay: async () => false })).ok); assert.ok((await one('GenieGuestPagesHold', () => {}, { guestPage: async () => null, openStay: async () => { throw new Error('not asked'); } })).ok);
   });
   await test('what runs by itself, the sums, the agents and the sites', async () => {

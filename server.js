@@ -3112,7 +3112,7 @@ async function testCasesByClock() {
 }
 // Genie Tests (apps/11550558.js): what has to hold for the homes Genie looks after. A case of it asks the booking systems and the site as a dozen people, so it is given longer, and a run is kept for an hour: the server looks
 // every hour (@JobGenieTests), and whoever opens the page reads what that came to, or has it looked at anew
-const genieHealth = healthOf(require('./apps/11550558.asks')({ q, ids: list => born.idsOf(q, list), ...testWorld, portfolio, cleanings: taskMapper, tasks, inbox, stay: guestStay, pms, spaces, agents: ai.agents.store, as: id => memberAs(id), ways: id => ownContact(id) }),
+const genieHealth = healthOf(require('./apps/11550558.asks')({ q, ids: list => born.idsOf(q, list), ...testWorld, portfolio, cleanings: taskMapper, tasks, inbox, stay: guestStay, pms, spaces, agents: ai.agents.store, as: id => memberAs(id), ways: id => ownContact(id), context }),
   { under: 'GenieTests', cases: require('./apps/11550558').RUN, keep: 3600000, each: 25000, atOnce: 3, again: 6, within: 60000 });
 async function genieTestsByClock() {
   if (!state.ready) return ''; const me = await anAdministrator(); if (!me) return '';
