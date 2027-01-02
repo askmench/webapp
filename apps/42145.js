@@ -48,7 +48,7 @@ const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const SECRETISH = /(secret|token|password|passcode|api ?key|\bauth\b|credential|private ?key|\bsid\b)/i;      // a field that reads like a credential, by any name it ever had, is shown locked and its value is never sent, whoever asks: a rename never opens one
 const MAY = require('../numbers')({ value: 'CharactersInAValue', options: 'OptionsInOneChoice', list: 'OptionsOfAWholeList' });                                              // the most options one choice offers, and the most fields one profile shows
 
-/* fixed(me, u)   the fields of this entity that are changed elsewhere, or by somebody else: a Set of their numbers.  holds(me, u)   what holds where nothing was chosen, in words: Map(field → words), as the time zone of the project above */
+/* fixed(me, u)   the fields of this entity that this member may not change, where these keep rules of their own: a Set of their numbers. One that says nothing is not shown.  holds(me, u)   what holds where nothing was chosen, in words: Map(field → words), as the time zone of the project above */
 module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () => [], open = null, change = null, unique = async () => '', wrong = async () => '', menus = [], fixed = async () => new Set(), holds = async () => new Map() }) => {
   const { Say } = pub;
   class Ask extends Error { constructor(list) { super('ask'); this.list = list; } }      // a save that takes something back: asked once more before it is written
@@ -57,19 +57,19 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   const menuTypes = async () => new Map((await Promise.all(menus.map(async m => [N(await Promise.resolve(m.type()).catch(() => 0)) || 0, m.of]))).filter(x => x[0]));
 
   // The profile of one entity: its profiles in Mench's order, each with its fields, what each offers and what it holds.
-  // `site` is the site being visited: the profiles pinned to that site come first, and open. `only`: the profiles of one dynamic entity alone, by its number
+  // `site` is the site being visited: the profiles pinned to that site come first, and open. `only`: one of its profiles alone, by its number
   async function of(run, me, u, site, only = 0) {
     const id = N(u.id), out = { profiles: [], count: 0 };
     const dyn = await run(`SELECT DISTINCT ON (d.entity_out) d.entity_out AS id, x.handle, x.name FROM mench.active_links m
         JOIN mench.active_links d ON d.entity_in = $2 AND d.entity_out = m.entity_in AND d.entity_type = ANY($3) AND ${LIVE('d')} JOIN mench.active_entities x ON x.id = d.entity_out
-      WHERE m.entity_out = $1 AND m.entity_type = ANY($3) AND ${LIVE('m')}${only ? ' AND m.entity_in = ' + N(only) : ''}`, [id, DYNAMIC_ENTITIES, PLACED]);
+      WHERE m.entity_out = $1 AND m.entity_type = ANY($3) AND ${LIVE('m')}`, [id, DYNAMIC_ENTITIES, PLACED]);
     const universal = only ? [] : (await mench.links(run, { entity_in: UNIVERSAL, entity_type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id));
     if (!dyn.length && !universal.length) return out;
     const dynOf = new Map(dyn.map(d => [N(d.id), d]));
     // the profiles those dynamic entities are listed under, in the order @DynamicProfiles keeps
     const links = dyn.length ? await run(`SELECT p.entity_in AS id, p.entity_out AS via, p.entity_type AS type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.active_links p
         JOIN mench.active_links o ON o.entity_in = $2 AND o.entity_out = p.entity_in AND o.entity_type = ANY($3) AND ${LIVE('o')} JOIN mench.active_entities x ON x.id = p.entity_in
-      WHERE p.entity_out = ANY($1::bigint[]) AND p.entity_type = ANY($3) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
+      WHERE p.entity_out = ANY($1::bigint[]) AND p.entity_type = ANY($3) AND ${LIVE('p')}${only ? ' AND p.entity_in = ' + N(only) : ''} ORDER BY ${listOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
     const profiles = new Map();
     for (const r of links) {
       const p = profiles.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio), via: [], here: false, fields: [] };
@@ -151,7 +151,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
       // a member's email and phone are shown to the member alone, to read: they are changed by signing in, not here
       if (contact.map(N).includes(f.id)) f.values = me.id === id ? (await reveal(id, f.id)).map(v => ({ link: '', value: v, fixed: true })) : f.values.slice(0, 1);
     }
-    for (const f of ready) profiles.get(f.profile).fields.push(f);
+    for (const f of ready) if (!elsewhere.has(f.id) || f.on || f.options.some(o => o.on)) profiles.get(f.profile).fields.push(f);
     const list = [...profiles.values()].filter(p => p.fields.length);
     if (fromPms && fromPms.kept) {
       // What an import keeps is changed through its PMS: a field the connection can write there is open to the member who made
@@ -223,7 +223,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           if (!want.has(o.id) && o.on) { gone.push(...o.links); if (f.multi || !want.size) lost.push(f.name + ': ' + o.name); }      // one answer replaced by another is a change, not something taken back
         }
       } else if (f.kind === 'flag') {
-        if (got.on && !f.on) add.push({ entity_in: f.id, value: null });
+        if (got.on && !f.on) { const no = await wrong(f.id, true, f.name, u); if (no) throw new Say(no); add.push({ entity_in: f.id, value: null }); }
         if (!got.on && f.on) { gone.push(...f.links); lost.push(f.name); }
       } else if (f.pms) {                                        // kept by a PMS: the change is written as one to send there, not as a value of its own
         const v = (Array.isArray(got.values) ? got.values : [])[0]; if (!v) continue;

@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '41 9 * * *'
   workflow_dispatch:
+    inputs:
+      here:
+        description: Try the code of this branch, before it is live, and not the code mench.com runs
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -38,7 +43,7 @@ jobs:
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
-          if [ -n "$BUILD" ]; then git checkout -q "$BUILD"; fi
+          if [ -n "$BUILD" ] && [ "${{ inputs.here }}" != "true" ]; then git checkout -q "$BUILD"; fi
           npm ci --silent
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
           SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &

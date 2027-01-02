@@ -274,4 +274,4 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
 };
 /** In a test of another file: whom these key actions were given to, { mayapproveexpenses: [{ who, from, to: the interactions that gave it and took it back, at: the one space it was given for }] }; nobody anything, where it is left out @param {Record<string, Span[]>} [all] */
 const stub = all => { stands = all ? { spans: async a => all[low(a)] || [], who: async (a, space = 0) => (all[low(a)] || []).filter(x => !x.to && (!x.at || (!!space && lineOf(space).includes(N(x.at))))).map(x => N(x.who)), can: async (id, a) => (all[low(a)] || []).some(x => !x.to && !x.at && N(x.who) === N(id)) } : null; };
-module.exports = Object.assign(rights, { HOW, STANDS, may, mayAll, needs, opens, within, inside, through, holds, wrote, byThen, among, refused, no, noKey, shut, looking, letting, somewhere, stance, isNo, theirs, stub });
+module.exports = Object.assign(rights, { HOW, STANDS, IDEATION, may, mayAll, needs, opens, within, inside, through, holds, wrote, byThen, among, refused, no, noKey, shut, looking, letting, somewhere, stance, isNo, theirs, stub });

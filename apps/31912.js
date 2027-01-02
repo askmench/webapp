@@ -46,7 +46,9 @@ const N = Number;
 const born = require('../born'), { may, mayAll, needs, refused, shut, theirs } = require('../rights'), spaces = require('../spaces'), linksSay = require('../named'), facts = require('./5736774.facts'), oneByOne = require('../onebyone');
 module.exports = ({ powered = async () => false, gives = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, names = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
   const { Say, Refuse } = pub;
-  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', edits = async (me, u) => await owns(me, u) || await names(me, u), personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await edits(me, u),      // (personal: may they read its profile, whose values are private to it)
+  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', edits = async (me, u) => await owns(me, u) || !!(await names(me, u)), personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await edits(me, u),      // (personal: may they read its profile, whose values are private to it)
+     // ...and which of its profiles: all of them (0), or the one alone that goes with what it is called, where no more of it is theirs (`names` gives its number: a space's settings, for whoever was given these)
+     part = async (me, u) => (me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u) ? 0 : await names(me, u) || -1),
      BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what. But for a member under a superpower that `gives` says somebody may give (rights.js, mayGive), and take back where
   // they gave it themselves (`by`: who placed it there)
@@ -134,7 +136,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
     if (!own && !any) throw new Refuse(refused());
     const out = { entity: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: may(me, CHANGE) }, link: null };
     // its dynamic profile: the fields Mench asks of the members of the entities it is placed under (apps/42145.js), whose values are private to it
-    if (profiles && await personal(me, u)) out.profile = profiles.shown(await profiles.of(q, me, u, site));
+    if (profiles && await personal(me, u)) out.profile = profiles.shown(await profiles.of(q, me, u, site, await part(me, u)));
     if (/^\d{1,18}$/.test(String(linkId || ''))) {
       const [l] = !may(me, PLACE) ? [] : await mench.links(q, { with: { u: 'entity_in', u2: 'entity_out' }, id: linkId, alone: true }, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.num, l.value, u.handle AS above, u.name AS above_name, u2.handle AS below, u2.name AS below_name');
       if (l && (N(l.entity_in) === N(u.id) || N(l.entity_out) === N(u.id))) {
@@ -288,7 +290,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
         interactions++;
       }
       if (body.link && body.link.id && !onIntent) interactions += await changeLink(run, site, me, body.link, N(u.id));
-      if (profiles && body.profile && await personal(me, u)) interactions += await profiles.save(run, site, me, u, body.profile);      // its dynamic profile, written with the rest or not at all
+      if (profiles && body.profile && await personal(me, u)) interactions += await profiles.save(run, site, me, u, body.profile, await part(me, u));      // its dynamic profile, written with the rest or not at all
       return { ok: true, id: N(u.id), handle: typed.handle, interactions };
     }).catch(e => { if (e.code === '23505') throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle)); if (profiles && e instanceof profiles.Ask) return { ok: false, ask: e.list }; throw e; });
     if (!saved.ok) return saved;                                    // answers were given up: nothing is written until the member says so
@@ -300,12 +302,12 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   // member's to change. With it, it says that from now on, checked and saved as the editor does
   async function field(site, me, id, key, to) {
     const [u] = profiles && me ? await mench.entities(q, { id }, 'id, handle, name, entity_creator AS creator') : []; if (!u || !(await personal(me, u)) || !(may(me, CHANGE) || me.id === N(u.id) || await edits(me, u))) return null;
-    const f = (await profiles.of(q, me, u, site)).profiles.flatMap(p => p.fields).find(x => x.id === N(key)); if (!f || f.locked || f.kind === 'menu') return null;
+    const only = await part(me, u), f = (await profiles.of(q, me, u, site, only)).profiles.flatMap(p => p.fields).find(x => x.id === N(key)); if (!f || f.locked || f.kind === 'menu') return null;
     if (to === undefined) return { name: f.name, was: f.kind === 'choice' ? f.options.filter(o => o.on).map(o => o.name).join(', ') : f.kind === 'flag' ? '' : f.values.map(v => v.value).join(', '), pms: f.pms || undefined };
     const said = String(to).trim(), low = s => String(s).trim().replace(/^@/, '').toLowerCase(), options = f.kind !== 'choice' ? [] : (f.multi ? said.split(',') : [said]).map(s => { const o = f.options.find(x => [x.handle, x.name].some(n => low(n) === low(s))); if (!o) throw new Say(Sx('SayIsNoChoiceOf8ke5', "{} is no choice of {}", s.trim() || '""', f.name)); return o.id; });
     if (f.kind === 'value' && !said) throw new Say(Sx('SayTakesAValueAfterItOnTheSameLine2a4r', "{} takes a value after it, on the same line", f.name));
     if (f.kind === 'value' && f.values.length > 1) throw new Say(Sx('SaySaysSeveralThingsAlreadyChangeItByHand14h2', "{} says several things already. Change it by hand", f.name));
-    return { interactions: await write(run => profiles.save(run, site, me, u, { fields: { [f.id]: f.kind === 'choice' ? { options } : f.kind === 'flag' ? { on: true } : { values: [{ link: (f.values[0] || {}).link || '', value: said }] } }, sure: true })) };
+    return { interactions: await write(run => profiles.save(run, site, me, u, { fields: { [f.id]: f.kind === 'choice' ? { options } : f.kind === 'flag' ? { on: true } : { values: [{ link: (f.values[0] || {}).link || '', value: said }] } }, sure: true }, only)) };
   }
 
   /* ---------- a link between two entities ---------- */

@@ -127,13 +127,10 @@ body.wscarry .toast { visibility: hidden; }
 .wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; }
 .wsgone { opacity: .4; }
 .wspeople select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
-.wssets { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; }
 /* what the profile of a space asks (dpField, apps/42145.page.js): side by side where there is room */
-.wsprof { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.wsprof { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
 .wsprof .dpf { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .wsprof .field { padding: 6px 10px; font-size: 13.5px; }
-.wsclose { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
-.wsclose input { margin: 3px 0 0; }
 /* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */
 @media (hover: none) { .wst { line-height: 40px; } button.wsgrip { opacity: .6; width: 20px; height: 38px; margin-left: -6px; } button.wsgrip::before { left: 6px; } .wstw, button.wstw { width: 24px; height: 38px; } .wsdos { min-width: 0; } .wsdos .pmsib { opacity: 1; } .wsdos .wsdo { display: none; } .wsic { width: 26px; height: 26px; } .wstick:hover input:not(:checked) ~ * { opacity: 1; } .wstick:hover input:not(:checked) { opacity: 0; } .wsany .wstick:hover > :not(input) { opacity: 0 !important; } .wsany .wstick:hover input { opacity: 1 !important; } }
 @media (max-width: 690px) { .wsh { display: none; } .wsnum { width: 28px; } .wspeople li:has(> small [data-wsonly]) { flex-wrap: wrap; padding: 3px 0; } .wspeople li > small:has([data-wsonly]) { flex: 1 0 100%; order: 1; padding-left: 30px; white-space: normal; } .wsaddr .wsbox { margin-left: calc(var(--d, 0) * var(--step) + 20px); } .wspeople select { max-width: 128px; } }

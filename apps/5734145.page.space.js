@@ -24,7 +24,6 @@
     const others = more(Hx('SayAccessFromASpaceAbove', "Access from {a space} above"), Hx('SayTheyAreInASpaceAboveThisOneSoTheyHaveAccessH8e7d', "They are in {a space} above this one, so they have access here too."), (p.above || []).map(m => row(m, inSpace(m.via), m.role === 'admin' ? '<span class="wsrole">' + esc(menuSay('TeamRoles', 'admin')) + '</span>' : '')))
       + more(Hx('SayNoAccessHereYet', "No access here yet"), Hx('SayTheyAreOnlyInSpacesUnderThisOneAddedHereThey3h4a', "They are only in {spaces} under this one. Added here, they have access to it and to every {space} under it."), below.map(m => row(m, m.places > 1 ? Hx('SayInSpacesUnderIt47ry', "in {} {spaces} under it", n(m.places)) : inSpace(m.via), can ? '<button type="button" class="btn small line" data-wsadd="' + esc(m.handle) + '" data-name="' + esc(m.name) + '">' + Hx('SayAdd', "Add") + '</button>' : '')));
     const asking = (p.asking || []).map(u => '<p class="wsask1">' + Hx('SayAskedToJoin4yt9', "{} asked to join", '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>') + ' <button type="button" class="btn small" data-wsletin="' + esc(u.handle) + '">' + Hx('SayLetIn', "Let in") + '</button> ' + out('data-wsdecline', u, Hx('SayDecline', "Decline")) + '</p>').join('');
-    const closes = p.space.canClose && (p.space.up || p.space.closed);      // one with none above it is closed to nobody
     const add = Tx('SayAddAMemberANameOrAHandle797s', "Add {a member}: a name or {a handle}"), entities = p.entities || [];
     /* What the project decided, and what is still open in it (apps/7880042.js), each with who said it and when; and whoever runs it decides what is open with one press */
     const kept = p.settled || { decided: [], open: [] }, lines = (title, list, decide) => {      // (the newest three of each, and the others at a press)
@@ -38,9 +37,7 @@
       + (entities.length ? '<p class="hint">' + Hx('SayPlacedInItWithNoAccountOnMenchSoNotCounted1l9k', "Placed in it with no account on {Mench}, so not counted: {}.", entities.map(u => '<a href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>' + (can ? ' <button type="button" class="linkbtn" data-wsremove="' + esc(u.handle) + '" data-name="' + esc(u.name) + '">' + Hx('SayTakeOut', "Take out") + '</button>' : '')).join(', ')) + '</p>' : '')
       + '<p class="hint">' + Hx('SayEveryoneAddedHereOpensItsIntentsItsTasksAndW3goy', "Everyone added here opens its {intents}, its {tasks} and what its {connections} bring in, and those of every {space} under it, and is on its {payroll}.") + (p.staff.length || p.off ? ' ' + Hx('SayStaffOfAConnectionHaveNoAccountAndOpenNothin9z25', "Staff of {a connection} have no account, and open nothing.") : '')
       + (p.off ? ' ' + Hx('SayMoreHaveGenieOffTurnItOnIn1ad5', "{} more have {Genie} off: turn it on in {}.", n(p.off), '<a class="at" href="' + urlOf('people') + '">' + esc(W('People')) + '</a>') : '') + '</p>'
-      + (p.settings || can || closes ? '<div class="wssets">' + ((p.settings || []).length ? '<div class="wsprof" data-wsprof>' + p.settings.map(f => dpField(f, p.near || [])).join('') + '</div>' : '')      // (what its profile asks: apps/42145.page.js)
-        + (closes ? '<label class="wsclose"><input type="checkbox" data-wsclose' + (p.space.closed ? ' checked' : '') + '> <span>' + Hx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") + ' <small class="dim">' + Hx('SayTheirPeopleKeepSeeingItsNameAndHowManyAreInI586y', "Their people keep seeing its name and how many are in it, and open nothing of it. For HR or pay.") + '</small></span></label>' : '')
-        + (can ? '<label class="wsclose"><input type="checkbox" data-wsshow' + (p.space.shows ? ' checked' : '') + '> <span>' + Hx('SayEverybodyMaySeeWhoIsInIt', "Everybody may see who is in it") + ' <small class="dim">' + Hx('SayWithoutThisOnlyWhoeverOpensItReadsItsListOfM06yq', "Without this, only whoever opens it reads its list of {members}.") + '</small></span></label>' : '') + '</div>' : '');
+      + ((p.settings || []).length ? '<div class="wsprof" data-wsprof>' + p.settings.map(f => dpField(f, p.near || [])).join('') + '</div>' : '');      // (what its profile asks: apps/42145.page.js)
   }
   // drawn under its line while it is open, and again only when it says something else: a name being typed stays
   function spaceDraw(w, li) {
@@ -100,10 +97,9 @@
     const li = b.closest('li, .wsask1'); if (li) li.classList.add('wsgone'); spaceSave(w, () => ({ ...body, space: w.handle, confirmed: true }), r => toast(said + stillSay(r))).then(() => { if (li) li.classList.remove('wsgone'); });
   });
   document.addEventListener('change', e => {
-    const el = e.target.closest && e.target.closest('.wsbody [data-wsprof], .wsbody [data-wsrole], .wsbody [data-wsclose], .wsbody [data-wsshow]'), w = el && spacesBy(el.closest('[data-wsid]').dataset.wsid); if (!w) return;
-    const d = el.dataset, on = el.checked, set = d.wsprof !== undefined, said = set ? dpRead(el) : null; if (set && !said) return;
-    spaceSave(w, () => ({ space: w.handle, ...(set ? { do: 'settings', ...said, confirmed: true } : d.wsrole ? { do: 'role', member: d.wsrole, role: el.value } : d.wsshow !== undefined ? { do: on ? 'show' : 'hide' } : { do: on ? 'close' : 'open' }) }),
-      () => toast(set ? Tx('SaySaved', "Saved") : d.wsrole ? Tx('SayRoleChanged', "Role changed") : d.wsshow !== undefined ? Tx('SaySaved', "Saved") : on ? Tx('SayClosedToTheSpacesAboveIt', "Closed to the {spaces} above it") : Tx('SayOpenToTheSpacesAboveIt', "Open to the {spaces} above it")));
+    const el = e.target.closest && e.target.closest('.wsbody [data-wsprof], .wsbody [data-wsrole]'), w = el && spacesBy(el.closest('[data-wsid]').dataset.wsid); if (!w) return;
+    const d = el.dataset, set = d.wsprof !== undefined, said = set ? dpRead(el) : null; if (set && !said) return;
+    spaceSave(w, () => ({ space: w.handle, ...(set ? { do: 'settings', ...said, confirmed: true } : { do: 'role', member: d.wsrole, role: el.value }) }), () => toast(set ? Tx('SaySaved', "Saved") : Tx('SayRoleChanged', "Role changed")));
   });
   // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
   // placed under @Space with its maker as its first member.

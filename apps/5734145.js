@@ -10,9 +10,8 @@
                          sorts them, says what it says of itself (its settings), puts it away. The same in every space under it
      its settings        are a dynamic profile (apps/42145.js): which there are, and what each can be, is Mench's to say (@TeamDefaults, a profile of whatever stands under @Workspaces), such as
                          its currency, its language and its time zone. Said by whoever runs it, and by whoever is in it and was given the key action @MayChangeProjectSettings, who changes its name and its picture too.
-                         Whether it is closed and whether everybody may see who is in it stand in that profile as well, and are changed here alone, by the rules of each
+                         Two of them keep a rule of their own besides (`fixed`): closing it to the spaces above it takes an administrator of the space itself, and showing everybody who is in it, whoever runs it
      moving a space       takes who runs the space it leaves (at the top, the space itself) and the space it joins
-     closing a space      takes an administrator of the space itself
      starting one         takes the key action @MayStartSpaces: a new one, an entity made one, a copy. But whoever signs up on a site
                          that takes companies on begins with one, their company (`begins`)
      whoever made it     is its first administrator, and steps down or leaves like any other. Somebody always runs a space
@@ -38,7 +37,7 @@ const { needs, within, no } = require('../rights'), MAKES = 'MayMakeAdministrato
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
+const BORN = ['Workspaces', 'TeamDefaults', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -160,25 +159,29 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me);
     if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}"));
     if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));
-    const at$ = await ids(), [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), sets = within(me, SETS, w), says = sets ? await asked(me, t, at$.workspaces) : undefined;
+    const at$ = await ids(), [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), sets = within(me, SETS, w), says = sets ? await asked(me, t, at$) : undefined;
     const at = id => shown(p.byId.get(id)), places = id => spaces.placed(p, t.id, id).length || undefined;
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
     const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
-    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, roles: within(me, MAKES, w) || undefined, sets: sets || undefined, role: w.role,
+    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up ? shown(p.byId.get(t.up)) : null }, runs: w.runs, roles: within(me, MAKES, w) || undefined, sets: sets || undefined, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
       settings: says, connections: w.connections };
   }
-  /* What a space says of itself beyond its name and its picture, as its settings ask it: the fields of its profile but for those that are changed here by rules of their own (`fixed`), each as the editor of an entity shows it */
-  const asked = async (me, t, at) => { const not = await fixed(me, t); return profiles().shown(await profiles().of(q, me, { id: t.id }, null, at)).profiles.flatMap(x => x.fields).filter(f => !not.has(f.id)); };
-  const fixed = async (me, u) => { const at = (await spaces.now()).byId.has(N(u.id)) ? await ids() : {}; return new Set([at.closedteams, at.spacesthatshowtheirpeople].map(N).filter(Boolean)); };
+  /* What a space says of itself beyond its name and its picture, as its settings ask it: the fields of one profile of it (@TeamDefaults), each as the editor of an entity shows it. A space has other profiles, such as what its AI models go by, which stand in that editor */
+  const settings = at => N(at.teamdefaults) || -1, asked = async (me, t, at) => profiles().shown(await profiles().of(q, me, { id: t.id }, null, settings(at))).profiles.flatMap(x => x.fields);
+  /* Those of them this member may not change, whoever they are beside that: it is closed to the spaces above it, and opened again, by an administrator placed in it itself, and where one is above it; and whether everybody may see who is in it is said by whoever runs it.
+     `wrong`: why a field of a space cannot be said now. One is closed only while somebody of its own runs it, as nobody above does any more */
+  const fixed = async (me, u) => { const t = (await spaces.now()).byId.get(N(u.id)); if (!t) return new Set(); const at = await ids(), how = await spaces.of(me), closes = (t.up || t.closed) && (t.people.get(me.id) === 'admin' || how.boss);
+    return new Set([closes ? 0 : at.closedteams, how.runs.has(t.id) ? 0 : at.spacesthatshowtheirpeople].map(N).filter(Boolean)); };
+  const wrong = async (u, field) => { const t = (await spaces.now()).byId.get(N(u.id)); return t && N(field) === N((await ids()).closedteams) && ![...t.people.values()].includes('admin') ? Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name) : ''; };
   // what it goes by where it does not say: the time zone of the nearest space above it that says one, or that of the site. In words, by the field: Map(number → words)
   async function unsaid(me, u) {
     const p = await spaces.now(), t = p.byId.get(N(u.id)), at = t ? await ids() : {}, field = N(at[zones.FIELD.toLowerCase()]) || 0; if (!field) return new Map(); const z = await zones.now(q), from = z.from(t.up) ? p.byId.get(z.from(t.up)) : null, zone = z.of(t.up), name = (new Map(await zoneNames())).get(zone) || zone;
     return new Map([[field, from ? Sx('SayAsHasIt64yf', "{}, as {} has it", name, from.name) : Sx('SayUntilYouChooseOne5fz2', "{}, until you choose one", name)]]);
   }
-  // may this member change what a space is called and how it looks: whoever runs it, and whoever was given its settings there
-  const changes = async (me, u) => { const p = await spaces.now(), t = u && p.byId.get(N(u.id)); if (!me || !t) return false; const how = await spaces.of(me); return within(me, SETS, { id: t.id, runs: how.runs.has(t.id), opens: how.opens.has(t.id) }); };
+  // may this member change what a space is called and how it looks: whoever runs it, and whoever was given its settings there. The number of the one profile of it they change with that, or 0
+  const changes = async (me, u) => { const p = await spaces.now(), t = u && p.byId.get(N(u.id)); if (!me || !t) return 0; const how = await spaces.of(me); return within(me, SETS, { id: t.id, runs: how.runs.has(t.id), opens: how.opens.has(t.id) }) ? settings(await ids()) : 0; };
   // (entities: what is placed in it that has no account, and so is in no space: `others` is Payroll's, the staff it could take)
   // Which of these entities are spaces; whether a member runs one; how many a member has: the number beside Spaces in a left menu and on its tab in People, and the one its page says over the list. One
   // that is put away is not counted, nor is any under it, nor one that is closed to them
@@ -320,23 +323,6 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         for (const id of spaces.runners(p, t.id)) if (id !== me.id) Promise.resolve(tell(id, { title: Sx('SayAsksToJoin0g81', "{} asks to join {}", me.name || '@' + me.handle, t.name), to: '/@' + me.handle, tag: 'j' + t.id + '-' + me.id })).catch(() => {}); }      // whoever runs it, on their phone (apps/3541686.phone.js)
       return done('asked to join space ' + t.id, { asked: t.handle });
     }
-    if (what === 'close' || what === 'open') {
-      if (!at.closedteams) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-      if (t.people.get(me.id) !== 'admin' && !how.boss) only(Sx('SayOnlyAnAdministratorPlacedInItselfClosesOrOpe23un', "Only {an administrator} placed in {} itself closes or opens it", t.name));
-      if (t.closed === (what === 'close')) return { ok: true, already: true };
-      if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name));
-      await write(async run => { if (what === 'close') return add(run, site, me, IN, { entity_in: at.closedteams, entity_out: t.id });
-        for (const l of await mench.links(run, { entity_in: at.closedteams, entity_out: t.id, entity_type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
-      return done((what === 'close' ? 'closed' : 'opened') + ' space ' + t.id);
-    }
-    // who is in it is told to whoever opens it, and with this to everybody (spaces.js)
-    if (what === 'show' || what === 'hide') {
-      mustRun(t); if (!at.spacesthatshowtheirpeople) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-      if (t.shows === (what === 'show')) return { ok: true, already: true };
-      await write(async run => { if (what === 'show') return add(run, site, me, IN, { entity_in: at.spacesthatshowtheirpeople, entity_out: t.id });
-        for (const l of await mench.links(run, { entity_in: at.spacesthatshowtheirpeople, entity_out: t.id, entity_type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
-      return done((what === 'show' ? 'shows everybody the people of' : 'keeps to itself the people of') + ' space ' + t.id);
-    }
     if (what === 'archive' || what === 'unarchive') {
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
       if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, interactions: 0 };
@@ -366,7 +352,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     }
     if (what === 'settings') {
       if (!within(me, SETS, { id: t.id, runs: runs(t), opens: how.opens.has(t.id) })) only(no(t.name));
-      const n = await write(run => profiles().save(run, site, me, { id: t.id }, { fields: body.fields, sure: body.confirmed === true }, at.workspaces)).catch(e => { if (e instanceof profiles().Ask) return e.list; throw e; }); if (Array.isArray(n)) return { ok: false, ask: n };      // (an answer that is given up is asked once more)
+      const n = await write(run => profiles().save(run, site, me, { id: t.id }, { fields: body.fields, sure: body.confirmed === true }, settings(at))).catch(e => { if (e instanceof profiles().Ask) return e.list; throw e; }); if (Array.isArray(n)) return { ok: false, ask: n };      // (an answer that is given up is asked once more)
       return n ? done('changed the settings of space ' + t.id) : { ok: true, already: true };
     }
     /* A new teammate: { name, email, phone, role, lead }. The account first, on the entity they are already where they are somebody's lead, then their place here, as anybody is added. One of the two is enough to log in with. Where somebody has one of them already nothing
@@ -439,6 +425,6 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   // the currencies, by name: the entities under @PaymentCurrency whose place there says their letters (CAD), [{ id, handle, name, cover, code }]; and the time zones Mench knows, each by what the time zone database calls it: [[America/Vancouver, its name]]
   const currencies = () => memory.made('the currencies there are', async () => (await entities.under(q, CURRENCIES)).map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).filter(c => c.code).sort((a, b) => a.name.localeCompare(b.name))), letters = async () => new Map((await currencies()).map(c => [c.id, c.code]));
   const zoneNames = () => memory.made('the time zones Mench knows', async () => { const at = await ids(); return at.timezones ? (await entities.under(q, at.timezones)).filter(z => zones.ok(z.value)).map(z => [z.value, z.name]) : []; });
-  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, changes, fixed, unsaid, count, reach, currencies, mates, coverOf };
+  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, changes, fixed, wrong, unsaid, count, reach, currencies, mates, coverOf };
 };
 module.exports.seat = seat;

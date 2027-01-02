@@ -22,7 +22,7 @@ const company = () => spaces.stub([
   { id: 5, handle: 'USA', shows: true, people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
 /* The app over a Mench that says who somebody is, keeps what is written, and knows nothing else */
 function app(more = {}) {
-  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950, timezones: 951, spacesthatshowtheirpeople: 952 };
+  company(); const wrote = [], ids = { workspaces: 900, teamdefaults: 899, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950, timezones: 951, spacesthatshowtheirpeople: 952 };
   let last = 5000;
   const run = async (sql, args = []) => {
     const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, replaces: c.replaces ?? null }); return ++last; }); if (wrote1) return wrote1;
@@ -32,12 +32,11 @@ function app(more = {}) {
     if (/l\.entity_in AS list/.test(sql) && args[0].includes(ids.timezones)) return [['Vancouver Time', 'America/Vancouver'], ['Ho Chi Minh City Time', 'Asia/Ho_Chi_Minh'], ['Nowhere Time', 'Nowhere/Land'], ['No Time', null]].map(([name, value], i) => ({ list: ids.timezones, id: 960 + i, handle: 'Z' + i, name, cover: '', value, born: 'z' + i }));
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
     if (/^SELECT id, entity_out FROM mench\.active_links l WHERE l\.entity_type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
-    if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && [ids.closedteams, ids.spacesthatshowtheirpeople].includes(args[0])) return [{ id: 4200 }];
     if (/^SELECT id, entity_type AS type, value FROM mench\.active_links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
-  // the dynamic profile of a space, as apps/42145.js keeps it: three fields of a list, and the two that are changed by rules of their own
-  const profiles = { Ask: class extends Error {}, shown: x => x, of: async (q, me, u, site, only) => ({ profiles: [{ fields: only === ids.workspaces ? [906, 907, 904, 952].map(id => ({ id })) : [] }] }), save: async (run, site, me, u, body, only) => { if (body.fields.gone && !body.sure) throw Object.assign(new profiles.Ask(), { list: ['Currency: CAD'] }); wrote.push({ by: me.id, type: 'profile', to: u.id, only }); return 1; } };
+  // the settings of a space, one of its dynamic profiles as apps/42145.js keeps them: two fields of a list, and the two that keep rules of their own
+  const profiles = { Ask: class extends Error {}, shown: x => x, of: async (q, me, u, site, only) => ({ profiles: [{ fields: only === ids.teamdefaults ? [906, 907, 904, 952].map(id => ({ id })) : [] }] }), save: async (run, site, me, u, body, only) => { if (body.fields.gone && !body.sure) throw Object.assign(new profiles.Ask(), { list: ['Currency: CAD'] }); wrote.push({ by: me.id, type: 'profile', to: u.id, only }); return 1; } };
   return { wrote, ...make({ pool, q: run, profiles: () => profiles, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
 }
 
@@ -50,10 +49,8 @@ test('who may do what: every action, for each kind of person, and nothing is wri
     ['move', { space: 'Canada', under: '', confirmed: true }, 'boss fay'], ['move', { space: 'Cleaning', under: 'Ops' }, 'boss fay'], ['move', { space: 'Cleaning', under: 'USA' }, 'boss'], ['move', { space: 'USA', under: 'Ops' }, 'boss'],
     // sorted among the spaces it stands with: by who runs the space above, and at the top of one's own list by whose list it is
     ['move', { space: 'Canada', before: '' }, 'boss eve fay'], ['move', { space: 'Ops', before: '' }, 'cal fay'], ['move', { steps: [{ space: 'Canada', under: 'Ops', before: '' }, { space: 'USA', under: 'Ops', before: 'Canada' }] }, 'boss'],
-    // closing takes an administrator placed in the space itself; and nobody above a closed space does anything in it
-    ['close', { space: 'Canada' }, 'boss eve'], ['open', { space: 'HR' }, 'boss gil'], ['add', { space: 'HR', member: 'lou' }, 'boss gil'], ['settings', { space: 'HR', fields: { 906: { options: [77] } } }, 'boss gil'],
-    // who is in it, told to everybody or kept to whoever opens it
-    ['show', { space: 'Canada' }, 'boss eve fay'], ['show', { space: 'HR' }, 'boss gil'], ['hide', { space: 'USA' }, 'boss uma'],
+    // nobody above a closed space does anything in it
+    ['add', { space: 'HR', member: 'lou' }, 'boss gil'], ['settings', { space: 'HR', fields: { 906: { options: [77] } } }, 'boss gil'],
     // one's own to do, whoever one is
     ['leave', { space: 'Cleaning', confirmed: true }, 'dee'], ['leave', { space: 'Ops', confirmed: true }, 'cal'], ['join', { space: 'USA' }, 'boss cal dee eve fay gil lou uma'], ['new', { name: 'Of my own' }, 'boss cal dee eve fay gil lou uma']];
   for (const [what, body, who] of may) {
@@ -169,11 +166,15 @@ test('what the page is sent: a tree in its order, a closed space with nothing bu
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
 });
-test('its settings are a profile of every space: whoever runs it is told what it asks and says it, and so is whoever is in it and was given that, with its name and its picture; closing it and showing its people keep rules of their own', async () => {
+test('its settings are a profile of every space: whoever runs it is told what it asks and says it, and so is whoever is in it and was given that, with its name and its picture; closing it takes an administrator placed in it itself, and showing its people whoever runs it', async () => {
   const who = (h, at) => ({ id: P[h], handle: h, ...(at ? { at: { maychangeprojectsettings: { [T[at]]: 'one' } } } : {}) }), asks = async (me, space) => ((await app().one(me, space)).settings || []).map(f => f.id), set = async (me, body) => { const a = app(), r = await a.act({ id: 1 }, me, { do: 'settings', space: 'Canada', fields: { 906: { options: [77] } }, ...body }).catch(e => e); return r instanceof Error ? r.message : r.ask || a.wrote.map(w => [w.to, w.only]); };
-  assert.deepStrictEqual([await asks(who('fay'), 'Ops'), await asks(who('cal'), 'Canada'), await asks(who('cal', 'Canada'), 'Canada'), await asks(who('cal', 'Canada'), 'Ops')], [[906, 907], [], [906, 907], []]);
-  assert.match(await set(who('cal')), /^Only whoever runs Canada does that, and members who were given it/); assert.deepStrictEqual([await set(who('cal', 'Canada')), await set(who('fay')), await set(who('fay'), { fields: { gone: {} } }), await set(who('fay'), { fields: { gone: {} }, confirmed: true })], [[[T.Canada, 900]], [[T.Canada, 900]], ['Currency: CAD'], [[T.Canada, 900]]]);
-  const a = app(), may = async (me, h) => a.changes(me, { id: T[h] }); assert.deepStrictEqual([await may(who('cal'), 'Canada'), await may(who('cal', 'Canada'), 'Canada'), await may(who('fay'), 'Canada'), await may(who('fay'), 'HR'), await a.changes(who('fay'), { id: P.cal }), [...await a.fixed(null, { id: T.Ops })], [...await a.fixed(null, { id: P.cal })]], [false, true, true, false, false, [904, 952], []]);
+  assert.deepStrictEqual([await asks(who('fay'), 'Ops'), await asks(who('cal'), 'Canada'), await asks(who('cal', 'Canada'), 'Canada'), await asks(who('cal', 'Canada'), 'Ops')], [[906, 907, 904, 952], [], [906, 907, 904, 952], []]);
+  assert.match(await set(who('cal')), /^Only whoever runs Canada does that, and members who were given it/); assert.deepStrictEqual([await set(who('cal', 'Canada')), await set(who('fay')), await set(who('fay'), { fields: { gone: {} } }), await set(who('fay'), { fields: { gone: {} }, confirmed: true })], [[[T.Canada, 899]], [[T.Canada, 899]], ['Currency: CAD'], [[T.Canada, 899]]]);
+  const a = app(), may = async (me, h) => a.changes(me, { id: T[h] }); assert.deepStrictEqual([await may(who('cal'), 'Canada'), await may(who('cal', 'Canada'), 'Canada'), await may(who('fay'), 'Canada'), await may(who('fay'), 'HR'), await a.changes(who('fay'), { id: P.cal })], [0, 899, 899, 0, 0], 'the one profile that goes with what it is called');
+  const can = async (space, field) => { const out = []; for (const h of Object.keys(P)) if (!(await a.fixed(who(h, space), { id: T[space] })).has(field)) out.push(h); return out.sort().join(' '); };
+  assert.deepStrictEqual([await can('Canada', 904), await can('HR', 904), await can('Ops', 904), await can('USA', 904)], ['boss eve', 'boss gil', '', ''], 'closed, and opened again, by an administrator placed in it itself: and not where nothing is above it');
+  assert.deepStrictEqual([await can('Canada', 952), await can('HR', 952), await can('USA', 952)], ['boss eve fay', 'boss gil', 'boss uma'], 'shown to everybody by whoever runs it');
+  assert.deepStrictEqual([await a.wrong({ id: T.Cleaning }, 904), await a.wrong({ id: T.Canada }, 904), await a.wrong({ id: T.Cleaning }, 952), await a.wrong({ id: P.cal }, 904), [...await a.fixed(who('fay'), { id: P.cal })]], ['Give Cleaning an administrator of its own first', '', '', '', []]);
 });
 test('a space says who an intent kept to it reaches: everyone who can read the intent, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
@@ -262,10 +263,10 @@ async function whole(url) {
     await act('di', { do: 'join', space: 'Night' }); is([await tree('di'), (await a.list(who.di)).asked.map(t => t.handle), (await a.list(who.bo)).list.find(w => w.handle === 'Night').asking], ['', ['Night'], 1]);
     await no('cy', { do: 'letin', space: 'Night', member: 'di' }, Refuse); await act('bo', { do: 'letin', space: 'Night', member: 'di' }); is([await tree('di'), (await a.list(who.di)).asked], ['Night 3', []]);
     // closed to the spaces above: its name and its count, and nothing else
-    await no('bo', { do: 'close', space: 'Night' }, /placed in Night itself/); await act('ada', { do: 'close', space: 'Canada' });
+    const shut = await add(who.ada.id, IN, { in: L.closedteams, out: spaces.find(await spaces.now(), 'Canada').id }); beat++;
     is(await tree('ada'), 'Company 4\n  Canada 4\n    Night 3\n  USA 1', 'who is placed in a closed space opens it all the same');
     await act('ada', { do: 'leave', space: 'Canada', confirmed: true }); is(await tree('ada'), 'Company 4\n  Canada (closed) 4\n  USA 1'); await assert.rejects(a.one(who.ada, 'Canada'), /do not belong/);
-    await no('ada', { do: 'move', space: 'Night', under: 'USA' }, /Only who runs Canada/); await act('bo', { do: 'open', space: 'Canada' }); is(await tree('ada'), 'Company 4\n  Canada 4\n    Night 3\n  USA 1');
+    await no('ada', { do: 'move', space: 'Night', under: 'USA' }, /Only who runs Canada/); await add(who.bo.id, require('../ids').REMOVAL, { replaces: shut }); beat++; is(await tree('ada'), 'Company 4\n  Canada 4\n    Night 3\n  USA 1');
     // whoever made a space leaves it for good, while somebody runs it from above
     is((await a.one(who.bo, 'Canada')).members.map(m => m.handle), ['bo'], 'ada made Canada, left it, and is not put back');
     // somebody placed in several spaces under one, added to the one above: asked first, then kept there or taken out of every one of them

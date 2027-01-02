@@ -8,12 +8,13 @@
      open to everyone     of whoever writes what the site works by: an administrator, and whoever was given @MayChangeRules. For everybody who holds the superpower, wherever that is
      kept to a space      of whoever runs that space, and of those above: for whoever holds it there, in what is asked of that space or of none
      kept to somebody     of those above, for them alone
+   What names the superpower that gives everything (@SuperpowerOfIdeation) is about administrators, and not how one thing is done: nothing comes with that one.
    What anybody else writes about a superpower is what they say, and leads nobody's AI. One that gives way to another intent, as whoever may decide that said (apps/3904406.tied.js, gone), is told by the words of that one.
 
    An answer is told whole those that bear on what is asked, and of the others their titles, so that nothing is spent on what has nothing to do with it (apps/7723776.context.js). Genie, which answers a guest, is told those of whoever asks it that come with what
    lets them answer guests (`giving`, apps/7704294.js). Only what everybody who reads the answer may read is told. */
 const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits'), born = require('../born');
-const { MENTION } = require('../ids'), { parse } = /** @type {any} */ (require('./7704290')), { aloneIn } = /** @type {any} */ (require('./10430366'));
+const { MENTION } = require('../ids'), { IDEATION } = require('../rights'), { parse } = /** @type {any} */ (require('./7704290')), { aloneIn } = /** @type {any} */ (require('./10430366'));
 const skill = require('../skills').reads({ GoByWhatComesWithASuperpower: { may: 'others count', lists: { skills: 'of, says', 'others?': 'one' } } });      // what a model is told, as Mench has it
 const MOST = require('../numbers')({ each: 'CharactersToldOfASuperpowersSkill', all: 'SuperpowersSkillsToldOfAnAnswer' });
 const N = Number, cut = (/** @type {string} */ t, /** @type {number} */ n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
@@ -44,7 +45,7 @@ module.exports = ({ q, pub, rights, by, tells, gone = async () => new Map(), pas
   const read = async (/** @type {any[]} */ rows) => { const names = rows.length ? await pub.lookup(q, rows.map(r => r.body), []) : null; return rows.map(r => { const x = parse(pub.named(r.body, names)); return { id: N(r.id), version: N(r.version), hashtag: r.hashtag, creator: N(r.creator), name: x.name, when: x.when, how: x.how }; }); };
   /** Every skill that comes with a superpower, in the order they were written @returns {Promise<Skill[]>} */
   const every = () => made('the skills that come with the superpowers', async () => {
-    const at = await born.idsOf(q, ['Skill', 'Skills']), kinds = [N(at.skill), N(at.skills)].filter(Boolean), powers = (await rights.powers()).map((/** @type {any} */ p) => p.id); if (!kinds.length || !powers.length) return [];
+    const at = await born.idsOf(q, ['Skill', 'Skills']), kinds = [N(at.skill), N(at.skills)].filter(Boolean), powers = (await rights.powers()).filter((/** @type {any} */ p) => p.born !== IDEATION).map((/** @type {any} */ p) => p.id); if (!kinds.length || !powers.length) return [];
     const rows = [...new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: powers, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id')).map(r => [N(r.id), r])).values()].filter(r => { const alone = aloneIn(r.body); return alone.some((/** @type {number} */ id) => kinds.includes(id)) && alone.some((/** @type {number} */ id) => powers.includes(id)); });
     const { kept } = await limits.whom(q, rows.map(r => N(r.id))); return (await read(rows)).map((x, i) => ({ ...x, of: aloneIn(rows[i].body).filter((/** @type {number} */ id) => powers.includes(id)), kept: kept.get(x.id) || [] })).filter(r => r.name);
   }, { of: rows => rows.map((/** @type {any} */ r) => r.id) });
