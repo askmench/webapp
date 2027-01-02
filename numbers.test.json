@@ -995,6 +995,7 @@
  "SentFromOneAddressAnHour": 6,
  "SentThroughOnePageAnHour": 60,
  "FormsFromOneAddressAnHour": 20,
+  "CharactersOfARecipientNameInAnAlertTitle": 60,
  "FormsForOneHomeAnHour": 30,
  "EstimatesAnHour": 40,
  "MessagesFromOneAddressAnHour": 60,
