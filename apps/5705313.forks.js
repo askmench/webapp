@@ -25,16 +25,22 @@ function read(d) {
    home            the home site: { id, host }
    sites           every site of this Mench: [{ id, handle, name, hosts }]
    began           when it last took over what was new where it began, or nothing where it began by itself (5705313.js, keeps)
-   build           the version of the code it runs;  tests: how they did the last time, { passed, total } or null;  customers: how many companies Genie works for
+   build           the version of the code it runs;  tests: how they did the last time, { passed, total } or null
    freeHandle      a handle nobody has, made from a name
    may             whether somebody may make a fork, or say what this one tells;  edits: whether they may change an entity of this Mench (me, id)
    ask             how another server is asked (outbound.js) */
-module.exports = ({ q, pool, home, sites, began, build = () => '', tests = () => null, customers = async () => 0, freeHandle, may, edits = async () => false, ask = outbound.call, pub: { Say, Refuse }, moved = () => {}, log = () => {}, now = Date.now }) => {
+module.exports = ({ q, pool, home, sites, began, build = () => '', tests = () => null, freeHandle, may, edits = async () => false, ask = outbound.call, pub: { Say, Refuse }, moved = () => {}, log = () => {}, now = Date.now }) => {
   const silent = new Map();                                 // those that did not answer the last time: entity → since when
   const ids = async () => { const at = await born.idsOf(q, [LIST, TELLS, ...Object.values(SAYS)]), of = h => N(at[h.toLowerCase()]) || 0; return { list: of(LIST), tells: of(TELLS), ...Object.fromEntries(KEYS.map(k => [k, of(SAYS[k])])) }; };
   const signed = me => { if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); return me; };
 
   /* ---------- on a fork ---------- */
+  // its customers: how many companies Genie works for, each of them one that a connection brings homes in for (@PMSCompanyOf, as Billing bills it) where Genie is on for one of these
+  async function customers() {
+    const at = await born.idsOf(q, ['PMSCompanyOf', 'GenieActivated']), brings = N(at.pmscompanyof) || 0, on = N(at.genieactivated) || 0, alone = a => `${a}.entity_type = ${INCLUDE} AND ${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
+    return !brings || !on ? 0 : (await mench.links(q, { entity_type: INCLUDE, entity_in: brings, entity_out: mench.SOME, num: mench.SOME, alone: true,
+      if: `l.entity_out IN (SELECT h.entity_in FROM mench.active_links g JOIN mench.active_links h ON h.entity_out = g.entity_out AND h.entity_in IS NOT NULL AND ${alone('h')} WHERE g.entity_in = :on AND g.entity_out IS NOT NULL AND ${alone('g')})`, given: { on } }, 'DISTINCT l.num')).length;
+  }
   const marked = async (at, all) => (at.tells ? (await mench.links(q, { entity_in: at.tells, entity_type: INCLUDE, entity_out: all.map(s => N(s.id)), alone: true }, 'l.id, l.entity_out', 'l.id DESC')).map(l => ({ id: N(l.id), site: N(l.entity_out) })) : []);
   /** What this Mench would say of itself: { fork, name, entity, version, updated, tests, customers }, or null where it is no fork @param {any} [site] the one it is called after */
   async function would(site) {

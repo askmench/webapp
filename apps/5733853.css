@@ -33,7 +33,6 @@
 .gbcb small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .gbca { display: inline-flex; flex: none; align-items: center; gap: 4px; margin: 0 -6px 0 auto; }
 .gbc > .lmesw { margin-left: auto; }
-.gbc > .gbmost { width: 96px; flex: none; margin-left: auto; text-align: right; }
 .gbst { display: inline-block; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .gbst.paid { border-color: var(--green); color: var(--green); }
 .gbst.unpaid { border-color: var(--amber); color: var(--warn); }

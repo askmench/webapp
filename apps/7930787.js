@@ -100,9 +100,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   // The number beside the tab: what is suggested for the homes Genie is on for. null while they are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000, action: [READS, PRICES] }); return all ? all.lines.filter(l => !l.off && !l.inactive).reduce((k, l) => k + open(l, all.today).length, 0) : null; }
 
-  // How many nights of the next 30 days stand empty between two stays of these homes. null while they are still being read
-  async function gaps(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000, action: [READS, PRICES] }); return all ? all.lines.filter(l => !l.off && !l.inactive).reduce((n, l) => n + (Number(l.is.gaps) || 0), 0) : null; }
-
   // GET /api/pacereport/nights?listing=: what each of its coming nights costs, as its pricing tool says now, for whoever made the connection to it
   async function nights(me, { listing = '' } = {}) {
     signedIn(me);
@@ -171,6 +168,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page, count, gaps, nights, act, readMarket, loopRun, linked, goalsIn };
+  return { page, count, nights, act, readMarket, loopRun, linked, goalsIn };
 };
 Object.assign(module.exports, { READ, percentOf, asDay });

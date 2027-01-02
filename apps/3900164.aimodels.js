@@ -137,7 +137,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   }
   // the lines every intent of an answer names its people with: who asked, and, when the key of a connection somebody else shared paid, whose key it is
   const peopleLines = (me, h, limited, m) => { const mark = limited ? m.mark(GRANT) : m.mark(AI_LINKS[0]), other = h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner : null;
-    return mark + me.handle + ' ' + (other ? SAID.shared : SAID.asked) + (other ? '\n' + (h.shared.included ? m.mark(AI_LINKS[0]) : mark) + other.handle + ' ' + SAID.paid : ''); };      // (included: the AI that is in what Genie costs. Whoever pays is named, and reads nothing of it: apps/5733853.included.js)
+    return mark + me.handle + ' ' + (other ? SAID.shared : SAID.asked) + (other ? '\n' + mark + other.handle + ' ' + SAID.paid : ''); };
   const payerOf = (me, h) => (h && h.shared && h.shared.owner.id !== me.id ? h.shared.owner.id : me.id);
 
   // When each AI app last answered this member, from the answers on Mench: app id → time

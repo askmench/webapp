@@ -14,13 +14,11 @@
     const say = document.querySelector('.fsay'); if (say) say.textContent = s.say;
     const end = document.querySelector('.fend a'); if (end) { end.classList.toggle('line', !!s.left); end.textContent = s.left ? Tx('SaySkipToTheFeed', "Skip to the {feed}") : Tx('SayOpenTheFeed', "Open the {feed}"); }
   }
-  /* A host's steps, where the home page shows what Genie does (@FirstStepsOfAHost): each leads to the page where it is done, and the last is done here. Which one is next stands on those pages too (hostNext), until none is left.
-     Where the AI that is in what Genie costs answers them (`hostIncluded`), no AI model is to be connected first */
-  let hostIncluded = false;
-  const hostKeys = r => { hostIncluded = !!r.included; return menuChoices('FirstStepsOfAHost').filter(e => e.key in r.done && (e.key !== 'ai' || !r.included)); }, hostTo = (key, r) => ({ company: '/', connect: r.systems ? urlOf('pms') + (urlOf('pms').includes('?') ? '&' : '?') + 'group=' + plainly(r.systems) : urlOf('pms'), genie: urlOf('listings'), ai: urlOf('pms') + '#aimodels' })[key];
+  /* A host's steps, where the home page shows what Genie does (@FirstStepsOfAHost): each leads to the page where it is done, and the last is done here. Which one is next stands on those pages too (hostNext), until none is left */
+  const hostKeys = r => menuChoices('FirstStepsOfAHost').filter(e => e.key in r.done), hostTo = (key, r) => ({ company: '/', connect: r.systems ? urlOf('pms') + (urlOf('pms').includes('?') ? '&' : '?') + 'group=' + plainly(r.systems) : urlOf('pms'), genie: urlOf('listings'), ai: urlOf('pms') + '#aimodels' })[key];
   // a booking system is connected by whoever was given that, and no home is here before. Whoever was not is told whom to ask, and goes on with what they can do
-  const hostMay = (e, r) => (e.key === 'ai' ? given('MayConnectAIModels') : e.key === 'answers' ? !r.included || r.done.genie : given('MayConnectApps') || !(e.key === 'connect' || (e.key === 'genie' && !r.done.connect)));
-  const hostDo = (e, r) => (!hostMay(e, r) ? (e.key === 'genie' || e.key === 'answers' ? '' : '<span class="dim">' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</span>' + ' <button type="button" class="btn small line" data-supask="' + (e.key === 'ai' ? 'MayConnectAIModels' : 'MayConnectApps') + '">' + Hx('SayAskForIt', "Ask for it") + '</button>')
+  const hostMay = (e, r) => (e.key === 'ai' ? given('MayConnectAIModels') : given('MayConnectApps') || !(e.key === 'connect' || (e.key === 'genie' && !r.done.connect)));
+  const hostDo = (e, r) => (!hostMay(e, r) ? (e.key === 'genie' ? '' : '<span class="dim">' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</span>' + ' <button type="button" class="btn small line" data-supask="' + (e.key === 'ai' ? 'MayConnectAIModels' : 'MayConnectApps') + '">' + Hx('SayAskForIt', "Ask for it") + '</button>')
     : e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
   let hostAll = false;                                       // nothing is left: not asked again while this page is open
   async function hostNext() {
@@ -36,7 +34,7 @@
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-hostanswers]'); if (!b || b.disabled) return;
-    if (!(await sure(Tx('SayLetGenieWriteAnAnswerToEachGuest3619', "Let {Genie} write an answer to each {guest}?"), Tx('SayTurnItOn', "Turn it on"), (hostIncluded ? Tx('SayTheAIThatDoesItIsInWhatGenieCostsTheAnswerWa2pir', "The AI that does it is in what {Genie} costs. The answer waits for you, and nothing is sent by itself. {AI Settings} turns it off again.") : Tx('SayEachMessageOfAGuestIsThenOneQuestionToYourAI28n3', "Each {message} of {a guest} is then one question to your {AI model}, paid on your own key. The answer waits for you, and nothing is sent by itself. {AI Settings} turns it off again.")), true))) return;
+    if (!(await sure(Tx('SayLetGenieWriteAnAnswerToEachGuest3619', "Let {Genie} write an answer to each {guest}?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayEachMessageOfAGuestIsThenOneQuestionToYourAI28n3', "Each {message} of {a guest} is then one question to your {AI model}, paid on your own key. The answer waits for you, and nothing is sent by itself. {AI Settings} turns it off again."), true))) return;
     b.disabled = true; const r = await post('/api/ai/feature', { feature: 'GenieGuestReplies', to: '' }).catch(() => null); b.disabled = false; if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); toast(Tx('SayGenieAnswersFromNowOn', "{Genie} answers from now on")); render();
   });
   views.firststeps = async () => {

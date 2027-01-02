@@ -170,7 +170,7 @@ const billed = (conns, how, me) => new Set(conns.filter(c => c.own || how.boss |
 // When a channel is quiet, a rating asks for a reset and a license ends soon is said by rules on Mench (apps/7949897.js); these are the numbers they go by, for the sentences that name one
 const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WARNS = { get quiet() { return onChannel.from('quiet'); }, get soon() { return onChannel.from('fewer'); }, get reset() { return onChannel.from('reset'); }, get license() { return warns.of('Licenses').from('renew'); } };
 const KNOWN = require('../numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
-const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', stars: 'StarsAHomeIsHeldTo', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce', offered: 'ChoicesOfAConnection', lanes: 'HomesInACalendar' });
+const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce', offered: 'ChoicesOfAConnection', lanes: 'HomesInACalendar' });
 const ROWS = require('../numbers')({ tags: 'SpacesNamedInARow', people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
 module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () => [], tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
@@ -2128,7 +2128,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     if (!st) return 0;
     if (what === 'customfields') { const g = await customGrid(me); return g && g.ok && !g.loading && !g.none ? g.fields.filter(f => f.n).length : g && g.none ? 0 : null; }      // Custom Fields: the fields that hold a value on a Genie listing
     if (what === 'licenses') { const r = await licenses(me, opts); return r && r.ok && !r.loading && !r.none ? r.percent : null; }      // Licenses: the share of the listings that count with a license
-    if (what === 'unlicensed') { const r = await licenses(me, opts); return r && r.ok && !r.loading ? r.missing || 0 : r && r.none ? 0 : null; }      // ...and how many of them have none
     if (what === 'reservations') { if (!(await ensure(st, ['listings', 'bookings'], 3000))) return null; return aheadNow(st, liveOf(st, await genieOf(st)), day(opts.day) || await siteDay()).length; }
     // Multi Calendar: the guests staying now, checked in on or before today and leaving after it, in a confirmed reservation of a
     // listing Genie is on for the listings Genie is on for, among those this member reads: with one, Calendar and Reservations
@@ -2147,8 +2146,6 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     }
     // Ratings: the rolling average, the last hundred ratings received out of 10, to one decimal; no number before the first rating
     if (what === 'ratings') { if (!(await ensure(st, ['listings'], 3000))) return null; const live = liveOf(st, await genieOf(st)), v = rollingOf((await ratingRows(st)).filter(x => x.listing && live(x.listing))).rating; return v === null ? null : Math.round(v * 10) / 10; }
-    // ...and the homes whose guests rate them under what a home is held to (@StarsAHomeIsHeldTo), by the same ratings of each
-    if (what === 'lowrated') { if (!(await ensure(st, ['listings'], 3000))) return null; const live = liveOf(st, await genieOf(st)), of = new Map(); for (const x of await ratingRows(st)) { const o = x.listing && live(x.listing) ? propertyOf(st, x.listing) : null; if (o) of.set(o.id, [...(of.get(o.id) || []), x]); } return [...of.values()].filter(rows => rollingOf(rows).rating < COUNTS.stars * 2).length; }
     // Listings: the ones Genie is on for, a unit of an activated multi-unit included, as the page's own "Genie on" counts
     if (what === 'listings') { if (!(await ensure(st, ['listings'], 3000))) return null; const on = await genieOf(st); let n = 0;
       for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (on.has(o.id) || (p && on.has(p.id))) n++; }

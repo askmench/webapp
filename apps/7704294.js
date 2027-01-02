@@ -249,7 +249,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const cat = catalogue(all, listingId, { room: Math.max(4000, Math.min(MOST.catalogue, MOST.all - lead)), about });
     let found = null;
     const usable = () => !!(found && found.reply && (found.skill || U.known));      // what has nothing to send is told in words, and never kept as an answer
-    const made = await ai.feature(site, me, BORN.feature, { own, space: N(p.id), may: () => read(me.id, HOUR.readings), ...asks(cat.text, cat.byNumber),
+    const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...asks(cat.text, cat.byNumber),
       limits, language: (words.length >= 12 && await pub.tongue(q, words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) { const said = found.law || []; found = settled(found, tree, answers); found.law = wrote.flatMap(w => w.law || []).filter(r => said.includes(r.tag.toLowerCase()));
           found.facts = stoodOn(found, known).map(id => byFact.get(id)).filter(Boolean); found.rule = held[found.rule - 1] || null; if (found.rule) found.person = found.person || found.rule.says; }
@@ -401,17 +401,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const rows = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intentId, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE, 'u.handle': { match: '^S[0-9a-f]{14}$' } }, 'u.handle, u.name', 'l.id');
     return { listing: (rows.find(r => r.name === 'Listing') || {}).handle || '', stay: (rows.find(r => r.name === 'Reservation') || {}).handle || '' };
   }
-  // whether the AI that is in what Genie costs answers them only once Genie is on for a home of theirs (apps/5733853.included.js), and what is said where nobody answers
-  const onceOn = async me => !!ai.included && ai.included.soon(me).catch(() => false);
-  const nobodySays = async me => (await onceOn(me) ? Sx('SayGenieAIAnswersFromTheDayGenieIsOnForOneOfYou2t9g', "{Genie AI} answers from the day {Genie} is on for one of your homes. To have it answer sooner, connect {an AI model} of your own in {Connectors}")
-    : Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
   // GET /api/genieai: the spaces, the chosen one's properties, who reads for the member, the switch, their chats, one chat opened, and what waits for a person
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const U = await entities();
     if (!U.ready) return { ok: true, ready: false };
     const spaces = await skills.spacesOf(me), want = String(query.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0] || null;
-    const by = await ai.featureBy(me, BORN.feature, true), out = { ok: true, ready: true, reader: by, later: (!by && await onceOn(me)) || undefined, spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs })), space: p ? p.handle : '' };
+    const by = await ai.featureBy(me, BORN.feature, true), out = { ok: true, ready: true, reader: by, spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs })), space: p ? p.handle : '' };
     if (!p) return { ...out, listings: [], chats: [], waiting: [], auto: { on: false, sure: SURE.usual }, can: {} };
     const rows = await chatRows(me), byKey = new Map();
     for (const r of rows) { const k = keyOf(r.value); if (!k) continue; const c = byKey.get(k) || { key: k, first: N(r.id), last: N(r.id), turns: 0 }; c.first = Math.min(c.first, N(r.id)); c.last = Math.max(c.last, N(r.id)); c.turns++; byKey.set(k, c); }
@@ -450,7 +446,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.ask.toLocaleString('en-US')));
     const spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(await nobodySays(me));
+    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     const lh = String(body.listing || '').replace(/^@/, ''), sh = String(body.stay || '').replace(/^@/, '');
     if (lh && !(p.listings || []).some(l => l.h === lh)) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
     const facts = lh || sh ? await portfolio.genieFacts(me, { listing: lh, reservation: sh, tells: await tellsFor(p) }) : { listing: null, stay: null };
@@ -460,7 +456,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const before = KEY.test(String(body.chat || '')) ? [...(await readingsOf((await chatRows(me, key)).map(r => N(r.id)))).entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];
     const turns = before.flatMap(t => [{ way: 'in', text: t.asked }, ...(t.reply ? [{ way: 'out', text: t.reply }] : [])]);      // where there was no reply, nothing was said to the guest
     const r = await reading(site, me, { p, facts, turns, asked: text, where: WHERE.say('chat', key), limits: [';@' + me.handle], own: true });
-    if (r.none) throw new Say(await nobodySays(me));
+    if (r.none) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, want: r.want || undefined, skill: r.skill, known: r.known, confidence: r.confidence, reply: r.reply, note: r.note, person: r.reply ? r.person : '', law: r.law, facts: r.facts, rule: r.rule }, skills: r.skills };
   }
 
@@ -471,7 +467,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!me0 || me0.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); const me = await withHandle(me0), words = (v, most) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, most), text = words(body.text, MOST.ask + 1), bare = v => String(v ?? '').replace(/^@/, '').trim().toLowerCase();
     if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the {guest} asks")); if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.ask.toLocaleString('en-US')));
     const spaces = await skills.spacesOf(me), p = body.space ? spaces.find(x => x.handle.toLowerCase() === bare(body.space)) : spaces[0]; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(await nobodySays(me));
+    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
     const l = body.listing ? (p.listings || []).find(x => [x.h, x.t].some(v => bare(v) === bare(body.listing))) : null; if (body.listing && !l) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
     const code = bare(body.reservation), found$ = code ? (/^s[0-9a-f]{14}$/.test(code) ? [{ h: 'S' + code.slice(1) }] : await portfolio.staysBy(me, { codes: [code], conns: p.conns })) : [], s = (found$ || [])[0]; if (code && found$ && !s) throw new Say(Sx('SayNoReservationThatIsNotOverHasTheCode42ea', "No {reservation} that is not over has the code {}", String(body.reservation).slice(0, 40)));
     let facts = found$ === null ? null : l || s ? await portfolio.genieFacts(me, { listing: l ? l.h : '', reservation: s ? s.h : '', tells: await tellsFor(p) }) : { listing: null, stay: null }; if (facts === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment")); if (s && !facts.stay) throw new Say(Sx('SayThatStayIsNotOneOfThisListings7hxg', "That stay is not one of this {listing}'s"));

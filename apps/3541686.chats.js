@@ -265,6 +265,6 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
   // The entities that stand for AI versions, whose answers in a chat belong to it
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
   // what keeps an agent that answers with an AI model it was given from answering this member now, or ''
-  const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => ''), answersLater = (site, me, id) => (greet ? greet().later(site, me, id).catch(() => false) : false);      // (later: the agent of the site, once Genie is on for a home of theirs)
-  return { conversations, speaks, askedThere, spokenBy, drafted, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, answersLater, agentSays, aiThreads, earlierTalks, goesOn, aiPairs, aiPairsSql, aiSets, asksNothing };
+  const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => '');
+  return { conversations, speaks, askedThere, spokenBy, drafted, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, earlierTalks, goesOn, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

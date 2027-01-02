@@ -85,7 +85,6 @@ function outcome(run) {
   // what the run itself sent or changed beyond its answers (an email to the intent's audience), and what it could not: each is said, so a view that did something is told from one that did nothing
   found.push(...(run.did || [])); trouble.push(...(run.undone || []));
   if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length && !(asked.held || []).some(h => h.stopped)) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh4kuh', "nobody was asked: one of its writer's own rules keeps this {intent} from every {AI model}")
-    : (asked.held || []).some(h => h.why) ? Sx('SayNobodyWasAsked5dro', "nobody was asked: {}", asked.held.find(h => h.why).why)      // (what it is that keeps the one it names from it, where that is known)
     : Sx('SayNobodyWasAskedNoAIModelThisIntentReferencesI9apf', "nobody was asked: no {AI model} this {intent} references is connected with its writer's key, and it names no {connection} of its writer"));
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
   if (open.length) return { state: 'open', found, trouble, value: cut(underWay(found, open)) };

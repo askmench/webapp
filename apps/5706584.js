@@ -23,14 +23,13 @@ const RANK_RULE = {
   rank: () => skill.both('RankTheSameThings', {}).system, sum: () => skill.both('SumUpEveryRanking', {}).system };
 module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf, treeOf, toldFor, toldAgent, shapeOf,
   askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest, manySays, write, add, protocol, standsNow, marks,
-  spacesFor, sharedFor, asked, writersOf, fields, spentSays, agents, askedOf, included }) => {
+  spacesFor, sharedFor, asked, writersOf, fields, spentSays, agents, askedOf }) => {
   const { Say } = pub;
   // A key shared with a space answers only while two budgets hold: its owner's own (everything their keys pay for) and
   // the space's (everything billed to it), each read from that entity's @AIHarness profile. '' when it may answer, else what to say.
   // An agent that was given one (`by`, apps/7694826.js) has a budget as a space has, and always one; and one person gets so many answers of it a day, so that nobody uses it up for everybody else.
   async function sharedStop(h, f, me = null) {
     if (!h || !h.shared) return '';
-    if (h.shared.included) return await included.stop(h) || ((await budgetOf(h.shared.owner, f, await harnessOf(h.shared.owner))).state === 'spent' ? harness.givenOwnerSays(h.shared.space.name) : '');      // (the AI that is in what Genie costs: apps/5733853.included.js)
     const { owner, space } = h.shared, agent = !!space.by, bo = await budgetOf(owner, f, await harnessOf(owner)), bw = await budgetOf(space, f, agent ? { month: await agents.givesMost(space, owner.id) } : await harnessOf(space), false, SAID.all('billed'));
     if (bw.state === 'spent') return agent ? harness.givenSpentSays(space.name, bw) : harness.sharedSpentSays(space.name, bw);
     if (bo.state === 'spent') return agent ? harness.givenOwnerSays(space.name) : harness.sharedOwnerSays(space.name);

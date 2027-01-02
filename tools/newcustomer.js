@@ -57,7 +57,6 @@ async function proof(base, logged, guesty, host = '', { log = () => {}, wait = 1
   };
   let next = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (next < jobs.length) await ask(jobs[next++]); })); for (const job of late) await ask(job, true);      // (one that was late while all the others were asked too is asked again by itself)
   if (seen < 10) wrong.push('the customer is shown what is theirs in ' + seen + ' answers only: nothing is proven by nobody else seeing it');
-  const told = (await talks()).find(x => hello && x.by === hello.by && x.hashtag !== hello.hashtag); if (told) log('Once it was all in: ' + String(told.text || '').split('\n')[0]);
   log(jobs.length + ' answers were read: ' + seen + ' of them hold what is the customer\'s, and ' + (wrong.length ? wrong.length + ' are not as they should be' : 'every one is as it should be') + '.');
   return wrong;
 }
