@@ -234,7 +234,7 @@
   // the two pages that are for their own people too: whether one is open as its guest opens it, by the key of a stay or the code on a wall
   const AS_GUEST = { gueststay: () => /^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)), homecodes: () => /^#\d/.test(location.hash) };
   function menuDraw(name) {
-    skipLink();
+    skipLink(); if (ME && ME.demo) late('demoBar').catch(() => {});      // (homes that are made up say so on every page: apps/7970506.page.demo.js)
     /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (apps/3904759.js), so its entries, their order,
        their names and their covers are changed there. The page holds no list of its own: a Mench without one has no menu. */
     const listed = LEGEND.leftMenu || [], role = k => listed.filter(e => e.says && e.says[k]);

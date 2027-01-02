@@ -1,12 +1,12 @@
 // https://mench.com/@43017 Guesty
-// A Guesty with nobody in it: it answers what the connector asks (apps/43017.js) as Guesty's Open API does, and every home, guest, stay, message and review in it is made up. So a whole import is
+// A Guesty with nobody in it, as a server of its own: it answers what the connector asks (apps/43017.madeup.js) as Guesty's Open API does, and every home, guest, stay, message and review in it is made up. So a whole import is
 // tried on a new Mench with no account, no key and no guest (tools/newcustomer.js). What Mench is, in full: https://mench.com/about
 //
 //   node tools/guesty.js <port>      SIZE_<client id>=listings,stays,guests,conversations,reviews      how much an account holds. A client ID that begins with demo opens one, whatever its secret is
 //
 // Its limits are Guesty's: five tokens a client ID. GET /__told says what it was asked, where it was told to call, every change it was sent, and how much each account holds.
 'use strict';
-const http = require('http'), crypto = require('crypto');
+const http = require('http'), crypto = require('crypto'), { answer } = require('../apps/43017.madeup');
 const PORT = Number(process.argv[2]) || 4320;
 const hex = (s, n = 24) => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, n);
 const pick = (a, i) => a[Math.abs(i) % a.length];
@@ -37,50 +37,16 @@ function account(client) {
   const posts = new Map(conversations.map((cv, i) => { const b = bookings[i % bookings.length], at = new Date(cv.createdAt).getTime(), u = users[i % users.length], n = 2 + i % 5; return [cv._id, Array.from({ length: n }, (_, k) => ({ _id: key('post' + i + '-', k), createdAt: iso(at + k * 3600000), module: { type: b.source === 'manual' ? 'email' : b.source }, sentBy: k % 2 ? 'host' : 'guest', from: k % 2 ? { _id: u._id, fullName: u.fullName } : { fullName: b.guest.fullName }, body: k % 2 ? 'Hello ' + b.guest.firstName + ', thank you for writing. We look into it at once.' : pick(ASKS, i + k) }))]; }));
   const reviews = Array.from({ length: R }, (_, i) => { const past = bookings.filter(b => b.status === 'confirmed' && new Date(b.checkOut).getTime() < NOW), b = past[i % Math.max(1, past.length)] || bookings[0], at = new Date(b.checkOut).getTime() + 2 * DAY; return { _id: key('review', i), channelId: 'airbnb2', reservationId: b._id, listingId: b.listingId, guestId: b.guestId, createdAt: iso(at), createdAtGuesty: iso(at + DAY), updatedAt: iso(at + DAY), rawReview: { id: String(i), overall_rating: 3 + (i % 3 === 0 ? 2 : i % 3), public_review: pick(['Great place, very clean.', 'Nice home, the shower was a little cold.', 'Perfect location and a kind host.'], i), submitted_at: iso(at), category_ratings: [{ category: 'cleanliness', rating: 4 + i % 2 }, { category: 'location', rating: 5 }] } }; });
   const replies = Array.from({ length: 10 }, (_, i) => ({ _id: key('reply', i), question: pick(['Early check-in', 'Wifi', 'Parking', 'Pets', 'Late checkout'], i), answer: 'Hello {{guest_first_name}}, ' + pick(['we can often let you in from noon.', 'the network is on the fridge.', 'there is a garage across the street.'], i), type: 'TEXT' }));
-  const a = { id, client, listings, bookings, guests, owners, users, fields, conversations, posts, reviews, replies, nights: new Map(), hooks: [], tokens: 0, asked: {}, changes: [], ms: 0 };
+  const a = { id, client, name: usa ? 'Demo Homes USA' : 'Demo Homes Canada', zone: 'America/Vancouver', listings, bookings, guests, owners, users, fields, conversations, posts, reviews, replies, nights: new Map(), hooks: [], tokens: 0, asked: {}, changes: [], ms: 0 };
   made.set(client, a); return a;
 }
 const tokens = new Map(), SLOW = Number(process.env.GUESTY_MS) || 0;
-const page = (rows, u) => { const skip = Number(u.searchParams.get('skip')) || 0, limit = Number(u.searchParams.get('limit')) || 25; return { results: rows.slice(skip, skip + limit), count: rows.length, limit, skip, total: rows.length }; };
-const cursor = (rows, u, size) => { const from = Number(Buffer.from(u.searchParams.get('cursorAfter') || '', 'base64').toString() || 0), got = rows.slice(from, from + size), next = from + size; return { rows: got, after: next < rows.length ? Buffer.from(String(next)).toString('base64') : '' }; };
 http.createServer((req, res) => {
   let body = ''; req.on('data', d => { body += d; }); req.on('end', () => setTimeout(() => {
     const u = new URL(req.url, 'http://x'), p = u.pathname.replace(/^\/v1/, ''), send = (code, o, h = {}) => { res.writeHead(code, { 'content-type': 'application/json', ...h }); res.end(o === undefined ? '' : JSON.stringify(o)); };
     if (p === '/__told') return send(200, [...made.values()].map(a => ({ client: a.client, tokens: a.tokens, asked: a.asked, hooks: a.hooks, changes: a.changes, holds: { listings: a.listings.length, bookings: a.bookings.length, guests: a.guests.length, conversations: a.conversations.length, messages: [...a.posts.values()].reduce((n, x) => n + x.length, 0), reviews: a.reviews.length } })));
     if (p === '/oauth2/token') { const f = new URLSearchParams(body), c = f.get('client_id') || ''; if (!/^demo/i.test(c)) return send(401, { error: 'invalid_client' }); const a = account(c); if (++a.tokens > 5) return send(429, { error: 'too many tokens' }, { 'retry-after': '3600' }); const t = 't' + crypto.randomBytes(18).toString('hex'); tokens.set(t, c); return send(200, { access_token: t, expires_in: 86400, token_type: 'Bearer', scope: 'open-api' }); }
     const c = tokens.get(String(req.headers.authorization || '').replace(/^Bearer /, '')); if (!c) return send(401, { message: 'Unauthorized' });
-    const a = account(c), kind = req.method + ' ' + p.replace(/[a-f0-9]{24}/g, ':id'); a.asked[kind] = (a.asked[kind] || 0) + 1;
-    const id = (/([a-f0-9]{24})/.exec(p) || [])[1];
-    if (req.method !== 'GET') {
-      let j = {}; try { j = JSON.parse(body || '{}'); } catch (e) { /* not JSON */ }
-      if (p === '/webhooks') { const h = { _id: hex('hook' + a.hooks.length + j.url), url: j.url, events: j.events }; a.hooks.push(h); return send(200, h); }
-      if (/^\/webhooks\//.test(p)) { const h = a.hooks.find(x => x._id === id); if (req.method === 'DELETE') { a.hooks = a.hooks.filter(x => x !== h); return send(200, {}); } if (h) Object.assign(h, { url: j.url, events: j.events }); return send(200, h || {}); }
-      if (/^\/availability-pricing\/api\/calendar\/listings\/[a-f0-9]{24}$/.test(p)) { const off = a.nights.get(id) || new Map(); a.nights.set(id, off); for (let t = Date.parse(j.startDate); t <= Date.parse(j.endDate); t += DAY) if (j.status === 'available') off.delete(day(t)); else off.set(day(t), j.note || ''); }      // nights closed by hand, and opened again
-      a.changes.push({ at: new Date().toISOString(), what: kind, body: JSON.stringify(j).slice(0, 300) }); return send(200, { _id: id || hex('new' + a.changes.length), data: { _id: hex('sent' + a.changes.length), createdAt: new Date().toISOString() } });
-    }
-    if (p === '/accounts/me') return send(200, { _id: a.id, name: /usa/i.test(c) ? 'Demo Homes USA' : 'Demo Homes Canada', timezone: 'America/Vancouver', email: 'demo@example.com' });
-    if (/^\/accounts\/.+\/custom-fields$/.test(p)) return send(200, a.fields);
-    if (/^\/properties-api\/custom-fields\//.test(p)) { const l = a.listings.find(x => x._id === id); return send(200, l ? l.__custom : []); }
-    if (p === '/properties-api/amenities/supported') return send(200, ['Wireless Internet', 'Kitchen', 'Heating', 'Washer', 'Free parking on premises']);
-    if (p === '/properties-api/complexes') return send(200, { results: [] });
-    if (p === '/listings/tags') return send(200, ['Genie', 'Downtown', 'Pet friendly']);
-    if (p === '/listings') { const act = u.searchParams.get('active'), ids = u.searchParams.get('ids'); let rows = a.listings; if (act !== null) rows = rows.filter(l => String(l.active) === act); if (u.searchParams.get('listed') !== null) rows = rows.filter(l => String(l.isListed) === u.searchParams.get('listed')); if (ids) rows = rows.filter(l => ids.split(',').includes(l._id)); return send(200, page(rows.map(({ __custom, ...l }) => l), u)); }
-    if (/^\/listings\/[a-f0-9]{24}$/.test(p)) { const l = a.listings.find(x => x._id === id); if (!l) return send(404, {}); const { __custom, ...x } = l; return send(200, x); }
-    if (p === '/integrations') return send(200, page([{ _id: hex('i1'), platform: 'airbnb2' }, { _id: hex('i2'), platform: 'bookingCom' }, { _id: hex('i3'), platform: 'homeaway2' }], u));
-    if (p === '/owners') return send(200, page(a.owners, u));
-    if (p === '/users') return send(200, page(a.users, u));
-    if (p === '/guests-crud') return send(200, page(a.guests, u));
-    if (/^\/guests-crud\//.test(p)) { const g = a.guests.find(x => x._id === id); return g ? send(200, g) : send(404, {}); }
-    if (p === '/reservations-v3/search' || p === '/reservations-reports/reservations/search') { const since = u.searchParams.get('filter[lastUpdatedAt][gte]'), one = u.searchParams.get('filter[reservationId]'); let rows = a.bookings; if (since) rows = rows.filter(b => b.lastUpdatedAt >= since); if (one) rows = rows.filter(b => b._id === one); return send(200, page(rows, u)); }
-    if (p === '/reservations-v3') { const ids = String(u.searchParams.get('reservationIds') || '').split(','); return send(200, a.bookings.filter(b => ids.includes(b._id))); }
-    if (/^\/availability-pricing\/api\/calendar\/listings\/minified\//.test(p)) { const off = a.nights.get(id) || new Map(), calendar = []; for (let t = Date.parse(u.searchParams.get('startDate')); t <= Date.parse(u.searchParams.get('endDate')); t += DAY) calendar.push({ date: day(t), blocks: { m: off.has(day(t)) }, ...(off.has(day(t)) ? { blockIds: [day(t)] } : {}) }); return send(200, { data: { days: { calendar, blocks: Object.fromEntries([...off].map(([d, note]) => [d, { _id: d, type: 'm', note }])) } } }); }
-    if (p === '/communication/conversations') { const f = u.searchParams.get('filters'); let rows = a.conversations; if (/modifiedAt/.test(u.searchParams.get('sort') || '')) rows = [...rows].sort((x, y) => y.modifiedAt.localeCompare(x.modifiedAt)); if (f) rows = []; const c$ = cursor(rows, u, Number(u.searchParams.get('limit')) || 100); return send(200, { status: 200, data: { conversations: c$.rows, count: rows.length, cursor: { after: c$.after } } }); }
-    if (/^\/communication\/conversations\/[a-f0-9]{24}\/posts$/.test(p)) return send(200, { status: 200, data: { posts: a.posts.get(id) || [], cursor: { after: '' } } });
-    if (p === '/reviews') { const since = u.searchParams.get('startDate'), rows = since ? a.reviews.filter(r => r.updatedAt >= since) : a.reviews, got = page(rows, u); return send(200, { data: got.results, count: rows.length }); }
-    if (p === '/saved-replies') return send(200, page(a.replies, u));
-    if (/^\/tasks-open-api\/tasks/.test(p)) return send(200, { data: [] });
-    if (p === '/webhooks') return send(200, a.hooks);
-    if (p === '/webhooks-v2/secret') return send(200, { secret: 'whsec_' + Buffer.from(hex(u.searchParams.get('url'), 32)).toString('base64') });
-    a.asked['?? ' + kind] = (a.asked['?? ' + kind] || 0) + 1; send(404, { message: 'no such address here: ' + p });
+    const a = account(c), got = answer(a, { method: req.method, url: u, body }); return send(got.status, got.body);
   }, SLOW));
 }).listen(PORT, '127.0.0.1', () => console.log('a stand-in for Guesty on ' + PORT));

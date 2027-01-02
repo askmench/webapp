@@ -1784,7 +1784,7 @@ pub.editWith({ takes: async (run, p) => (await skills.ofTheSite(run, p).catch(()
 const whoMay = require('./apps/10957'), openTo = whoMay({ q, pool, home: () => HOME.id, admins: ADMINS, Say: pub.Say, Refuse: pub.Refuse, appOf: at => appAt(at), log: line => console.log('[rights] ' + line),
   things: () => [...[...DOORS].map(([at, d]) => ({ kind: 'Do', at, most: d.who })), ...[...READS].map(([at, r]) => ({ kind: 'See', at, most: r.who === 'known' ? 'member' : r.who })),
     ...[...saidApps.now().keys()].flatMap(b => [{ kind: 'Do', at: 'app/' + b, most: DOORS.get('app').who }, { kind: 'See', at: 'app/' + b, most: READS.get('app').who }])] });      // (each app whose page is said on Mench, by its own name)
-const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
+const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: async (id, begun) => await byLink.stands(id, begun) && demo.lets(id) });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEGEND, asWord, legend, q, typesNow, under }));      // Stats
 const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ pool, q, quiet });      // New: what a member began to write
@@ -1851,6 +1851,8 @@ const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS,
 const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, can: rights.can, given: rights.given, holds, kept, ownContact,
   pool, q, quiet, session, sign, social });      // Login As
 const byLink = require('./apps/27238.link')({ admins: ADMINS, pool, q, session, sign, freeHandle, moved: () => { beat.at = 0; }, log: line => console.log(line) });      // a made-up account that a link opens, until a day
+const demo = require('./apps/7970506.demo')({ pool, q, pub, session, sign, freeHandle, site: id => siteBy(id), member: id => wholeMember({ id }), act: (...a) => spacesApp.act(...a), connect: (...a) => pms.connect(...a), homes: async (site, me) => (await portfolio.listings(me)).listings || [], genie: (...a) => portfolio.setGenie(...a), log: line => console.log(line) });      // Genie in homes that are made up: /demo
+const signedOut = async req => (pool && /mench_own=/.test(req.headers.cookie || '') && await demo.leaves(req)) || session.out;      // (out of the demo somebody is themselves again)
 const firstHere = require('./apps/5705313.first')({ q, home: HOME.id, active: ACTIVE, admins: () => adminsOnMench(), server: () => process.env.RENDER_EXTERNAL_HOSTNAME || '', log: line => console.log(line) });      // a new Mench, and whoever joins it first
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND,
   PHONE, UNTIL_BACK, ENTITY_KIND, beat, contactOf, findMember, freeHandle, adminsOnMench, legend, memberBy, members, oneLine,
@@ -1900,7 +1902,7 @@ const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') |
 const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form) => tasks.create(site, me, body, form), finish: (site, me, tag, text) => tasks.settle({ ...me, site: site.id }, { task: tag, state: 'Finished', text }), as: work => inNameOf(HOME.id, HOME.id, work), stand: async id => ((await tasks.states([id])).get(id) || { state: 'Cancelled' }).state,
     whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, claims, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, limits: LIMITS, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: (me, how) => ai.lookerOf(me, how), write: (me, x) => ai.lookedUp(HOME, me, x), others: born => ai.featureOnFor(born) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
   siteOf, lends: siteId => uses.lends(siteId), keeps: id => ai.agents.paidInto(id),
-  adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
+  adapters: [require('./apps/43017')({ fetch: (...a) => demo.fetch(...a), base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
     // company's own Google Workspace: read as threads, an intent an email (apps/3904529.js)
     require('./apps/3904529')({ base: standIn('PMS_BASE_GMAIL'), tokenUrl: standIn('PMS_TOKEN_GMAIL'), authUrl: standIn('PMS_AUTH_GMAIL') }),
@@ -3657,7 +3659,7 @@ const tooMany = () => tell(429, Sx('SayThatIsALotOfIntentsInOneHourTryAgainALitt
 const manyChanges = () => tell(429, Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
 const DOORS = new Map(Object.entries({
   anyone: {
-    logout: (site, me, body, x) => { x.res.setHeader('set-cookie', session.out); return { ok: true }; },
+    logout: async (site, me, body, x) => { x.res.setHeader('set-cookie', await signedOut(x.req)); return { ok: true }; },
     'login/start': (site, me, body, x) => signingIn(() => loginStart(site, body, x.from, x.req)),
     'login/verify': (site, me, body, x) => signingIn(() => loginVerify(site, body, x.from, x.req), x.res),
     signup: (site, me, body, x) => signingIn(() => signup(site, body, x.from), x.res),
@@ -3775,6 +3777,7 @@ const DOORS = new Map(Object.entries({
     tolist: (site, me, body) => asApp('SendToList', () => toList.act(site, me, body)),      // Send to a List: whom an intent could go to, who would get it, and sending it (apps/7817951.js)
     'logout/everywhere': async (site, me, body, x) => { const r = await asApp('logout', () => leaveEverywhere(site, me, body)); x.res.setHeader('set-cookie', session.out); return r; },      // on every device, on this site alone
     loginas: async (site, me, body, x) => { const r = await loginAs(site, me, body); x.res.setHeader('set-cookie', [r.cookie, r.back]); return { ok: true, handle: r.handle }; },
+    geniehome: (site, me, body) => asApp('GenieHome', () => demo.begin(me, body, async h => { const s = (await loadSites()).find(x => x.handle.toLowerCase() === h.toLowerCase().replace(/^@/, '')); return s ? siteBy(s.id) : null; })),      // the demo of Genie is made, and Genie turned on for its homes (apps/7970506.demo.js)
     'loginas/link': (site, me, body) => asApp('LoginAs', () => (body.close ? byLink.close(site, me, body) : byLink.make(site, me, body))),
     'loginas/back': async (site, me, body, x) => { const r = await loginAsBack(site, x.req, me); x.res.setHeader('set-cookie', [r.cookie, session.out[1]]); return { ok: true, handle: r.handle }; }
   }
@@ -3850,7 +3853,7 @@ const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
     me: async (site, me, arg, rest, req) => { if (!me) return { entity: me }; const loginAs = me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined;
-      const said = { welcomed: loginAs ? undefined : welcomed(site, me), places: spaces.of(me).then(h => (h.runs.size ? 2 : h.opens.size ? 1 : 0), () => 0), aiApps: ai.mine(me).then(l => l.length, () => 0), hides: ai.hiddenCounts(me).catch(() => undefined), menu: leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: appearanceOf(me.id).catch(() => ''),
+      const said = { demo: demo.is(me.id).then(is => is || undefined), welcomed: loginAs ? undefined : welcomed(site, me), places: spaces.of(me).then(h => (h.runs.size ? 2 : h.opens.size ? 1 : 0), () => 0), aiApps: ai.mine(me).then(l => l.length, () => 0), hides: ai.hiddenCounts(me).catch(() => undefined), menu: leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: appearanceOf(me.id).catch(() => ''),
         design: fonts.pieces(me.id).catch(() => null), discovers: discoveryApps.of(me.id).catch(() => ''), kept: keeps.of(me).catch(() => ({})), writes: newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : ai.writingFeatures(me).catch(() => []) };
       const at = Object.keys(said), got = await Promise.all(Object.values(said)); return { entity: { ...me, loginAs, ...Object.fromEntries(at.map((k, i) => [k, got[i]])) } }; },      // (all asked at once: every page waits for it)
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done', 'on', 'q', 'only', 'sort')) : rest.length ? undefined : saidApps.offers(onSite(me), arg('list')),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
@@ -4314,13 +4317,17 @@ const serve = async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'x-powered-by': PLATFORM });
       return res.end(await reach.page(site, link, { fresh: !u.searchParams.has('done') }));
     }
+    if (req.method === 'GET' && pool && state.mench && (url === '/demo' || url === '/demo/leave')) {      // Genie in homes that are made up (apps/7970506.demo.js): whoever opens it sees every app as the account of the demo does, until they leave
+      const to = url === '/demo' ? await demo.opens(req, site) : null;
+      res.writeHead(302, { location: to ? await pathOf('Today') : u.searchParams.has('join') ? '/#signup' : '/', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...(to || url === '/demo/leave' ? { 'set-cookie': to || await demo.leaves(req) || [] } : {}) }); return res.end();
+    }
     if (url === await pathOf('logout')) {
       // Leaving: the session is removed here, on the server (the page cannot reach that cookie), and the reader is sent to the
       // home page of the site they are on. Whoever opens this address is signed out, however they came to it: typed, from a
       // link on this site or another, or from the app in Marketplace. Nothing here is cached. Logout is an app: the member
       // who leaves through it has loaded it, written before the session goes.
       if (pool && /mench_session=/.test(req.headers.cookie || '')) await appSeen(site, await session.who(req, site).catch(() => null), 'logout');
-      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': session.out });
+      res.writeHead(302, { location: '/', 'cache-control': 'no-store', 'set-cookie': await signedOut(req) });
       return res.end();
     }
     // A photo or a video kept in a bucket that does not hand its files out: the reader is passed on to it for an hour.
@@ -4372,6 +4379,7 @@ const serve = async (req, res) => {
       if (viaKey === false) return json(res, 401, { error: Sx('SaySignInFirst', "Sign in first") });
       const me = viaKey || (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null); if (me && req.method === 'GET') me.looks = true;      // (a page offers what takes a yes first as it does to whoever needs none: rights.js)
       reader.enterWith({ me, lists: req.method === 'GET' ? new Map() : null, all: req.method === 'GET' && !!me && !me.viaKey && rights.may(me, 'MayOpenLimitedIntents'), took: req.headers['x-timing'] && may(me, 'MayRunBackgroundJobs') ? require('./apps/6172865.timed')(Date.now, req.headers['x-timing']) : undefined });      // who is reading, for every limited intent this request opens; and what took the time (apps/6172865.timed.js)
+      const no = me && await demo.shut(me, url, req.method !== 'GET' && req.method !== 'HEAD'); if (no) return json(res, 200, { ok: false, error: no });      // (the demo of Genie is only looked at)
       if (me) await spaces.ready(me.id).catch(() => {});      // whom they stand with, for every question of who may read; where it is not known each question asks it
       // Which app this request is the doing of (apps/6287.layer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is

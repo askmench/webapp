@@ -1,6 +1,6 @@
 {
  "entities": [
-  {"handle": "CompaniesTakenOn", "name": "Companies Taken On", "cover": "far fa-handshake", "under": [["SuperpowersMenus", 11]], "bio": "{A space} placed here counts as a company that was started on {a site} that shows what {Genie} does, wherever it was started: for a customer whose {space} was made for them. Whoever runs it may do there what {What a New Company May Do} says. {An administrator} places it."}
+  {"handle": "GenieDemo", "name": "The Demo of Genie", "cover": "far fa-eye", "under": [["GenieHomeMenus", 3]], "bio": "The account that looks after homes that are made up. Whoever opens /demo on {a site} that shows what {Genie} does sees every {app} as this account does, and changes nothing. It is placed here with the number of that {site}. Once it is taken out of here, it opens for nobody."}
  ],
  "links": [],
  "apart": [],
