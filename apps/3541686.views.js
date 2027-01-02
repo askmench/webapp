@@ -75,9 +75,10 @@ function parted(body) {
 /** whether one of these views is narrowed by a filter, so that what it has to choose from has to be read @param {{ lines: [number, string][] }[]} views @param {string} k */
 const asks = (views, k) => views.some(v => v.lines.some(([id]) => FILTER.of('@' + id) === k));
 
-/** `reads`: the words of a query for the intents a member may open; `remove`: an intent of theirs taken away (apps/31912.js) @param {{ q: Mench.Query, pool: any, pub: any, idsOf: any, Say: any, reads: (me: any) => string, remove: any }} at */
-module.exports = ({ q, pool, pub, idsOf, Say, reads, remove }) => {
-  const field = async () => (idsOf ? N((await idsOf(q, ['MessagesViews'])).messagesviews) || 0 : 0);
+/** The views that reference one list, each an intent: those of Messages, and those of every other app (apps/3898679.views.js). `reads`: the words of a query for the intents a member may open; `remove`: an intent of theirs taken away (apps/31912.js);
+ *  `list`: the handle the list was born with; `most`: how many a member may have @param {{ q: Mench.Query, pool: any, pub: any, idsOf: any, Say: any, reads: (me: any) => string, remove: any, list: string, most: () => number }} at */
+const kept = ({ q, pool, pub, idsOf, Say, reads, remove, list, most }) => {
+  const field = async () => (idsOf ? N((await idsOf(q, [list]))[list.toLowerCase()]) || 0 : 0);
   /** The spaces a member runs, by a place of their own in them or in one above @param {any} me @returns {Promise<number[]>} */
   const runs = async me => { const how = await spaces.of(me); return [...how.runs].filter(id => !how.boss || how.in.has(id) || spaces.above(spaces.held(), id).some((/** @type {any} */ up) => how.in.get(up) === 'admin')); };
   /** The views that are tabs of a member, in the order they were made: [{ id, tag, mine, space: { handle, name } of the space it is a tab of, or null, name, words, lines }] @param {any} me @returns {Promise<any[]>} */
@@ -87,14 +88,15 @@ module.exports = ({ q, pool, pub, idsOf, Say, reads, remove }) => {
       `DISTINCT p.id, p.hashtag, p.entity_creator AS creator, p.body, ARRAY(SELECT o.entity_in FROM mench.active_links o WHERE o.intent_in = p.id AND o.entity_type = ${INCLUDES_ANY}) AS "to"`, 'p.id');
     return rows.map(r => { const by = N(r.creator), to = r.to.map(N).map((/** @type {number} */ x) => p.byId.get(x)).find(Boolean), mine = by === me.id; return { id: N(r.id), tag: r.hashtag, mine, space: to ? { handle: to.handle, name: to.name } : null, ...parted(r.body), theirs: mine || (!!to && spaces.runners(p, to.id).has(by)) }; }).filter(v => v.theirs).map(({ theirs, ...v }) => v);
   }
-  /** One made (`no` is 0) or changed: { name, lines, share: the handle of the space it is a tab of }. Gives { ok, view: its number, tag } @param {any} site @param {any} me @param {number} no @param {{ name: string, lines: string[], share: string }} says */
-  async function keep(site, me, no, { name, lines, share }) {
+  /** One made (`no` is 0) or changed: { name, lines, share: the handle of the space it is a tab of, words: what it says of itself besides; left out, that stays }. Gives { ok, view: its number, tag }
+   *  @param {any} site @param {any} me @param {number} no @param {{ name: string, lines: string[], share: string, words?: string }} says */
+  async function keep(site, me, no, { name, lines, share, words }) {
     const id = await field(); if (!id) throw new Say(Sx('SayThisIsBeingPreparedTryAgainInAMinute0fki', "This is being prepared. Try again in a minute"));
     const all = (await of(me)).filter(v => v.mine), was = no ? all.find(v => v.id === no) : null, to = share ? spaces.find(await spaces.now(), share) : null;
     if (no && !was) throw new Say(Sx('SayThatViewIsNotThereAnyMore', "That view is not there any more"));
-    if (!no && all.length >= MAY.views) throw new Say(Sx('SayYouHaveViewsAsManyAsThereCanBeRemoveOneFirst23de', "You have {} views, as many as there can be. Remove one first", all.length));
+    if (!no && all.length >= most()) throw new Say(Sx('SayYouHaveViewsAsManyAsThereCanBeRemoveOneFirst23de', "You have {} views, as many as there can be. Remove one first", all.length));
     if (share && (!to || !(await runs(me)).includes(N(to.id)))) throw new Say(Sx('SayOnlyWhoeverRunsASpaceMakesAViewATabOfEverybo5gkr', "Only whoever runs {a space} makes a view a tab of everybody in it"));
-    const title = name.replace(/[@#]/g, '$&' + HELD), text = [title, '', ...(was && was.words ? [was.words, ''] : []), '@' + id, ...lines, ';@' + (to ? to.id : me.id)].join('\n');
+    const title = name.replace(/[@#]/g, '$&' + HELD), own = words === undefined ? (was && was.words) || '' : words, text = [title, '', ...(own ? [own, ''] : []), '@' + id, ...lines, ';@' + (to ? to.id : me.id)].join('\n');
     const done = await pub.publish(pool, q, { site, me, text, edit: no || undefined, language: 'en' }); return { ok: true, view: N(done.id) || no, tag: done.hashtag };
   }
   /** One taken away @param {any} site @param {any} me @param {number} no */
@@ -104,4 +106,6 @@ module.exports = ({ q, pool, pub, idsOf, Say, reads, remove }) => {
   }
   return { of, keep, take, runs };
 };
-Object.assign(module.exports, { read, written, parted, asks, MAY });
+/** The views of Messages @param {any} at as for kept */
+module.exports = at => kept({ ...at, list: 'MessagesViews', most: () => MAY.views });
+Object.assign(module.exports, { read, written, parted, asks, kept, MAY });

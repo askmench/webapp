@@ -22,3 +22,10 @@ button.lbadd > :last-child { width: 9px; height: 9px; font-size: 9px; color: var
 #lblist > .empty .btn { margin-top: 14px; } .lblit { animation: lmeblink .8s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .lblit { animation: none; background: color-mix(in srgb, var(--yellow) 45%, transparent); } }
 @media (max-width: 690px), (hover: none) { .lbin input { font-size: 16px; } }      /* (a smaller one makes a phone zoom in on it) */
+/* what opens under the mark of a search box: the searches that were kept (apps/3898679.page.views.js) */
+.kvm { width: 340px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; } .kvm .hint { margin: 0; padding: 8px 12px; }
+.kvr { display: flex; align-items: center; gap: 2px; } .kvr > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 5px 12px; border-radius: 9px; color: inherit; text-decoration: none; } .kvr > a:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+.kvr > a > :first-child { flex: none; width: 15px; height: 15px; font-size: 15px; color: var(--muted); } .kvr > a[aria-current] > :first-child { color: var(--green); } .kvr > a > span { display: grid; min-width: 0; } .kvr b { font-weight: 550; } .kvr :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kvr small { color: var(--muted); font-size: 13px; }
+.ddmenu.kvm .kvr > button { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; color: var(--muted); } .ddmenu.kvm .kvr > button > * { width: 14px; height: 14px; font-size: 14px; }
+.kvnow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14.5px; cursor: pointer; } .kvnow .kvsays { flex: 1 1 100%; }
+.kvsays { display: flex; flex-wrap: wrap; gap: 6px; } .kvsays > span { padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; line-height: 1.4; }

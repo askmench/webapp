@@ -9,7 +9,7 @@
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
-const SLOW = 1000, N = Number, WAITS_IN = ['genieai', 'contextserver', 'factcheck'];
+const SLOW = 400, N = Number, WAITS_IN = ['genieai', 'contextserver', 'factcheck'];
 const mench = require('../interactions');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 
@@ -37,7 +37,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offer
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
     const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD), { lean: true }) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));
-    const people = await names([...new Set(all.map(x => x.who).filter(Boolean))]);
+    slow('all of it, with the titles,', began); const people = await names([...new Set(all.map(x => x.who).filter(Boolean))]);
     /** @type {Record<string, any[]>} */ const told = {};
     for (const [state, lines] of Object.entries(out)) told[state] = lines.filter(x => (!x.intent || cards.has(x.intent)) && (!x.answer || cards.has(x.answer)) && (!x.who || people.has(x.who))).sort((a, b) => N(!!a.soft) - N(!!b.soft) || (b.at || Infinity) - (a.at || Infinity) || 0).slice(0, SHOWS.most)
       .map(x => ({ ...x, ...(x.intent ? { intent: cards.get(x.intent) } : {}), ...(x.answer ? { answer: cards.get(x.answer) } : {}), ...(x.who ? { who: (u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '' }))(people.get(x.who)) } : {}) }));

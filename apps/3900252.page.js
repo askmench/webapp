@@ -34,18 +34,23 @@
     return [...RT_MANY.flatMap(k => (c[k] || []).map(x => [x.name || Tx('SayNoChannelNamed', "No {channel} named"), { [k]: rtList(k).filter(v => low(v) !== low(x.h)).join(',') }])), ...(q.status ? [[menuSay('ReviewsOfWhichListings', q.status), { status: '' }]] : []),
       ...(q.by ? [[menuSay('ReviewDates', q.by), { by: '' }]] : []), ...(o.custom ? [[o.from === o.to ? pfDay(o.from, true) : pfDay(o.from, true) + ' – ' + pfDay(o.to, true), { from: '', to: '' }]] : [])];
   }
-  // where no review is left, everything that may have left them out, in the red box of every page (page/narrow.js). This one keeps all of it in its address by itself, so each is a link
-  function rtNone(r) {
-    const q = rt.q, o = r.over || {}, at = to => 'href="' + rtHref({ ...q, skip: '', ...to }) + '" data-keep', table = r.tab === 'ratings', score = table ? rtScoreNow(q) : '', named = menuChoices('RatingsScore').flatMap(e => [e, ...(e.kids || [])]).find(e => e.key === score), why = (r.patterns || []).find(x => x.key === q.pattern);
-    const on = [...rtChosen(r).filter(([, to]) => !('by' in to)), ...(o.range && !o.custom ? [[Tx('SayOver', "Over") + ': ' + ((o.ranges || []).find(w => w.h === o.range) || { name: o.range }).name, { range: '' }]] : []), ...(score ? [[menuSay('ReviewColumns', 'rating') + ': ' + (named ? named.name : score), { min: '', max: '', below: '' }]] : []),
+  // everything that may leave a review out now: each as it is said, and what the address says without it. In those words a search that is kept under a name says what it shows, too (page/keptviews.js)
+  function rtNarrows(r) {
+    const q = rt.q, o = r.over || {}, table = r.tab === 'ratings', score = table ? rtScoreNow(q) : '', named = menuChoices('RatingsScore').flatMap(e => [e, ...(e.kids || [])]).find(e => e.key === score), why = (r.patterns || []).find(x => x.key === q.pattern);
+    return [...rtChosen(r).filter(([, to]) => !('by' in to)), ...(o.range && !o.custom ? [[Tx('SayOver', "Over") + ': ' + ((o.ranges || []).find(w => w.h === o.range) || { name: o.range }).name, { range: '' }]] : []), ...(score ? [[menuSay('ReviewColumns', 'rating') + ': ' + (score === 'range' ? (q.min || '1') + ' – ' + (q.max || '10') : named ? named.name : score), { min: '', max: '', below: '' }]] : []),
       ...(table && q.pattern ? [[menuSay('ReviewColumns', 'why') + ': ' + (why ? why.name : q.pattern), { pattern: '', feel: '' }]] : []), ...(table && q.todo ? [[Tx('SayWithASuggestedTask', "With a suggested {task}"), { todo: '' }]] : []), ...(table && q.inwindow ? [[Tx('SayOnlyThoseThatCount', "Only those that count"), { inwindow: '' }]] : [])];
+  }
+  viewWords('channels', () => (rt.data && rt.data.ok ? rtNarrows(rt.data).map(([says]) => says) : []));
+  // where no review is left, all of that in the red box of every page (page/narrow.js). This one keeps it in its address by itself, so each is a link
+  function rtNone(r) {
+    const q = rt.q, at = to => 'href="' + rtHref({ ...q, skip: '', ...to }) + '" data-keep', on = rtNarrows(r);
     return on.length ? fitBox({ on: on.map(([label, to]) => [label, at(to)]), all: at(Object.fromEntries(RT_KEYS.filter(k => !['tab', 'sort', 'turn', 'each', 'unit'].includes(k)).map(k => [k, '']))) }) : empty(Tx('SayNoRatingsHere', "No {ratings} here"), '');
   }
   function rtBar(r) {
     const q = rt.q, o = r.over || { ranges: [] }, latest = RT_LATEST.includes(r.tab), each = r.tab === 'listings', now = o.range ? 'range=' + o.range : latest ? 'window=' + r.window : each ? 'each=' + r.each : '', chose = o.range || (latest && q.window) || (each && q.each);
     const over = pfPill('data-rtover', Hx('SayOver', "Over"), [...(latest ? r.windows.map(k => ['window=' + k, Hx('SayTheLatest5304', "the latest {}", n(k))]) : each ? r.eaches.map(k => ['each=' + k, Hx('SayTheLatestOfEach1fh9', "the latest {} of each", n(k))]) : [['', Hx('SayAll', "All")]]), ...o.ranges.filter(w => latest || each || w.kind !== 'all').map(w => ['range=' + w.h, esc(w.name)])], now, chose ? '-' : now);
     const chips = rtChosen(r).map(([label, to]) => '<a data-keep class="pfchip on" href="' + rtHref({ ...q, skip: '', ...to }) + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", label)) + '">' + esc(label) + icon('times') + '</a>'), on = RT_MANY.filter(k => ((r.chosen || {})[k] || []).length).length + [q.status, q.by, o.custom].filter(Boolean).length;
-    return '<div class="fline rvbar" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">' + over + '<button type="button" class="pfchip" data-rtfilters aria-haspopup="dialog">' + icon('filter') + '<span>' + esc(W('ReviewFilters')) + '</span>' + (on ? '<b class="rvbadge">' + on + '</b>' : '') + '</button>' + chips.join('')
+    return '<div class="fline rvbar" data-viewsat role="group" aria-label="' + Hx('SayFilters', "Filters") + '">' + over + '<button type="button" class="pfchip" data-rtfilters aria-haspopup="dialog">' + icon('filter') + '<span>' + esc(W('ReviewFilters')) + '</span>' + (on ? '<b class="rvbadge">' + on + '</b>' : '') + '</button>' + chips.join('')
       + (on > 1 ? '<a data-keep class="pfchip clear" href="' + rtHref({ ...q, ...Object.fromEntries([...RT_MANY, 'status', 'by', 'from', 'to'].map(k => [k, ''])), skip: '' }) + '">' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</a>' : '') + '</div>';
   }
   /* The window Filters: a part for each thing the reviews can be narrowed by (@ReviewFilters), open where something in it is chosen. Read before it opens (page/onewindow.js) */

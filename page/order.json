@@ -35,7 +35,7 @@
   "page/left.js",
   "page/workflow.js",
  "page/agree.js",
- "page/profilelists.js", "apps/3898679.page.js",
+ "page/profilelists.js", "apps/3898679.page.js", "apps/3898679.page.views.js",
  "page/managing.js",
  "page/onewindow.js",
  "apps/3904406.page.js",
@@ -195,6 +195,7 @@
  "page/wholemenu.js",
  "page/inview.js",
  "page/current.js",
+ "page/keptviews.js",
  "page/lists.js",
  "page/begin.js"
 ]

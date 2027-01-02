@@ -33,7 +33,7 @@
     const r = mc.last; if (!r || !r.lanes || !r.tags) return '';
     const f = mcF(), of = (but, fit) => r.lanes.filter(l => mcFits(l, but) && fit(l)).length, name = k => esc(menuSay('ListingsFilters', k));
     const tags = r.tags.filter(t => !f.tags.includes(t.id)).map(t => [String(t.id), esc(t.name), of('tags', l => l.tags.includes(t.id))]);
-    return '<div class="fline mcline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+    return '<div class="fline mcline" data-viewsat role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + pfPill('data-mcsel="pms"', name('pms'), menuPairs('ListingsPMSStatus', { active: of('pms', mcOn), inactive: of('pms', l => !!l.inactive) }).filter(x => x[0] !== 'deleted'), f.pms, 'active')
       + pfPill('data-mcsel="listed"', name('listed'), menuPairs('ListingsListed', { listed: of('listed', l => !l.unlisted), unlisted: of('listed', l => !!l.unlisted) }), f.listed)
       + (tags.length ? pfPill('data-mcsel="tag"', name('tag'), [['', f.tags.length ? Hx('SayAddATag', "Add a tag") : Hx('SayAll', "All")], ...tags], '') : '')

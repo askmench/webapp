@@ -183,6 +183,13 @@ The words somebody looks for, the filters they chose, the tab and the order are 
 
 **Where nothing fits, a red box says so** (`nothingFits()`), so that nobody takes a narrowed list for an empty one. It names the words that were looked for and each filter that is on, those the page begins with too, with a press that takes off each of them, or all. A page that keeps what narrows it by itself (Reviews, History, Search, Goals, Messages, the lists of an entity and of an intent) has the same box from `fitBox()`. What is good news is no warning: `Nothing needs you` stays as it is, with the way back to everything.
 
+**A search is kept under a name** (`page/keptviews.js`, `apps/3898679.views.js`, `apps/3898679.page.views.js`). The mark at the end of a search box keeps the page as it is narrowed, and opens what was kept in that app: a view. It is blue where there is something to keep, and filled where the page is as one of the views says.
+
+- **A view is an intent** that references `@SavedViews`. Its title is its name, a few lines say in words what it shows, and one says the app and what the address of its page says: `@tasks on/(@SuperhostCanada) view/done q~/soap`. An entity stands there by itself, so a rename changes nothing. What somebody writes in the intent besides stays, and its page has a press that opens the app as the view says.
+- **Whose it is, who can read it says.** Kept to its writer it is theirs alone, and kept to a space by somebody who runs that space it is there for everybody in it, each with what they may see themselves. Nothing of what it shows is kept.
+- **The mark comes by itself** into every search box of a page, and again wherever a page draws its box anew. A page with filters and no search box says where it stands, with `data-viewsat`. One that keeps its filters in its own way says them in words: `viewWords('channels', () => [...])`. Messages has views of its own, as tabs (`apps/3541686.md`).
+- **An AI model that is told of a view reads what it shows at that moment**: `docs/ai.md`.
+
 `page/narrow.test.js` fails where a page has a search box and says neither.
 
 ## What a link says where it is pasted, and a site kept as an app

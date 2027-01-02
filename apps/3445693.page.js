@@ -175,7 +175,7 @@
     const panel = hs.fields.flatMap(f => control[f.key] ? control[f.key](f).map(([label, html, as = f]) => '<label' + (as.about ? ' title="' + esc(as.about) + '"' : '') + '><span>' + coverIcon(as.cover) + ' ' + esc(label) + '</span>' + html + '</label>') : []).join('');
     return '<form class="hsf" data-hsf>'
       + '<div class="chips">' + chip({ name: Tx('SayAll', "All") }, drop('kind', 'type'), !p.kind && !p.type) + [...hs.nodes.filter(x => x.key !== 'removal'), ...hs.kinds].map(x => chip(x, { ...drop('type'), kind: x.key }, p.kind === x.key)).join('') + whole + '</div>'
-      + '<div class="hsbar"><button type="button" class="btn line small" data-hsopen aria-expanded="' + hs.open + '" aria-controls="hspanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
+      + '<div class="hsbar" data-viewsat><button type="button" class="btn line small" data-hsopen aria-expanded="' + hs.open + '" aria-controls="hspanel">' + pic('FilterBy') + esc(W('FilterBy')) + (on.length ? ' <b class="cnt">' + on.length + '</b>' : '') + '</button>'
       + '<label class="ord"><span>' + pic('SortBy') + esc(W('SortBy')) + '</span>' + pick('order', menuChoices('InteractionOrders').map(e => opt(e.key, hsName(HS_BY[e.key]) + ', ' + e.name, p.order || 'new')).join('')) + '</label></div>'
       + '<div class="hspanel" id="hspanel"' + (hs.open ? '' : ' hidden') + '>' + panel
       + '<datalist id="hsentities"></datalist><datalist id="hsintents"></datalist>'
@@ -189,15 +189,18 @@
     if (mine !== hs.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('interactions');
   }
+  // everything that narrows the list, its kind too: [how it is said, the address without it]. In those words a search that is kept under a name says what it shows, too (page/keptviews.js)
+  const hsNarrows = (p, r) => { const kind = p.kind && !p.type && [...hs.nodes, ...hs.kinds].find(x => x.key === p.kind); return [...(kind ? [[kind.name, hsDrop(p, 'kind', 'type')]] : []), ...hsOn(p, r).map(([k, label, without]) => [label, without || hsDrop(p, k)])]; };
+  viewWords('history', () => (hs.shows ? hsNarrows(...hs.shows).filter(([says]) => !/“/.test(says)).map(([says]) => says) : []));
   // where none is left: every filter that is on, and the names nobody and nothing has, in the red box of every page (page/narrow.js). This page keeps them in its address by itself, so each is a link
   function hsEmpty(p, r) {
-    const at = q => 'href="' + esc(hsHref(q)) + '" data-keep', kind = p.kind && !p.type && [...hs.nodes, ...hs.kinds].find(x => x.key === p.kind), on = [...(kind ? [[kind.name, at(hsDrop(p, 'kind', 'type'))]] : []), ...hsOn(p, r).map(([k, label, without]) => [label, at(without || hsDrop(p, k))])];
+    const on = hsNarrows(p, r).map(([says, q]) => [says, 'href="' + esc(hsHref(q)) + '" data-keep']);
     const more = (r.missing || []).map(x => esc((x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") : Tx('SayNoIntentIsCalled', "No {intent} is called")) + ' ' + x) + '.').join(' ');
     return on.length ? fitBox({ on, all: 'href="' + urlOf('history') + '" data-keep', more }) : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayMenchHoldsNoInteractionsYet0xkb', "{Mench} holds no {interactions} yet."));
   }
   const hsClosed = () => notGiven('MayReadHistory') + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
   async function historyPage() {
-    const p = hsParams(), [l, r] = await Promise.all([get('/numbers.json'), get(hsQuery(p))]);      // the server says whether this reader gets the list
+    const p = hsParams(), [l, r] = await Promise.all([get('/numbers.json'), get(hsQuery(p))]); hs.shows = r ? [p, r] : null;      // the server says whether this reader gets the list
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
     hs.pulse = '';
     if (r.locked) {                                          // the numbers alone: the list is for administrators

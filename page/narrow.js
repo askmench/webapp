@@ -21,7 +21,7 @@
 
      Where nothing is left to show, nothingFits() says so in a red box, so that nobody takes it for an empty list: the words that were looked for, each filter that is on, and a press that takes each of them off. A page that keeps
      them in its address by itself, such as Reviews, has the same box by fitBox(). */
-  const NARROWS = new Map(), narrowed = { view: '', at: '', back: false, soon: 0 };
+  const NARROWS = new Map(), narrowed = { view: '', at: '', back: false, soon: 0, told: () => {} };      // told: what goes by what the address says, once it was said there (the mark of a search box, page/keptviews.js)
   // (an app whose code came only as its page was drawn: what its address says is taken there and then, or once all of the code that just came has run)
   function narrows(views, on) {
     const its = { ...on, keys: Object.entries(on.keys).map(([k, x]) => ({ k, as: k, in: on.in, typed: k === 'q', base: '', wide: '', when: () => true, ...x })) };
@@ -42,7 +42,7 @@
     history.replaceState(history.state, '', location.pathname + (String(sp) ? '?' + sp : '') + hash); narrowed.at = narrowHere(); render.where = location.pathname + location.search;
   }
   // (a moment after the last of them, so that typing writes the address once and not with every letter)
-  const narrowSoon = () => { clearTimeout(narrowed.soon); narrowed.soon = setTimeout(narrowSay, 250); };
+  const narrowSoon = () => { clearTimeout(narrowed.soon); narrowed.soon = setTimeout(() => { narrowSay(); narrowed.told(); }, 250); };
   for (const what of ['input', 'change', 'click', 'keyup', 'close']) window.addEventListener(what, narrowSoon, true);
   window.addEventListener('popstate', () => { narrowed.back = true; }, true);
 

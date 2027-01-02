@@ -171,13 +171,15 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
   /* Mench itself, as this member has it: dealt with as a connection of theirs. What may be done there goes by its apps, the ones each action's skill references: those `intent` names and those the agent that answers works with
      (`agent.names`), beside what any answer may use (@InEveryAnswer); where none is named, the look-ups of the apps under @LookedIntoFirst. A change is offered of an app that is named alone, and what is an agent's own
      (@Agents) to an agent. `named`: it is told at once, and not to be opened first. `site`: the one they are on; `consult`: how another agent is asked within this answer */
-  const everyAct = () => (ours ? [...ours.acts, ...(ours.more || [])] : []);
+  const everyAct = () => (ours ? [...ours.acts, ...(ours.more || [])] : []), looks = () => everyAct().filter(a => !alters(a));      // (looks: what may be looked up on Mench, for what is looked up through another of them: apps/3898679.views.js)
   // the apps looked into where none is named, in the order of Mench: [{ id, name }]
   const first = async () => { const id = N(await born.idOf(q, FIRST)) || 0; return id ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, "u.id, coalesce(nullif(u.name, ''), u.handle) AS name", UNDER('l'))).map(r => ({ id: N(r.id), name: r.name })) : []; };
   async function itself(me, site, { intent = 0, agent = null, consult = null } = {}) {
     if (!ours || !me || !me.id) return null;
-    const all = everyAct(), at = await born.idsOf(q, [ours.born, 'PMSActions']), home = await entity(at[ours.born.toLowerCase()] || 0); if (!home) return null;
+    const all = everyAct(), at = await born.idsOf(q, [ours.born, 'PMSActions', 'SavedViews', 'MessagesViews']), home = await entity(at[ours.born.toLowerCase()] || 0); if (!home) return null;
     const usual = (await first()).map(x => x.id), of = new Map(all.map(a => [a, appsOf(a)])), ids = [...new Set([...usual, ...[...of.values()].flat()])].filter(Boolean), asked = new Set(intent ? (await mench.links(q, { intent_in: N(intent), entity_type: MENTION, entity_in: [...ids, N(home.id)], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.entity_in AS id')).map(r => N(r.id)) : []);
+    // (an intent that names a view, which is an intent itself, names what reads one: apps/3898679.views.js)
+    const lists = [at.savedviews, at.messagesviews].map(N).filter(Boolean); if (intent && lists.length && (await mench.links(q, { intent_in: N(intent), intent_out: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = l.intent_out AND v.entity_type = ${MENTION} AND v.entity_in = ANY(:lists::bigint[]))`, given: { lists } }, 'l.id', 'l.id', 1)).length) asked.add(N(at.savedviews));
     const works = new Set(((agent && agent.names) || []).map(x => N(x.id)).filter(id => ids.includes(id))), has = a => of.get(a).some(id => asked.has(id) || works.has(id)), own = !!(agent && agent.store);
     const acts = all.filter(a => (isOf(a, AGENTS) ? !!agent && (!a.asks || !!consult) : alters(a) ? has(a) : isOf(a, EVERY) || has(a) || (!works.size && !own && of.get(a).some(id => usual.includes(id)))));
     return { self: true, named: asked.size > 0 || works.size > 0 || own, conn: { id: N(home.id), handle: home.handle, name: home.name, creator: N(me.id) }, own: { id: N((site && site.id) || home.id) }, at, adapter: ours, may: new Map(), things: [], works, acts, client: { me, site, agent, consult } };
@@ -460,7 +462,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
     for (const c of uses && uses.size ? await openable(me, new Set(), uses).catch(() => []) : []) if ((c.own && c.adapter.actsFor ? [...c.may.values()] : actsOf(c.adapter).filter(alters).flatMap(a => kindsOf(c.adapter, a).map(k => c.may.get(k)))).includes('write')) add(N(await born.idOf(q, c.adapter.born).catch(() => 0)), true);
     const of = new Map((out.size ? await mench.entities(q, { id: [...out.keys()] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), u])); return [...out].filter(([id]) => of.has(id)).map(([id, outside]) => ({ id, handle: of.get(id).handle, name: of.get(id).name, cover: of.get(id).cover, outside }));
   }
-  return { acting, asked, waiting, decide, no, handOver, changes, named, lineFor, listOf, openable, Say, LIST };
+  return { acting, asked, waiting, decide, no, handOver, changes, named, lineFor, listOf, openable, looks, Say, LIST };
 };
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;

@@ -123,7 +123,7 @@
     const narrow = cols.map((c, i) => [c, sapNarrow(c) ? [...new Set(s.rows.map(r => sapPlain(r.cells[i])).filter(Boolean))].sort((a, b) => a.localeCompare(b)) : []]).filter(([, v]) => v.length > 1 && v.length <= 60);
     const many = s.rows.length > 5, find = narrow.filter(([c]) => many || s.only[c.key]).map(([c, v]) => '<select class="field" data-saponly="' + esc(c.key) + '" aria-label="' + esc(c.name) + '"><option value="">' + esc(c.name) + '</option>' + v.map(x => '<option' + (s.only[c.key] === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>').join('')
       + (many || s.find ? '<input class="field" type="search" data-sapfind value="' + esc(s.find) + '" placeholder="' + Hx('SayFindInTheList', "Find in the list") + '" aria-label="' + Hx('SayFindInTheList', "Find in the list") + '">' : '');
-    ready = (was => () => { if (was) was(); sapSeen(); })(ready); return (find ? '<div class="sapfind">' + find + '</div>' : '') + '<div id="saptable">' + sapTable(s) + '</div>';
+    ready = (was => () => { if (was) was(); sapSeen(); })(ready); return (find ? '<div class="sapfind" data-viewsat>' + find + '</div>' : '') + '<div id="saptable">' + sapTable(s) + '</div>';
   }
   function sapTable(s) {
     const cols = s.data.columns, rows = sapRows(s), numeric = c => c.how === 'sum' || c.how === 'number' || c.how === 'money';

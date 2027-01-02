@@ -29,9 +29,9 @@ const LISTS = /** @type {Record<string, string>} */ ({ anyone: 'OpenToEveryone',
 const WIDE = Object.keys(LISTS);      // from the widest to the narrowest
 const narrower = (/** @type {string} */ a, /** @type {string} */ b) => (WIDE.indexOf(a) > WIDE.indexOf(b) ? a : b), widest = (/** @type {string} */ a, /** @type {string} */ b) => (WIDE.indexOf(a) < WIDE.indexOf(b) ? a : b);
 const STEP = /** @type {Record<string, Record<string, string>>} */ ({
-  Do: { preview: 'intents', sendpreview: 'intents', naming: 'intents', drafts: 'intents', new: 'intents', 'ai/read': 'intents', 'ai/things': 'intents', 'ai/hashtag': 'intents', 'ai/before': 'intents', shown: 'seen', 'login/start': 'login', 'login/verify': 'login',
+  Do: { preview: 'intents', sendpreview: 'intents', naming: 'intents', drafts: 'intents', new: 'intents', 'ai/read': 'intents', 'ai/things': 'intents', 'ai/hashtag': 'intents', 'ai/before': 'intents', savedviews: 'intents', shown: 'seen', 'login/start': 'login', 'login/verify': 'login',
     'ai/disconnect': 'ai/connect', 'pms/signin': 'pms/connect', 'pms/remove': 'pms/connect', pins: 'leftmenu' },
-  See: { legend: 'me', menucounts: 'me', widgets: 'me', fonts: 'me', mine: 'me', points: 'me', writemenu: 'me', formsettings: 'me', handle: 'me', source: 'intent', tree: 'intent', readers: 'intent', names: 'entity', handles: 'entity', glance: 'entity', peek: 'entity',
+  See: { legend: 'me', savedviews: 'me', menucounts: 'me', widgets: 'me', fonts: 'me', mine: 'me', points: 'me', writemenu: 'me', formsettings: 'me', handle: 'me', source: 'intent', tree: 'intent', readers: 'intent', names: 'entity', handles: 'entity', glance: 'entity', peek: 'entity',
     order: 'entity', searchguide: 'search', suggest: 'search', numbers: 'stats', connect: 'agents', apidocs: 'keys', pins: 'leftmenu', forest: 'discover' } });
 const ALWAYS = new Set(['maydologin', 'maydologout', 'mayseeme', 'mayseeintent', 'mayseeentity']);
 /** the handle, in lower case, that the entity of a thing is born with @param {string} kind @param {string} of */

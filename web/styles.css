@@ -1506,6 +1506,10 @@ li.msg { position: relative; }
 .tfind { position: relative; margin: 10px 16px 4px; }
 .tfind > svg, .tfind > i { position: absolute; left: 12px; top: 50%; width: 14px; height: 14px; margin-top: -7px; font-size: 14px; color: var(--muted); pointer-events: none; }
 .tfind .field { width: 100%; padding: 8px 12px 8px 34px; border-radius: 999px; font-size: 14.5px; }
+/* the mark at the end of a search box: it keeps the page as it is narrowed, and opens what was kept (page/keptviews.js). Blue where there is something to keep, filled where the page is as one that was kept */
+.kvb { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); } .kvb:hover, .kvb[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
+.kvb > :is(svg, i) { width: 15px; height: 15px; font-size: 15px; line-height: 1; text-align: center; } .kvb.on, .kvb.is { color: var(--blue); } .kvb.is > i { font-weight: 900; }
+.tfind > .kvb { position: absolute; inset-inline-end: 3px; top: 50%; margin-top: -16px; } .tfind.kvbox .field { padding-inline-end: 38px; } .appqin > .kvb { margin-inline-end: -8px; } [data-viewsat] > .kvb { align-self: center; } .note > .kvb { width: 36px; height: 36px; border: 1px solid var(--line); background: var(--bg); } @media (max-width: 560px) { .appqin:not(.kvw) > .kvb { display: none; } }
 .pmsls .ok { color: var(--green); font-weight: 600; }
 
 /* Listings, People, Reservations and Channels (apps/3900176.js) */
@@ -1520,6 +1524,7 @@ li.msg { position: relative; }
 @media (max-width: 690px) {      /* on a phone the search is its sign alone until it is pressed: then the line is its own, and it shares it with the filters while it holds words */
   .pfbarq > .tfind:not(:first-child):has(.field:placeholder-shown:not(:focus)) { flex: 0 0 39px; }
   .pfbarq > .tfind:not(:first-child) .field:placeholder-shown:not(:focus) { padding-inline: 38px 0; cursor: pointer; }
+  .pfbarq > .tfind:not(.kvw):not(:first-child) .field:placeholder-shown:not(:focus) ~ .kvb { display: none; } .pfbarq > .tfind.kvw:not(:first-child) .field:placeholder-shown:not(:focus) { padding-inline: 38px 32px; } .pfbarq > .tfind.kvw:not(:first-child):has(.field:placeholder-shown:not(:focus)) { flex: 0 0 70px; }      /* (and the mark beside it where something is narrowed, or was kept) */
   .pfbarq > .tfind:not(:first-child):has(.field:focus, .field:not(:placeholder-shown)) { flex: 1 1 0; }
   .pfbarq:has(> .tfind:not(:first-child) .field:focus) > :not(.tfind) { display: none; }
 }

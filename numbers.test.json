@@ -761,6 +761,7 @@
  "TimesACallIsSilentBeforeItEnds": 2,
  "FilesInAMessage": 10,
  "ViewsOfMessages": 20,
+ "SavedViewsAtMost": 100,
  "CharactersInTheNameOfAView": 40,
  "MessagesOfAGuestAtOnce": 200,
  "AnswersOfAnAIAtOnce": 40,
