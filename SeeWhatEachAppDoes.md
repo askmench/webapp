@@ -165,6 +165,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
@@ -198,11 +199,13 @@ What others did stands in Messages, in your conversation with each of them. What
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - Skills that wait for your yes stand there too, and last how many things people wrote under the tasks of your homes that may be worth keeping as a skill. One press leads to them.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
+- What a loop or an AI agent cannot decide for you it asks you there, with a Yes, a No and room for your own words. It goes by what you say and never asks the same again. Your answer stays with the question, where you can change it.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
 - What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
 - What did not work stands there too, with why, and what to do about it.
+- Today and yesterday are a press away, each on one page of Day by Day: what you asked for, what you decided, what your loops did and what still waits.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
 
 #SeeWhatWaitsForYou @Messages
@@ -253,11 +256,13 @@ Slide fills the screen with one intent at a time. Its photo or its video lies be
 
 Tree Map shows a whole tree in one window: the intent you began from and everything it leads to, in the order their writer put them. It opens by the count under an intent that leads on.
 
+- Begin a new tree on the page of Tree Map, by hand or drafted by an AI model of yours: from a few words, a web page, an intent or a file, with its questions, its answers and what comes after each. It is asked once, with your own key, and what it took is written on its answer. You change all of it as you like before you publish it.
+
 - It says how many intents there are, how deep they go and how many a reader goes through. A press on one opens it.
-- Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
-- Add parts a line each, or paste a list. A line that is a #hashtag leads on to an intent that is there already.
+- Building takes the superpower @SuperpowerOfTreeBuilding. Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
+- Add parts a line each, paste a list, or have your AI model draft what comes under an intent. A line that is a #hashtag leads on to an intent that is there already.
 - Move a part up or down, take it out of its list, write the words of a new one, and choose what each one asks its reader. The words of one that is there are changed by Edit its words.
-- Nothing is written until you press Publish. Until then it is a draft, yours alone, kept only while the page is open. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
+- Nothing is written until you press Publish. Until then it is a draft, yours alone. It is kept as you go, and the page of Tree Map lists it on every device of yours. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
 - Publish writes it all at once, in your name, or none of it. What is taken out of a list stays on Mench.
 - A new part is read by whoever reads the one it stands under. You change only what you may change, and each intent written counts toward how many you may write in an hour.
 
@@ -655,7 +660,9 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
 - One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
-- Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, whether its last run was done, and how well it works: how many of its last runs did something, found nothing new or could not do their work, and what they cost. What Mench does by itself stands there too, for whoever may run it.
+- What a loop cannot decide by itself it asks whoever wrote it, in At Work, with a Yes and a No. It goes by the answer and never asks the same again.
+- For whoever runs a Mench: a loop that references @ErrorRepair keeps what goes wrong on the site among its views, and each night has an AI model find out why and mend it. A repair goes live once every test passes, and a night never costs more than @DollarsToRepairErrors says.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
 - A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
 
@@ -1694,6 +1701,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 Financials holds the money of your homes, a tab for each part of it.
 
 - Payout Monitor says what your reservations are still to bring in, the past ones and the ones ahead: what is overdue, what is due now and what is not due yet. It adds up what the ones ahead bring in, and shows which payouts are matched to money that arrived.
+- Cash Flow says what comes in and what goes out in each of the coming weeks, what that leaves, and which week is the lowest.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
@@ -1914,7 +1922,7 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at every reservation from the day you said counting begins, by check-in, and at every one ahead. Where nobody said a day, it looks at the last 90 days. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
 - What is still owed for a reservation that was canceled late counts too, of the channels a skill names. Press Confirmed or Canceled to see how much of it all is of which.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
@@ -3254,5 +3262,36 @@ One line for each person in the projects you run, so you see at once who has too
 - Whoever runs no project sees their own line.
 
 #SeeWhoHasTooMuchToDo @Workload @tasks
+
+## See what comes in and goes out, week by week
+
+Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after each, so you see a low week while there is time to do something about it.
+
+- It works by itself from what Mench holds already: the payouts that are still to come, by your payment policy; the rent and hydro of the homes you rent, from Arbitrage; what your homeowners get; and the payrolls that are still to be paid.
+- The week with the least is marked. Press a week to see what it is made of, and press a line to open it where it stands.
+- Say what is in the bank today, and the weeks go on from it. Until you do, they begin at nothing.
+- Plan what is in none of these: insurance, a loan, software, a salary. Say once how much, from which day and how often. Each is an intent, which you change and take back like any other.
+- Say on which day of a month you pay rent and homeowners. It is kept as a skill of your project.
+- What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
+- Only what is booked already counts, so the later weeks will bring in more.
+- Look at one currency alone, or at all of them together at the market rate of the day.
+- It is shown to whoever runs a project its homes are in, and to members who were given to see what homes earn. What is planned and what is in the bank is changed by whoever runs the project, and by nobody else.
+
+- @PayoutMonitor what is still to come, and when
+- @Arbitrage what the homes you rent cost
+- @Payrolls what people are paid, and when
+
+#SeeWhatComesInAndGoesOut @CashFlow @Financials
+
+### Know when each bill is paid
+
+Cash Flow puts the rent of your homes and what your homeowners get in the week of the day they are paid. Each line is a day of the month. Homeowners are paid then what the reservations that began in the month before brought them. In a month that has no such day it is the last one.
+
+A project can have days of its own: an intent like this one that is kept to it, which comes before this one for the homes of that project. Whoever runs it writes it in Cash Flow, with Change beside the days.
+
+- @RentIsPaidOn 1
+- @HomeownersArePaidOn 15
+
+#KnowWhenEachBillIsPaid @BillDays
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

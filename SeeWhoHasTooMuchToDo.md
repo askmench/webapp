@@ -10,5 +10,3 @@ One line for each person in the projects you run, so you see at once who has too
 - Whoever runs no project sees their own line.
 
 #SeeWhoHasTooMuchToDo @Workload @tasks
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

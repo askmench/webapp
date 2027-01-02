@@ -158,6 +158,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
@@ -191,11 +192,13 @@ What others did stands in Messages, in your conversation with each of them. What
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - Skills that wait for your yes stand there too, and last how many things people wrote under the tasks of your homes that may be worth keeping as a skill. One press leads to them.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
+- What a loop or an AI agent cannot decide for you it asks you there, with a Yes, a No and room for your own words. It goes by what you say and never asks the same again. Your answer stays with the question, where you can change it.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
 - What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
 - What did not work stands there too, with why, and what to do about it.
+- Today and yesterday are a press away, each on one page of Day by Day: what you asked for, what you decided, what your loops did and what still waits.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
 
 #SeeWhatWaitsForYou @Messages
@@ -246,11 +249,13 @@ Slide fills the screen with one intent at a time. Its photo or its video lies be
 
 Tree Map shows a whole tree in one window: the intent you began from and everything it leads to, in the order their writer put them. It opens by the count under an intent that leads on.
 
+- Begin a new tree on the page of Tree Map, by hand or drafted by an AI model of yours: from a few words, a web page, an intent or a file, with its questions, its answers and what comes after each. It is asked once, with your own key, and what it took is written on its answer. You change all of it as you like before you publish it.
+
 - It says how many intents there are, how deep they go and how many a reader goes through. A press on one opens it.
-- Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
-- Add parts a line each, or paste a list. A line that is a #hashtag leads on to an intent that is there already.
+- Building takes the superpower @SuperpowerOfTreeBuilding. Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
+- Add parts a line each, paste a list, or have your AI model draft what comes under an intent. A line that is a #hashtag leads on to an intent that is there already.
 - Move a part up or down, take it out of its list, write the words of a new one, and choose what each one asks its reader. The words of one that is there are changed by Edit its words.
-- Nothing is written until you press Publish. Until then it is a draft, yours alone, kept only while the page is open. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
+- Nothing is written until you press Publish. Until then it is a draft, yours alone. It is kept as you go, and the page of Tree Map lists it on every device of yours. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
 - Publish writes it all at once, in your name, or none of it. What is taken out of a list stays on Mench.
 - A new part is read by whoever reads the one it stands under. You change only what you may change, and each intent written counts toward how many you may write in an hour.
 

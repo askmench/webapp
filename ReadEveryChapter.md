@@ -142,6 +142,8 @@ Follow a person, a project or a hashtag, and what is written there comes to your
 
 Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well. A photo or a video is found by what it shows, where a line says that.
 
+The mark at the end of a search box keeps what you search for, with its filters, under a name. It is then a press away in that app, for you or for everybody in a project you run. Name it to an AI model, and it reads what the view shows at that moment.
+
 #FindAnythingByItsWords @Search
 
 ### Hear what concerns you
@@ -644,7 +646,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Drive** (@Drive): Your files, and every sheet, document and presentation you opened of an intent, in one place. An intent opened as one of them shows that shortcut under it from then on.
 - **Fact Check** (@FactCheck): Whether what Mench says of the world is true and whole. What people and AI models propose waits here for a yes, each list says how complete it is, and a loop holds the facts against Wikidata every week.
 - **Feed** (@feed): Intents from across Mench, one after another: For You, chosen for each reader, and Following, the entities they follow.
-- **Financials** (@Financials): The money of your homes in one place, a tab for each part of it: what your reservations are still to bring in and when it is due, beside the money that arrived, the pace of your reservations, the expenses and the payroll of your projects, the homes you rent from a landlord, and what Genie costs.
+- **Financials** (@Financials): The money of your homes in one place, a tab for each part of it: what your reservations are still to bring in and when it is due, beside the money that arrived, what comes in and goes out week by week, the pace of your reservations, the expenses and the payroll of your projects, the homes you rent from a landlord, and what Genie costs.
 - **Florida Short-Term Rental Law** (@FloridaRentalLaw): The law of short-term rentals in Florida: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Fork** (@fork): Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic entities every Mench needs, with their ids and names as they are here. No member, no private value and nothing a member wrote for themself comes with it. Open to everyone.
 - **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag. Making one is for members who were given it, as Superpowers says.

@@ -294,7 +294,9 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
 - One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
-- Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
+- Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, whether its last run was done, and how well it works: how many of its last runs did something, found nothing new or could not do their work, and what they cost. What Mench does by itself stands there too, for whoever may run it.
+- What a loop cannot decide by itself it asks whoever wrote it, in At Work, with a Yes and a No. It goes by the answer and never asks the same again.
+- For whoever runs a Mench: a loop that references @ErrorRepair keeps what goes wrong on the site among its views, and each night has an AI model find out why and mend it. A repair goes live once every test passes, and a night never costs more than @DollarsToRepairErrors says.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
 - A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
 

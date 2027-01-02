@@ -1,0 +1,32 @@
+# See what comes in and goes out, week by week
+
+Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after each, so you see a low week while there is time to do something about it.
+
+- It works by itself from what Mench holds already: the payouts that are still to come, by your payment policy; the rent and hydro of the homes you rent, from Arbitrage; what your homeowners get; and the payrolls that are still to be paid.
+- The week with the least is marked. Press a week to see what it is made of, and press a line to open it where it stands.
+- Say what is in the bank today, and the weeks go on from it. Until you do, they begin at nothing.
+- Plan what is in none of these: insurance, a loan, software, a salary. Say once how much, from which day and how often. Each is an intent, which you change and take back like any other.
+- Say on which day of a month you pay rent and homeowners. It is kept as a skill of your project.
+- What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
+- Only what is booked already counts, so the later weeks will bring in more.
+- Look at one currency alone, or at all of them together at the market rate of the day.
+- It is shown to whoever runs a project its homes are in, and to members who were given to see what homes earn. What is planned and what is in the bank is changed by whoever runs the project, and by nobody else.
+
+- @PayoutMonitor what is still to come, and when
+- @Arbitrage what the homes you rent cost
+- @Payrolls what people are paid, and when
+
+#SeeWhatComesInAndGoesOut @CashFlow @Financials
+
+## Know when each bill is paid
+
+Cash Flow puts the rent of your homes and what your homeowners get in the week of the day they are paid. Each line is a day of the month. Homeowners are paid then what the reservations that began in the month before brought them. In a month that has no such day it is the last one.
+
+A project can have days of its own: an intent like this one that is kept to it, which comes before this one for the homes of that project. Whoever runs it writes it in Cash Flow, with Change beside the days.
+
+- @RentIsPaidOn 1
+- @HomeownersArePaidOn 15
+
+#KnowWhenEachBillIsPaid @BillDays
+
+Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

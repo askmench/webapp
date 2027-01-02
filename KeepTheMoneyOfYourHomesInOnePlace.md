@@ -3,6 +3,7 @@
 Financials holds the money of your homes, a tab for each part of it.
 
 - Payout Monitor says what your reservations are still to bring in, the past ones and the ones ahead: what is overdue, what is due now and what is not due yet. It adds up what the ones ahead bring in, and shows which payouts are matched to money that arrived.
+- Cash Flow says what comes in and what goes out in each of the coming weeks, what that leaves, and which week is the lowest.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.

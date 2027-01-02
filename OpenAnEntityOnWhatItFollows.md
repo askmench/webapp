@@ -9,5 +9,3 @@ Whoever made or runs the entity can put its lists in another order, with Customi
 Decided by Shervin, 28 and 31 December 2026.
 
 #OpenAnEntityOnWhatItFollows @Skills @MENCH @Entities
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

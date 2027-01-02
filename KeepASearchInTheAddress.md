@@ -14,6 +14,8 @@ What somebody types or chooses on a page goes into its address, so the page open
 
 Where the list comes out empty, write `nothingFits() || empty(…)`. It gives a red box that says which words and which filters hide everything, each with a press that takes it off, and it gives nothing where nothing is narrowed. A page that keeps its filters in its own way calls `fitBox()`.
 
+What an address says somebody can keep under a name (`page/keptviews.js`): the mark for it comes by itself into every search box of a page. A page with filters and no search box says where it stands, with `data-viewsat`, and one that keeps its filters in its own way says them in words with `viewWords`.
+
 A search box in a window that closes needs none of this. `page/narrow.test.js` lists those, and fails for any other page with a search box that says nothing.
 
 #KeepASearchInTheAddress @Skills @MENCH @Interface

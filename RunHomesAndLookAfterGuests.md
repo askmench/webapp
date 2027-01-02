@@ -689,6 +689,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 Financials holds the money of your homes, a tab for each part of it.
 
 - Payout Monitor says what your reservations are still to bring in, the past ones and the ones ahead: what is overdue, what is due now and what is not due yet. It adds up what the ones ahead bring in, and shows which payouts are matched to money that arrived.
+- Cash Flow says what comes in and what goes out in each of the coming weeks, what that leaves, and which week is the lowest.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
@@ -909,7 +910,7 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at every reservation from the day you said counting begins, by check-in, and at every one ahead. Where nobody said a day, it looks at the last 90 days. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
 - What is still owed for a reservation that was canceled late counts too, of the channels a skill names. Press Confirmed or Canceled to see how much of it all is of which.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
