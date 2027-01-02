@@ -47,8 +47,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // whether a phone app is answered before anybody has signed in (apps/3904955.access.js)
-    { handle: 'TestPhonesAreAnswered', name: 'A phone app is answered before anybody signs in', cover: 'far fa-mobile-screen', under: [['TestAccess', 7]], bio: 'What a phone app asks of its {site} is asked with nobody signed in, and as {a member} who is in no {space}: what the {site} is called, its pages, and what the stores say of the app.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
