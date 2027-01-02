@@ -95,6 +95,22 @@
 .gcworst li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; padding: 8px 0; }
 .gcworst li > b { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .gcworst p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+/* how fast guests are answered: a line for each home, the longest wait on top */
+.gcfsays { margin: 14px 0; padding: 0 16px; max-width: 76ch; font-size: 15.5px; line-height: 1.55; }
+.gcfsays b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.gcwide table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.gcwide :is(th, td) { padding: 10px 16px; border-top: 1px solid var(--line); text-align: right; vertical-align: top; font-variant-numeric: tabular-nums; }
+.gcwide :is(th, .gca-asked, .gca-half, .gca-soon, .gca-longest) { white-space: nowrap; }
+.gcwide th { border-top: 0; color: var(--muted); font-size: 13px; font-weight: 500; }
+.gcwide :is(.gca-home, .gca-wants) { text-align: left; }
+.gcwide td.gca-wants { font-size: 14px; line-height: 1.5; }
+.gcwide td.gca-wants i { font-style: normal; color: var(--muted); }
+.gcwide td.gca-home button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.gcwide td.gca-home button:hover { text-decoration: underline; }
+.gcwide td.gca-longest a { color: inherit; text-decoration: underline; }
+.gcwide td.gca-longest small { display: block; color: var(--muted); font-size: 13px; }
+.gcwide td.gca-longest .gcopen { color: var(--red); }
+@container (max-width: 760px) { .gcwide :is(table, tbody, tr, td) { display: block; } .gcwide thead, .gcwide td.gca-wants:not(:has(i)) { display: none; } .gcwide tr { padding: 12px 16px; border-top: 1px solid var(--line); } .gcwide td { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; border: 0; } .gcwide td::before { content: attr(data-l); flex: none; color: var(--muted); font-size: 13.5px; } .gcwide td:is(.gca-home, .gca-wants) { display: block; } .gcwide td.gca-home::before { content: none; } .gcwide td.gca-wants::before { display: block; } }
 @container (max-width: 760px) { .gcrow { grid-template-columns: minmax(0, 1fr); gap: 10px; } .gcdo { flex-flow: row wrap; min-width: 0; } .gcbig b { font-size: 54px; } }
 @media (max-width: 560px) { .gcto li { grid-template-columns: minmax(0, 1fr) auto; } .gcto b { grid-column: 1 / -1; } }
 @media print { .gcp .pfbarq, .gcnav, .gcwhose { display: none !important; } .gcgrid { columns: 2; } }

@@ -1,5 +1,17 @@
 {
  "entities": [
+  {"handle":"GuestCareAnswers","name":"Answers","cover":"far fa-stopwatch","under":[["GuestCareViews",5]],"bio":"How fast {guests} are answered, home by home, with the longest wait on top, and what they ask most in each. What a program sends by itself is no answer."},
+  {"handle":"GuestCareAnswerColumns","name":"How Fast {Guests} Are Answered","cover":"far fa-stopwatch","under":[["ReservationsMenus",64]],"bio":"What {Guest Care} says of how fast the {guests} of a home are answered, a column each."},
+  {"handle":"AnswerColumnsHome","name":"{Listing}","cover":"far fa-house","under":[["GuestCareAnswerColumns",1]],"bio":"The home they wrote about."},
+  {"handle":"AnswerColumnsAsked","name":"Asked","cover":"far fa-comment","under":[["GuestCareAnswerColumns",2]],"bio":"How many times {guests} wrote something that was answered, or that still waits. Several {messages} in a row count once, and so does nothing that needed no answer."},
+  {"handle":"AnswerColumnsHalf","name":"Half within","cover":"far fa-stopwatch","under":[["GuestCareAnswerColumns",3]],"bio":"Half of them had their answer within this time."},
+  {"handle":"AnswerColumnsSoon","name":"In time","cover":"far fa-circle-check","under":[["GuestCareAnswerColumns",4]],"bio":"Of 100, how many had their answer within the minutes @MinutesToAnswerAGuest says."},
+  {"handle":"AnswerColumnsLongest","name":"Longest wait","cover":"far fa-hourglass-end","under":[["GuestCareAnswerColumns",5]],"bio":"The one that waited longest. Press it to open the {conversation}."},
+  {"handle":"AnswerColumnsWants","name":"What they ask","cover":"far fa-circle-question","under":[["GuestCareAnswerColumns",6]],"bio":"What {guests} wanted most there, as {Genie AI} read it, and how often."},
+  {"handle":"MinutesToAnswerAGuest","name":"Minutes to Answer {a Guest}","cover":"far fa-hashtag","under":[["HospitalityLimits",260,"60"]],"bio":"Within how many minutes an answer to {a guest} is in time."},
+  {"handle":"WantsNamedOfAHome","name":"Wants Named of a Home","cover":"far fa-hashtag","under":[["HospitalityLimits",261,"3"]],"bio":"How many things {guests} asked for most {Guest Care} names beside each home."},
+  {"handle":"GuestsAnsweredInTime","name":"{Guests} answered in time","cover":"far fa-stopwatch","under":[["KeyResultNumbers",11]],"bio":"Of 100 times {a guest} wrote, how often somebody answered within the minutes @MinutesToAnswerAGuest says."},
+  {"handle":"MinutesUntilAnswered","name":"Minutes until {guests} are answered","cover":"far fa-hourglass-half","under":[["KeyResultNumbers",12]],"bio":"Within how many minutes half of the {guests} who wrote had their answer."},
   {"handle":"PMSHostName","name":"Host Name","cover":"far fa-user-tie","under":[["PMSListingProfile",77],["DynamicInputField"],[4255],["PrivateValues"],["GenieMayTellAnyoneWhoAsks",23]],"bio":"Who {guests} of {a listing} are told is their host."},
   {"handle":"PMSHouseManual","name":"House Manual","cover":"far fa-book","under":[["PMSListingProfile",78],["DynamicInputField"],[4255],["PrivateValues"],["GenieMayTellTheSameNearTheirStay",3]],"bio":"How to live in {a listing} during a stay: the heat, the TV, the laundry, and whatever else {a guest} is told once they are there."},
   {"handle":"PMSTrashCollectedOn","name":"Trash Collected On","cover":"far fa-trash-can","under":[["PMSListingProfile",79],["DynamicInputField"],[4255],["PrivateValues"],["GenieMayTellAGuestWithAConfirmedBooking",19]],"bio":"The day the trash of {a listing} is collected."},
@@ -123,6 +135,8 @@
  ],
  "apart": [],
  "changes": [
+  {"intent":"KnowWhatOtherServicesMean","by":"","was":"a machine sent it:","now":"a program wrote a message: hook, channel, system, automation, automated, autoresponder, autopilot\na machine sent it:"},
+  {"intent":"TakeCareOfEveryGuest","was":"- **Month** is a report for everybody you work with:","now":"- **Answers** says how fast {guests} are answered, home by home: half of them within how long, how many of 100 in time, and the longest wait on top, with the {conversation} it stands in. Beside it stands what they ask most there. Two of these can be the number of a goal.\n- **Month** is a report for everybody you work with:"},
   {"intent":"KnowWhichFieldOfGuestyIsWhich","by":"","was":"publicDescription.interactionWithGuests","now":"publicDescription.interactionWithGuests\n{a listing} has @PMSHostName: hostName\n{a listing} has @PMSHouseManual: houseManual\n{a listing} has @PMSTrashCollectedOn: trashCollectedOn"},
   {"intent":"HaveGuestsAnsweredFromSkills","was":"- Answers wait for whoever may write to guests: change one, send it, or set it aside.","now":"- Answers wait for whoever may write to {guests}: change one, send it, or set it aside.\n- {A message} that nobody read as it came is found within ten minutes, and read. A text to a number of yours is read too, where no assistant answers it and its writer is known from {a reservation}.\n- {A review} of {a guest} is read as well. It is answered in public, where it stands, so what {Genie} drafts is for you to copy."},
   {"intent":"HaveGuestsAnsweredFromSkills","was":"as it stands on the listing, or else on the whole project.","now":"as it stands on the {listing}, or else on the whole {space}. Set both in the tab that lists what {guests} want."},

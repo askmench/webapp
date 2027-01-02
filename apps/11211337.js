@@ -1,4 +1,4 @@
-// App 11211337 on mench.com: Guest Care (@GuestCare): who of the guests needs somebody now, whom to call, whose review is missing, and a report of each month. A tab of Reservations. What Mench is, in full: https://mench.com/about
+// App 11211337 on mench.com: Guest Care (@GuestCare): who of the guests needs somebody now, whom to call, whose review is missing, a report of each month, and how fast guests are answered. A tab of Reservations. What Mench is, in full: https://mench.com/about
 'use strict';
 /* It reads what other apps keep: the stays and the reviews (apps/3900176.js), the conversations (apps/3541686.js), what Genie AI read in them (apps/7704294.js), and what is broken (Fix). What it writes is one kind of thing, a note about a stay:
 
@@ -15,6 +15,7 @@
      what calls    the average of what guests who were reached gave their stay, beside that of everybody else, over @DaysCallsAreComparedOver, once there are @ReviewsToCompareCallsBy of either
      a month       what Reviews adds up over its days (ratings, apps/3900176.js), beside what was mended, the calls, and what guests wrote about most. Whoever runs a space sends it to its group, now or every month by itself (@GuestReport, said of
                    the space): a message there that references @GuestReport with the month, so that none is sent twice
+     answers       how fast the guests of each home are answered, and what they ask there (11211337.answers.js)
 
    No AI model is asked anything here. */
 const mench = require('../interactions'), entities = require('../entities'), together = require('../together'), named = require('../named'), spaces = require('../spaces'), zones = require('../zones');
@@ -109,14 +110,20 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
     rated: s.rated ? s.rated.of : undefined, thread: (words.get(s.talk) || {}).tag || undefined, wrote: (words.get(s.talk) || {}).says ? { says: words.get(s.talk).says, at: words.get(s.talk).at } : undefined, broken: s.broken.length ? s.broken.map(f => f.says) : undefined, notes: s.notes.length ? s.notes.slice(0, MAY.notes).map(noteOf) : undefined, may: !!s.space || undefined, ...more });
   const caring = r => r.stays.filter(s => s.why.length).sort((a, b) => pressing(b.why, r.order) - pressing(a.why, r.order) || since(a.why) - since(b.why));
 
-  /* GET /api/guestcare: who needs somebody now, whom to call, and whose review is missing. ?view=month&month=2026-12: the report of a month, the last whole one where none is named; &space=: of the homes of that space alone */
-  async function page(site, me, { view = '', month = '', space = '' } = {}) {
-    person(me); if (view === 'month') return monthly(me, month, space ? (await stays.minds(me)).find(x => low(x.handle) === low(String(space).replace(/^@/, ''))) || null : null);
+  /* GET /api/guestcare: who needs somebody now, whom to call, and whose review is missing. ?view=month&month=2026-12: the report of a month, the last whole one where none is named; ?view=answers&days=30: how fast guests were answered; &space=: of the homes of that space alone */
+  async function page(site, me, { view = '', month = '', space = '', days: back = '' } = {}) {
+    person(me); const only = async () => (space ? (await stays.minds(me)).find(x => low(x.handle) === low(String(space).replace(/^@/, ''))) || null : null); if (view === 'month') return monthly(me, month, await only()); if (view === 'answers') return fast(me, back, await only());
     const r = await read(me); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
     const lasts = await lasting(), care = caring(r), calls = r.stays.map(s => ({ s, call: callDue(s, r.kinds, MAY.long) })).filter(x => x.call).sort((a, b) => a.s.in.localeCompare(b.s.in) || (a.s.listing?.t || '').localeCompare(b.s.listing?.t || '')), missing = r.stays.map(s => ({ s, left: reviewLeft(s, lasts, MAY.ask) })).filter(x => x.left !== null).sort((a, b) => a.left - b.left || a.s.out.localeCompare(b.s.out));
     const words = await wordsOf([...care, ...calls.map(x => x.s), ...missing.map(x => x.s)]), made = r.stays.flatMap(s => s.notes.filter(x => isCall(x) && x.day === s.day));
     return { ok: true, kinds: r.kinds, long: MAY.long, ask: MAY.ask, late: r.late, spaces: r.spaces.length, care: care.map(s => line(s, words, { why: s.why.map(x => ({ ...x, at: iso(x.at) })) })), calls: calls.map(({ s, call }) => line(s, words, { call })), missing: missing.map(({ s, left }) => line(s, words, { left, writes: within(me, 'MayAnswerGuests', s.space) || undefined, hard: s.told.length > 0 || s.notes.some(x => x.kind === 'care') || undefined })),
       today: { calls: made.length, reached: made.filter(heard).length }, changed: { ...compare(r.stays.filter(s => s.out <= s.day && s.out > plus(s.day, -MAY.over)), MAY.enough), days: MAY.over } };
+  }
+  // how fast the guests of each home were answered in the last days, and what they asked (11211337.answers.js). `p`: of the homes this space looks after alone
+  const ANSWERS = require('./11211337.answers')({ q, inbox, genie });
+  async function fast(me, back, p) {
+    const list = await stays.minds(me), r = await ANSWERS.page(me, { days: Math.max(1, Math.min(365, Math.round(N(back)) || 30)), of: p ? new Set((p.listings || []).map(l => N(l.id))) : null }); if (!r) return { ok: true, loading: true };
+    return { ok: true, view: 'answers', ...r, space: p ? { handle: p.handle, name: p.name } : undefined, each: list.filter(x => (x.listings || []).length).map(x => ({ handle: x.handle, name: x.name })) };
   }
   // the number beside it: how many guests need somebody now
   async function count(me) { if (!me || me.viaKey) return null; const r = await soon(read(me), 9000); return r && !r.none ? r.stays.filter(s => s.why.length).length : null; }
@@ -182,6 +189,6 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
     const done = await write(site, me, [title, '', ...(text ? [text, ''] : []), '@' + KIND.handle(kind), ...(outcome ? ['@' + BECAME.handle(outcome)] : []), '@' + s.listing.h, '@' + s.h, '@' + SAYS.handle('app'), ...(kept ? [kept] : []), ';@' + s.space.handle].join('\n'));
     log('[guest care] member ' + me.id + ' noted ' + kind + (outcome ? ' (' + outcome + ')' : '') + ' of entity ' + s.id + ': #' + done.hashtag); moved(); return done;
   }
-  return { page, count, act, look };
+  return { page, count, act, look, answered: ANSWERS.numbers };
 };
 Object.assign(module.exports, { pressing, callDue, reasonsOf, reviewLeft, compare, monthAt, unasked });

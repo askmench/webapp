@@ -1117,5 +1117,7 @@
  "SecondsWhatIsBroughtInStepsAside": 3,
  "WordsAnUpdateNeedsToBeOfferedAsASkill": 5,
  "CharactersOfAHomeInTheTitleOfATask": 40,
- "DaysACleaningMayTake": 14
+ "DaysACleaningMayTake": 14,
+ "MinutesToAnswerAGuest": 60,
+ "WantsNamedOfAHome": 3
 }

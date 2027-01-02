@@ -3,7 +3,9 @@
 'use strict';
 module.exports = {
   // the parts of the page. What each shows is its description
-  GuestCareViews: { _: 'names tips', now: 'GuestCareNow', calls: 'GuestCareCalls', reviews: 'GuestCareReviews', month: 'GuestCareMonth' },
+  GuestCareViews: { _: 'names tips', now: 'GuestCareNow', calls: 'GuestCareCalls', reviews: 'GuestCareReviews', month: 'GuestCareMonth', answers: 'GuestCareAnswers' },
+  // what is said of how fast the guests of a home are answered, a column each
+  GuestCareAnswerColumns: { _: 'names tips', home: 'AnswerColumnsHome', asked: 'AnswerColumnsAsked', half: 'AnswerColumnsHalf', soon: 'AnswerColumnsSoon', longest: 'AnswerColumnsLongest', wants: 'AnswerColumnsWants' },
   // why a guest needs somebody, the most pressing first
   GuestCareReasons: { _: 'names tips', told: 'GuestCareTold', waits: 'GuestCareWaits', fix: 'GuestCareFix', long: 'GuestCareLong' },
   // when a guest is called: what the link of each says is a number of days. What to ask them is its description
