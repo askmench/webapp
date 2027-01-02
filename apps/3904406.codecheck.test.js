@@ -44,7 +44,7 @@ function pretend(files) {
 }
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
 // [file, what the part adds up to, minutes ago, what was written of it]; `still`: how many minutes ago there was @StillInTheCode, and the model was last told more, which replies hold it, and the words of each; `laying`: what lays a number; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
-function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [], still = null, laying = undefined, cost = undefined } = {}) {
+function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [], still = null, laying = undefined, cost = undefined, trayOut = undefined } = {}) {
   const gh = pretend(files), asked = [], wrote = [], gone = [], puts = [], github$ = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(github$, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
   const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
     : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999, did = 0], i) => ({ id: 10 + i, num: String(num), value, did, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
@@ -57,7 +57,7 @@ function setUp(files, answers, { may = 'write', read = [], line = '', live = fal
   const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, loops: 21, goesliveoncetested: 11, codeonitsway: 12, ...(still ? { stillinthecode: 13 } : {}) };
   const base = { q, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])), intentsOf: async (_, list) => new Map(list.map(h => [h.toLowerCase(), 14])) }, now: () => NOW }, coding = make({ ...base, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
     documents: { read: async () => null, markdown: () => '' }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) });
-  const it = check({ ...base, coding, laying, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
+  const it = check({ ...base, coding, laying, trayOut, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
   return { gh, asked, wrote, gone, puts, run: () => it.loopRun(site, me, loop), waiting: coding.waiting, settle: (sha = '') => coding.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
 }
 test('a second look is told where each name is made that a change brings into its file, and which stands nowhere', () => {
@@ -229,6 +229,16 @@ test('the changes of each part are a commit of their own, one upon the other, in
   assert.match(out.found[0], /2 changes of the daily check of the code/); assert.deepStrictEqual([t.gh.pulls[0].title, t.gh.pulls[0].body.split('\n').slice(0, 2)], ['2 changes of the daily check of the code', ['The states of a loop are read from Mench', 'Two, not one']]);
 });
 
+test('what Mench holds by now leaves the tray as the last commit of a run, which names no model, and a line that was laid and did not arrive is said', async () => {
+  const tray = "module.exports = {\n  entities: [\n    { handle: 'A' },\n    { handle: 'B' },\n  ]\n};\n", seen = [], out$ = { emptied: async words => { seen.push(words); return { words: words.replace("    { handle: 'A' },\n", ''), out: 1, names: ['A'], lost: ['B'] }; } };
+  const t = setUp({ ...FILES(), 'tray.js': tray }, o => (o.title.includes('b.js') ? { ...nothing, says: 'Two, not one', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] } : nothing), { trayOut: out$ }), out = await t.run(), on = t.gh.of('loop/code-202612252200'), last = t.gh.commits[t.gh.commits.length - 1];
+  assert.deepStrictEqual([t.gh.commits.map(c => c.message.split('\n')[0]), seen, on['tray.js'], on['b.js']], [['Two, not one', 'Nothing changes for whoever uses the site: 1 line leaves the tray, which Mench holds by now (A)'], [tray], tray.replace("    { handle: 'A' },\n", ''), 'module.exports = 2;\n']);
+  assert.ok(!/Co-Authored-By/.test(last.message) && /Co-Authored-By: Claude X 2/.test(t.gh.commits[0].message), 'the loop did it by itself'); assert.strictEqual(t.gh.pulls.length, 1);
+  assert.ok(out.found.includes('took 1 line out of the tray that Mench holds by now') && out.found.includes('this server started with them in the tray, and Mench does not hold them: B'), JSON.stringify(out.found));
+  // with nothing to take out, and with nothing read at all, no commit is made for it; and one that fails leaves the run as it was
+  const none = setUp({ ...FILES(), 'tray.js': tray }, () => nothing, { trayOut: { emptied: async () => ({ words: '', out: 0, names: [], lost: [] }) } }); await none.run(); assert.deepStrictEqual([none.gh.commits.length, none.gh.pulls.length], [0, 0]);
+  const fails = setUp({ ...FILES(), 'tray.js': tray }, () => nothing, { trayOut: { emptied: async () => { throw new Error('away'); } } }); assert.deepStrictEqual((await fails.run()).trouble, []);
+});
 test('a commit GitHub will not take is said, and the others stand', async () => {
   const t = setUp(FILES(), o => o.title.includes('a.js') ? CHANGE : { ...nothing, says: 'Two, not one', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] });
   t.gh.refuse = body => /^The states/.test(body.message);

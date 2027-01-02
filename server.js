@@ -3001,12 +3001,15 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Sign-in opens only once the site key is ready and every value on Mench reads as it was written, so a half-prepared
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
+// what of the tray Mench holds by now: asked as a start lays it, and nothing is written (apps/3904406.trayout.js)
+const trayOut = require('./apps/3904406.trayout')({ q, born, own: async () => ({ raw: tray, laid: terms.through(tray, await meant(terms.keysIn(JSON.stringify(tray))).catch(() => ({}))) }), lays: what => registry.write(pool, { domain: HOME.id, creator: HOME.id, by: tray.by, ...what, dry: true }), says: changes => engine.sayAnew({ pool, q, pub, site: HOME, changes, dry: true }) });
 const { loopLinks, loopsWork, loopsBetween, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue, repairs, happening, canHappen, loopOfDay } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck, lawSecond, ties, clashes, photoLines, past: () => until.past(),
   readers, who: act => rights.who(act), spent: r => JSON.stringify({ spent: Number(r.spent).toFixed(2) + ' USD', of: Number(r.cap).toFixed(2) + ' USD' }), asks: yesOrNo,
+  trayOut,
   failing: async () => { const r = await health.run({ old: 240000, me: await anAdministrator() }); return [...new Map((r.groups || []).flatMap(g => g.cases || []).filter(c => !c.ok && watch.state.found.has(c.handle)).map(c => [c.handle, c])).values()]; },      // the tests that fail, and failed before (apps/3904406.repair.js)
   day: {                                                                  // the email of somebody's day: what each part of it is read from (apps/3904406.day.js)
     reads: { waits: (site, me) => atWork.of(site, me), messages: (site, me) => inbox.list(site, me, { state: 'pending', order: 'oldest' }), tasks: (site, me) => tasks.list(site, me), homes: (site, me) => todayApp.page(site, me), news: (site, me) => api.timeline(site, me, k => (k === 'tab' ? 'following' : '')) },
@@ -3798,6 +3801,7 @@ const READS = new Map(Object.entries({
         design: fonts.pieces(me.id).catch(() => null), discovers: discoveryApps.of(me.id).catch(() => ''), kept: keeps.of(me).catch(() => ({})), writes: newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : ai.writingFeatures(me).catch(() => []) };
       const at = Object.keys(said), got = await Promise.all(Object.values(said)); return { entity: { ...me, loginAs, ...Object.fromEntries(at.map((k, i) => [k, got[i]])) } }; },      // (all asked at once: every page waits for it)
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done', 'on')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
+    'tray/held': () => trayOut.held(),      // which lines of the tray this server started with Mench holds, by their sums: GitHub asks before a loop takes one out (tools/trial.js)
     'phone/site': site => phones.about(site),      // what a phone app is made with, and shows before anybody signs in (apps/3901682.phone.js)
     'phone/store': site => stores(site),      // what the App Store and Google Play say of it, as an administrator read it (apps/3901682.stores.js)
     law: (site, me, arg) => (arg('updates') ? lawFound.updates(onSite(me), arg('place')) : genieLaw.get(site, onSite(me), arg)),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)

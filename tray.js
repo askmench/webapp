@@ -49,6 +49,7 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'LinesTakenOutOfTheTrayAtOnce', name: 'Lines Taken Out of the Tray at Once', cover: 'far fa-hashtag', under: [['LoopLimits', 83, '60']], bio: 'How many lines of the tray the nightly check of the code takes out in one run, of those {Mench} holds by now.' },
     ...genie.entities,
     // a week and a month in Day by Day (apps/12775756.js)
     { handle: 'DaySpans', name: 'Spans of {Day by Day}', cover: 'far fa-calendar-range', under: [['DayByDayMenus', 2]], bio: 'How much of the calendar {Day by Day} shows at once, in this order. Take one away, and it is offered no more.' },
@@ -219,6 +220,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    { handle: 'CodeCheck', was: 'Each part is written up in a reply to the loop.', now: 'Each part is written up in a reply to the {loop}. What was laid in the code for {Mench} to take up, and {Mench} holds by now, it takes out of the code again.' },
     ...genie.changes,
     { handle: 'DayByDay', was: 'A page for each day: what you asked and decided,', now: 'A page for each day, each week and each month: what you asked and decided,' },
     { intent: 'SeeAnyDayOnOnePage', was: 'Ask an AI model about a day, such as what did I decide last Friday, and it reads the same page.', now: 'A week and a month stand there the same way, in short: the newest of each part, how many there were in all, and each of their days with its numbers, a press away. A week begins on the day your calendar begins one with.\n\nAsk {an AI model} about a day, such as what did I decide last Friday, and it reads the same page.' },

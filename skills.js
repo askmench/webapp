@@ -370,8 +370,9 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
 /** Words of an intent the site itself wrote, or `by`, or whom the change names, that a change of the code makes untrue, said anew, and only where the intent still says them: what
  *  anybody else wrote, or somebody changed since, stands. A change says itself in whose name it is written (`by`) where that is not the tray's: '' for
  *  the site's own, and the hashtag the intent goes by from then on (`to`): the old one leads to it. A change with that alone gives it to an intent that still goes by the one it was born with, whose words stay as they are.
- *  @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was?: string, now?: string, by?: string, to?: string }[], log?: (line: string) => void }} at */
-async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => {} }) {
+ *  With `dry` nothing is written: it says how many would be said anew (apps/3904406.trayout.js).
+ *  @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was?: string, now?: string, by?: string, to?: string }[], dry?: boolean, log?: (line: string) => void }} at */
+async function sayAnew({ pool, q, pub, site, by = tray.by, changes, dry = false, log = () => {} }) {
   let said = 0; if (!changes.length) return 0; const lines = (/** @type {string} */ t) => t.split('\n').map(l => l.trim()).filter(Boolean);
   // what is added to words keeps them: said once, and not at every start. It stands as it was added, or as a later change of the same words made it since (`then`). Whole lines are there wherever they stand in it: another change may have put one of its own between
   const there = (/** @type {string} */ body, /** @type {{ was: string, now: string }} */ c, /** @type {string[]} */ then) => { if (!c.now.includes(c.was)) return false; const has = new Set(lines(body)); return then.some(now => { const added = lines(now.split(c.was).join('\n')), its = new Set(lines(now)); return body.includes(now) || (added.length > 0 && added.every(l => its.has(l) && has.has(l))); }); };
@@ -387,6 +388,7 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
     const byNumber = (/** @type {string} */ t) => Mench.tokenize(t).map(l => l.segs.map(s => s.ref ? s.prefix + s.sign + ((s.sign === '@' ? at[s.name.toLowerCase()] : tags.get(s.name.toLowerCase())) || s.name) : s.text).join('')).join('\n'), c = { intent, was: byNumber(was), now: byNumber(now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'id, body, entity_creator AS creator, hashtag') : [], alone = !!to && !was;
     if (!p || ![N(site.id), N(writer), N(who(own))].includes(N(p.creator)) || (alone ? String(p.hashtag).toLowerCase() !== intent.toLowerCase() : !String(p.body).includes(c.was) || there(String(p.body), c, then.map(byNumber)))) continue;
+    if (dry) { said++; continue; }      // (only asked how many would be: nothing is written)
     await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: alone ? String(p.body) : over(String(p.body), c.was, c.now), edit: N(p.id), ...(to ? { hashtag: to } : {}), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;

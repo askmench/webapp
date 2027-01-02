@@ -29,10 +29,11 @@ const EVER = (says = '') => `SELECT c.entity_in || ':' || c.entity_out${says} AS
              Once: a pair that somebody parted, and placed again since, stays. And one that is merged into another by then (`merged`, as tray.js has it) is that other one, whose place nobody meant
    moved     [[parent, child, the place it had, the place it is to have, what the link says]]: one that stands at another place under the other from now on. Only where it stands at the place it had still: whoever moved it since is heard.
              With a fifth, the link says that from now on; the same place twice (null: none) says only that
+   dry       nothing is written: the answer says `missing` where something of it would be. Mench holds the rest (apps/3904406.trayout.js)
    A parent or a child is the handle an entity was born with, or an id (one this Mench does not hold is passed over, and said). A handle Mench ever held is not written again, and
    a placement it ever held, even one taken back since, is not made again, so what is changed on Mench stands. Everything
    is looked up before Mench's one writer is locked, and nothing is locked where nothing is missing. */
-/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], named?: any[][], blocked?: any[][], apart?: any[][], moved?: any[][], merged?: any[][], again?: boolean, log?: (line: string) => void }} Wanted */
+/** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], named?: any[][], blocked?: any[][], apart?: any[][], moved?: any[][], merged?: any[][], again?: boolean, dry?: boolean, log?: (line: string) => void }} Wanted */
 // (words that are added to, the new ones with the old ones in them, are added to where they stand first: one sentence of the privacy policy stood in two of its lines, and what was to follow it once followed it twice)
 /** @param {string} text @param {{ was: string, now: string }} c */
 const saidOver = (text, c) => { if (!c.was.endsWith('…')) return c.now.includes(c.was) ? text.replace(c.was, () => c.now) : text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
@@ -48,7 +49,7 @@ const asRead = async (q, changes) => { const at = changes.flatMap(c => ['was', '
   const rows = await q(`SELECT mench.by_name(mench.by_number(x.t)) AS t FROM unnest($1::text[]) WITH ORDINALITY AS x(t, i) ORDER BY x.i`, [at.map(x => x.c[x.k])]).catch(() => []), to = new Map(changes.map(c => [c, { ...c }]));
   at.forEach((x, i) => { if (rows[i] && typeof rows[i].t === 'string') to.get(x.c)[x.k] = rows[i].t; }); return [...to.values()]; };
 /** @param {any} pool @param {Wanted} wanted */
-async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes: typed = [], named = [], blocked = [], apart: parts = [], moved = [], merged = [], again = false, log = () => {} }) {
+async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes: typed = [], named = [], blocked = [], apart: parts = [], moved = [], merged = [], again = false, dry = false, log = () => {} }) {
   if (!entities.length && !links.length && !typed.length && !named.length && !blocked.length && !parts.length && !moved.length) return { entities: 0, links: 0, changes: 0 };
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
   const q = async (sql, args) => (await pool.query(sql, args)).rows, changes = await asRead(q, typed), says = v => typeof v === 'string' && v.startsWith('@@') ? (v.match(/@@\w+/g) || []).map(h => h.slice(2)) : [];
@@ -70,6 +71,7 @@ async function put(pool, { domain, creator, by = OWNER, entities = [], links = [
   const fresh = await heldNow(q), there = await everOf(q, pairs());
   for (const u of entities) if (!again && fresh.has(low(u.handle)) && !idOf(u.handle)) log('@' + u.handle + ' was not written: another entity goes by that handle, or once did. Lay it under one nobody ever had');
   if (!entities.some(u => !fresh.has(low(u.handle))) && !placed.some(x => idOf(x.p) && idOf(x.c) && !held(there, x, keyOf(x))) && !(await untrue(q)).length && !(await unsaid(q)).length && !(await holding(q)).length && !(await elsewhere(q)).length) return { entities: 0, links: 0, changes: 0 };      // the usual start
+  if (dry) return { entities: 0, links: 0, changes: 0, missing: true };      // (only asked whether Mench holds all of it: nothing is written)
   const made = { entities: 0, links: 0, changes: 0 };
   await together(pool, async run => {
     await run(`SET LOCAL mench.lays = 'on'`);                 // (what the code lays may say what a type of link does, which nobody else says otherwise while a link of it stands: append_via, db/schema.sql)

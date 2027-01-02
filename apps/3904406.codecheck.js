@@ -12,6 +12,8 @@
 //   its pace  where what nobody has read yet would take more runs than @RunsTheCodeMayStillTake, the check asks them itself, once, whether it may read twice as many parts each time, and says what that costs.
 //             With a yes it does, from the next run on, until all of the code was read once
 //   numbers   a number the code decides by is moved onto Mench by the check itself: the model says what it is a number of and reads it from there, and what is laid for it is written here (apps/3904406.lays.js)
+//   the tray  what Mench holds by now of the lines the tray lays is taken out of it, as the last change of a run and with no model asked (apps/3904406.trayout.js). A line this server started with
+//             that Mench does not hold is said with what was left
 //   left      what a part still holds itself stands in what was written of it, which then references @StillInTheCode. Once the model is told more than it was then, such a part is read again, with what was found
 //             in it, before parts nobody has read: every other one of a run at the most
 // What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (@PartsOfTheCodeReadInARun where it says none, @PartsOfTheCodeReadAtTheMost at the most). It names the
@@ -45,8 +47,8 @@ const writeUp = a => [a.says || Sx('SayNothingToChangeHere5czy', "Nothing to cha
   a.lays.length ? Sx('SayNumbersItWouldMoveOntoMench9umm', "Numbers it would move onto {Mench}: {}", a.lays.map(x => x.name + ' (' + x.much + ')').join(', ')) : '',
   a.changes.length ? Sx('SayFilesItWouldChange8ax1', "Files it would change: {}", [...new Set(a.changes.map(c => c.path))].join(', ')) : ''].filter(Boolean).join('\n');
 
-/* coding: how a loop changes the code (apps/3904406.coding.js). asks: what a loop asks its writer and what they said (apps/7756197.js) */
-module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { under: async () => [], put: async () => '' }, laying = require('./3904406.lays')({ q, born }) }) => {
+/* coding: how a loop changes the code (apps/3904406.coding.js). asks: what a loop asks its writer and what they said (apps/7756197.js). trayOut: what of the tray Mench holds by now (apps/3904406.trayout.js) */
+module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { under: async () => [], put: async () => '' }, laying = require('./3904406.lays')({ q, born }), trayOut = null }) => {
   /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
      unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. Before all of them the part each yes of the loop's writer is about, where it was not read since: `said`, what they were
      asked and said; then those that left something in the code and were read before the model was told what it is told now (`still`: @StillInTheCode), each with `did`, what was written of it.
@@ -130,6 +132,14 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
       try { await w.commit(a.says, done.whole, a.made.by); files = done.next; }
       catch (e) { if (!(e instanceof PmsError)) throw e; trouble.push(Sx('SayTheChangeWasNotCommitted8syn', "{}: the change was not committed: {}", a.u.path, e.message)); }
     }
+    // what Mench holds by now leaves the tray, last of all: nothing of the run rests on it, and what the run laid itself is no line this server started with
+    const tray = !trayOut ? null : files.get(TRAY) ?? (tree.files.has(TRAY) ? await client.blob(full, tree.files.get(TRAY).sha) : null), took = typeof tray === 'string' ? await trayOut.emptied(tray).catch(e => { console.error('[loops] #' + loop.hashtag + ' did not look through the tray: ' + String(e && e.message).slice(0, 200)); return null; }) : null;
+    if (took && took.out) try { const names = took.names.slice(0, 6).join(', ') + (took.names.length > 6 ? ', …' : '');
+      await w.commit(took.out === 1 ? Sx('SayNothingChangesForWhoeverUsesTheSite1LineLeav0zub', "Nothing changes for whoever uses the {site}: 1 line leaves the tray, which {Mench} holds by now ({})", names) : Sx('SayNothingChangesForWhoeverUsesTheSiteLinesLeav9uiv', "Nothing changes for whoever uses the {site}: {} lines leave the tray, which {Mench} holds by now ({})", took.out, names), [{ path: TRAY, content: took.words }], false);
+      found.push(took.out === 1 ? Sx('SayTook1LineOutOfTheTrayThatMenchHoldsByNow87y3', "took 1 line out of the tray that {Mench} holds by now") : Sx('SayTookLinesOutOfTheTrayThatMenchHoldsByNow4xxz', "took {} lines out of the tray that {Mench} holds by now", took.out)); }
+      catch (e) { if (!(e instanceof PmsError)) throw e; trouble.push(Sx('SayTheTrayWasNotEmptied0yg3', "the tray was not emptied: {}", e.message)); }
+    if (took && took.why) trouble.push(Sx('SayTheTrayWasNotEmptied0yg3', "the tray was not emptied: {}", took.why));
+    if (took && took.lost.length) left.push(Sx('SayThisServerStartedWithThemInTheTrayAndMenchDo4rqt', "this server started with them in the tray, and {Mench} does not hold them: {}", took.lost.slice(0, 8).join(', ')));
     // everything on the branch, what stood there before a restart as well, in one pull request
     const live = await w.request(n => Sx('SayChangesOfTheDailyCheckOfTheCode67gt', "{} changes of the daily check of the code", n), left), done = answers.filter(a => a.answer);
     if (live) found.push(live); else if (done.length && !done.some(a => a.answer.changes.length)) found.push(Sx('SayNothingToChangeInWhatWasRead58c0', "nothing to change in what was read"));

@@ -1,6 +1,7 @@
 // Which of a loop's changes to the code hold (tools/trial.js), tried on a repository of its own. Run: node tools/trial.test.js . What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), { sift, laysOnly } = require('./trial');
+process.env.TRIAL_HELD = '';                                   // (no test asks mench.com what it holds)
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), { sift, laysOnly, sumOf } = require('./trial');
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const TRAY = { by: 'Ann', entities: [{ handle: 'A' }], links: [], named: [], his: [], texts: { SayA: 'a' }, changes: [] };
 
@@ -12,6 +13,15 @@ test('one that fails costs none of the others its place, two that fail only toge
 test('what nobody read lays an entity, a name and a text in the tray, and never a link, a skill or anything of somebody\'s', () => {
   const now = more => ({ ...TRAY, ...more }); assert.ok(laysOnly(TRAY, now({ entities: [{ handle: 'B' }, { handle: 'A' }], texts: { SayA: 'a', SayB: 'b' }, named: [['A', 'B']] })));
   for (const no of [{ links: [['Superpowers', 'A']] }, { entities: [] }, { entities: [{ handle: 'A', name: 'Other' }] }, { texts: { SayA: 'other' } }, { his: [['A', 'B']] }, { changes: [{ handle: 'A' }] }, { by: '' }, { skills: [] }]) assert.ok(!laysOnly(TRAY, now(no)), JSON.stringify(no));
+});
+test('a line leaves the tray only where mench.com says it holds it, and nothing comes in with it but what may be laid', () => {
+  const was = { ...TRAY, entities: [{ handle: 'A' }, { handle: 'B' }], links: [['L', 'A', 1], ['L', 'B', 2]], moved: [['L', 'A', 1, 1, '9']], changes: [{ handle: 'A', was: 'x', now: 'y' }], apart: [['L', 'C']], named: [['A', 'B']] }, holds = (...of) => () => new Set(of.map(([k, x]) => sumOf(k, x)));
+  const less = { ...was, entities: [{ handle: 'B' }], links: [['L', 'B', 2]], moved: [], changes: [], apart: [] }, all = [['entities', was.entities[0]], ['links', was.links[0]], ['moved', was.moved[0]], ['changes', was.changes[0]], ['apart', was.apart[0]]];
+  assert.ok(laysOnly(was, less, holds(...all))); assert.ok(!laysOnly(was, less), 'where it cannot be asked nothing goes');
+  for (const [i, [k]] of all.entries()) assert.ok(!laysOnly(was, less, holds(...all.filter((x, j) => j !== i))), k + ': one it does not hold stays');
+  assert.ok(laysOnly(was, { ...less, entities: [{ handle: 'B' }, { handle: 'New' }] }, holds(...all)), 'a new entity may still be laid beside it');
+  for (const no of [{ links: [['L', 'B', 2], ['Superpowers', 'A']] }, { changes: [{ handle: 'B', was: 'x', now: 'y' }] }, { named: [] }, { moved: [['L', 'A', 1, 1, '10']] }]) assert.ok(!laysOnly(was, { ...less, ...no }, holds(...all, ['named', was.named[0]])), JSON.stringify(no));
+  assert.notStrictEqual(sumOf('links', ['L', 'A', 1]), sumOf('apart', ['L', 'A', 1]), 'a sum is of one part of the tray');
 });
 test('at GitHub: what passes stands on main as it is now, each a commit of its own, and the lines two of them add at one place of the tray both stand', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-')), at = path.join(dir, 'work'), git = (...a) => execFileSync('git', a, { cwd: at, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), out = path.join(dir, 'out');

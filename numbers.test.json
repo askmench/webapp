@@ -1090,6 +1090,7 @@
   "ThingsThatWaitWithAYes": 200,
   "YesesAMemberWaitsFor": 30,
   "LinesOfADay": 300,
+  "LinesTakenOutOfTheTrayAtOnce": 60,
   "LinesOfAWeekOrMonth": 40,
   "InteractionsReadOfAWeekOrMonth": 5000,
   "LinesShownOfADay": 8,
