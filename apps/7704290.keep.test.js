@@ -1,7 +1,7 @@
 // What somebody learned, kept as a skill in one press (apps/7704290.keep.js). Run: node apps/7704290.keep.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG the press is made on a real Mench, by people of two projects that work on one home. What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), Keep = require('./7704290.keep'), { written, tells, shown } = Keep, ID = require('../ids');
+const assert = require('assert'), fs = require('fs'), path = require('path'), Keep = require('./7704290.keep'), { written, tells, guestSaid, shown } = Keep, ID = require('../ids');
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 // one line is its name; more than one begins with a name, and all of it stands below
@@ -9,6 +9,8 @@ is(written({ words: ' The hot water needs 5 minutes. ', kind: 'Skills', about: [
 is(written({ words: 'Press the boiler twice. It jumps back on.\n\nIf it does not, call Bo.', kind: 'Skills', about: [], ends: '@HoldsUntil 2027-03-01', at: ['Cleaners', 'Homes'] }, 30), 'Press the boiler twice\n\nPress the boiler twice. It jumps back on.\n\nIf it does not, call Bo.\n\n@Skills\n@HoldsUntil 2027-03-01\n;@Cleaners\n;@Homes');
 // what is offered says something: five words or more that ask nothing, without the lines that only reference
 is(['Done', 'All good, thank you!', 'Where is the key to the garage?', 'The vacuum is in the garage\n@S1', '@S1\n;@Cleaners'].map(tells), ['', '', '', 'The vacuum is in the garage', '']);
+// a review holds the fields of the connection that brought it in, and is titled by it: what is left is what the guest wrote
+is([guestSaid('4 out of 10 · Airbnb review\n@GuestReviews 12\n@Rating 4\n\nGood place\nThe shower was cold.'), guestSaid('The shower was cold')], ['Good place\nThe shower was cold.', 'The shower was cold']);
 // beside a task its name is said once
 is(shown({ name: 'Press it twice', how: 'Press it twice. It jumps back on.' }), { name: 'Press it twice', says: 'It jumps back on.' }); is(shown({ name: 'The hot water needs…', how: 'The hot water needs five minutes' }), { name: 'The hot water needs five minutes' });
 is(shown({ name: 'Bins', when: 'On Mondays', how: 'To the road by 7.' }), { name: 'Bins', says: 'On Mondays\nTo the road by 7.' }); is(shown({ name: 'Bins' }), { name: 'Bins', says: undefined });
@@ -70,7 +72,7 @@ async function whole(url) {
     const quiet = await says('Ann', 'The neighbour of @Harbour is nice\n;@Ann\n;@Eve'), q1 = await press('Ann', quiet); is([q1.ask, q1.wider, q1.space, q1.words], [true, true, 'Homes', 'The neighbour of @Harbour is nice']);
     const open = await says('Ann', 'The bins of @Harbour go out on Monday\n;@Homes'), five = await press('Ann', open); is([(await bodyOf(five.hashtag)).split('\n').slice(2), await whoReads(five.hashtag)], [['@Skill', '@Harbour', '@HarbourB', '@NotForGuests', ';@Homes', ';@Repairs', ';@Cleaners'], 'Ann Bo Cy Eve']);
     // a conversation with a guest always asks, and a task that is finished for what was learned there
-    const guest = await says('Ann', 'Let it run for a while\n;@Ann'), g = await press('Ann', guest, { thread: 'Talk' }); is([g.ask, g.words], [true, 'Let it run for a while']); const cold = await press('Ann', await says('Guest9', 'The shower of @Harbour was cold\n;@Homes')); is([cold.ask, cold.wider], [true, undefined], 'and so does what a guest wrote of their stay'); const blank = await press('Bo', clean, { blank: true }); is([blank.ask, blank.words, blank.space, blank.every], [true, '', 'Cleaners', undefined]);
+    const guest = await says('Ann', 'Let it run for a while\n;@Ann'), g = await press('Ann', guest, { thread: 'Talk' }); is([g.ask, g.words], [true, 'Let it run for a while']); const cold = await press('Ann', await says('Guest9', '4 out of 10\n@Harbour\n@Boiler\n@Stays 12\nThe shower was cold\n;@Homes\n;@Cy')); is([cold.ask, cold.words, cold.said, cold.about.map(u => [u.handle, !!u.off])], [true, '', 'The shower was cold', [['Harbour', false], ['Boiler', true]]], 'and so does what a guest wrote of their stay, which stands beside what is to be written. Whom it is kept to says nothing of what it is about'); const blank = await press('Bo', clean, { blank: true }); is([blank.ask, blank.words, blank.space, blank.every], [true, '', 'Cleaners', undefined]);
     // of a home where nothing was pressed: what is good to know there is written by hand, and tied to nothing
     const h1 = await keep.keep(site, me('Ann'), { home: 'HarbourB', blank: true }); is([h1.ask, h1.words, h1.about.map(u => u.handle), h1.space, h1.every.sort()], [true, '', ['Harbour'], 'Homes', ['Cleaners', 'Repairs']]);
     const six = await keep.keep(site, me('Ann'), { home: 'HarbourB', words: 'The fuse box is behind the mirror', about: ['Harbour'], space: '*' }); is([(await bodyOf(six.hashtag)).split('\n').slice(-3), (await mench.links(q, { entity_out: H.SkillKeptFrom, intent_in: N((await mench.intents(q, { named: six.hashtag }, 'id'))[0].id) }, 'id')).length], [[';@Homes', ';@Repairs', ';@Cleaners'], 0]);

@@ -65,3 +65,4 @@
 .slworth li { display: grid; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .slworth p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .slworth .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.slsaid { max-height: 10em; overflow: auto; margin: 0 0 14px; padding: 2px 0 2px 12px; border-left: 3px solid var(--line); color: var(--muted); font-size: 14.5px; white-space: pre-wrap; }      /* what a guest wrote, read while it is written what is to be learned of it */

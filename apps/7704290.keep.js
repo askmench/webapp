@@ -37,6 +37,9 @@ function tells(text) {
   const words = String(text || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').trim(); return !/[?？]\s*$/.test(words) && (words.match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || []).length > 4 ? words : '';
 }
 
+/** What a guest wrote in what a connection brought in, such as a review: without the fields it holds and its title, which are the connection's. Pure @param {string} text */
+function guestSaid(text) { const all = String(text || '').split('\n'), words = all.filter(l => !REF_LINE.test(l)); return (words.length < all.length ? words.slice(1) : words).join('\n').trim(); }
+
 /** A skill as it is shown beside a task: { name, says: what it says below that, without saying its name once more }. A name that was cut short gives way to the whole of it. Pure @param {{ name: string, when?: string, how?: string }} s */
 function shown({ name, when = '', how = '' }) {
   const text = [when, how].filter(Boolean).join('\n').trim(), cut = name.endsWith('…'), first = cut ? name.slice(0, -1) : name; if (!text.startsWith(first)) return { name, says: text || undefined };
@@ -55,13 +58,13 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
   const own = me => ({ who: [N(me.id)], limits: '', stop: 0, far: false }), all = async me => ((await homes.of(me)) || { rows: [] }).rows;
   const face = u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '' });
 
-  /** The homes and the projects an intent names, or else the nearest one it answers, and whatever else is named up to there: { homes, at, names: [ids] }, each as far as this member reads it @param {any} me @param {number} id */
+  /** The homes and the projects an intent names, or else the nearest one it answers, and whatever else these are about: { homes, at, names: [ids] }, each as far as this member reads it @param {any} me @param {number} id */
   async function around(me, id) {
     const t = await brings(), p = await spaces.now(), rows = await all(me), seen = new Set(), out = { homes: [], at: [], names: [] };
     for (let at = [id], step = 0; at.length && step < 8 && !(out.homes.length && out.at.length); step++) {
       const reads = await readers.tells(own(me), at); at = at.filter(x => reads.has(x) && !seen.has(x)); for (const x of at) seen.add(x); if (!at.length) break;
-      const names = (await mench.links(q, { intent_in: at, entity_type: [...t.about, ...t.kept], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `(coalesce(l.value, '') = '' OR l.value LIKE '"%')` }, 'l.entity_in AS id', 'l.id')).map(r => N(r.id));      // (a field and its value say something of that intent alone)
-      if (!out.homes.length) out.homes = rows.filter(x => x.all.some(y => names.includes(N(y.id)))); if (!out.at.length) out.at = [...new Set(names.filter(x => p.byId.has(x)))]; out.names.push(...names.filter(x => !p.byId.has(x) && !out.names.includes(x)));
+      const links = await mench.links(q, { intent_in: at, entity_type: [...t.about, ...t.kept], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `(coalesce(l.value, '') = '' OR l.value LIKE '"%')` }, 'l.entity_in AS id, l.entity_type AS type', 'l.id'), names = links.map(r => N(r.id)), about = links.filter(r => t.about.map(N).includes(N(r.type))).map(r => N(r.id));      // (a field and its value say something of that intent alone, and whom it is kept to says nothing of what it is about)
+      if (!out.homes.length) out.homes = rows.filter(x => x.all.some(y => names.includes(N(y.id)))); if (!out.at.length) out.at = [...new Set(names.filter(x => p.byId.has(x)))]; out.names.push(...new Set(about.filter(x => !p.byId.has(x) && !out.names.includes(x))));
       at = (await mench.links(q, { intent_in: at, entity_type: REPLY, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', 'l.id', 20)).map(r => N(r.id));
     }
     return out;
@@ -83,7 +86,7 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
   const readBy = async (me, space, id) => (await readers.tells(await readers.everyone({ by: N(me.id), limits: INCLUDES_ANY + ':' + space + ':' }), [id])).has(id);
 
   /** POST /api/skills/keep { message, thread, before, or home: one of theirs, where nothing was pressed but that, words, about: [handles], space: a project, or '*' for every one that works on that home, guests, holds, day, blank: what was learned there is still to be written, no: it is not worth keeping, forget }
-      → { ok, hashtag, name, home, space, waits: the projects where somebody says yes to it first }, or { ok, had: it is one already, mine, by }, or what is asked for (`ask`) @param {any} site @param {any} me @param {any} w */
+      → { ok, hashtag, name, home, space, waits: the projects where somebody says yes to it first }, or { ok, had: it is one already, mine, by }, or what is asked for (`ask`; `said`: what a guest wrote in a review, to be read beside it) @param {any} site @param {any} me @param {any} w */
   async function keep(site, me, w = {}) {
     person(me); const K = await ids(); if (!K.skill || !K.from) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
     const house = w.home ? await homes.one(me, w.home) : null; if (w.home && !house) throw new Say(Sx('SayThatIsNoHomeYouLookAfter', "That is no home you look after"));
@@ -96,12 +99,14 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
     const it = house ? { homes: [house], at: [], names: [] } : await around(me, id), genie = it.homes.flatMap(x => x.at).find(x => open.has(x)) || 0, near = it.at.filter(x => open.has(x)), at$ = near.length ? near : genie ? [genie] : [];
     const every = w.space === '*', wanted = w.space && !every ? spaces.find(p, w.space) : null; if (w.space && !every && !(wanted && open.has(wanted.id))) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const at = wanted ? wanted.id : at$.length === 1 ? at$[0] : 0, whole = String(m.words || '').trim(), brief = begins(whole, MOST.name) === flat(whole);
-    const bots = await robots(), [from] = id ? await mench.intents(q, { with: { u: 'entity_creator' }, id }, 'p.entity_creator AS by, u.handle') : [], folk = !!from && !imported(from.handle) && (await people([N(from.by)])).has(N(from.by)), guest = !!w.thread || (!!from && !folk && !bots.has(N(from.by)));      // (guest: it was said to a guest, or by one, as in a review)
+    const bots = await robots(), [from] = id ? await mench.intents(q, { with: { u: 'entity_creator' }, id }, 'p.entity_creator AS by, u.handle') : [], folk = !!from && !imported(from.handle) && (await people([N(from.by)])).has(N(from.by)), review = !w.thread && !!from && !folk && !bots.has(N(from.by)), guest = !!w.thread || review;      // (guest: it was said to a guest, or by one. review: by one, and a connection brought it in)
     const wider = !!at && !!id && !(await readBy(me, at, id));      // somebody in that project does not read what was pressed: what they are to read of it is written by hand
     if (!typed && (w.blank || guest || !at || !whole || !brief || wider || it.homes.length !== 1)) {
+      // (off: a channel or a pattern that a connection named is no choice of anybody. It is offered, and not ticked)
       const things = await related(me, it.names, it.homes), names = things.length ? await called(me, things) : new Map(), works = await working(it.homes, [...open]);
-      return { ok: false, ask: true, words: w.blank ? '' : whole.slice(0, MOST.words), wider: (wider && !w.blank) || undefined, guests: genie ? p.byId.get(genie).name : undefined, tells: (!!genie && !!w.thread) || undefined, space: at || at$[0] ? p.byId.get(at || at$[0]).handle : '',
-        about: [...it.homes.map(x => ({ handle: x.h, name: x.t, cover: '', home: true })), ...things.map(u => ({ ...face(u), name: names.get(N(u.id)) || face(u).name }))], spaces: theirs.map(t => ({ handle: t.handle, name: t.name, level: spaces.above(p, t.id).filter(x => open.has(x)).length })), every: works.length > 1 ? works.map(x => p.byId.get(x).name) : undefined };
+      return { ok: false, ask: true, words: w.blank || review ? '' : whole.slice(0, MOST.words), said: review && !w.blank ? guestSaid(whole).slice(0, MOST.words) || undefined : undefined, wider: (wider && !w.blank) || undefined, guests: genie ? p.byId.get(genie).name : undefined, tells: (!!genie && !!w.thread) || undefined, space: at || at$[0] ? p.byId.get(at || at$[0]).handle : '',
+        about: [...it.homes.map(x => ({ handle: x.h, name: x.t, cover: '', home: true })), ...things.map(u => ({ ...face(u), name: names.get(N(u.id)) || face(u).name, off: guest || undefined }))],
+        spaces: theirs.map(t => ({ handle: t.handle, name: t.name, level: spaces.above(p, t.id).filter(x => open.has(x)).length })), every: works.length > 1 ? works.map(x => p.byId.get(x).name) : undefined };
     }
     if (!at && !every) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const words = typed || whole; if (words.length < 3) throw new Say(Sx('SaySayItInAFewWords', "Say it in a few words")); if (words.length > MOST.words) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", MOST.words.toLocaleString('en-US')));
@@ -155,4 +160,4 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
   }
   return { keep, told, worth, at };
 };
-Object.assign(module.exports, { written, tells, shown });
+Object.assign(module.exports, { written, tells, guestSaid, shown });
