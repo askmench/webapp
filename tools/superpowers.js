@@ -145,6 +145,12 @@ async function proof(x, { log = () => {}, only = null, tries: all$ = TRIES(x), p
   for (const p of await all()) { x.ids[p.born.slice('superpowerof'.length)] = p.id; const l = p.people.find(y => y.all); if (l) good(await boss.post('/api/superpowers', { do: 'take', power: p.id, link: l.link }), 'what everybody had was not taken back'); } Object.assign(x, { set, back });
   good(await boss.post('/api/superpowers', { do: 'give', power: x.ids.appmanagement, who: head.handle }), 'whoever connected Guesty may not go on'); good(await boss.post('/api/superpowers', { do: 'give', power: x.ids.skillwriting, who: x.third.handle }), 'nobody writes a skill'); await sleep(pause);      // (a connection works while whoever made it may connect apps, and a skill somebody else wrote is there to be approved)
   const tries = new Map(Object.entries(all$).map(([k, t]) => [k.toLowerCase(), { name: k, t }])), powers = (await all()).filter(p => !p.all && (!only || only.some(n => n.toLowerCase() === p.born.slice('superpowerof'.length)))); let n = 0;
+  const probe$ = async (name, p, as, did) => { const t0 = Date.now(), seen = [], under = ((await all(boss)).find(y => y.id === p.id) || {}).people || [], me$ = JSON.stringify(await mate.get('/api/me')).match(/"powers":\[[^\]]*\]/);
+    log('[probe] ' + t0 + ' ' + name + ' is still done as @' + mate.handle + '. Whoever runs Mench sees under it: ' + JSON.stringify(under.map(y => y.handle)) + '. What they are told they may: ' + (me$ ? me$[0].slice(0, 200) : 'nothing'));
+    for (const wait of [300, 500, 1000, 2000, 3000]) { await sleep(wait); const r = await as(mate); seen.push((Date.now() - t0) + ' ms ' + (did(r) ? 'done' : 'refused')); if (!did(r)) break; }
+    log('[probe] then: ' + seen.join(', '));
+    if (/done$/.test(seen[seen.length - 1])) { await boss.post('/api/intents', { text: 'Something else ' + word() }); await sleep(1500); log('[probe] after somebody wrote something else: ' + (did(await as(mate)) ? 'done' : 'refused')); }
+    try { for (const l of require('fs').readFileSync(process.env.PROBE_LOG || '', 'utf8').split('\n').filter(l$ => l$.startsWith('[probe] ')).filter(l$ => { const ts = Number(l$.split(' ')[1]); return ts > t0 - 5000 && ts < t0 + 300; })) log('   site ' + (Number(l.split(' ')[1]) - t0) + ' ms: ' + l.split(' ').slice(2).join(' ').slice(0, 600)); } catch (e) { log('[probe] the log was not read: ' + e.message); } };
   for (const p of powers) {
     const born = p.born.slice('superpowerof'.length), one = tries.get(born); if (!one) { no('nothing tries @' + p.handle + ': say in tools/superpowers.js what somebody does with it'); continue; }
     const { name, t: [go, done, more = {}] } = one, held = r => !!r && r.ok === false && typeof r.waits === 'string', did = r => (done ? !!done(r) : !!r && !r.lacks && !held(r) && ![401, 404, 500].includes(r.status)), named = r => !!done || (r && r.lacks && r.lacks.power === p.id), was = wrong.length, as = async who => go(who).catch(e => ({ ok: false, error: 'failed: ' + e.message, status: 500 }));
@@ -152,7 +158,7 @@ async function proof(x, { log = () => {}, only = null, tries: all$ = TRIES(x), p
     const first = await as(mate); if (did(first)) no(name + ': somebody does it who was not given it', first); else if (!named(first)) no(name + ': refused, and not for lack of it', first);
     const given = await set(boss, { do: 'give', power: p.id, who: mate.handle }); if (!given.ok) { no(name + ' was not given', given); continue; }
     const then = await as(mate); if (!did(then)) no(name + ': given, and refused all the same', then); if (process.env.SHOW) log('     ' + name + ': ' + short(then)); await off(boss);
-    const gone = await as(mate); if (did(gone)) no(name + ': taken back, and done all the same', gone);
+    const gone = await as(mate); if (did(gone)) { no(name + ': taken back, and done all the same', gone); if (process.env.PROBE) await probe$(name, p, as, did); }
     if (p.one) {
       const here = await set(head, { do: 'give', power: p.id, who: mate.handle, space }); if (!here.ok) no(name + ' was not given for one project by its head', here); else { const r = await as(mate); if (!did(r)) no(name + ': given for one project, and refused there', r); await off(head); }
       const far = await head.post('/api/superpowers', { do: 'give', power: p.id, who: stranger.handle, space }); if (far.ok) no(name + ' was given in a project to somebody who is not in it', far);
@@ -191,5 +197,16 @@ module.exports = { proof, ready, ways, told, TRIES };
 
 if (require.main === module) (async () => {
   const [base, logged, guesty, some] = process.argv.slice(2); if (!base || !logged || !guesty) { console.error('node tools/superpowers.js <address> <the file the log of the site is written to> <the address of a made-up Guesty> [some of them]'); process.exit(1); }
-  const log = l => console.log(l), r = await proof(await ready(base, logged, guesty, log), { log, only: some ? some.split(',') : null }); for (const l of told(r)) console.log(l); process.exit(r.wrong.length ? 1 : 0);
+  const log = l => console.log(l);
+  if (process.env.PROBE === 'rounds') {
+    const x = await ready(base, logged, guesty, log), own = people(base, logged), quiet = label => l => { if (!/^ok   /.test(l)) log(label + ' ' + l); }; let bad = 0, rounds = 0;
+    for (let i = 0; i < Number(process.env.PROBE_C || 40); i++) {
+      try { const m = await own.join('m' + i + word() + '@example.com', 'Mate ' + i, 'Mate' + i + word()); good(await x.head.post('/api/spaces', { do: 'add', space: x.space, member: m.handle, role: 'member' }), m.handle + ' was not added');
+        const r$ = await proof({ ...x, mate: m }, { log: quiet('C' + i), only: ['ConnectionManaging', 'WebsiteVerifying', 'ProjectRunning'] }); bad += r$.wrong.length; rounds++; } catch (e) { log('C' + i + ' stopped: ' + e.message); break; }
+      if (i % 10 === 9) log('C rounds so far: ' + (i + 1) + ', wrong ' + bad); }
+    log('C rounds: ' + rounds + ', wrong ' + bad); const was = bad;
+    for (let i = 0; i < Number(process.env.PROBE_B || 60); i++) { const r$ = await proof(x, { log: quiet('B' + i), only: ['ProjectRunning'] }); bad += r$.wrong.length; }
+    log('B rounds: ' + Number(process.env.PROBE_B || 60) + ', wrong ' + (bad - was)); process.exit(0);
+  }
+  const r = await proof(await ready(base, logged, guesty, log), { log, only: some ? some.split(',') : null }); for (const l of told(r)) console.log(l); process.exit(r.wrong.length ? 1 : 0);
 })().catch(e => { console.error(e.message); process.exit(1); });

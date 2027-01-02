@@ -203,7 +203,7 @@ async function now() {
   const v = [await has.pulse(), ...has.admins].join(), stands = () => at !== null && at === v;      // (who administers the site is part of the shape)
   if (stands()) return held;
   if (reading) { await reading; if (stands()) return held; }      // (it is being read: right for whoever came meanwhile, unless Mench has moved since that was begun)
-  if (!reading) reading = read().then(p => { held = p; at = v; }).finally(() => { reading = null; });
+  if (!reading) { const began$ = Date.now(); console.log('[probe] ' + began$ + ' shape read begins v=' + String(v).slice(0, 24) + ' at=' + String(at).slice(0, 24)); reading = read().then(p => { held = p; at = v; console.log('[probe] ' + Date.now() + ' shape read ends v=' + String(v).slice(0, 24) + ' took=' + (Date.now() - began$) + ' bosses=' + [...p.bosses].join(',')); }).finally(() => { reading = null; }); }
   await reading;
   return held;
 }

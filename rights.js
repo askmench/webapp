@@ -210,6 +210,7 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
   const who = async (action, space = 0) => {
     const all = await powers(), more = await givers(), out = new Set(admins), there = space ? await spacely$() : new Set(), line = space ? lineOf(space) : [], now = /** @type {any} */ (once.getStore()); if (now && lets(now.id, action, space)) out.add(now.id);
     for (const a of await actions()) if (a.born === low(action)) for (const { id } of [...takers(a, all, more), ...(there.has(a.id) ? lent$(a, all, more).filter(x => line.includes(x.space)) : [])]) if (id !== HUMANS && (a.born === LENT || !(await lent(id)))) out.add(id);      // (by name: what everybody may take is asked with `everyone`)
+    if (low(action) === 'mayruneveryspace') console.log('[probe] ' + Date.now() + ' who may run every one: ' + [...out].join(',') + ' under Project Running: ' + JSON.stringify(((all.find((/** @type {any} */ p) => p.born === 'superpowerofprojectrunning') || {}).under || []).map((/** @type {any} */ u) => u.id)));
     return [...out];
   };
   // whom an action was given to for one space and by themselves there, by itself or with a superpower that gives it; and the same of an action by its name, for whoever asks of every space (spaces.js)

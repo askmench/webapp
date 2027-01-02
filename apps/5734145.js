@@ -166,7 +166,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
        below     who is only in spaces under it, and so does not open it: `via` the first of them, and `places` how many */
   async function one(me, handle) {
     signIn(me);
-    const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me);
+    const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me); console.log('[probe] ' + Date.now() + ' one me=' + (me && me.id) + ' space=' + (t && t.id) + ' opens=' + (!!t && how.opens.has(t.id)) + ' runs=' + (!!t && how.runs.has(t.id)) + ' boss=' + how.boss + ' held bosses=' + [...spaces.held().bosses].join(','));
     if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}"));
     if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));
     const at$ = await ids(), [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), sets = within(me, SETS, w), says = sets ? await asked(me, t, at$) : undefined;

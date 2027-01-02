@@ -152,9 +152,11 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
     const soon = () => { if (!m.busy) aside(() => run(true)).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
     m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }
     if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (m.behind && m.ends !== null && old > m.ends)) soon(); if (m.behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
+    const say$ = what => { if (key === 'the superpowers') console.log('[probe] ' + Date.now() + ' superpowers ' + what + ' rev=' + m.rev + ' mturn=' + m.turn + ' turn=' + turn + ' busy=' + !!m.busy + ' stale=' + m.stale + ' from=' + [...m.from].map(([x, rev]) => (x.from ? 'm' : 'h') + rev + '/' + x.rev + (x.stale ? 's' : '') + (x.anew ? 'a' : '') + (x.busy ? 'b' : '')).join(',')); };
+    say$('is not whole');
     if (m.rev && m.ends !== 0 && m.behind) { m.again(); return give(m); }
-    if (m.busy) { await m.busy; if (whole(m)) return give(m); }      // (it was being made already: right for whoever came meanwhile, unless something was written since it was begun)
-    await (m.busy || run(false)); return give(m);
+    if (m.busy) { say$('waits for the one being made'); await m.busy; if (whole(m)) { say$('whole after waiting'); return give(m); } }
+    say$(m.busy ? 'waits for another being made' : 'is made anew'); await (m.busy || run(false)); say$('was made'); return give(m);
   };
   /**
    * What new interactions are about, as apps/4341.pulse.js tells it: [an entity, null, the handle it now has] for an entity written or
@@ -165,7 +167,8 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
     if (!changes) { turn++; for (const h of held.values()) h.stale = true; for (const m of things.values()) if (m.shows) m.stale = true; counts.dropped += held.size; return; }
     const anew = new Set(changes.filter(c => !c[1]).map(c => Number(c[0])));
     if (anew.size) for (const m of things.values()) if (m.shows && !m.stale && meet(m.shows, anew)) { m.stale = true; turn++; counts.dropped++; }
-    for (const h of held.values()) { if (h.busy) h.heard.push(changes); if (!h.stale && touches(h, changes)) drop(h); }
+    const was$ = counts.dropped; for (const h of held.values()) { if (h.busy) h.heard.push(changes); if (!h.stale && touches(h, changes)) drop(h); }
+    if (changes.some(c => c[1])) console.log('[probe] ' + Date.now() + ' memory told ' + JSON.stringify(changes).slice(0, 200) + ' dropped=' + (counts.dropped - was$) + ' turn=' + turn);
   };
   /** What new interactions name, and who wrote them and the intents they are about, each as a list of numbers: what is made of intents is dropped by these. null: more than can be told
       @param {number[] | null} names @param {number[]} [wrote] */

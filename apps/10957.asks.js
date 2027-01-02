@@ -175,13 +175,13 @@ module.exports = ({ q, pool, pub, rights, person, send, settled, titles, called 
     signed(me); const all$ = await rights.list(me), p = [...all$.powers, ...all$.actions].find((/** @type {any} */ x) => String(x.id) === String(body.power)); if (!p || p.all) throw new Say(Sx('SayChooseASuperpower', "Choose {a superpower}"));
     if (body.do === 'take') {
       const x = p.people.find((/** @type {any} */ y) => y.link === String(body.link)); if (!x || !(x.yours || x.mine || mayAll(me))) throw notTheirs(me);
-      await together(pool, run => mench.takeBack(run, site.id, N(me.id), [N(x.link)])); log('member ' + me.id + ' took @' + p.handle + ' back from @' + x.handle); return { ok: true };
+      await together(pool, run => mench.takeBack(run, site.id, N(me.id), [N(x.link)])); console.log('[probe] ' + Date.now() + ' took @' + p.handle + ' back from @' + x.handle + ', link ' + x.link); log('member ' + me.id + ' took @' + p.handle + ' back from @' + x.handle); return { ok: true };
     }
     const shape = await spaces.now(), t = low(body.space) ? spaces.find(shape, body.space) : null, first = body.first === true, heads = !!t && !!p.heads && (await spaces.of(me)).runs.has(t.id); if (low(body.space) && !t) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     if (!mayAll(me) && !p.give && !heads) throw notTheirs(me); if (t && !p.one) throw new Say(Sx('SayThatOneIsGivenEverywhereOrNotAtAll', "That one is given everywhere or not at all")); if (first && !p.waits) throw new Say(Sx('SayThatOneCannotWaitForAYes', "That one cannot wait for a yes"));
     const [u] = low(body.who) ? await mench.entities(q, { named: low(body.who) }, NAMED) : []; if (!u || !(await person(N(u.id)))) throw new Say(Sx('SayNoMemberHasThatHandle', "No {member} has that {handle}"));
     if (t && !spaces.stand(shape, N(u.id)).opens.has(t.id)) throw new Say(Sx('SayIsNotIn51gb', "{} is not in {}", u.name, t.name)); if (N(u.id) === N(me.id) && !mayAll(me)) throw new Say(Sx('SayNobodyGivesThemselvesOne', "Nobody gives themselves one"));
-    await together(pool, run => place(run, site, me, { power: N(p.id), who: N(u.id), space: t ? N(t.id) : 0, first })); log('member ' + me.id + ' gave @' + p.handle + ' to @' + u.handle + (t ? ' in space ' + t.id : '') + (first ? ', with a yes first' : '')); return { ok: true, who: u.name };
+    await together(pool, run => place(run, site, me, { power: N(p.id), who: N(u.id), space: t ? N(t.id) : 0, first })); console.log('[probe] ' + Date.now() + ' gave @' + p.handle + ' to @' + u.handle); log('member ' + me.id + ' gave @' + p.handle + ' to @' + u.handle + (t ? ' in space ' + t.id : '') + (first ? ', with a yes first' : '')); return { ok: true, who: u.name };
   }
   /** What a press on the page Superpowers does, or on a message that waits @param {any} site @param {any} me @param {any} body */
   const act = async (site, me, body) => (body.do === 'ask' ? askFor(site, me, body) : body.do === 'answer' ? answer(site, me, body) : body.do === 'give' || body.do === 'take' ? give(site, me, body) : undefined);

@@ -66,8 +66,9 @@ module.exports = ({ q, on = () => true, changed = () => {}, naming = async () =>
         if (!first && (lost || last - beat.last > far || about.length > MOST)) changed(null);
         else if (about.length) changed(about.flatMap(([a, b, h, va, vb]) => [...(a ? [[a, b, h]] : []), ...(va ? [[va, vb, null]] : [])]));
         if (!first && (lost || last - beat.last > far)) { touched(null); saw(null); } else if (!first) { if ((r.names || []).length || (r.wrote || []).length) touched([...(r.names || []).map(Number), ...read], (r.wrote || []).map(Number)); if ((r.saw || []).length) saw(r.saw.map(Number)); }
+        if (about.length || r.moved) console.log('[probe] ' + Date.now() + ' pulse from=' + beat.last + ' last=' + last + ' moved=' + r.moved + ' took=' + (now() - beat.asked) + ' about=' + JSON.stringify(about).slice(0, 260));
         beat.last = last; if (first || lost || r.moved) beat.v = String(!first && r.moved || last);
-      } catch (e) { /* the database did not answer: keep the last reading */ }
+      } catch (e) { console.log('[probe] ' + Date.now() + ' pulse FAILED: ' + (e && /** @type {any} */ (e).message)); /* the database did not answer: keep the last reading */ }
       beat.busy = null; return beat.v;
     })();
     return beat.busy;
