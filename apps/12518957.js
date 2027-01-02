@@ -25,7 +25,7 @@ const { made } = require('../memory'), { idsOf } = require('../born'), { may } =
 const Sx = require('../say');
 const N = Number, BORN = { waits: 'ProposedFacts', no: 'DeclinedFacts', none: 'LookedUpInVain', source: 'WhereItSaysSo', cover: 'UserCover', name: 'username', bio: 'UserBio' };      // (@EntityCover, @EntityName and @EntityBio were born so)
 const ITSELF = ['cover', 'name', 'bio'];      // what an entity says by its own words, and by no link
-const MOST = require('../numbers')({ page: 'FactsOnAPage', open: 'ProposalsOfAMemberAtOnce', value: 'CharactersInAValue', name: 'CharactersInAName', bio: 'CharactersInADescription' });
+const MOST = require('../numbers')({ page: 'FactsOnAPage', open: 'ProposalsOfAMemberAtOnce', value: 'CharactersInAValue', name: 'CharactersInAName', bio: 'CharactersInADescription', sample: 'EntitiesSampledForAFactList', share: 'PercentNeededForAFactList', pages: 'PagesOfProposalsDecidedAtOnce' });
 const NOT = new Set(['Wikidata', 'GeoNames', 'AccountsElsewhere']);      // (the numbers something has elsewhere are brought in with it, and an account is proposed under its network)
 const SAYS = /^@(\d{1,18})(?: ([^]*))?$/, TIE = /^@(\d{1,18})$/, WEB = /^https:\/\/[^\s<>"']{4,480}$/i;
 
@@ -51,9 +51,9 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
 
   // in which list most of those stand that a fact names, such as the companies for a maker: a new one goes there too. People stand in none for that alone, and are made as a person is
   const among = field => made('in which list those stand that @' + field + ' names', async () => {
-    const { encyclopedia } = await idsOf(q, ['Encyclopedia']), lists = encyclopedia ? await entities.under(q, N(encyclopedia)) : [], some = lists.length ? (await mench.links(q, { value: '@' + N(field), if: facts.NAMES }, 'DISTINCT l.entity_in AS id', '', 300)).map(x => N(x.id)) : [];
+    const { encyclopedia } = await idsOf(q, ['Encyclopedia']), lists = encyclopedia ? await entities.under(q, N(encyclopedia)) : [], some = lists.length ? (await mench.links(q, { value: '@' + N(field), if: facts.NAMES }, 'DISTINCT l.entity_in AS id', '', MOST.sample)).map(x => N(x.id)) : [];
     const [r] = some.length ? await mench.links(q, { entity_out: some, entity_in: lists.map(l => l.id), entity_type: INCLUDE, alone: true, by: '1' }, 'l.entity_in AS list, count(*) AS n', '2 DESC', 1) : [];
-    const list = r && N(r.n) * 2 > some.length ? lists.find(l => l.id === N(r.list)) : null; return list ? { id: list.id, person: list.born === 'KnownPeople' } : { id: 0, person: false };
+    const list = r && N(r.n) * 100 > some.length * MOST.share ? lists.find(l => l.id === N(r.list)) : null; return list ? { id: list.id, person: list.born === 'KnownPeople' } : { id: 0, person: false };
   });
   /* Proposes, in the name of `by`: [{ of, under, value, instead: the link whose place it takes, source }]. What holds already, waits already or got a no is left out. Gives the numbers of those that were written, in their order, 0 for each that was not
      @param {Mench.Query} run @param {number} site @param {number} by @param {any[]} list @returns {Promise<number[]>} */
@@ -133,7 +133,7 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
   }
   /* POST { do: 'decide', yes: [the numbers of what is taken], no: [… of what is not] }: all of it or none */
   async function decide(site, me, body) {
-    const k = await ready(), ids = v => [...new Set((Array.isArray(v) ? v : []).map(N).filter(n => n > 0))], yes = ids(body.yes), no = ids(body.no).filter(n => !yes.includes(n)), all = [...yes, ...no]; if (!all.length) throw new Say(Sx('SayChooseSomethingFirst', "Choose something first")); if (all.length > MOST.page * 4) throw new Say(Sx('SayAtOnceAtMost9sel', "{} at once at most", MOST.page * 4));
+    const k = await ready(), ids = v => [...new Set((Array.isArray(v) ? v : []).map(N).filter(n => n > 0))], yes = ids(body.yes), no = ids(body.no).filter(n => !yes.includes(n)), all = [...yes, ...no]; if (!all.length) throw new Say(Sx('SayChooseSomethingFirst', "Choose something first")); const most = MOST.page * MOST.pages; if (all.length > most) throw new Say(Sx('SayAtOnceAtMost9sel', "{} at once at most", most));
     const rank = await facts.rank(q, 'u'), names = await naming(); let taken = 0, left = 0, said = [];
     const n = await together(pool, async run => {
       taken = left = 0; said = []; const rows = await mench.links(run, { id: all, entity_in: k.waits, entity_type: INCLUDE, alone: true }, 'id, entity_out, value, num, entity_creator AS by'), of = new Map((rows.length ? await mench.entities(run, { id: [...new Set(rows.map(r => N(r.entity_out)))] }, `u.id, u.version, u.handle, u.name, u.cover, u.bio, u.entity_creator AS creator, ${rank} AS known`) : []).map(u => [N(u.id), u])); let n = 0;
@@ -147,7 +147,7 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
         const its = own$(k, x.under); if (its) { u[its] = x.value; await put(ENTITY, { entity_in: u.id, replaces: u.version, value: mench.entityOf({ handle: u.handle, name: u.name, cover: u.cover, bio: u.bio }) }); u.version = (await mench.entities(run, { id: u.id }, 'version'))[0].version; await back([id]); taken++; continue; }
         let { under, value } = x;
         if (names.has(under) && value && !TIE.test(value)) {                                              // a fact that names somebody or something Mench does not know by an entity yet: the one of that name, or a new one
-          const at = await among(under), [one] = await settle(run, site, { by: N(me.id), me, names: [{ name: value, kind: at.person ? 'Person' : '' }], people: 'any', hand: true }); if (!one) { left++; continue; }
+          const at = await among(under), [one] = await settle(run, site, { by: N(me.id), me, names: [{ name: value, kind: at.person ? 'Person' : '' }], people: 'any', hand: true }); if (!one) { said.pop(); left++; continue; }
           if (N(one.id) === N(u.id)) { await back([id]); taken++; continue; }                             // it goes by that name itself
           if (one.made && at.id && !at.person) await put(INCLUDE, { entity_in: at.id, entity_out: N(one.id) }); value = '@' + under; under = N(one.id);
         }
