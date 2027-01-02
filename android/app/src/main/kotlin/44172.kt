@@ -134,6 +134,6 @@ private fun shown(r: Obj): List<Pair<String, Boolean>> = r["photos"].list().map 
 /** Where somebody stands in each tree, and what they answered, kept on this phone: for whoever has no account it is the only place, and nothing of it is sent anywhere */
 private object Walked {
     val sent = HashMap<String, Reply>()
-    fun of(t: Tree): Map<String, Reply> = Json.read(Phone.store.said("walk " + t.root)).obj().mapValues { (_, v) -> val o = v.obj(); Reply(o["picks"].list().map { it.text() }, o["values"].obj().mapValues { it.value.text() }, sent = o["sent"] == true, done = o["done"] == true) }.filterKeys { it in t.stops }
+    fun of(t: Tree): Map<String, Reply> = Json.read(Phone.store.said("walk " + t.root).ifEmpty { "{}" }).obj().mapValues { (_, v) -> val o = v.obj(); Reply(o["picks"].list().map { it.text() }, o["values"].obj().mapValues { it.value.text() }, sent = o["sent"] == true, done = o["done"] == true) }.filterKeys { it in t.stops }
     fun keep(t: Tree, said: Map<String, Reply>) = Phone.store.say("walk " + t.root, Json.write(said.mapValues { (_, r) -> mapOf("picks" to r.picks, "values" to r.values, "sent" to r.sent, "done" to r.done) }))
 }

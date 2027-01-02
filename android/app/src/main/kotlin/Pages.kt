@@ -4,6 +4,7 @@
 // The same is written in Swift for the iPhone (Pages.swift). None of the apps is known here by name: another one shows once the site has pages of it.
 package com.mench.phone
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -120,7 +121,7 @@ private fun tone(name: String): String = when (name) { "red", "green", "orange",
     // (what Slide shows fills the screen)
     if (page?.get("walk") != null) return Walk(w, page)
     if (slides.isNotEmpty()) return Slides(w, slides.map { it.obj() }, open) { if (next.isNotEmpty() && next !in later) scope.launch { if (Pages.of(next) == null) Pages.read(listOf(next)); if (Pages.of(next) != null) later = later + next } }
-    val dark = full(at); CompositionLocalProvider(LocalContentColor provides (if (dark) Color.White else LocalContentColor.current)) {
+    val dark = full(at); Dressed(dark || isSystemInDarkTheme()) {
     Column(Modifier.fillMaxSize().then(if (dark) Modifier.background(Color.Black) else Modifier).then(if (inside) Modifier else Modifier.imePadding())) {
         if (!inside) { Top(name) { if (chat && w != null) Settled(w, page) }; if (w != null && !dark) Waits(w) }
         val refusal = page?.get("no").text(); when {
