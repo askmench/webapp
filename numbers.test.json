@@ -719,6 +719,7 @@
   "NamesOfOthersKeptAfterAnAt": 2,
   "DaysLookedBackForATaskOfAGuest": 400,
   "SecondsAMessageBegunRestsBeforeItIsKept": 8,
+  "MessagesSaidWhichWayAtATurn": 500,
   "DollarsAnAgentSpendsOnOthers": 50,
   "AnswersADayFromAnAgent": 30,
  "EmailsOfOneRun": 200,

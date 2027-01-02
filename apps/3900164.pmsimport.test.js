@@ -197,11 +197,11 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     // what an intent weighs: no entity; an intent for each part; a line for its site, company, connection, member, kind and print, and for what it names and carries
     assert.deepStrictEqual(weigh('SavedReplies', { id: 1, title: 't', text: 'a', fields: { ReplyFolder: 'General', ReplyType: '' } }), { entities: 0, intents: 1, links: 4, held: 0 });
     // a thread: an intent a message. Its first intent names its connection, its kind, its message and its print, with what it is
-    // about; each later one its connection, its message and the intent it answers; one from our side also who it is for; and the
-    // thread's latest is a link of its own
+    // about; each later one its connection, its message and the intent it answers; one from our side also who it is for; each says by
+    // a link which way it went (3900164.went.js); and the thread's latest is a link of its own
     assert.ok(M.KINDS.Conversations.thread && M.KINDS.GuestReviews.thread && !M.KINDS.SavedReplies.thread && M.keysOf('Conversations').includes('MessageAt'));
     const said = [{ id: 'a', side: 'in', text: 'hello' }, { id: 'b', side: 'out', text: 'welcome' }, { id: 'c', side: 'out', text: 'one more' }, { id: 'd', side: 'note', text: 'for the team' }, { id: 'e', side: 'in', text: '   ' }];
-    assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: said, fields: {}, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { entities: 0, intents: 4, links: 5 + 1 + 2 + 3 * 3 + 2, held: 0 });
+    assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: said, fields: {}, options: { Channels: ['Airbnb'] }, links: { Guests: ['g'], Reservations: ['r', 'r'], Listings: [null] } }), { entities: 0, intents: 4, links: 5 + 1 + 2 + 3 * 3 + 4 + 2, held: 0 });
     assert.deepStrictEqual(weigh('Conversations', { id: 1, msgs: [], links: { Guests: ['g'] } }), { entities: 0, intents: 0, links: 0, held: 0 });      // nothing was said in it: nothing is written
     assert.deepStrictEqual(weigh('Conversations', { id: 1, unchanged: true }), { entities: 0, links: 0, held: 0 });
   });

@@ -3224,6 +3224,7 @@ jobs.add({ key: 'JobNearHomes', app: 'Listings', single: true, run: () => nearHo
 jobs.add({ key: 'JobCheckFacts', app: 'FactCheck', single: true, run: o => factsHeld.turn(o) });      // the facts of the world, held against Wikidata, some of them at each turn (apps/12518957.check.js)
 jobs.add({ key: 'JobGoalNumbers', app: 'Goals', single: true, run: () => goals.turn({ id: HOME.id }) });      // the key results that take their number from the bookings, the ratings and the homes, once a day each (apps/9884069.js)
 jobs.add({ key: 'JobListingTasks', app: 'ListingStudio', single: true, run: () => studio.look({ id: HOME.id }) });      // what a rule asked of a listing is finished once the listing does it (apps/7970733.tasks.js)
+jobs.add({ key: 'JobMessagesWays', app: 'Connectors', single: true, run: () => pms.wentBack() });      // a message brought in before says by a link which way it went, some conversations at each turn (apps/3900164.went.js)
 jobs.add({ key: 'JobGenieCatchUp', app: 'GenieAI', single: true, run: () => genie.missed({ id: HOME.id }) });      // a guest's message that nobody read as it came (apps/7704294.js, missed)
 jobs.add({ key: 'JobGenieLearns', app: 'GenieAI', single: true, run: () => genie.learn({ id: HOME.id }) });      // what a person answered in place of Genie AI, held against the skills, and the topics that may go out alone (apps/7704294.learns.js)
 jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)

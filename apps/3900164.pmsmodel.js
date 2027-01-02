@@ -214,5 +214,7 @@ const TIES = ['MirrorPricing', 'CalendarSync'];
 // The ways somebody writes that are no booking site, as a message of a service says it (`way`), each by the entity it is. A thread of a kind with a `way` comes by nothing else; any other stands on @MessagesChannels
 // for each its other side wrote by (3900164.pmsimport.js, thread)
 const WAYS = { email: 'WrittenByEmail', sms: 'WrittenByText', whatsapp: 'Whatsapp' };
+// Which way a message of a thread went, each by the list it stands on: what the other side wrote, what went out to them, and what is not for them (3900164.went.js)
+const WENT = { in: 'MessagesThatCameIn', out: 'MessagesThatWentOut', note: 'LinesNotForTheOtherSide' };
 
-module.exports = { TYPE, KINDS, WAYS, THINGS: Object.keys(THINGS), ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };
+module.exports = { TYPE, KINDS, WAYS, WENT, THINGS: Object.keys(THINGS), ORDER, OWN, TASK, CUSTOM, TIES, PROFILES, fieldOf, choiceOf, keysOf, partKeys, keyBorn, look, ask, take };

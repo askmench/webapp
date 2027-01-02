@@ -81,7 +81,7 @@ const M = require('./3900164.pmsmodel'), theirs = require('../theirwords');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED, IMAGE, VIDEO, AUDIO } = require('../ids'), places = require('./3900164.places'), fromList = require('./3900164.named'), Several = require('./3900164.several');
+const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED, IMAGE, VIDEO, AUDIO } = require('../ids'), places = require('./3900164.places'), fromList = require('./3900164.named'), Several = require('./3900164.several'), went = require('./3900164.went');
 const givenTo = require('../given');                            // the marks that put a member on a task: +@ gives it to them, _@ makes them its administrator
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -152,8 +152,8 @@ function weigh(born, rec) {
     // each intent names its connection, its kind and its print; the first also what it is about and what it carries; a later part its number and the first
     const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length, chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0);
     const tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0), n = cut(rec).length;
-    // a thread: its first intent names its connection, its kind, its message and its print, with what it is about; every later one its connection, its message and the intent it answers; one from our side also who it is for; and the thread's latest is one link more
-    if (k.thread) { const ms = (Array.isArray(rec.msgs) ? rec.msgs : []).filter(m => m && String(m.text || '').trim()); return ms.length ? { entities: 0, intents: ms.length, links: 5 + filled + chosen + tied + (ms.length - 1) * 3 + ms.filter(m => m.side !== 'in' && m.side !== 'note').length, held: 0 } : { entities: 0, intents: 0, links: 0, held: 0 }; }
+    // a thread: its first intent names its connection, its kind, its message and its print, with what it is about; every later one its connection, its message and the intent it answers; one from our side also who it is for; each says which way it went (3900164.went.js); and the thread's latest is one link more
+    if (k.thread) { const ms = (Array.isArray(rec.msgs) ? rec.msgs : []).filter(m => m && String(m.text || '').trim()); return ms.length ? { entities: 0, intents: ms.length, links: 5 + filled + chosen + tied + (ms.length - 1) * 3 + ms.length + ms.filter(m => m.side !== 'in' && m.side !== 'note').length, held: 0 } : { entities: 0, intents: 0, links: 0, held: 0 }; }
     return { entities: 0, intents: n, links: 3 + filled + chosen + tied + (n - 1) * 5, held: 0 };
   }
   if (k.as === 'part') return { entities: 0, links: linksIn(rec.fields), held: 0 };      // fields on a record its kind brought in
@@ -246,7 +246,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const field = new Map([...M.fieldOf.values()].map(f => [f.key, id(f.handle)])), choice = new Map([...M.choiceOf.values()].map(c => [c.key, id(c.handle)])), kind = new Map(Object.keys(M.KINDS).map(k => [k, id(k)]));
     const lacks = [...field].filter(x => !x[1]).map(x => x[0]).concat([...choice].filter(x => !x[1]).map(x => x[0]), [...kind].filter(x => !x[1]).map(x => x[0]));
     // the entities of the task engine and Mench's skill entity: found by the handle they were born with, or the one they have today
-    const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || []), 'MessagesChannels', ...Object.values(M.WAYS)], gotX = await idsOf(q, wantX);
+    const extra = {}, wantX = [M.TASK.todo, M.TASK.space, M.TASK.due, M.TASK.start, ...M.TASK.states, ...Object.values(M.KINDS).flatMap(k => k.names || []), 'MessagesChannels', ...Object.values(M.WAYS), ...Object.values(M.WENT)], gotX = await idsOf(q, wantX);
     const lost = wantX.map(low).filter(h => !gotX[h]);
     if (lost.length) for (const r of await mench.entities(q, { named: lost, by: '1' }, 'lower(handle) AS h, min(id) AS id')) gotX[r.h] = N(r.id);
     for (const h of wantX) extra[low(h)] = N(gotX[low(h)]) || 0;
@@ -1406,6 +1406,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const top = lines.join('\n'), print = first ? sitekey.blind(c.k, kindId, 'print:' + hash(top + '\n\n' + m.body)) : '';
     return { print, text: top + (first ? '\n@' + c.at.field.get('RecordPrint') + ' ' + print : '') + (first && done && c.at.done ? '\n@' + c.at.done : '') + '\n\n' + m.body };
   }
+  // Which way a message went, by a link (3900164.went.js). What fails here leaves the message standing: the server's own work says it of that one later
+  async function wentOf(run, c, spec, m, intent) {
+    await run('SAVEPOINT pms_went');
+    try { const n = await went.said(run, c.at.extra, c.site, c.by, spec, [{ intent, side: m.side, way: m.way }]); await run('RELEASE SAVEPOINT pms_went'); return n; }
+    catch (e) { await run('ROLLBACK TO SAVEPOINT pms_went'); log('[pms] which way a message of connection ' + c.by + ' went was not said: ' + String(e && e.message).slice(0, 120)); return 0; }
+  }
+  const wentBack = went.back({ q, write, ids, log });
   // Write one record as a thread. What Mench holds of it already is left as it is: only the messages it lacks are
   // written, each answering the first. Counts go on `row`; gives 'made', 'changed', 'matched' or 'same'.
   async function thread(c, born, row, rec, held) {
@@ -1457,6 +1464,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
             await run('RELEASE SAVEPOINT pms_intent');
             add(res.interactions); wrote++;
+            if (!o.edit) add(await wentOf(run, c, spec, o.m, res.id));
             if (!o.edit) { made++; o.m.intent = res.id; if (o.first) { head = res.id; held.set(first, { intent: res.id, tag: res.hashtag, author: o.m.by, own: true, print: t.print }); } if (o.m.side === 'in' && done && !o.first) reopened = true; }
             else if (o.first) { const h = held.get(first); if (h) { h.own = true; h.print = t.print; } }
           } catch (e) {
@@ -1703,7 +1711,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.active_links m WHERE m.entity_in = $2 AND m.entity_type = $4 AND m.entity_creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
-  return { idsHeld, calledBy, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
+  return { idsHeld, calledBy, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop, wentBack: () => wentBack.turn(),
     attach, onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; }, onFiles: fn => { filesBy = typeof fn === 'function' ? fn : null; }, onNews: fn => { newsBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;
