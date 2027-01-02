@@ -38,6 +38,11 @@ test('a pattern goes by what it was born as, and the two that need no cause are 
 test('a rating with no words is not sent to an AI: a 10 has nothing to do, one below 10 has the one task there is', () => {
   assert.strictEqual(R.needsAI({ value: 6, words: '' }), false);
   assert.strictEqual(R.needsAI({ value: 6, words: 'The shower was cold' }), true);
+  // what a guest ticked beside the scores is a reason of the pattern it stands under, once for each pattern and feeling, and none where the words said the same
+  const of = new Map([[1, [70]], [2, [70]], [3, [71]], [4, [70, 71]]]), tick = (id, feel, name) => ({ id, feel, name }), said = (reasons, ...ticked) => R.withTicks(reasons, ticked, of, 79).map(z => [z.p, z.feel, z.why, !!z.tick]);
+  assert.deepStrictEqual(said([{ p: 71, feel: 1, why: 'Near the sea' }], tick(1, -1, 'Stains'), tick(2, -1, 'Dusty'), tick(3, 1, 'Walkable'), tick(9, -1, 'New')), [[71, 1, 'Near the sea', false], [70, -1, 'Stains, Dusty', true]]);
+  assert.deepStrictEqual([said([{ p: 79, feel: -1, why: 'No words' }], tick(1, -1, 'Stains')), said([{ p: 79, feel: -1, why: 'No words' }], tick(1, 1, 'Clean')), said([{ p: 79, feel: -1, why: 'No words' }], tick(9, -1, 'New')), said([], tick(4, 1, 'Both'))],
+    [[[70, -1, 'Stains', true]], [[79, -1, 'No words', false], [70, 1, 'Clean', true]], [[79, -1, 'No words', false]], [[70, 1, 'Both', true], [71, 1, 'Both', true]]], 'whoever ticked what was wrong gave a reason, and one that stands under no pattern says nothing yet');
   assert.deepStrictEqual(R.silent({ value: 10, words: '' }), { reasons: [], tasks: [] });
   const s = R.silent({ value: 8, words: '' });
   assert.deepStrictEqual([s.reasons[0].pattern, s.reasons[0].feel, s.tasks.length, s.tasks[0].pattern, s.tasks[0].title], ['noreason', -1, 1, 'noreason', R.ASK_TITLE]);

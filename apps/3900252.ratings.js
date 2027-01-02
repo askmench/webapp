@@ -56,6 +56,15 @@ const NO_REASON = 'noreason', OVERALL = 'overall';
 // the key a pattern goes by when an AI is asked: what it was born as, without "Pattern"
 const keyOf = born => String(born || '').toLowerCase().replace(/^pattern(?=.)/, '');
 
+/** The reasons of a review, with what its guest ticked beside their scores (apps/3900252.sentiment.js). A tick that stands under a pattern is a reason of it, once for each pattern and feeling, and none where their words said the
+ *  same already. Whoever ticked what was wrong gave a reason, so "no reason given" holds no more. `of`: the patterns each tick stands under, as links on Mench say it; `none`: the number of that pattern
+ *  @param {{ p: number, feel: number, why: string, tick?: boolean }[]} reasons @param {{ id: number, name: string, feel: number }[]} ticked @param {Map<number, number[]>} of @param {number} [none] */
+function withTicks(reasons, ticked, of, none) {
+  const met = new Set(reasons.map(z => z.p + ':' + z.feel)), more = new Map(); let wrong = false;
+  for (const t of ticked) for (const p of of.get(t.id) || []) { const key = p + ':' + t.feel, had = more.get(key); if (t.feel < 0) wrong = true; if (had) had.why += ', ' + t.name; else if (!met.has(key)) more.set(key, { p, feel: t.feel, why: t.name, tick: true }); }
+  return [...(wrong ? reasons.filter(z => z.p !== none) : reasons), ...more.values()];
+}
+
 /* ---------- reading ----------
    A rating with words is read by an AI app its member connected, on that member's own key, several at a time. A rating
    with no words needs no AI: where a rule on Mench asks for a task (apps/7949897.js: below 10), it is mapped to "No reason given" with the one task
@@ -134,4 +143,4 @@ function addLines(sets) {
   return [...said, ...[...sums].map(([h, v]) => '@' + h + ' ' + amount(v))];
 }
 
-module.exports = { get WINDOWS() { return COUNTS.windows; }, get WINDOW() { return COUNTS.window; }, get CLEANER() { return COUNTS.cleaner; }, windowOf, rolling, spread, wordsOf, scoreOf, scoreFits, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };
+module.exports = { get WINDOWS() { return COUNTS.windows; }, get WINDOW() { return COUNTS.window; }, get CLEANER() { return COUNTS.cleaner; }, windowOf, rolling, spread, wordsOf, scoreOf, scoreFits, withTicks, NO_REASON, OVERALL, keyOf, MOST, needsAI, silent, fallback, askFor, parse, answer, taskText, taskWords, addLines, get ASK_TITLE() { return ASK_TITLE(); } };

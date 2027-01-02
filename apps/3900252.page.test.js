@@ -31,8 +31,8 @@ test('a site that alone asks for something is named, unless its reviews are the 
   assert.ok(!/alone asks/.test(page.rvRated({ categories: [of('Location', ['Booking.com']), of('Staff', ['Booking.com'])] })));
 });
 test('what guests ticked: what did not please them before what did, each leading to its reviews; and on a review, what its guest ticked', () => {
-  at({ channel: 'airbnb' }); const html = page.rvTicks({ ticked: { of: 3, list: [{ h: '441', name: 'Quiet', feel: 1, n: 3 }, { h: '451', name: 'Dust & hair', feel: -1, n: 1 }] } });
-  assert.deepStrictEqual([...html.matchAll(/<a class="rtchip (\w+)" href="([^"]*)">([^<]*) <b>(\d+)<\/b>/g)].map(m => [m[1], asked(m[2]), m[3], m[4]]), [['lack', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '451' }, 'Dust &amp; hair', '1'], ['praise', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '441' }, 'Quiet', '3']]);
+  at({ channel: 'airbnb' }); const html = page.rvTicks({ ticked: { of: 3, list: [{ h: '441', name: 'Quiet', feel: 1, n: 3 }, { h: '451', name: 'Dust & hair', feel: -1, n: 1, toward: ['Cleanliness'] }] } });
+  assert.deepStrictEqual([...html.matchAll(/<a class="rtchip (\w+)" href="([^"]*)" title="([^"]*)">([^<]*) <b>(\d+)<\/b>/g)].map(m => [m[1], asked(m[2]), m[4], m[5], m[3]]), [['lack', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '451' }, 'Dust &amp; hair', '1', 'Counts toward Cleanliness'], ['praise', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '441' }, 'Quiet', '3', 'Counts toward no pattern yet']]);
   assert.deepStrictEqual([page.rvTicks({ ticked: { of: 0, list: [] } }), page.rvTicks({})], ['', ''], 'and nothing where nobody ticked anything'); assert.match(page.rtTicks({ ticked: [{ h: '441', name: 'Quiet', feel: 1 }] }), /class="rtchip praise"/); assert.strictEqual(page.rtTicks({}), '');
 });
 test('how far a number moved, in one decimal as both are written, and nothing where there is nothing to compare with', () => {

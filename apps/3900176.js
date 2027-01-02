@@ -1251,8 +1251,10 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const got = await born.idsOf(q, ['ReviewCategories', 'RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
     const list = got.ratingpatterns ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: got.ratingpatterns, entity_type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, ${born.BORN('u')} AS born`, listOrder.UNDER('l')) : [];
     const rated = got.reviewcategories ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: got.reviewcategories, entity_type: INCLUDE, alone: true }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : [];      // what a guest rates beside the whole stay
-    const patterns = list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: u.about, key: RT.keyOf(u.born) }));
-    return { marker: N(got.ratingtask), reason: N(got.ratingreason), dismissed: N(got.ratingtaskdismissed), todo: N(got.todo), rated: new Map(rated.map(u => [N(u.id), u.name])), patterns, byId: new Map(patterns.map(x => [x.id, x])), byKey: new Map(patterns.map(x => [x.key, x])),
+    const patterns = list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: u.about, key: RT.keyOf(u.born) })), ticks = new Map();
+    // what stands under a pattern: words a guest can tick, each of which counts toward it
+    for (const l of list.length ? await mench.links(q, { entity_in: list.map(u => u.id), entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in, l.entity_out', 'l.id') : []) ticks.set(N(l.entity_out), [...(ticks.get(N(l.entity_out)) || []), N(l.entity_in)]);
+    return { ticks, marker: N(got.ratingtask), reason: N(got.ratingreason), dismissed: N(got.ratingtaskdismissed), todo: N(got.todo), rated: new Map(rated.map(u => [N(u.id), u.name])), patterns, byId: new Map(patterns.map(x => [x.id, x])), byKey: new Map(patterns.map(x => [x.key, x])),
       states: new Map(['Pending', 'Working', 'Finished', 'Cancelled'].map(k => [N(got[k.toLowerCase()]), k]).filter(x => x[0])) };
   }
   // What was read of these ratings: the reasons each is mapped to, and the tasks suggested from it, by the rating's intent
@@ -1310,8 +1312,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
         if (++work % 2000 === 0) await breathe();
       }
       rows.sort((a, b) => b.at - a.at || b.intent - a.intent);
-      const read = await readOf(rows.map(x => x.intent), K);
-      for (const x of rows) { x.reasons = read.reasons.get(x.intent) || []; x.tasks = read.tasks.get(x.intent) || []; }
+      const read = await readOf(rows.map(x => x.intent), K), none = (K.byKey.get(RT.NO_REASON) || {}).id;
+      for (const x of rows) { const said = read.reasons.get(x.intent) || []; x.read = said.length > 0; x.reasons = RT.withTicks(said, x.ticked, K.ticks, none); x.tasks = read.tasks.get(x.intent) || []; }
     }
     return rows;
   }, { of: [], not: st.keepers });
@@ -1322,8 +1324,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   // the rolling average: the mean of the last hundred ratings received
   const rollingOf = rows => { const last = rows.slice(0, COUNTS.rolling); return { rating: AVG(last.reduce((t, x) => t + x.value, 0), last.length), of: last.length, total: rows.length }; };
 
-  // a rating is read once it is mapped to a pattern; a 10 with no words has nothing to read
-  const isRead = x => x.reasons.length > 0 || (x.value >= 10 && !x.words);
+  // a rating is read once its words are mapped to a pattern. One with no words has nothing to read where it is a 10, or where its guest ticked what was wrong
+  const isRead = x => x.read || (!x.words && (x.value >= 10 || x.reasons.some(z => z.feel < 0)));
   // what a rating is tied to besides its property: its reservation and its guest, once those parts are read
   const tiesOf = (st, x) => { const near = x.refs.map(id => st.objs.get(id)).filter(Boolean);
     return { b: st.objs.get(x.booking) || near.find(o => o.kind === 'Reservations') || null, g: [st.objs.get(x.guest), ...near].find(o => o && PEOPLE.includes(o.kind)) || null }; };
@@ -1384,7 +1386,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     if (tab === 'sentiment') {
       const wrote = SE.written(now, K.patterns.filter(p => p.key !== RT.NO_REASON)), out = x => ratingOut(st, x, K, { rank: 0, counts: true, conns, propOf });
       return { ...head, was: SE.says(before.length, now.length) ? { rating: SE.average(before), of: before.length } : undefined, categories: SE.categories(now, before), trend: SE.trend(now, { unit: query.unit, tz: query.tz }),
-        ticked: (({ of, list }) => ({ of, list: list.map(({ id, ...t }) => ({ h: String(id), ...t })) }))(SE.ticked(now)),
+        ticked: (({ of, list }) => ({ of, list: list.map(({ id, ...t }) => ({ h: String(id), ...t, toward: (K.ticks.get(id) || []).map(p => K.byId.get(p).name) })) }))(SE.ticked(now)),
         written: { read: wrote.read, of: wrote.of.map(({ id, ...t }) => { const p = K.byId.get(id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, ...t }; }) }, worst: SE.worst(now).map(out),
         lowest: SE.lowest(now, x => (propOf(x) || {}).id || 0).map(({ id, ...t }) => ({ ...titled(st.objs.get(id)), ...t })) };
     }
@@ -1422,10 +1424,10 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
         for (const k of x.tasks) { const t = sum.get(k.p); if (!t) continue; if (k.state === 'suggested') t.open++; else if (k.state === 'Finished') t.done++; else if (k.state !== 'dismissed' && k.state !== 'Cancelled') t.made++;
           const w = said(k.title); if (w && k.state !== 'dismissed') { const f = t.fix.get(w) || { title: k.title, n: 0 }; f.n++; t.fix.set(w, f); } }
       }
-      const top = (m, most) => [...m].sort((a, b) => (b[1].n ?? b[1]) - (a[1].n ?? a[1])).slice(0, most);
+      const top = (m, most) => [...m].sort((a, b) => (b[1].n ?? b[1]) - (a[1].n ?? a[1])).slice(0, most), ticks = SE.ticked(summed).list;
       return { ...head, read: summed.filter(isRead).length, total: summed.length,
         rows: K.patterns.map(p => { const t = sum.get(p.id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, about: p.about, lacking: t.lacking, counting: t.counting, praised: t.praised, rating: AVG(t.sum, t.lacking), open: t.open, made: t.made,
-          fixes: top(t.fix, 3).map(([, f]) => ({ title: f.title, n: f.n })), at: top(t.at, 3).map(([id, n]) => { const o = st.objs.get(id); return o ? { h: o.handle, t: titleOf(o) || '@' + o.handle, n } : null; }).filter(Boolean), done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
+          fixes: top(t.fix, 3).map(([, f]) => ({ title: f.title, n: f.n })), at: top(t.at, 3).map(([id, n]) => { const o = st.objs.get(id); return o ? { h: o.handle, t: titleOf(o) || '@' + o.handle, n } : null; }).filter(Boolean), ticks: ticks.filter(k => (K.ticks.get(k.id) || []).includes(p.id)).map(({ id, ...k }) => ({ h: String(id), ...k })), done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
           .filter(x => x.lacking || x.praised || x.open || x.made || x.done).sort((a, b) => b.counting - a.counting || b.lacking - a.lacking || b.praised - a.praised || a.name.localeCompare(b.name)) };
     }
     // Cleaners: whoever did a cleaning at these homes, with the average of the latest ratings of the stays that followed, how all of those spread from 1 to 10, and how many cleanings they did

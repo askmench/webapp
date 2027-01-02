@@ -79,7 +79,7 @@
   // What they ticked beside their scores, which Airbnb alone offers: what pleased them and what did not, what most of them ticked first, each leading to those reviews
   function rvTicks(r) {
     const t = r.ticked || { list: [] }; if (!t.list.length) return '';
-    const group = (feel, name) => { const list = t.list.filter(x => x.feel === feel); return !list.length ? '' : '<div class="rvticks"><h4>' + name + '</h4><p>' + list.map(x => '<a class="rtchip ' + (feel > 0 ? 'praise' : 'lack') + '" href="' + rtShow({ ticked: x.h }) + '">' + esc(x.name) + ' <b>' + n(x.n) + '</b></a>').join('') + '</p></div>'; };
+    const group = (feel, name) => { const list = t.list.filter(x => x.feel === feel); return !list.length ? '' : '<div class="rvticks"><h4>' + name + '</h4><p>' + list.map(x => '<a class="rtchip ' + (feel > 0 ? 'praise' : 'lack') + '" href="' + rtShow({ ticked: x.h }) + '" title="' + esc((x.toward || []).length ? Tx('SayCountsToward63a1', "Counts toward {}", x.toward.join(', ')) : Tx('SayCountsTowardNoPatternYet', "Counts toward no pattern yet")) + '">' + esc(x.name) + ' <b>' + n(x.n) + '</b></a>').join('') + '</p></div>'; };
     return rvSection(Hx('SayWhatTheyTicked', "What they ticked"), Hx('SayAirbnbOffersItsGuestsWordsToTickBesideTheirS8g7h', "{Airbnb} offers its {guests} words to tick beside their scores: {} have some. Press one to see them.", esc(rtHow(t.of))), group(-1, Hx('SayDisliked', "Disliked")) + group(1, Hx('SayLiked', "Liked")));
   }
   // What their words are about, as an AI model of the member's read them: how many miss it to the left, how many praise it to the right, each leading to those reviews

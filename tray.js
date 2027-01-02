@@ -233,6 +233,8 @@ module.exports = {
   /** @type {any[]} */ changes: [
     { handle: 'CodeCheck', was: 'Each part is written up in a reply to the loop.', now: 'Each part is written up in a reply to the {loop}. What was laid in the code for {Mench} to take up, and {Mench} holds by now, it takes out of the code again.' },
     ...genie.changes,
+    // what guests tick beside their scores counts toward the pattern it stands under (apps/3900252.ratings.js, withTicks)
+    { intent: 'LearnFromEveryRating', was: '- Patterns shows what comes up again and again, and at which listings.', now: '- Patterns shows what comes up again and again, and at which {listings}. What {guests} tick beside their scores on {Airbnb} counts there too, even where they wrote nothing: each word they can tick stands under its pattern, and counts where you put it.' },
     // what each home really earned: what payrolls paid for its cleanings, its expenses and the fee of Genie come off by themselves, and a rent that changes leaves the months before as they were (apps/7966592.left.js, 7816010.when.js)
     { intent: 'WorkOutWhatAMonthLeaves', by: '', was: 'Work out what a month leaves, by {channel} and by lease', now: 'Work out what a month leaves, by home, by {channel} and by lease' },
     { intent: 'WorkOutWhatAMonthLeaves', by: '', was: '− @CleaningCosts − @DirectRentalRent − @DirectRentalHydro − @HomeCostStaff', now: '− @CleaningCosts − @ExpensesOfAHome − @GenieFeeOfAMonth − @DirectRentalRent − @DirectRentalHydro − @HomeCostStaff' },
