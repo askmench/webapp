@@ -49,6 +49,9 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a reading that its app turned away is begun again by itself (apps/3900164.again.js)
+    { handle: 'MinutesUntilARefusedReadingIsReadAgain', name: 'Minutes Until a Refused Reading Is Read Again', cover: 'far fa-hashtag', under: [['HospitalityLimits', 272, '5']], bio: 'After how many minutes a reading of {a connection} is begun again by itself, when its {app} said it is asked too often or did not answer. Each time in a row it waits that many minutes longer.' },
+    { handle: 'TimesARefusedReadingIsReadAgain', name: 'Times a Refused Reading Is Read Again', cover: 'far fa-hashtag', under: [['HospitalityLimits', 273, '3']], bio: 'How many times in a row a reading that its {app} turned away is begun again by itself. After that it waits for its next turn of the clock.' },
     // the description of an app, read beside its program once a day (apps/3900164.beside.js)
     { handle: 'ReadAsItsProgramReads', name: 'Read as Its Program Reads', cover: 'far fa-equals', under: [['PMSImporter', 80], ['PrivateValues'], ['SaysOfTwo']], bio: 'A kind of record that the description of {an app} made the same of as its program did, each day the two were read side by side. Each is {a link} from here to {a connection}, written by it: its number is the kind, and it says on how many days in a row. When it was written is the last of those days.' },
     { handle: 'ReadOtherwiseThanItsProgram', name: 'Read Otherwise than Its Program', cover: 'far fa-not-equal', under: [['PMSImporter', 81], ['PrivateValues'], ['SaysOfTwo']], bio: 'A kind of record that the description of {an app} made something else of than its program did, the last day the two were read side by side. Each is {a link} from here to {a connection}, written by it: its number is the kind, and it says in how many of the rows both read. 0: they read no row in common, or count another number of rows. Which parts came out otherwise stands under @PartsReadOtherwiseThanItsProgram.' },
@@ -432,6 +435,9 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
+    // no site is set to use a connection to Google for others, and what a connection may do is one choice of nothing, read, or read and write (apps/3900164.siteuses.js, apps/3900164.page.window.js)
+    ['WhatASiteUses', 'SiteSignIn'],
+    ['ConnectorsMenus', 'ConnectorLevels'],
     ...genie.apart,
     [ID.SETTINGS, ID.NAME_MAX],
   ],
@@ -455,6 +461,13 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // a connection to Google is not lent, and what a connection may do is said as nothing, read, or read and write
+    { handle: 'SiteSignIn', was: 'Whoever connects {Gmail}, {a calendar} or a folder at {Google} signs in through the application of this one {connection}. They type no client ID and secret of their own.', now: 'No longer offered: {a connection} to {Google} is used by whoever made it and by nobody else. Whoever connects {Gmail}, {a calendar} or a folder at {Google} types the client ID and secret of an application of their own.' },
+    { handle: 'ConnectorLevels', was: 'What {a connection} may do at its {app}, as one choice. Each kind of thing the {app} holds can still be chosen by itself.', now: 'No longer a menu of its own: what {a connection} may do at its {app} is chosen among @ConnectorPermissions, for all that the {app} holds at once and for each kind by itself.' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: '- For Gmail, a calendar or a folder at Google, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at Google.', now: '- For {Gmail}, a calendar or a folder at {Google}, you type the client ID and secret of an application of your own, and sign in at {Google}. No {connection} is lent to anybody else.' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: '- For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.', now: '- For each kind of thing it holds, you say what {Mench} may do: nothing, read, or read and write. One dropdown says it for all of them at once, and each kind has the same dropdown under it. Connecting by itself changes nothing at the service.' },
+    { intent: 'ConnectAServiceAndSetItsLimits', was: 'Open a connection to see when that was, what its last whole reading came to, and how often the service called today.', now: 'Open {a connection} to see when that was, what its last whole reading came to, and how often the service called today. A reading that a service turns away for being asked too often is begun again by itself after a few minutes.' },
+    { intent: 'ConnectWhatYouUse', was: 'You choose what Mench may do there: read, answer, or change.', now: 'You choose what {Mench} may do there, for all it holds at once or for each kind of thing by itself: nothing, read, or read and write.' },
     { intent: 'ConnectAServiceAndSetItsLimits', was: '- The same person, listing or reservation is one entity here, whichever connection it came through.', now: '- The same person, {listing} or {reservation} is one {entity} here, whichever connection it came through.\n- A service that a program of {Mench} asks can be described by {an intent} as well. Both are then read side by side once a day, and the connection says for each kind of thing whether the description read it as the program did, and on how many days in a row.' },
     { handle: 'GoogleWorkspace', was: ', and is read in Messages.', now: ', and is read and answered in {Messages}.' },
     { intent: 'HaveWorkRepeatItself', was: '- A loop can send its answer by email to the people it is limited to.', now: '- {A loop} can send its answer by email to the people it is limited to.\n- For whoever runs a {Mench}: {a loop} that references {@SendingReport} emails them how the emails and texts of the {site} arrived since its run before: how many went out, which addresses took no mail or reported an email as spam, how many texts did not arrive and why, and what to do about it. One that runs every Monday says it of the week before. It asks no {AI model}.' },

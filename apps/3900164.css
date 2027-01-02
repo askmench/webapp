@@ -121,7 +121,7 @@
 .pmstry.no { background: color-mix(in srgb, var(--red) 14%, transparent); }
 .pmsfolds { border-bottom: 1px solid var(--line); }
 .pmsmo { border-top: 1px solid var(--line); }
-.pmsmo > summary, .pmsall > summary, .pmsopt > summary { cursor: pointer; list-style: none; }
+.pmsmo > summary, .pmsopt > summary { cursor: pointer; list-style: none; }
 .pmsmo > summary::-webkit-details-marker { display: none; }
 .pmsmo > summary { display: flex; align-items: center; gap: 4px 12px; min-height: 52px; }
 .pmsmo > summary b { flex: 1; min-width: 0; }
@@ -132,14 +132,8 @@
 .pmsmo > div { padding: 2px 0 14px; }
 .pmsmo .pmssp { border: 0; padding: 0; margin: 0; }
 .pmsmo .pmssp legend { display: none; }
-.pmsall > summary, .pmsopt > summary { display: list-item; list-style: disclosure-closed inside; min-height: 36px; padding: 8px 0 0; font-weight: 600; }
-.pmsall[open] > summary, .pmsopt[open] > summary { list-style-type: disclosure-open; }
-/* what a connection may do, as one choice */
-.pmslev { display: flex; flex-direction: column; }
-.pmslev label { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); cursor: pointer; }
-.pmslev label:first-child { border-top: 0; }
-.pmslev input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ink); }
-.pmslev small { display: block; color: var(--muted); }
+.pmsopt > summary { display: list-item; list-style: disclosure-closed inside; min-height: 36px; padding: 8px 0 0; font-weight: 600; }
+.pmsopt[open] > summary { list-style-type: disclosure-open; }
 /* a connection in words: what is wrong and what repairs it, that it works, whom it serves */
 .pmswr { background: color-mix(in srgb, var(--red) 13%, transparent); border-radius: var(--r-card); padding: 14px 16px; margin: 4px 0 14px; }
 .pmswr > b { display: block; font-size: var(--t-lead); overflow-wrap: anywhere; }
@@ -149,8 +143,12 @@
 .pmslive { margin: 2px 0 8px; }
 .pmslive .ok { font-weight: 700; }
 .pmsgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+/* what a connection may do: one choice for all of it in a row like the one that says who sees it, and each kind under it with the same dropdown */
 .pmsmay { margin: 6px 0 4px; }
-.pmsmay > .pmselh { font-size: var(--t-body); }
+.pmsmay > .pmssv:first-child, .pmsmayall { border-top: 0; }
+.pmsmay > .pmsel { margin-bottom: 0; }
+.pmsmay .pmsps, .pmsmayall .pmsps, .pmsmayall + .pmsel .pmsps { width: 172px; }
+@media (max-width: 560px) { .pmsmay .pmsps, .pmsmayall .pmsps, .pmsmayall + .pmsel .pmsps { width: 146px; } }
 .pmssv { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 11px 0; border-top: 1px solid var(--line); }
 .pmssv > span { min-width: 0; }
 .pmssv small { display: block; color: var(--muted); overflow-wrap: anywhere; }

@@ -81,14 +81,10 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     assert.strictEqual(w.links.filter(l => l.live && l.entity_in === TW2.id).length, 1);
   });
 
-  await test('signing in at Google is lent by one connection, whichever of Google\'s apps it is to, and the one chosen last takes the other\'s place', async () => {
-    const MAIL = { id: 9201, handle: 'HisGmail', name: 'His Gmail', creator: SHERVIN, company: 77 }, DATES = { id: 9202, handle: 'HisCalendar', name: 'His Calendar', creator: SHERVIN, company: 77 };
-    const w = world({ conns: { GoogleWorkspace: [MAIL], GoogleCalendar: [DATES], twilio: [TW] }, can: { ...CAN, signin: ['GoogleWorkspace', 'GoogleCalendar', 'GoogleDrive'] } }), home = { id: HOME }, me = { id: SHERVIN };
-    assert.strictEqual(await w.uses.lends(GENIE), null, 'nobody lends one yet'); await w.uses.set(home, me, { connection: 'SuperhostTwilio' });
-    await w.uses.set(home, me, { connection: 'HisGmail' }); assert.ok((await w.uses.lends(GENIE)) === MAIL && (await w.uses.lends(HOME)) === MAIL, 'the home site\'s serves every site');
-    await w.uses.set(home, me, { connection: 'HisCalendar' }); assert.ok((await w.uses.lends(GENIE)) === DATES); assert.strictEqual(await w.uses.of('GoogleWorkspace', HOME), null, 'one at a time'); assert.ok((await w.uses.of('twilio', HOME)).conn === TW, 'and nothing else is touched');
-    assert.deepStrictEqual([...(await w.uses.byApp())].filter(([, what]) => what.includes('signin')).map(([h]) => h), ['GoogleWorkspace', 'GoogleCalendar', 'GoogleDrive']);
-    await w.uses.set(home, me, { connection: 'HisCalendar', on: false }); assert.strictEqual(await w.uses.lends(HOME), null);
+  await test('a connection to Google serves whoever made it and nobody else: no site is set to use one', async () => {
+    const MAIL = { id: 9201, handle: 'HisGmail', name: 'His Gmail', creator: SHERVIN, company: 77 }, w = world({ conns: { GoogleWorkspace: [MAIL], twilio: [TW] } }), home = { id: HOME }, me = { id: SHERVIN };
+    await assert.rejects(() => w.uses.set(home, me, { connection: 'HisGmail' }), /uses a connection of one of these/); assert.strictEqual(w.links.filter(l => l.live && l.entity_in === MAIL.id).length, 0, 'nothing is written');
+    assert.deepStrictEqual([[...(await w.uses.byApp()).keys()].sort(), Object.keys(require('./3900164.siteuses').WORK), typeof w.uses.lends], [['AWS', 'Paypal', 'twilio'], ['texts', 'email', 'files', 'payments'], 'undefined'], 'what a site uses a connection for is its texts, its email, its files and its payments');
   });
 
   await test('taking it back takes back the follow, and the site uses the home site\'s again, or none', async () => {

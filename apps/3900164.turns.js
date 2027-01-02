@@ -15,6 +15,7 @@ module.exports = ({ grace, quick = 1, now }) => {
   const turn = /** @param {any} conn @param {number} pace @param {number} t */ (conn, pace, t) => Math.floor((t * quick / 60000 + (N(conn) * 7919) % pace) / pace);
   return {
     /** @param {any} conn @param {string} kind */ begins: (conn, kind) => { begun.set(key(conn, kind), now()); },
+    /** A reading of it that was begun came to nothing: it is due again, as if it had not been begun @param {any} conn @param {string} kind */ again: (conn, kind) => { begun.set(key(conn, kind), 1); },
     /** @param {any} conn @param {string} kind @param {number} pace in minutes @param {number} [read] when the last whole reading of it began, as Mench has it */
     due(conn, kind, pace, read = 0) { const k = key(conn, kind), last = Math.max(begun.get(k) || 0, read) || now() - grace() / quick; begun.set(k, last); return turn(conn, pace, now()) > turn(conn, pace, last); },
   };

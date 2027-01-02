@@ -116,11 +116,12 @@ const instep = ({ q, fared = () => {}, doing, kinds, client, read, soon, waits, 
     log('[pms] proven: ' + n.read + ' ' + row.born + ' of connection ' + conn.id + ' were read whole and compared, ' + (put ? put + ' differed and were put right' : 'and none differed'));
   }
   /** What a connection's page says of both: when it was last asked what changed, how much that brought in that no call had told of since the server started, why it could not be
-      asked, and what the last whole reading of each kind it reads (`births`) came to together, the oldest of them saying since when all of it is proven
+      asked, and what the last whole reading of each kind it reads (`births`) came to together, the oldest of them saying since when all of it is proven (`put`: how many differed from what Mench held,
+      `new`: how many of those Mench did not hold at all, as in a first reading)
       @param {any} at @param {any} conn @param {string[]} births */
   async function says(at, conn, births) {
     const L = standOf(conn.id), all = [...await doing.readOf(at, conn.id)].filter(([born]) => births.includes(born)).map(([, x]) => x), sum = /** @param {string} k */ k => all.reduce((a, x) => a + x[k], 0);
-    return { look: L.at ? { at: L.ok ? new Date(L.ok).toISOString() : null, found: L.found, why: (now() - L.ok > LOOKS.unseen / faster && L.why) || undefined } : undefined, proof: all.length ? { at: new Date(Math.min(...all.map(x => x.at))).toISOString(), read: sum('read'), put: sum('new') + sum('put') } : undefined };
+    return { look: L.at ? { at: L.ok ? new Date(L.ok).toISOString() : null, found: L.found, why: (now() - L.ok > LOOKS.unseen / faster && L.why) || undefined } : undefined, proof: all.length ? { at: new Date(Math.min(...all.map(x => x.at))).toISOString(), read: sum('read'), put: sum('new') + sum('put'), new: sum('new') } : undefined };
   }
   return { touch, later, readSince, told, looksAt, awaits, look, due, trying, proved, says, every: () => LOOKS.proof / 60000 };
 };

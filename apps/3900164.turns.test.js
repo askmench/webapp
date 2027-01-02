@@ -27,6 +27,12 @@ test('what was begun and cut short is read again, and so is what no server had t
   w.t += 40 * MIN; assert.strictEqual(server(w, mench).due(7, 'Guests', HOUR), true, 'and its turn came long before this server did');
   assert.strictEqual(server(w).due(7, 'Guests', HOUR), false, 'one that knows of nothing waits for the next turn, but for the ten minutes before its start');
 });
+test('a reading that came to nothing is due again once it is said so, whether or not its kind was ever read whole', () => {
+  const w = { t: START }, s = turns({ grace: () => 10 * MIN, now: () => w.t }); while (!s.due(7, 'PMSEmails', 6 * HOUR)) w.t += MIN; s.begins(7, 'PhoneBook');
+  s.begins(7, 'PMSEmails'); w.t += 5 * MIN; assert.strictEqual(s.due(7, 'PMSEmails', 6 * HOUR), false, 'begun, and not read again before its next turn'); s.again(7, 'PMSEmails'); assert.strictEqual(s.due(7, 'PMSEmails', 6 * HOUR), true, 'never read whole: due');
+  assert.strictEqual(s.due(7, 'PMSEmails', 6 * HOUR), true, 'and it stays due until a reading begins'); s.begins(7, 'PMSEmails'); assert.strictEqual(s.due(7, 'PMSEmails', 6 * HOUR), false);
+  s.again(7, 'PMSEmails'); assert.strictEqual(s.due(7, 'PMSEmails', 6 * HOUR, w.t - 7 * HOUR * MIN), true, 'read whole a turn ago: due'); assert.strictEqual(s.due(7, 'PhoneBook', 6 * HOUR), false, 'and no other kind is');
+});
 test('a pace that is changed on Mench holds from then on', () => {
   const w = { t: START }, s = server(w); while (!s.due(7, 'Guests', HOUR)) w.t += MIN; s.begins(7, 'Guests'); let n = 0; for (; !s.due(7, 'Guests', 2 * HOUR); w.t += MIN) assert.ok(++n <= 2 * HOUR, 'a longer one is due within its two hours');
   s.begins(7, 'Guests'); n = 0; for (; !s.due(7, 'Guests', 30); w.t += MIN) assert.ok(++n <= 30, 'and a shorter one within its half');

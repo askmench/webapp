@@ -13,7 +13,7 @@
   // whole comparison came to. How often the app called (apps/3900164.doing.js). And what was changed on both sides, which waits for a choice in Tasks.
   const pmsStands = c => (c.look ? '<p class="pmsev"><span>' + (c.look.why ? icon('circle-xmark') + ' ' + Hx('SayItCouldNotBeAskedWhatChangedSince5by7', "It could not be asked what changed since {}: {}", c.look.at ? pmsAgo(c.look.at) : Hx('SayTheServerStarted0q1n', "the server started"), esc(c.look.why))
       : icon('eye') + ' ' + (c.look.at ? Hx('SayAskedEveryMinuteWhatChangedTheLastTime4ob3', "Asked every minute what changed, the last time {}.", pmsAgo(c.look.at)) : Hx('SayAskedEveryMinuteWhatChanged6fzn', "Asked every minute what changed.")) + (c.look.found ? ' ' + (c.look.found === 1 ? Hx('Say1ChangeCameInThisWayThatNoCallHadToldOf3jeg', "1 change came in this way that no call had told of.") : Hx('SayChangesCameInThisWayThatNoCallHadToldOf10tr', "{} changes came in this way that no call had told of.", n(c.look.found))) : '')) + '</span></p>' : '')
-    + (c.proof ? '<p class="pmsev"><span>' + pic('PMSProofs', 'circle-check') + ' ' + (c.proof.put ? Hx('SayProvenRecordsComparedOneByOneDifferedAndWere3iby', "Proven {}: {} records compared one by one, {} differed and were put right.", pmsAgo(c.proof.at), n(c.proof.read), n(c.proof.put)) : Hx('SayProvenRecordsComparedOneByOneAndNoneDiffered1ddk', "Proven {}: {} records compared one by one, and none differed.", pmsAgo(c.proof.at), n(c.proof.read))) + '</span></p>' : '')
+    + (c.proof ? '<p class="pmsev"><span>' + pic('PMSProofs', 'circle-check') + ' ' + (c.proof.put && c.proof.new === c.proof.put ? Hx('SayProvenRecordsComparedOneByOneWereNotHereYetA11y3', "Proven {}: {} records compared one by one, {} were not here yet and were brought in.", pmsAgo(c.proof.at), n(c.proof.read), n(c.proof.put)) : c.proof.put ? Hx('SayProvenRecordsComparedOneByOneDifferedAndWere3iby', "Proven {}: {} records compared one by one, {} differed and were put right.", pmsAgo(c.proof.at), n(c.proof.read), n(c.proof.put)) : Hx('SayProvenRecordsComparedOneByOneAndNoneDiffered1ddk', "Proven {}: {} records compared one by one, and none differed.", pmsAgo(c.proof.at), n(c.proof.read))) + '</span></p>' : '')
     + (c.calls && !c.calls.asks && c.calls.on && c.calls.last ? '<p class="pmsev"><span>' + pic('CallsOfConnections', 'bell') + ' ' + (!c.calls.count ? Hx('SayCalledForTheLastTime9ybm', "Called {} for the last time.", pmsAgo(c.calls.last)) : c.calls.count === 1 ? Hx('SayCalledOnceToday6ums', "Called once today, {}.", pmsAgo(c.calls.last)) : Hx('SayCalledTimesTodayTheLastTime759v', "Called {} times today, the last time {}.", n(c.calls.count), pmsAgo(c.calls.last)))
       + (c.calls.before ? ' ' + (c.calls.before === 1 ? Hx('SayOnceYesterday814d', "Once yesterday.") : Hx('SayTimesYesterday1ooh', "{} times yesterday.", n(c.calls.before))) : '') + '</span></p>' : '');
   // An app that calls once its member says so: the switch for it. One that cannot be asked to is set up there by hand, with an address that is this connection's alone (pmsCallsAt)
@@ -191,14 +191,15 @@
   }
   function pmsDraw(handle, r) {
     if (!r || !r.run) return;
-    pmsKept.set(String(handle).toLowerCase(), r);
-    const box = pmsBox(handle);
-    if (box) box.innerHTML = pmsHtml(handle, r);
+    const key = String(handle).toLowerCase(), had = pmsKept.get(key), box = pmsBox(handle);
+    pmsKept.set(key, r);
+    // (the card drew the report the page held: where the server says the same of it again, what stands is left as it is)
+    if (box && !(box.dataset.of && box.dataset.of === pmsRunOf(had) && JSON.stringify(had) === JSON.stringify(r))) { box.innerHTML = pmsHtml(handle, r); box.dataset.of = pmsRunOf(r); }
     pmsSay(handle, r.run);
   }
-  // which kinds a reader opened, and whether all that a connection may do stands open: remembered, so that they stand open when the report is drawn again
+  // which kinds a reader opened: remembered, so that they stand open when the report is drawn again
   document.addEventListener('toggle', e => {
-    const d = e.target, box = d.closest && d.closest('.pmsr'), may = d.matches && d.matches('.pmsmay > .pmsall') ? d.parentElement.dataset.pmsmay : ''; if (may) { if (d.open) pmsEach.add(may); else pmsEach.delete(may); }
+    const d = e.target, box = d.closest && d.closest('.pmsr');
     if (!box || !d.matches('.pmsks details')) return;
     const key = box.id.replace(/^pmsr-/, ''), set = pmsOpened.get(key) || new Set();
     if (d.open) set.add(d.dataset.k); else set.delete(d.dataset.k);
@@ -221,14 +222,15 @@
     if (r && line) line.innerHTML = pmsSum(i.dataset.pmstick, r);
     if (r && go) go.disabled = !pmsTicked(i.dataset.pmstick, r).some(k => !k.required);
   });
+  const pmsTimers = new Map();                                // by connection: when its report is asked for next, while something is under way there. Each is followed by itself, so two that go on at once both are
   async function pmsReport(handle) {
     const r = await ask('/api/pms/report?connection=' + encodeURIComponent(handle));
     if (!r || !r.ok) return;
     pmsDraw(handle, r);
-    clearTimeout(pmsTimer);
     const key = String(handle).toLowerCase(), live = !!(r.run && r.run.state === 'running');
+    clearTimeout(pmsTimers.get(key)); pmsTimers.delete(key);
     if (live && r.run.what === 'import') pmsLive.add(key);
-    if (live && pmsHere()) pmsTimer = setTimeout(() => pmsReport(handle), 2000);
+    if (live && pmsHere()) pmsTimers.set(key, setTimeout(() => pmsReport(handle), 2000));
     else if (pmsLive.delete(key) && pmsHere()) render();      // an import just ended: the page is drawn again with what the connection now holds
   }
   // What a connection brought in of one kind, opened for its member: thirty at a time, each with every value it holds.

@@ -1155,6 +1155,8 @@
   "DaysOfSendingCounted": 30,
   "DaysADescriptionIsReadBesideItsProgram": 7,
   "DaysAWholeProgramIsReadBesideItsDescription": 14,
+  "MinutesUntilARefusedReadingIsReadAgain": 5,
+  "TimesARefusedReadingIsReadAgain": 3,
   "PercentOfMemoryThatIsALot": 90,
   "MillisecondsAServerMayBeHeld": 5000,
   "MillisecondsAServerMayBeHeldOnAverage": 250,
