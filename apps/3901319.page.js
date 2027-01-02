@@ -22,7 +22,7 @@
     : e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
   let hostAll = false;                                       // nothing is left: not asked again while this page is open
   async function hostNext() {
-    const at = document.querySelector('[data-hostnext]'); if (!at || !ME || hostAll) return;
+    const at = document.querySelector('[data-hostnext]'); if (!at || !ME || ME.demo || hostAll) return;      // (nobody begins in the demo)
     const r = await get('/api/firststeps').catch(() => null); if (!r || !r.host || !document.body.contains(at)) return;
     const all = hostKeys(r), left = all.filter(e => !r.done[e.key]), next = left.find(e => hostMay(e, r)) || left[0]; hostAll = !left.length;
     at.innerHTML = hostAll ? '' : '<p class="hostnext"><a class="at" href="' + esc(urlOf('firststeps')) + '">' + Hx('SayOfStepsDone5au1', "{} of {} {steps} done", all.length - left.length, all.length) + '</a><b>' + esc(next.name) + '</b>' + hostDo(next, r) + '</p>';

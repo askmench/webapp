@@ -27,11 +27,11 @@ function reads([homes, asks, thinks], of) {
     asks: talks.filter(r => r.length === 3 && WHEN[low(r[0])] && r[1]).map(r => ({ when: WHEN[low(r[0])], says: r[1], answer: r[2] })), thinks: rows(thinks).filter(r => N(r[0]) >= 1 && N(r[0]) <= 5).map(r => ({ stars: N(r[0]), says: r[1] })) };
 }
 
-/* site(id)  a site by its number, as a request finds it   member(id)  an account as a request of theirs would have it, with what it may   act(site, me, body)  Spaces (apps/5734145.js)   connect(site, me, body), permit(site, me, body)  apps/3900164.js
+/* site(id)  a site by its number, as a request finds it   as(id, site, work)  work(site, me) done in the name of an account, which reads what it may read   member(id)  an account as a request of theirs would have it, with what it may   act(site, me, body)  Spaces (apps/5734145.js)   connect(site, me, body), permit(site, me, body)  apps/3900164.js
    pms(site, me)  the made-up Guesty as an app, { kinds: what it can bring in, connections: those the member has } (apps/3900164.js, state)
    homes(site, me)  the listings it reads: [{ h, genie }]   genie(site, me, body)  Genie turned on for some (portfolio.js)
    cleanings(site, me)  the cleanings of the days ahead (apps/7691979.checkout.js)   tasks(site, me)  those it has: [{ hashtag, state, due }]   finish(site, me, task)  one that was done   session  apps/4269.session.js   sign(text)  with the site key   freeHandle(run, name)  a handle nobody has */
-module.exports = ({ pool, q, pub, session, sign, freeHandle, site, member, act, connect, permit, pms, homes, genie, cleanings, tasks, finish, now = Date.now, log = () => {} }) => {
+module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, act, connect, permit, pms, homes, genie, cleanings, tasks, finish, now = Date.now, log = () => {} }) => {
   const Say = pub.Say;
   // every account that was placed there, the newest last: { id, site, at, live }. One that was taken out again opens for nobody any more, and a session it was begun with ends (lets)
   const accounts = () => made('the accounts of the demo', async () => { const list = N(await born.idOf(q, LIST)) || 0; if (!list) return [];
@@ -86,13 +86,13 @@ module.exports = ({ pool, q, pub, session, sign, freeHandle, site, member, act, 
   // all of it may be read, and nothing changed
   const reading = async (at, who) => { const { kinds, connections } = await pms(at, who); return { set: Object.fromEntries(kinds.map(k => [k.handle, 'read'])), connections }; };
   /** Every hour: what was done, in words for the log, or '' */
-  async function keep() {
-    const a = await account(), at = a && await site(a.site), who = a && await member(a.id); if (!who) return '';
+  async function keep() { const a = await account(), who = a && await member(a.id); return who ? await as(a.id, a.site, at => kept$(at, who)) : ''; }
+  async function kept$(at, who) {
     const list = await homes(at, who); if (!list.length) { const r = await reading(at, who); for (const c of r.connections) await permit(at, who, { connection: c.handle, set: r.set }); return 'its homes are not there yet'; }
     const off = list.filter(x => !x.genie).map(x => x.h); if (off.length) await genie(at, who, { on: true, listings: off });
     const made$ = await cleanings(at, who).catch(e => { log('[demo] its cleanings were not made: ' + String(e && e.message).slice(0, 200)); return null; }), today = zones.dayIn((await zones.now(q)).site, now());
     const over = (await tasks(at, who)).filter(t => t.due && String(t.due).slice(0, 10) < today && ['Pending', 'Working'].includes(t.state)); for (const t of over) await finish(at, who, t.hashtag);
-    const n = made$ && made$.created ? made$.created.length : 0; return [off.length && off.length + ' homes with Genie', n && n + ' cleanings made', over.length && over.length + ' done'].filter(Boolean).join(', ');
+    const n = made$ && made$.created ? made$.created.length : 0, no = (made$ && made$.skipped) || []; if (no.length) log('[demo] ' + no.length + ' cleanings were not made: ' + String(no[0].why).slice(0, 200)); return [off.length && off.length + ' homes with Genie', n && n + ' cleanings made', over.length && over.length + ' done'].filter(Boolean).join(', ');
   }
   return { is, lets, opens, leaves, shut, begin, keep, fetch: fetching, guesty };
 };
