@@ -25,7 +25,7 @@ module.exports = {
   RatingsChannelColumns: { channel: 'RatingsChannelColumnsChannel', listings: 'RatingsChannelColumnsActiveListings', ratings: 'RatingsChannelColumnsRatings',
     average: 'RatingsChannelColumnsAverageOutOf10', latest: 'RatingsChannelColumnsLatestRating' },
   RatingsCleanerColumns: { cleaner: 'RatingsCleanerColumnsCleaner', average: 'RatingsCleanerColumnsAverage', spread: 'RatingsCleanerColumnsSpread', ratings: 'RatingsCleanerColumnsReviews',
-    cleanings: 'RatingsCleanerColumnsCleanings', latest: 'RatingsCleanerColumnsLatest' },
+    found: 'RatingsCleanerColumnsInspected', cleanings: 'RatingsCleanerColumnsCleanings', latest: 'RatingsCleanerColumnsLatest' },
   RatingFacts: { listing: 'RatingFactsListing', reservation: 'RatingFactsReservation', guest: 'RatingFactsGuest', channel: 'RatingFactsChannel',
     received: 'RatingFactsReceived', cleaned: 'RatingFactsCleanedBy', categories: 'RatingFactsCategoryScores', ticked: 'RatingFactsTicked' },
 };

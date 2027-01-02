@@ -80,6 +80,9 @@ module.exports = {
     { handle: 'LinesOfAStoryToldByItself', name: 'Lines of {a Story} Told by Themselves', cover: 'far fa-timeline', under: [['ContextLimits', 91, '25']], named: 'Story', bio: 'How many things that happened in those days it is told at most, the newest first.' },
     // the widgets of a left menu that their own app draws: of these the server says only that they are there (apps/7661211.js)
     { handle: 'WidgetsTheirAppDraws', name: 'Widgets Their App Draws', cover: 'far fa-table-cells-large', under: [['LeftMenuEditor']], bio: 'The {widgets} of the {left menu} that are drawn by the {app} they belong to, and not as a list of lines. One that is taken out of here is read as any other {widget} is: the latest of what its own page lists.' },
+    // how a cleaner's cleanings were found by whoever looked at one afterwards, on the tab Cleaners of Reviews (apps/3900252.cleaned.js, of)
+    { handle: 'StarsAnAnswerGives', name: 'Stars an Answer Gives', cover: 'far fa-star', under: [[ID.DATA_DECIMAL]], bio: 'Of an answer of {a form}: how many stars out of 5 it gives, on a line of its own with that number. What is sent with such an answer about a cleaning counts for whoever did that cleaning, in the column Inspected of {Reviews}.' },
+    { handle: 'RatingsCleanerColumnsInspected', name: 'Inspected', cover: 'far fa-clipboard-check', under: [['RatingsCleanerColumns', 5]], bio: 'How their cleanings were found by whoever inspected one afterwards: the average of the latest stars as the share of a perfect 5, and how many of their cleanings were inspected.' },
     // what each home really earned (apps/7966592.left.js)
     { handle: 'ExpensesOfAHome', name: 'Expenses of the Home', cover: 'far fa-receipt', under: [['WorkedOutNumbers', 40]], bio: 'What was spent on a home in a month, as far as {Payroll} has it: the {expenses} that were approved, and what was paid for work there that is no cleaning of a stay, such as a repair.' },
     { handle: 'DaysACleaningMayTake', name: 'Days a Cleaning May Take', cover: 'far fa-hashtag', under: [['HospitalityLimits', 254, '14']], bio: 'How many days after {a guest} left the cleaning may still be finished, and count as what the cleaning of that stay cost in {Monthly Report}.' },
@@ -270,6 +273,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
+    // the new column of the tab Cleaners stands after Reviews, so the two behind it move on by one (apps/3900252.page.cleaned.js)
+    ['RatingsCleanerColumns', 'RatingsCleanerColumnsCleanings', 5, 6], ['RatingsCleanerColumns', 'RatingsCleanerColumnsLatest', 6, 7],
     ['AlertsAbout', 'AlertAnswerWaits', 5, 6],
     // the one list of what is left holds more than 300 steps: the newest of them were not read any more (apps/3897375.js)
     ['IntentLimits', 'StepsReadOfATask', 38, 38, '600'],
@@ -294,6 +299,8 @@ module.exports = {
     { intent: 'DecideWhoMayDoWhat', was: '- Whoever may not do a thing asks for it where they meet it.', now: '- Whoever may not do a thing asks for it where they meet it, or presses Follow on the {superpower}, which asks for it as well.' },
     { intent: 'DecideWhoMayDoWhat', was: '- Every night each superpower is tried on a new Mench, with it and without.', now: '- Every night, and after every change of the code, each {superpower} is tried on a new {Mench}, with it and without.' },
     { intent: 'PutPeopleInProjects', was: 'and a home whose PMS says where it stands by the clock there.', now: 'and a home whose {PMS} says where it stands by the clock there. Its currency and its language come down the same way: {a space} that says none goes by those of the one above it, and its settings say whose they are.' },
+    // how cleanings were found by whoever inspected one, beside what guests said (apps/3900252.cleaned.js)
+    { intent: 'LearnFromEveryRating', was: 'The tab Cleaners shows how each of them does.', now: 'The tab Cleaners shows how each of them does, and beside it how their cleanings were found by whoever inspected one.' },
     // a guest nobody answers, in Alerts (apps/11267321.js)
     { intent: 'HearOfWhatHappensInYourHomes', was: 'who writes that something is wrong, or an answer of', now: 'who writes that something is wrong, {a guest} nobody answered for as many minutes as you say, or an answer of' },
     { handle: 'EmailsYouGetTold', was: '{a guest} who needs somebody.', now: '{a guest} who needs somebody or waits too long for an answer.' },

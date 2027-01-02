@@ -12,9 +12,11 @@
             who did it        whoever has it, and of several those who worked on it: set its status, checked a line of its checklist or have time on it. Where several have it and none of them did, nobody is said to: it is not known who it was until
                               it is given to them alone
             the next guest    of the reservations at that home that go ahead, the first to come in on the day of the cleaning or after it, once their hour of check-in is there. Until then it may still be another
-   of       for whoever reads the reviews of these homes: who cleaned before each stay, and how many cleanings each of them did
+   of       for whoever reads the reviews of these homes: who cleaned before each stay, how many cleanings each of them did, and how those were found by whoever looked at one afterwards
+            found             what answers a cleaning (Reply) and was sent with an answer that gives stars: a line of that answer, @StarsAnAnswerGives with its number out of 5. Review The Cleaner does so for whoever
+                              inspects, and no form is named here: which answers give stars is Mench's to say. Only what the reader may open counts, so nobody learns here of a review they could not read
    mine     for everybody else: the reviews of the stays they cleaned for, and nothing more of them than what is said of the home. Not whose review it is, nor what a guest told the host in private */
-const mench = require('../interactions'), { INCLUDE, MENTION, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), given = require('../given'), together = require('../together'), entities = require('../entities'), spaces = require('../spaces');
+const mench = require('../interactions'), { INCLUDE, MENTION, NEXT, REPLY, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), given = require('../given'), together = require('../together'), entities = require('../entities'), spaces = require('../spaces');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { TITLE_PLAIN, titled } = require('../publish');
 const { made } = require('../memory'), time = require('./3898243'), C = require('./7691979.checkout'), { groupHandle } = require('./7691979'), RT = require('./3900252.ratings');
@@ -28,9 +30,9 @@ const didIt = (has, worked) => { const did = has.filter(id => worked.has(id)); r
 /** what a guest wrote for everybody to read: their words up to where the part begins that they wrote to the host alone. `starts`: the beginnings that part was ever given */
 const openly = (words, starts) => { const all = String(words || '').split('\n'), at = all.findIndex(l => starts.some(s => s && l.startsWith(s))); return (at < 0 ? all : all.slice(0, at)).join('\n').trim(); };
 
-module.exports = ({ q, pool, portfolio, members, born, engine, called = async () => new Map(), now = Date.now, log = () => {} }) => {      // (called: what those of some entities that a connection brought in are called to a member)
-  const ids = async () => { const k = await born.idsOf(q, ['CleanedBy', 'CleanedBeforeTheStay', 'Channels', 'todo', 'StartAfter', 'DueDate', 'TimeTracked', 'Listings', 'PMSConnections', ...STATES]), id = h => N(k[h.toLowerCase()]) || 0;
-    return { by: id('CleanedBy'), before: id('CleanedBeforeTheStay'), app: id('Channels'), todo: id('todo'), start: id('StartAfter'), due: id('DueDate'), time: id('TimeTracked'), homes: id('Listings'), conns: id('PMSConnections'), done: id('Finished'), states: STATES.map(id).filter(Boolean) }; };
+module.exports = ({ q, pool, portfolio, members, born, engine, called = async () => new Map(), opens = () => 'FALSE', now = Date.now, log = () => {} }) => {      // (called: what those of some entities that a connection brought in are called to a member; opens(me): in SQL, whether the member may open the intent `p`)
+  const ids = async () => { const k = await born.idsOf(q, ['CleanedBy', 'CleanedBeforeTheStay', 'StarsAnAnswerGives', 'Channels', 'todo', 'StartAfter', 'DueDate', 'TimeTracked', 'Listings', 'PMSConnections', ...STATES]), id = h => N(k[h.toLowerCase()]) || 0;
+    return { by: id('CleanedBy'), before: id('CleanedBeforeTheStay'), stars: id('StarsAnAnswerGives'), app: id('Channels'), todo: id('todo'), start: id('StartAfter'), due: id('DueDate'), time: id('TimeTracked'), homes: id('Listings'), conns: id('PMSConnections'), done: id('Finished'), states: STATES.map(id).filter(Boolean) }; };
   const grouped = (rows, key) => { const m = new Map(); for (const r of rows) { const k = N(r[key]); m.set(k, [...(m.get(k) || []), r]); } return m; };
 
   /** What the two links are to say of the cleanings one member gave: [{ id, by: [members], stay }], stay 0 where nobody came in since; and what they say. null while the reservations are still being read */
@@ -77,9 +79,10 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     return [sum.cleaned ? (sum.cleaned === 1 ? Sx('Say1CleaningSaysWhoDidIt7iyh', "1 cleaning says who did it") : Sx('SayCleaningsSayWhoDidThem7jek', "{} cleanings say who did them", sum.cleaned)) : '', sum.tied ? (sum.tied === 1 ? Sx('Say1IsTiedToTheGuestWhoCameAfterIt7qmv', "1 is tied to the {guest} who came after it") : Sx('SayAreTiedToTheGuestWhoCameAfter96yo', "{} are tied to the {guest} who came after", sum.tied)) : '', !sum.cleaned && !sum.tied && sum.back ? Sx('SayWhatWasOpenedAgainIsTakenBack993o', "what was opened again is taken back") : ''].filter(Boolean).join(', ');
   }
 
-  /** Who cleaned before each of these stays: Map(stay → [{ tag: the cleaning, by: [{ id, h, name, cover }] }]); and of the cleanings at these homes, whoever did any and how many: [{ id, h, name, cover, done }]
-      @param {{ stays: number[], listings: number[] }} x */
-  async function of({ stays, listings }) {
+  /** Who cleaned before each of these stays: Map(stay → [{ tag: the cleaning, by: [{ id, h, name, cover }] }]); and of the cleanings at these homes, whoever did any and how many: [{ id, h, name, cover, done }].
+      With `me`, also how their cleanings there were found, as far as that member may open it: `found: { rating: the average of the latest stars, out of 5, of: how many that is of, total, cleanings: how many cleanings were looked at }`
+      @param {{ stays: number[], listings: number[], me?: any }} x */
+  async function of({ stays, listings, me = null }) {
     const k = await ids(), out = { stays: new Map(), people: [] }; if (!k.by || !k.before) return out;
     const before = stays.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_type: LISTED, entity_out: k.before, entity_in: [...new Set(stays)] }, 'l.entity_in AS stay, l.intent_in AS id, p.hashtag', 'l.id') : [], at = [...new Set(before.map(r => N(r.id)))];
     const by = at.length ? await mench.links(q, { entity_type: LISTED, entity_out: k.by, intent_in: at, entity_in: SOME }, 'l.intent_in, l.entity_in', 'l.id') : [];
@@ -87,7 +90,15 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     const people = [...new Set([...by, ...did].map(r => N(r.entity_in)))], face = new Map((people.length ? await mench.entities(q, { id: people }, `id, handle AS h, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(({ id, ...u }) => [N(id), { id: N(id), ...u }]));
     const whose = grouped(by, 'intent_in'), n = new Map(did.map(r => [N(r.entity_in), N(r.n)]));
     for (const r of before) out.stays.set(N(r.stay), [...(out.stays.get(N(r.stay)) || []), { tag: r.hashtag, by: (whose.get(N(r.id)) || []).map(x => face.get(N(x.entity_in))).filter(Boolean) }]);
-    out.people = [...face.values()].map(u => ({ ...u, done: n.get(u.id) || 0 })); return out;
+    // from the few answers that give stars, to what was sent with one of them as an answer to a cleaning of theirs at these homes: the newest first, each once for each who did that cleaning
+    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, seen = grouped(!k.stars || !me || !listings.length || !people.length ? [] : await q(`SELECT DISTINCT ON (b.entity_in, p.id) b.entity_in AS who, b.intent_in AS cleaning, v.value
+      FROM mench.active_links v JOIN mench.active_links n ON n.intent_out = v.intent_in AND n.entity_type = ${NEXT} AND n.intent_in <> n.intent_out JOIN mench.active_intents p ON p.id = n.intent_in AND p.body IS NOT NULL
+        JOIN mench.active_links a ON a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL JOIN mench.active_links b ON b.intent_in = a.intent_out AND ${onList('b', '$2')} AND b.entity_in = ANY($3::bigint[])
+      WHERE v.entity_in = $1 AND v.entity_type = ${MENTION} AND ${bare('v')} AND v.value ~ '^[1-5]([.][0-9]+)?$' AND ${opens(me)}
+        AND EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = b.intent_in AND h.entity_type = ${MENTION} AND h.entity_in = ANY($4::bigint[]) AND ${bare('h')})
+      ORDER BY b.entity_in, p.id DESC, v.id DESC`, [k.stars, k.by, people, listings]), 'who');
+    const foundOf = id => { const all = (seen.get(id) || []).map(r => ({ value: Math.min(5, Number(r.value)), cleaning: N(r.cleaning) })); return all.length ? { found: { ...RT.rolling(all, RT.CLEANER), cleanings: new Set(all.map(x => x.cleaning)).size } } : {}; };
+    out.people = [...face.values()].map(u => ({ ...u, done: n.get(u.id) || 0, ...foundOf(u.id) })); return out;
   }
 
   // how the part of a review begins that its guest wrote to the host alone, under every name that text ever had (a review is kept as it was brought in)

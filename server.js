@@ -2835,7 +2835,7 @@ const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, por
 // and one of one's own changed there, and nights closed by hand (apps/3900264.change.js)
 const rebook = require('./apps/3900264.change')({ q, pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
-const cleaned = require('./apps/3900252.cleaned')({ q, pool, portfolio, members, born, engine: pms.engine, called: (me, rows) => calledFor(me, rows), log: m => console.log(m) });      // whose cleaning each review is of
+const cleaned = require('./apps/3900252.cleaned')({ q, pool, portfolio, members, born, engine: pms.engine, called: (me, rows) => calledFor(me, rows), opens: me => READABLE(me), log: m => console.log(m) });      // whose cleaning each review is of
 const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; }, goesTo: me => tasks.makers.of('Reviews', me) });
 // Every rating that comes in is read (@JobNewRatings): for each member who has read their ratings before, the ones not
 // read yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member

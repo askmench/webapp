@@ -1371,7 +1371,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const prop = new Map(); for (const x of every) if (!prop.has(x.listing)) prop.set(x.listing, propertyOf(st, x.listing));
     const propOf = x => (x.listing && prop.get(x.listing)) || null;
     // who cleaned the home before the guest of each came in: rating → [{ tag: the cleaning, by: [{ id, h, name, cover }] }]
-    const stayOf = x => (tiesOf(st, x).b || {}).id || 0, who = !tied || !cleaned || !whose ? { stays: new Map(), people: [] } : await cleaned({ stays: every.map(stayOf).filter(Boolean), listings: tab === 'cleaners' ? [...st.objs.values()].filter(o => o.kind === 'Listings').map(o => o.id) : [] });
+    const stayOf = x => (tiesOf(st, x).b || {}).id || 0, who = !tied || !cleaned || !whose ? { stays: new Map(), people: [] } : await cleaned({ stays: every.map(stayOf).filter(Boolean), listings: tab === 'cleaners' ? [...st.objs.values()].filter(o => o.kind === 'Listings').map(o => o.id) : [], me });
     const byOf = x => who.stays.get(stayOf(x)) || [], cleanersOf = x => [...new Map(byOf(x).flatMap(c => c.by).map(u => [u.id, u])).values()];
     const size = RT.windowOf(query.window);
     // one rating, with everything read of it: where it stands among all of them, what it is tied to, why, and what to do
@@ -1442,7 +1442,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
           fixes: top(t.fix, 3).map(([, f]) => ({ title: f.title, n: f.n })), at: top(t.at, 3).map(([id, n]) => { const o = st.objs.get(id); return o ? { h: o.handle, t: titleOf(o) || '@' + o.handle, n } : null; }).filter(Boolean), ticks: ticks.filter(k => (K.ticks.get(k.id) || []).includes(p.id)).map(({ id, ...k }) => ({ h: String(id), ...k })), done: t.done, last: t.last ? new Date(t.last).toISOString() : '' }; })
           .filter(x => x.lacking || x.praised || x.open || x.made || x.done).sort((a, b) => b.counting - a.counting || b.lacking - a.lacking || b.praised - a.praised || a.name.localeCompare(b.name)) };
     }
-    // Cleaners: whoever did a cleaning at these homes, with the average of the latest ratings of the stays that followed, how all of those spread from 1 to 10, and how many cleanings they did
+    // Cleaners: whoever did a cleaning at these homes, with the average of the latest ratings of the stays that followed, how all of those spread from 1 to 10, how many cleanings they did, and how those were found by whoever looked at one afterwards (`found`, apps/3900252.cleaned.js)
     if (tab === 'cleaners') {
       const last = RT.CLEANER, of = new Map(who.people.filter(u => !hands.length || hands.includes(low(u.h))).map(({ id, ...u }) => [id, { ...u, all: [], last: 0 }]));
       for (const x of summed) for (const u of cleanersOf(x)) { const t = of.get(u.id); if (t) { t.all.push(x); if (x.at > t.last) t.last = x.at; } }
