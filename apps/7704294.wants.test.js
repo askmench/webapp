@@ -29,7 +29,7 @@ t('a fact stands in its place in a skill\'s words, one that says nothing is name
 class Say extends Error {}
 function world() {
   const links = [], entities = new Map([[21, 'GuestWants'], [22, 'AnswersWhatAGuestWants'], [23, 'SkillFacts'], [31, 'LaundryPrice'], [32, 'BagsFrom'], [500, 'Superhost'], [1, 'Shervin'], [66, 'Stranger'], [2738, 'MENCH']].map(([id, handle]) => [id, { id, handle, name: handle.replace(/([a-z])([A-Z])/g, '$1 $2') }]));
-  const intents = new Map([[701, 'Leave|Leave\nThey are leaving.\n@21\n#702'], [702, 'StayPast|Stay past the check-out time\nThe guest asks to leave later.\n\nMore.\n@21'], [703, 'Sauna|Use the sauna\n@21\n;@500\n+#701'], [704, 'NotTheirs|Get a free night\n@21']].map(([id, x]) => { const [hashtag, body] = x.split('|'); return [id, { id, version: id, hashtag, body, creator: id === 704 ? 66 : id === 703 ? 1 : 2738 }]; }));
+  const intents = new Map([[701, 'Leave|Leave\nThey are leaving.\n@21\n#702'], [702, 'StayPast|Stay past the check-out time\nThe guest asks to leave later.\n\nMore.\n@21'], [703, 'Sauna|Use the sauna\n@21\n;@500\n+#701'], [704, 'NotTheirs|Get a free night\n@21'], [705, 'FindThem|Find everything a guest asks for\nYou read what a guest wrote.\n@25\n@21'], [706, 'PickOne|Answer a guest\nYou answer.\n@24\n@21']].map(([id, x]) => { const [hashtag, body] = x.split('|'); return [id, { id, version: id, hashtag, body, creator: id === 704 ? 66 : id === 703 ? 1 : 2738 }]; }));
   const push = (type, x) => links.push({ id: 9000 + links.length, type, creator: 1, ...x }); push(NEXT, { intent_in: 701, intent_out: 702 }); push(NEXT, { intent_in: 850, intent_out: 703, creator: 77 }); push(REPLY, { intent_in: 703, intent_out: 701 }); push(ONLY, { intent_in: 703, entity_in: 500 });
   push(REPLY, { intent_in: 80, intent_out: 702 }); push(INCLUDE, { entity_in: 31, entity_out: 500, value: '$10' }); push(INCLUDE, { entity_in: 31, entity_out: 5, value: '$15' }); push(INCLUDE, { entity_in: 32, entity_out: 5, value: '9 am', creator: 66 });
   let next = 100;
@@ -50,13 +50,13 @@ function world() {
   const p = { id: 500, handle: 'Superhost', name: 'Superhost', runs: true, runners: new Set([1]), conns: new Set([10]), listings: [{ id: 5, pid: 0, h: 'S00000000000005', t: 'Suite 201' }, { id: 6, pid: 0, h: 'S00000000000006', t: 'Garden' }] };
   const list = [{ id: 80, version: 80, hashtag: 'Late', name: 'Late check-out', when: '', how: 'Until 1 pm. Laundry is @LaundryPrice, bags from @BagsFrom.', scope: EVERY, listings: [], creator: 1 }, { id: 81, version: 81, hashtag: 'Towels', name: 'Towels', when: '', how: 'Leave the towels.', scope: EVERY, listings: [], creator: 10 }], said = [];
   const pub = { Say, lookup: async () => null, named: body => body.replace(/@21\b/g, '@GuestWants').replace(/@500\b/g, '@Superhost') };
-  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list.filter(s => !said.includes(s.hashtag)), leftOut: async () => list.filter(s => said.includes(s.hashtag)), decide: async (site, me, x) => { if (x.yes) said.splice(said.indexOf(x.skill), 1); else said.push(x.skill); assert.ok(x.version && x.space === 'Superhost'); } }, byWhom: async () => [2738] });
+  const w = make({ q, pub, born: { idsOf: async () => ({ guestwants: 21, answerswhataguestwants: 22, skillfacts: 23, skill: 24, proposedskill: 25 }) }, skills: { spacesOf: async () => [p], forSpace: async () => list.filter(s => !said.includes(s.hashtag)), leftOut: async () => list.filter(s => said.includes(s.hashtag)), decide: async (site, me, x) => { if (x.yes) said.splice(said.indexOf(x.skill), 1); else said.push(x.skill); assert.ok(x.version && x.space === 'Superhost'); } }, byWhom: async () => [2738] });
   return { w, p, list, links };
 }
 const refused = async (pr, re) => { try { await pr; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.stack); assert.match(e.message, re); return; } assert.fail('it went through'); };
 t('the tree is the site\'s, and what whoever runs the space wrote for it; nobody else\'s', async () => {
   const { w, p } = world(); assert.deepStrictEqual((await w.tree(p)).map(x => [x.n, x.tag, x.name, x.says, x.own]), [['1', 'Leave', 'Leave', 'They are leaving.', undefined], ['1.1', 'StayPast', 'Stay past the check-out time', 'The guest asks to leave later.', undefined], ['1.2', 'Sauna', 'Use the sauna', '', true]]);
-  assert.deepStrictEqual((await w.tree(null)).map(x => x.tag), ['Leave', 'StayPast']);
+  assert.deepStrictEqual((await w.tree(null)).map(x => x.tag), ['Leave', 'StayPast'], 'and no instruction that is about what guests want, in force or only proposed');
 });
 t('the tab shows what guests want with the skills that answer it, those that answer nothing yet, and the facts', async () => {
   const { w } = world(), r = await w.page({ id: 1 }, {});

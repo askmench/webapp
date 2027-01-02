@@ -21,7 +21,7 @@ const mench = require('../interactions'), { made } = require('../memory'), limit
 const Sx = require('../say');
 const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed');
 const { parse } = require('./7704290'), { rank } = require('./7723776.context'), { within, wrote, byThen, no } = require('../rights');
-const N = Number, TEACHES = 'MayTeachGenie', BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts' };
+const N = Number, TEACHES = 'MayTeachGenie', BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts', skill: 'Skill', skills: 'Skills', idea: 'ProposedSkill' };
 const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
 const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' }), MOST_NAMED = 500;
 
@@ -51,7 +51,7 @@ function told(skills, answers) { const used = new Set([...answers.values()].map(
    skill may reference, `holds`: which fact a placeholder stands for, by its words ({ id, first } or null). { how, missing: the names of the fields that say nothing here, used: [[the entity of each that says something, what it says]] } */
 function filled(words, { facts, names, holds = () => null }) {
   const missing = [], used = new Map(), how = String(words || '')
-    .replace(/(^|[^\w@])@([A-Za-z0-9_]+)/g, (all, before, h) => { const f = names.get(h.toLowerCase()); if (!f) return all; const v = facts.get(f.id); if (v === undefined || v === '') { if (!missing.includes(f.name)) missing.push(f.name); return before + '(' + f.name + ': not known for this home)'; } used.set(f.id, v); return before + v; })
+    .replace(/(^|[^\w@])@([A-Za-z0-9_]+)/g, (all, before, h) => { const f = names.get(h.toLowerCase()); if (!f) return all; const v = facts.get(f.id); if (v === undefined || v === '') { if (!missing.includes(f.name)) missing.push(f.name); return before + Sx('SayNotKnownForThisHome4jai', "({}: not known for this home)", f.name); } used.set(f.id, v); return before + v; })
     .replace(/\{\{\s*([^{}]{1,60}?)\s*\}\}/g, (all, word) => { const f = holds(word), v = f && facts.get(f.id); if (!v) return all; const says = f.first ? String(v).trim().split(/\s+/)[0] : v; used.set(f.id, says); return says; });
   return { how, missing, used: [...used] };
 }
@@ -64,8 +64,9 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
   async function tree(p = null) {
     const K = await ids(); if (!K.wants) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.wants, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id');
-    if (!rows.length) return [];
-    const at = [...new Map(rows.map(r => [N(r.id), r])).values()], { kept, not } = await limits.whom(q, at.map(r => N(r.id)));
+    // a skill that names @GuestWants among what it is about says what to do, and is nothing a guest wants
+    const does = [K.skill, K.skills, K.idea].filter(Boolean), skill = does.length ? new RegExp('^[ \\t]*@(?:' + does.join('|') + ')(?![A-Za-z0-9])', 'm') : null;
+    const at = [...new Map(rows.filter(r => !skill || !skill.test(String(r.body))).map(r => [N(r.id), r])).values()], { kept, not } = await limits.whom(q, at.map(r => N(r.id)));
     const all = new Set((await byWhom()).map(N)), then = p ? await byThen(TEACHES, p.id) : () => false, holds = r => { const k = kept.get(N(r.id)); return p && (not.get(N(r.id)) || []).includes(N(p.id)) ? false : !k ? all.has(N(r.creator)) : !!p && k.every(id => id === N(p.id)) && (p.runners.has(N(r.creator)) || then(r.creator, r.version)); };
     const mine = at.filter(holds), names = await pub.lookup(q, mine.map(r => r.body), []), id = mine.map(r => N(r.id));
     // which leads to which, by who may write one (a reading leads to the want it found, and says nothing of the tree), and which replies to which. What leads to one and is none itself orders the top

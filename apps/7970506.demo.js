@@ -74,7 +74,7 @@ module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, a
   async function begin(me, body, find) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); needs(me, 'MayLogInAs');
     const list = N(await born.idOf(q, LIST)) || 0, had = await account(); if (!list) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
-    if (had) return { ok: true, done: await keep() };
+    if (had) { held.at = 0; return { ok: true, done: await keep() }; }      // (its tables are read again at once)
     const at = await find(String(body.site || '')); if (!at || at.homeKind !== 'genie') throw new Say(Sx('SayChooseASiteWhoseHomePageShowsWhatGenieDoes78o9', "Choose {a site} whose home page shows what {Genie} does")); held.begins = true; await guesty();
     const id = await together(pool, async run => {
       const add = (type, c) => mench.write(run, at.id, me.id, type, c), name = Sx('SayVisitor', "Visitor"), id = await add(ENTITY, { value: '@' + await freeHandle(run, 'Genie Visitor') + '\n' + picture('PictureOfAMadeUpPerson') + '\n' + name + '\n' + Sx('SayAMadeUpAccountForLookingAtGenieItIsNobodys9ywh', "A made-up account, for looking at {Genie}. It is nobody's.") });
@@ -91,7 +91,7 @@ module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, a
   async function kept$(at, who) {
     const r = await reading(at, who), list = await homes(at, who); for (const c of r.connections) await permit(at, who, { connection: c.handle, set: r.set }); if (!list.length) return 'its homes are not there yet';
     const off = list.filter(x => !x.genie).map(x => x.h); if (off.length) await genie(at, who, { on: true, listings: off });
-    const { writes: by } = held.says ? held.says.lines : {}; if (by) await writes(at, who, by).catch(e => log('[demo] nobody has answers ready there: ' + String(e && e.message).slice(0, 200)));      // (an AI model that was lent to its project)
+    const { writes: by } = await guesty().then(() => held.says.lines, () => ({})); if (by) await writes(at, who, by).catch(e => log('[demo] nobody has answers ready there: ' + String(e && e.message).slice(0, 200)));      // (an AI model that was lent to its project)
     const made$ = await cleanings(at, who).catch(e => { log('[demo] its cleanings were not made: ' + String(e && e.message).slice(0, 200)); return null; }), today = zones.dayIn((await zones.now(q)).site, now());
     const day = t => String(t.due || '').slice(0, 10), its = (await tasks(at, who)).filter(t => t.due && ['Pending', 'Working'].includes(t.state)), over = its.filter(t => day(t) < today); for (const t of over) await finish(at, who, t.hashtag);
     // and of each day to come the visitor has one cleaning, so that My Tasks shows them what a cleaner sees
