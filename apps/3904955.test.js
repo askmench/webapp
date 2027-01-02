@@ -53,6 +53,7 @@ function world(over = {}) {
       if (p === '/site.json') return json({ menu: { list: [{ href: '/feed' }, { href: 'https://elsewhere.test' }] } });
       if (p === '/api/tasks' && !opts.me) return json({ signin: true });
       if (p === '/api/intents') return json({ ok: false, error: 'Sign in first' }, { status: 401 });
+      if (p.startsWith('/api/phone/')) return json({ ok: true });
       if (/OnlyUs/.test(p)) return p.startsWith('/api/') ? json({ closed: true }) : page({ status: 404 });
       if (/^\/api\/search/.test(p)) return json({ entities: [{ handle: 'MENCH' }], intents: [{ hashtag: 'HelloWorld' }] });
       if (/^\/(api\.md|about\.md)$/.test(p)) return { status: 200, type: 'text/markdown; charset=utf-8', bytes: 900, ms: 5 };
@@ -113,7 +114,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.deepStrictEqual(r.groups.map(g => g.handle), ['TestInteractions', 'TestPages', 'TestAPI', 'TestSites']);
     assert.match(caseOf(r, 'TestNewestInteraction').says, /^1,007 /); assert.deepStrictEqual(r.groups.flatMap(g => g.cases).filter(c => /undefined|NaN|\[object/.test(c.says)).map(c => c.handle + ': ' + c.says), [], 'no test says a word of the machine');
     assert.strictEqual(caseOf(r, 'TestInteractionsKept').name, 'Mench\'s name for TestInteractionsKept');
-    assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path) || (!g.me && !g.cookie && g.path === '/api/intents')), 'only the API and the connector are asked with anything but GET, and what turns a stranger away');
+    assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path) || g.path === '/api/phone/page' || (!g.me && !g.cookie && g.path === '/api/intents')), 'only the API, the connector and the pages of a phone app are asked with anything but GET, and what turns a stranger away');
     assert.ok(asked.q.every(c => !/\b(INSERT|UPDATE|DELETE|mench\.append)\b/i.test(c.sql)), 'nothing is written');
   });
 

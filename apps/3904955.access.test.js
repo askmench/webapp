@@ -17,6 +17,10 @@ const world = (over = {}) => ({ limits: [7], q: async sql => (/DISTINCT ON/.test
   await test('an address or a number on a page of its member is found, however the number is written, and never said', async () => {
     assert.ok((await RUN.TestContactsStayPrivate(world())).ok); for (const text of ['write to ada@EXAMPLE.com', 'call 778 555 0123']) { const r = await RUN.TestContactsStayPrivate(world({ get: async () => ({ status: 200, text, data: null }) })); assert.ok(!r.ok && /@Ada/.test(r.says) && !/example|555/i.test(r.says), r.says); }
   });
+  await test('a phone app that is asked to sign in before anybody can, or that turns away whoever is in no space, is named by what it asked', async () => {
+    const asked = [], ok = await RUN.TestPhonesAreAnswered(world({ outsider: async () => ({ id: 8, handle: 'Bo' }), get: async (p, o) => { asked.push([o.method || 'GET', p, o.me && o.me.handle].join(' ').trim()); return json({ ok: true }); } })); assert.ok(ok.ok, ok.says); assert.deepStrictEqual(asked.sort(), ['GET /api/phone/site', 'GET /api/phone/store', 'POST /api/phone/page', 'POST /api/phone/page Bo']);
+    const shut = await RUN.TestPhonesAreAnswered(world({ outsider: async () => ({ id: 8, handle: 'Bo' }), get: async (p, o) => (p.endsWith('/site') ? json({ ok: true }) : p.endsWith('/store') ? json({ signin: true }) : o.me ? json({ ok: false }, 403) : json({ ok: true })) })); assert.ok(!shut.ok && /GET \/api\/phone\/store 200/.test(shut.says) && /POST \/api\/phone\/page 403 @Bo/.test(shut.says) && !/phone\/site/.test(shut.says), shut.says);
+  });
   await test('a page that did not answer has shown nothing, and is no proof that it would not', async () => {
     const get = async () => ({ status: 0, error: 'no answer in five seconds' }); for (const [k, of] of [['TestClosedToStrangers', '#OnlyUs'], ['TestClosedToOthers', '#OnlyUs'], ['TestContactsStayPrivate', '@Ada']]) await assert.rejects(RUN[k](world({ get })), e => e.message === of + ': no answer in five seconds', k);
   });

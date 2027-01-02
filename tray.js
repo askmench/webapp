@@ -47,6 +47,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // whether a phone app is answered before anybody has signed in (apps/3904955.access.js)
+    { handle: 'TestPhonesAreAnswered', name: 'A phone app is answered before anybody signs in', cover: 'far fa-mobile-screen', under: [['TestAccess', 7]], bio: 'What a phone app asks of its {site} is asked with nobody signed in, and as {a member} who is in no {space}: what the {site} is called, its pages, and what the stores say of the app.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
@@ -54,18 +56,6 @@ module.exports = {
     { handle: 'AnswersThatFoundPeople', name: 'Answers That Found People', cover: 'far fa-hashtag', under: [['HospitalityLimits', 253, '30']], bio: 'How many answers of {AI models} that found people or companies to talk to wait in People at the same time, the newest first.' },
     { handle: 'AnswersToChooseFrom', name: 'Answers to Choose From', cover: 'far fa-hashtag', under: [['IntentLimits', 130, '20']], bio: 'How many answers a question may offer to choose from while it is written.' },
     { handle: 'DaysATaskSaysWhatSomebodyDoes', name: 'Days {a Task} Says What Somebody Does', cover: 'far fa-hashtag', under: [['AgentLimits', 60, '60']], bio: 'For how many days after it was done {a task} still counts for what somebody does here, when {an agent} greets them.' },
-    // how many of the trees somebody saved are on their phone without a signal (apps/44172.onphone.js)
-    { handle: 'SavedTreesOnAPhone', name: 'Saved Trees on a Phone', cover: 'far fa-hashtag', under: [['PhoneLimits', 90, '12']], bio: 'How many of the trees somebody saved last their phone keeps whole, so that they are gone through without a signal.' },
-    // what somebody agrees to before they write to an AI model in a phone app (apps/3541686.onphone.js)
-    // what the App Store and Google Play say of the phone app of a site (apps/3901682.stores.js)
-    { handle: 'StorePage', name: 'Store Page', cover: 'far fa-store', under: [['PhoneLimits', 100, '4000']], bio: 'What the App Store and the Play Store say of the phone app of a site, said in {an intent}. {An intent} that references this, with the site after it on the same line, says it: each line that begins with one of the {entities} under this says what that one is for, its photos are the pictures, in their order, and its other words are the description, of as many characters at the most as the number here. It goes to the stores only as it was read: with the yes of {an administrator} that is younger than its last change.' },
-    { handle: 'StoreName', name: 'Name in the Stores', cover: 'far fa-input-text', under: [['StorePage', 1], ['PhoneLimits', 101, '30']], bio: 'What an app is called in the App Store and in the Play Store. The number is how many characters fit.' },
-    { handle: 'StoreSubtitle', name: 'Subtitle in the App Store', cover: 'far fa-input-text', under: [['StorePage', 2], ['PhoneLimits', 102, '30']], bio: 'What stands under the name of an app in the App Store. The number is how many characters fit.' },
-    { handle: 'StoreSummary', name: 'Short Description in the Play Store', cover: 'far fa-input-text', under: [['StorePage', 3], ['PhoneLimits', 103, '80']], bio: 'What the Play Store says of an app before its description is opened. The number is how many characters fit.' },
-    { handle: 'StoreKeywords', name: 'Keywords in the App Store', cover: 'far fa-input-text', under: [['StorePage', 4], ['PhoneLimits', 104, '100']], bio: 'The words an app is found by in the App Store besides those of its name, with a comma between two of them and nothing else. The number is how many characters fit, all of them together.' },
-    { handle: 'StoreCategory', name: 'Category in the Stores', cover: 'far fa-folder', under: [['StorePage', 5]], bio: 'Where an app stands in the App Store and in the Play Store, such as Business.' },
-    { handle: 'NewInTheApp', name: 'New in the App', cover: 'far fa-bullhorn', under: [['StorePage', 6], ['PhoneLimits', 105, '500']], bio: 'What is new in a version of a phone app: first the version, then the words, as in 1.1 Photos are sent faster. A line for each version, the newest last. The number is how many characters these words may have.' },
-    { handle: 'AgreedToAskAIInAnApp', name: 'Agreed to Ask an {AI Model} in a Phone App', cover: 'far fa-handshake', under: [['PrivateValues']], bio: 'Whoever stands under it was told, in a phone app, which company what they write to {an AI model} goes to, and agreed.' },
     // a page as it was on a day (apps/12759919.js)
     { handle: 'AsItWas', name: 'As It Was', cover: 'far fa-calendar-clock', bio: 'Any page as it was on a day you choose: what it said then, where it stood, and what is different today.' },
     { handle: 'LinksShownAsTheyWere', name: 'Links Shown as They Were', cover: 'far fa-calendar-clock', under: [['ServerLimits', 93, '1500']], bio: 'How many links of {an entity} {As It Was} reads at most, those of that day and those of today each.' },
@@ -167,7 +157,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
-    ['PhoneApps', 'DayPlan', 4],
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands
     ['LookedForNearHomes', 'InternationalAirports', 5, '3 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
@@ -205,8 +194,6 @@ module.exports = {
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },
     { intent: 'MakeEveryEntityAndIntentAContext', by: '', was: 'what the links of @@WhatBelongsTogether say', now: 'what the links of @WhatBelongsTogether say' },
     // an App Menu can hold any app whose page is said on Mench, and a company has one of its own (apps/31916.js)
-    { handle: 'PhoneApps', was: 'The window of its App Menu offers them in this order.', now: 'The window of its App Menu offers them in this order, and after them every app whose page {an intent} says (@AppPage).' },
-    { handle: 'AppMenu', was: 'A site with none has no phone app.', now: 'A site with none has no phone app. Said of a company, it is what whoever works there finds in the phone app of a site that is there for many companies, such as @TalkToGenieAI.' },
     // a part that is said only where there is something to say is written with if and end (skills.js)
     { intent: 'LookUpWhatIsMissing', by: '', was: '[[about: What it says: {{about}}\n]]', now: '{{if about}}\nWhat it says: {{about}}\n{{end}}' },
     { intent: 'LookUpWhatIsMissing', by: '', was: 'one name, one number, one address. A number is written plainly,', now: 'one name, one number, one address. A name is written as people say it, without Inc., Ltd or GmbH: Microsoft. Where the thing is its own answer, as Spotify is who makes Spotify, write = in its place, with the page that says so. A number is written plainly,' },

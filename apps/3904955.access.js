@@ -35,6 +35,11 @@ const RUN = {
     const me = await x.outsider(), rows = me ? (await closed(x)).slice(0, LOOKS.few) : []; if (!rows.length) return pass(Sx('SayNotTriedNobodyHereIsInNoSpace5rwq', "Not tried: nobody here is in no {space}"));
     const open = await shows(x, rows, me); return open.length ? fail(Sx('SayForSomeAloneAndShownToAMemberWhoIsNoneOfThem2o7r', "For some alone, and shown to {a member} who is none of them: {}", list(open))) : pass(Sx('SayIntentsThatAreForSomeAloneWereAskedForAsAMem9488', "{} {intents} that are for some alone were asked for as {a member} who is none of them. None was shown", rows.length));
   },
+  // A phone app asks for its pages before anybody has signed in, and for whoever is in no space. An app on Mench that takes its addresses for its own shuts it to both
+  async TestPhonesAreAnswered(x) {
+    const me = await x.outsider(), off = await some([['GET', 'site'], ['GET', 'store'], ['POST', 'page'], ...(me ? [['POST', 'page', me]] : [])], async ([method, at, me]) => { const g = heard(await x.get('/api/phone/' + at, { ...(me ? { me } : {}), ...(method === 'POST' ? { method, body: { pages: [] } } : {}) }), 'phone/' + at); return g.status === 200 && g.data && g.data.ok ? '' : method + ' /api/phone/' + at + ' ' + g.status + (me ? ' @' + me.handle : ''); });
+    return off.length ? fail(Sx('SayAPhoneAppIsTurnedAway9g0d', "A phone {app} is turned away: {}", list(off))) : pass(Sx('SayWhatAPhoneAppAsksForIsAnsweredBeforeAnybodyH21yd', "What a phone {app} asks for is answered before anybody has signed in, and to {a member} who is in no {space}"));
+  },
   // how to reach somebody is theirs: no page of theirs says it to a stranger
   async TestContactsStayPrivate(x) {
     const people = (await x.reachable()).slice(0, LOOKS.few), off = await some(people, async p => { const got = await Promise.all([x.get('/api/entity/' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle) + '.md')]), words = got.map(g => said(heard(g, '@' + p.handle))).join('\n').toLowerCase(), bare = words.replace(/[^0-9]/g, ''); return p.ways.some(w => (/@/.test(w) ? words.includes(w.toLowerCase()) : w.replace(/\D/g, '').length > 9 && bare.includes(w.replace(/\D/g, '').slice(-10)))) ? '@' + p.handle : ''; }, 3);
