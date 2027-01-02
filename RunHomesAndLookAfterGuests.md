@@ -86,6 +86,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of a skill that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.
 - A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
+- A rent or a hydro you change counts from this month on, which stands under it, and the months before keep what it was. To change it from another month on, open that month in Monthly Report, by lease.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, whoever runs a project it is shared with, and members who were given that, as Superpowers says, see any of this or change it.
 
@@ -725,7 +726,8 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
 - Income is what guests pay before taxes: the nights, the cleaning and the fees.
-- By channel it says what each one really leaves: what guests pay, less what the channel keeps, the cleaning, and the rent, hydro and staff of the home, shared out by the nights. By lease it says the same of each home you rent, and how many nights have to be sold to pay for it. Press the pen beside a home to say what it costs. How it is worked out is a skill that stands over the numbers, and a change there holds for every month.
+- By home it says what each one really leaves: what guests pay, less what the channel keeps, the cleaning, the expenses, what Genie costs and, of a home you rent, the rent, the hydro and the staff. From the first month Payroll paid for whole, the cleaning is what it paid for it, and the expenses are those that were approved. By channel it says the same of each channel, and what a home costs is shared out by the nights. By lease it says it of each home you rent, and how many nights have to be sold to pay for it.
+- Press the pen beside a home to say what it costs. An amount you change counts from the month you look at, and the months before keep what it was, unless you say it is from the beginning. How it is worked out is a skill that stands over the numbers, and a change there holds for every month.
 - What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
 - A reservation that has no home yet stands on a line of its own, after every home. Once it is over without having got one it counts for nothing, and under the lines stands how many those were and what they said.

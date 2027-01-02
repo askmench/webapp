@@ -381,10 +381,10 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
-- Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.
+- Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, the days they are off, on which task their clock runs at this moment, and how many of their tasks they did not open yet.
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
-- In the window of a task that you wrote in a project you run stands who opened it, and when they last did. In the list an eye on the faces says that everybody who has it opened it.
+- In the window of a task of a project you run stands who opened it, and when they last did. In the list an eye on the faces says that everybody who has it opened it.
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and so does the first line you check on its checklist. Setting it to Finished stops it, and the time adds up for each person. A clock that was left running counts up to the last thing you did there.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
@@ -1101,6 +1101,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of a skill that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.
 - A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
+- A rent or a hydro you change counts from this month on, which stands under it, and the months before keep what it was. To change it from another month on, open that month in Monthly Report, by lease.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, whoever runs a project it is shared with, and members who were given that, as Superpowers says, see any of this or change it.
 
@@ -1740,7 +1741,8 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
 - Income is what guests pay before taxes: the nights, the cleaning and the fees.
-- By channel it says what each one really leaves: what guests pay, less what the channel keeps, the cleaning, and the rent, hydro and staff of the home, shared out by the nights. By lease it says the same of each home you rent, and how many nights have to be sold to pay for it. Press the pen beside a home to say what it costs. How it is worked out is a skill that stands over the numbers, and a change there holds for every month.
+- By home it says what each one really leaves: what guests pay, less what the channel keeps, the cleaning, the expenses, what Genie costs and, of a home you rent, the rent, the hydro and the staff. From the first month Payroll paid for whole, the cleaning is what it paid for it, and the expenses are those that were approved. By channel it says the same of each channel, and what a home costs is shared out by the nights. By lease it says it of each home you rent, and how many nights have to be sold to pay for it.
+- Press the pen beside a home to say what it costs. An amount you change counts from the month you look at, and the months before keep what it was, unless you say it is from the beginning. How it is worked out is a skill that stands over the numbers, and a change there holds for every month.
 - What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
 - A reservation that has no home yet stands on a line of its own, after every home. Once it is over without having got one it counts for nothing, and under the lines stands how many those were and what they said.
@@ -3316,7 +3318,7 @@ No manager sees what you do for another. What a manager is paid and what guests 
 
 One line for each person in the projects you run, so you see at once who has too much and who has room.
 
-- A line says how many tasks are late, how many are open, and how many hours are due in the next seven days.
+- A line says how many tasks are late, how many are open, and how many hours are due in the next seven days. Where somebody's clock runs at this moment, it says on which task and since when. Where you run the project, it says how many of their tasks they did not open yet.
 - Each day says how many tasks are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.
 - Press a person for what stands behind their line, or a day for what is due then. Press a task to open it, and give it to somebody else there.
 - Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs a project for its people. Only they and the people of that project read it.
