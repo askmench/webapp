@@ -47,6 +47,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Cash Flow, a tab of Financials that is being made: written before its code, so that its files can be named by its number. It is placed among the tabs with its code
+    { handle: 'CashFlow', name: 'Cash Flow', cover: 'far fa-money-bill-trend-up', bio: 'What comes in and what goes out, week by week: the payouts that are due, less the rent of the homes you rent from {a landlord}, what your homeowners get, the {payroll}, and whatever else you plan. It says what is left after each week, and which week is the lowest.' },
     { handle: 'StatementFiles', name: 'Statement Files', cover: 'far fa-file-import', under: [['FinanceApps', 31]], bio: 'A statement of your bank account, or the payout report of {a channel}, as a CSV, Excel or OFX file. Drop it in {Payout Monitor}: what came in by it is matched to your {reservations}. The file itself is not kept.' },
     { handle: 'RowsOfAStatementReadAtOnce', name: 'Rows of a Statement Read at Once', cover: 'far fa-hashtag', under: [['HospitalityLimits', 144, '5000']], bio: 'How many rows a file may hold that somebody drops in {Payout Monitor}.' },
     // what stands under an entity, gone through one at a time (apps/44172.js, apps/44172.page.list.js)
