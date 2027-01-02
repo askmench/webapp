@@ -8,11 +8,11 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 Connectors, in Marketplace, holds every service Mench can be connected to, by kind: PMS, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by members who were given that, as Superpowers says, each with a key of their own.
 
-- For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
+- For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. One dropdown says it for all of them at once, and each kind has the same dropdown under it. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
 - One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
-- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.
+- From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today. A reading that a service turns away for being asked too often is begun again by itself after a few minutes.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
 - A service that a program of Mench asks can be described by an intent as well. Both are then read side by side once a day, and the connection says for each kind of thing whether the description read it as the program did, and on how many days in a row.
 - What somebody orders, owes, offers or asks for is an intent: an order, an invoice, a deal, a ticket, a meeting. Which kinds are one is said by @KeptAsIntents.
@@ -21,7 +21,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - Name a connection and an AI model in one intent, and the model answers from it. What it wants to change there waits for your yes.
 - What a service cannot be told from here yet can be found out. Whoever may approve connectors names Connectors and an AI model in one intent that they alone read, and says what the service is to do. One of their AI models that looks things up reads what the maker of the service wrote, on their own key. They see the line that would be kept and what would be sent, and it is kept once they say yes. From then on it can be asked for, and is sent each time after a yes of its own. It goes by two skills, and does nothing before those are approved in Skills.
 - To connect an AI model, the window leads you to the page where its maker gives you a key. Once saved, a key or a password is shown to nobody.
-- For Gmail, a calendar or a folder at Google, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at Google.
+- For Gmail, a calendar or a folder at Google, you type the client ID and secret of an application of your own, and sign in at Google. No connection is lent to anybody else.
 - Set a kind such as tasks or saved replies to None, and what the connection brought in of it can be deleted there, for good and with every word in it. Nothing changes at the service.
 - Removing a connection takes its keys away. What it brought in stays, unless you say that it goes too: its listings, reservations, guests and messages then leave Mench in the background. What another connection brought in as well, and what you and others wrote yourselves, stays.
 
