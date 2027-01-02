@@ -38,7 +38,7 @@ const skill = require('../skills').reads({ FindTheIdeasOfAPage: { needs: 'words'
 const { MENTION, INCLUDE, INTENT, REMOVAL } = require('../ids'), N = Number;
 const MOST = require('../numbers')({ names: 'NamesLookedUpOnAPage', name: 'CharactersInANameFound', is: 'CharactersAboutANameFound', by: 'CharactersInANameLookedUp', ideas: 'IdeasKeptOfAPage', idea: 'CharactersInAnIdeaOfAPage', found: 'IdeasFoundOnAPage', named: 'NamesFoundOnAPage',
   text: 'CharactersReadOfAPage', title: 'CharactersInTheTitleOfAKeptPage', about: 'CharactersInTheDescriptionOfAKeptPage', there: 'IdeasAnAIIsToldAreThere', own: 'IntentsComparedWithAnIdea', kept: 'IdeasShownOfAPage', hour: 'PagesReadByAIAnHour', undo: ['MinutesToTakeAPageBack', 60000],
-  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', entities: 'EntitiesFromAIAnHour', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain', branch: 'IdeasUnderOnePartOfAWebsite' });      // what may be changed on Mench
+  sure: ['PercentOfTheSameIdea', 0.01], close: ['PercentOfACloseIdea', 0.01], far: ['PercentOfAnIdeaOnThePage', 0.01], differ: ['PercentLeftWhereNumbersDiffer', 0.01], put: 'PagesPutAnHour', putNew: 'PagesPutAnHourOfANewAccount', entities: 'EntitiesFromAIAnHour', site: 'PagesOfAWebsiteAtOnce', gap: 'SecondsBetweenPagesOfAWebsite', days: 'DaysBeforeAWebsiteIsLookedAtAgain', branch: 'IdeasUnderOnePartOfAWebsite' });      // what may be changed on Mench
 const READ = 300;                                              // how many intents of one entity a question looks through
 
 /* ---------- what needs no database ---------- */
@@ -51,7 +51,7 @@ function weigh(all) { const seen = new Map(); for (const s of all) for (const w 
 function alike(a, b, worth = () => 1) {
   const sum = s => [...s].reduce((t, w) => t + worth(w), 0), both = [...a].filter(w => b.has(w)); if (Math.min(a.size, b.size) < 3) return 0;
   const digits = s => [...s].filter(w => /\p{N}/u.test(w)), x = digits(a), y = digits(b);
-  return sum(new Set(both)) / Math.min(sum(a), sum(b)) * (x.length && y.length && !x.some(w => b.has(w)) ? .4 : 1);
+  return sum(new Set(both)) / Math.min(sum(a), sum(b)) * (x.length && y.length && !x.some(w => b.has(w)) ? MOST.differ : 1);
 }
 // What a model sent back: { ideas: [{ t, kind, by, about: [places in names], q, same: its place in what was told as there, from 1, or 0 }], names: [{ name, kind, is }] }
 function answerOf(raw, { kinds = [], of = [], there = 0, text = '' } = {}) {
@@ -133,7 +133,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     const [kinds, all, here, app] = await Promise.all([standard.kindsOf(q), things.kinds(), pageHere(b, me), ids('ChromeExtension')]), of = all.filter(k => !k.own), title = oneLine(b.title, MOST.title);
     // what is there already is told, so that the same idea is said to be the same: what was kept of this page, then what comes closest to its words
     const known$ = await entitiesOf(list(b.names).map(x => x.use).filter(Boolean)), about = await around(me, [...(here ? [here.id] : []), ...known$.map(x => x[1])], { own: MOST.own }), words = wordsIn(text), worth = weigh(about.map(x => wordsIn(x.title)));
-    const there = about.map(x => [x, alike(wordsIn(x.title), words, worth)]).filter(x => x[1] >= .2).sort((x, y) => y[1] - x[1]).slice(0, MOST.there).map(x => x[0]);
+    const there = about.map(x => [x, alike(wordsIn(x.title), words, worth)]).filter(x => x[1] >= MOST.far).sort((x, y) => y[1] - x[1]).slice(0, MOST.there).map(x => x[0]);
     let got = { ideas: [], names: [] };
     const told = skill.both('FindTheIdeasOfAPage', { title: title.replace(/"/g, "'"), website: oneLine(b.website, MOST.name) || '-', writer: oneLine(b.writer, MOST.name) || '-', day: oneLine(b.day, 20) || '-', 'most ideas': MOST.found, 'most names': MOST.named, kinds: standard.kindsSay(kinds), 'kinds of entity': of.map(k => '- ' + k.name.toLowerCase() + ': ' + String(k.about || '').split('\n')[0]).join('\n'),
       there: there.map((x, i) => (i + 1) + '. ' + x.title.slice(0, 200)).join('\n') || '-', words: text });

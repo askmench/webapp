@@ -32,7 +32,7 @@ const entities = require('../entities'), skills = require('../skills'), { may, r
 const { ENTITY, INTENT, REMOVAL, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
 const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'ErasingRemindedOn', 'LostByErasing', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo', 'WhatItShows'];
-const MAY = require('../numbers')({ wait: 'DaysUntilErased', most: 'DaysErasingMayTake', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay' });
+const MAY = require('../numbers')({ wait: 'DaysUntilErased', most: 'DaysErasingMayTake', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay', again: 'DaysBetweenRemindersOfErasing' });
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.active_links ll WHERE ll.id = ${a}.id)`;
 const ids$ = rows => rows.map(r => N(r.id));
 
@@ -291,13 +291,13 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     const id = N(who), u = { id, handle }, x = await plan(id), why = inTheWay(u, x); if (why.length) throw new Error('entity ' + id + ' cannot be given a day yet. ' + why.join(' '));
     await give(site, u, u, x, async run => { if (!await waiting(id, run)) throw new Say('given'); });
   }
-  // Whoever asked and waits for it to be confirmed: those who may are written to again each week, so that nobody is forgotten. Where nobody did until DaysUntilErased are left, it is given its day by itself
+  // Whoever asked and waits for it to be confirmed: those who may are written to again each DaysBetweenRemindersOfErasing days, so that nobody is forgotten. Where nobody did until DaysUntilErased are left, it is given its day by itself
   async function remind(at, today, failed) {
     const [site] = await sites();
     for (const r of at.askstobeerased ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.askstobeerased, entity_type: INCLUDE, alone: true }, 'l.id, l.value, u.id AS who, u.handle', 'l.id') : []) {
       const day = String(r.value).slice(0, 10), n = await since(day);
       if (n >= Math.max(1, MAY.most - MAY.wait)) try { await byItself(site, r); continue; } catch (e) { if (e instanceof Say) continue; failed.push(String((e && e.message) || e)); }
-      if (!n || n % 7 || !(await write(run => firstToday(run, at.erasingremindedon, N(r.who), today)))) continue;
+      if (!n || n % Math.max(1, MAY.again) || !(await write(run => firstToday(run, at.erasingremindedon, N(r.who), today)))) continue;
       await after('WhenErasingWaitsForAYes', { waits: { site, id: N(r.who), handle: r.handle, day } });
     }
   }

@@ -15,7 +15,7 @@ import { table, columns, credentialsOf, written, FIELDS } from './bring.js';
 import * as vault from './vault.js';
 import * as spaces from './spaces.js';
 import { couldRead } from './share.js';
-import { Tx, Hx, ready } from './words.js';
+import { Tx, Hx, Nx, ready } from './words.js';
 
 const $ = id => document.getElementById(id), I = {
   all: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2.5 2.5"/>', codes: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', fix: '<path d="M12 3 2.5 20h19zM12 10v4M12 17v.2"/>', never: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
@@ -176,7 +176,7 @@ document.addEventListener('click', async ev => {
   if (p) { panel = p.dataset.panel; if (panel === 'add') id = ''; shown = false; return draw(); }
   if (at('#lock')) { await vault.shut(); chrome.runtime.sendMessage({ type: 'shut' }).catch(() => {}); location.replace('unlock.html?then=passwords&wait=1'); return; }
   if (at('#home')) { ev.preventDefault(); chrome.tabs.create({ url: await server() }); return; }
-  if (at('#show') || at('#show2')) { if (!shown && !(await sure())) return; const open = !!at('#show2'); shown = !shown; drawOne(); if (open) document.querySelector('.before').open = true; if (shown) { const was = id; setTimeout(() => { if (shown && id === was && !panel) { shown = false; drawOne(); } }, 30000); } return; }
+  if (at('#show') || at('#show2')) { if (!shown && !(await sure())) return; const open = !!at('#show2'); shown = !shown; drawOne(); if (open) document.querySelector('.before').open = true; if (shown) { const was = id; setTimeout(() => { if (shown && id === was && !panel) { shown = false; drawOne(); } }, Nx('SecondsAPasswordIsShown', { most: 30 }) * 1000); } return; }
   if (c && e) { const k = c.dataset.copy; if (k === 'username') return copy(e.username, Tx('SayUserNameCopied', "User name copied")); if (!(await sure())) return; if (k === 'otp') { const o = await codeOf(e.otp); return o && copy(o.code, Tx('SayCodeCopied', "Code copied")); } return copy(e.password, Tx('SayPasswordCopied', "Password copied")); }
   if (at('#back') && e) { if (confirm(Tx('SayTakeBack4dwx', "Take {} back?", e.title) + '\n' + Tx('SayItIsYoursAloneAgainEverybodyWhoSharesItInCou3an8', "It is yours alone again. Everybody who shares it in {} could read it until now, so change it at its {site} too.", e.space.name))) { try { id = await spaces.takeBack(e.id); tab = 'all'; await load(); toast(Tx('SayItIsYoursAloneAgain', "It is yours alone again")); } catch (x) { toast(x.message); } } return; }
   if (at('#askin')) { const b = at('#askin'); b.disabled = true; try { await spaces.askIn(spaceNow().id); await load(); } catch (x) { b.disabled = false; toast(x.message); } return; }

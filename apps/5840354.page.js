@@ -23,7 +23,7 @@
       if (!box.hidden) { box.hidden = true; box.textContent = ''; b.textContent = Tx('SayShow', "Show"); return; }
       const r = await vaultSend({ reveal: x.id }); if (!r) return;
       box.textContent = [r.password, r.notes].filter(Boolean).join('\n'); box.hidden = false; b.textContent = Tx('SayHide', "Hide");
-      setTimeout(() => { if (!box.hidden) { box.hidden = true; box.textContent = ''; b.textContent = Tx('SayShow', "Show"); } }, 30000); return; }
+      setTimeout(() => { if (!box.hidden) { box.hidden = true; box.textContent = ''; b.textContent = Tx('SayShow', "Show"); } }, Math.min(30, Number(decides('SecondsAPasswordIsShown')) || 30) * 1000); return; }      // (Mench makes it shorter, and never longer)
     if (e.target.closest('[data-vdrop]')) { if (!(await sure(Tx('SayRemoveFromYourVault18sc', "Remove {} from your {vault}?", x.title), Tx('SayRemoveIt', "Remove it"), Tx('SayItCannotBeBroughtBackFromHere85p8', "It cannot be brought back from here.")))) return;
       goneTell(li, { stays: true, to: '/api/vault', body: { remove: x.id }, says: Tx('SayRemovedFromYourVault', "Removed from your {vault}"), yes: r => { vaultPaint(r); shownOver(Date.now()); } }); }
   });
