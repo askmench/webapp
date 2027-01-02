@@ -68,6 +68,7 @@
   "LargestAmountTyped": 100000,
   "FilesShownOfAChange": 40,
   "LargestFileReadInMB": 4,
+  "ForksOfOneMember": 5,
  "DaysBetweenLooksAround": 180,
  "BoxesLookedAroundAtOnce": 3,
   "DaysAConnectionIsKeptByNobody": 14,

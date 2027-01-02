@@ -74,6 +74,6 @@ module.exports = ({ q, pool, sharedFor, given, makers = async () => [], paid = a
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
-  return { of, does, stop, most, companyOf, page, act };
+  return { of, does, stop, most, companyOf, companies: async () => [...await worksFor(await ids())], page, act };      // (companies: every one Genie works for)
 };
 Object.assign(module.exports, { FIELD });

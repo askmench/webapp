@@ -18,5 +18,6 @@
   "PictureOfAText": "far fa-quote-left",
   "PictureOfAMadeUpPerson": "far fa-masks-theater",
   "PictureOfAnImport": "far fa-file-import",
-  "PictureOfSomebodyErased": "far fa-user-slash"
+  "PictureOfSomebodyErased": "far fa-user-slash",
+  "PictureOfAFork": "far fa-code-fork"
 }

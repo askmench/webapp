@@ -115,6 +115,8 @@ const MARKS = ['GenieLaw', 'GuestWants', 'GenieRules', 'AppPage'], SKILL = 'Skil
 const UPDATES = 'SiteUpdates', TRADE = 'SkillsACopyTakesAlong', DEEP = 3;
 // What belongs to one site of this Mench and goes along with it: the intents its home page is made of and its footer leads to, by the hashtags they were born with, and the list its left menu stands on
 const OF_A_SITE = ['GenieFinishesTheJob', 'PrivacyPolicy', 'TermsofService', 'Contact'], MENU = 'SiteLeftMenus';
+// What is said here of the forks there are (apps/5705313.forks.js): each of these lists goes along, and nothing that stands under one
+const OF_FORKS = ['ForksOfMench', 'ForkVersion', 'ForkUpdated', 'ForkTests', 'ForkCustomers'];
 const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], makers = async () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', behind = work => work(), log = () => {} }) => {
@@ -203,7 +205,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const entityIds = [...keep];
 
     // what may not leave: the private fields and the hidden types
-    const secret = new Set([...SECRET, ...(await privateFields())].map(S$)), hidden = new Set([...(await hiddenTypes())].map(S$));
+    const secret = new Set([...SECRET, ...(await privateFields()), ...Object.values(await born.idsOf(q, OF_FORKS))].map(S$)), hidden = new Set([...(await hiddenTypes())].map(S$));
 
     // the interactions: each entity as it was born and as it reads now, then the live links between them
     const interactions = [], now = new Map((await mench.entities(q, { id: entityIds }, 'id, version, handle, cover, name')).map(r => [S$(r.id), r])), called = new Map(Object.entries(ID.CALLED).map(([name, id]) => [S$(id), name]));
@@ -355,6 +357,6 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
   }
   // when a Mench that began as a copy took over last what is new where it began (tools/begin.js). Nothing of one that did not
   const keeps = async () => { const field = await born.idOf(q, 'KeepsUpWith').catch(() => 0), [l] = field ? await mench.links(q, { entity_in: field, entity_out: HOME, entity_type: INCLUDE, alone: true, with: { c: 'id' } }, 'c.time', 'l.id DESC', 1) : []; return l ? l.time : undefined; };
-  return { get, about: async () => ({ file: fileOf(), ...last, keeps: await keeps() }), inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
+  return { get, keeps, about: async () => ({ file: fileOf(), ...last, keeps: await keeps() }), inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
 };
 Object.assign(module.exports, { namesInCode, PERSONAL, cell, WHOLE, START, COLUMNS });
