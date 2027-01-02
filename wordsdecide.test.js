@@ -31,6 +31,7 @@ const ACCEPTED = {
     '/^@?personal$/i', '/^last (\\d{1,4})$/', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', '/texts/',
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
+    "/require\\('\\.\\.?\\/numbers'\\)\\(\\{([\\s\\S]*?)\\}\\)/g", "/\\b(?:decides|longest)\\('([A-Za-z][A-Za-z0-9]*)'/g",      // how a file of an app asks for a number, which apps/7885069.apps.js reads
     '/^#(compose|keep|lead)=/',                                     // the addresses Mench for Chrome opens the site at
     '/^Mench-Chat:\\s*@?(\\w{2,60})\\s*$/im', '/^Mench-Step:\\s*([\\d, ]+)$/im',      // the last lines of a commit: which chat made it, and for what (AGENTS.md)
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
