@@ -4,7 +4,7 @@
    then everybody else they work with. It is the same arithmetic as on the site (11663436.page.sums.js), and a press opens the task. A phone reads today and tomorrow ahead (3901682.pages.js, beside), so the day is there without a signal. */
 const Sx = require('../say');
 const { stand, clock, map } = new Function(require('../pageparts').read('apps/11663436.page.sums.js') + '\nreturn { stand: dpStand, clock: dpClock, map: dpMap };')();      // (a part of the page, and nothing in it reads the page)
-const BY = require('../numbers')({ between: 'MinutesBetweenTwoHomes', pace: 'KilometersAnHourBetweenHomes', minutes: 'MinutesOfACleaning', starts: 'HourACleaningStarts' }), DAYS = 7, DAY = 86400000;
+const BY = require('../numbers')({ between: 'MinutesBetweenTwoHomes', pace: 'KilometersAnHourBetweenHomes', minutes: 'MinutesOfACleaning', starts: 'HourACleaningStarts', step: 'MinutesAPlanIsRoundedTo', late: 'WorthOfAMinuteLate', soon: 'WorthOfAMinuteLateForGuests' }), DAYS = 7, DAY = 86400000;
 const long = (c, m) => (m === 60 ? Sx('Say1Hour4287', "1 hour") : Sx('SayHours4y4x', "{} hours", c.n(Math.round(m / 15) / 4))), homes = (c, n) => (n === 1 ? Sx('Say1Home9e75', "1 home") : Sx('SayHomes9t0m', "{} homes", c.n(n))), low = h => String(h || '').toLowerCase();
 const guests = (c, s) => (s.next === 1 ? Sx('Say1GuestComesThatDay0dpg', "1 {guest} comes that day") : s.next > 1 ? Sx('SayGuestsComeThatDay759b', "{} {guests} come that day", c.n(s.next)) : s.next ? Sx('SaySomebodyComesThatDay9rdx', "somebody comes that day") : '');
 

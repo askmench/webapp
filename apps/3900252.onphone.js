@@ -3,7 +3,8 @@
 /* How guests feel about their stays (Sentiment), every review, whoever cleaned and the homes, each a tab in the order Mench has them, and one review whole. Whoever reads no connection, as somebody who cleans, is shown the
    reviews of the stays they cleaned for and no others, as on the site (apps/3900252.cleaned.js). A rating is out of 10, and the one over all of them is a share of a perfect 10. */
 const Sx = require('../say');
-const N = Number, ten = v => String(Math.round(N(v) * 10) / 10), share = v => Math.round(N(v) * 10) + '%', tone = v => (v === null || v === undefined ? undefined : N(v) >= 9 ? 'green' : N(v) < 7 ? 'red' : 'orange');
+const SCORE = require('../numbers')({ good: 'RatingThatIsGood', poor: 'RatingThatIsPoor' });
+const N = Number, ten = v => String(Math.round(N(v) * 10) / 10), share = v => Math.round(N(v) * 10) + '%', tone = v => (v === null || v === undefined ? undefined : N(v) >= SCORE.good ? 'green' : N(v) < SCORE.poor ? 'red' : 'orange');
 const TABS = ['sentiment', 'ratings', 'cleaners', 'listings'];
 
 module.exports = async c => {

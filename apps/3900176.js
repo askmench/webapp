@@ -150,7 +150,7 @@ const billed = (conns, how, me) => new Set(conns.filter(c => c.own || how.boss |
 // When a channel is quiet, a rating asks for a reset and a license ends soon is said by rules on Mench (apps/7949897.js); these are the numbers they go by, for the sentences that name one
 const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WARNS = { get quiet() { return onChannel.from('quiet'); }, get soon() { return onChannel.from('fewer'); }, get reset() { return onChannel.from('reset'); }, get license() { return warns.of('Licenses').from('renew'); } };
 const KNOWN = require('../numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
-const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', stars: 'StarsAHomeIsHeldTo', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
+const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', stars: 'StarsAHomeIsHeldTo', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce', offered: 'ChoicesOfAConnection', lanes: 'HomesInACalendar' });
 const ROWS = require('../numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
 module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () => [], tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
@@ -639,7 +639,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
       const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests') || null;
       out.push({ h: o.handle, guest: String(o.f.GuestName || (guest && guest.f.FullName) || '').trim(), code: String(o.f.ConfirmationCode || ''), in: day(o.f.CheckInDate), out: z, status: low((o.o.ReservationStatus || [])[0] || '') });
     }
-    return out.sort((a, b) => String(a.in).localeCompare(String(b.in))).slice(0, 40);
+    return out.sort((a, b) => String(a.in).localeCompare(String(b.in))).slice(0, COUNTS.offered);
   }
   /* Who a phone number belongs to among the guests of these connections, and which bookings these codes name: what the assistant of a number goes by (apps/3541686.who.js). Of the bookings that hold their
      nights and are not over for longer than @DaysAGuestIsKnownAfterTheirStay: [{ h, guest, code, by: 'phone' | 'code', in, out, booked, phase, listing: { h, t, live } | null }], the one under way first, then the
@@ -1151,7 +1151,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
       for (const l of lanes) l.blocks = l.blocks.map(({ booking, listing, ...b }) => { const o = stay(booking), w = o ? bookingRow(st, o) : null, x = place(listing), at = w && w.listing ? w.listing : x ? { h: x.handle, t: titleOf(x) } : null;
         return l.bars.some(z => w && z.h === w.h) ? null : { ...b, note: b.note || undefined, ...(w ? { stay: w.h, guest: w.guest, in: w.in, out: w.out } : {}), ...(at && at.h !== l.h ? { of: at.t, oh: at.h } : {}) }; }).filter(Boolean);
       const used = new Set(lanes.flatMap(l => l.tags)), tags = [...await optionsOf(await engine.ids())].filter(([id]) => used.has(id)).map(([id, x]) => ({ id, name: x.name })).sort((a, b) => listOrder.titles(a.name, b.name));
-      return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, 600), more: lanes.length > 600 || undefined, tags };
+      return { ...base, view: 'calendar', from, days, lanes: lanes.slice(0, COUNTS.lanes), more: lanes.length > COUNTS.lanes || undefined, tags };
     }
     // by default the stays still to end come first, the soonest first, then the ones that ended, the latest first
     const today = await siteDay(), ahead = b => !b.out || b.out >= today;
@@ -1922,7 +1922,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
       rows.push({ h: p.handle, name, kind: p.kind, email: f.Email || '', phone: f.Phone || '', owns: own.has(p.id) || undefined });
     }
     rows.sort((a, b) => (b.owns ? 1 : 0) - (a.owns ? 1 : 0) || (a.kind === b.kind ? 0 : a.kind === 'HomeOwners' ? -1 : 1) || listOrder.names(a.name, b.name));
-    return { ok: true, rows: rows.slice(0, 40), more: rows.length > 40 || undefined };
+    return { ok: true, rows: rows.slice(0, COUNTS.offered), more: rows.length > COUNTS.offered || undefined };
   }
   // A listing's license changed, where its connection may send the change to its PMS (licensing conns: can): body { listing,
   // set: { a license field's key → its new value } }, sent as the PMS takes it and read back from it. Anywhere else it is read

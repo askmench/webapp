@@ -150,7 +150,7 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
 
   await test('what cannot be is said in words, and never reaches the PMS', async () => {
     const w = world(), no = async (body, re) => assert.rejects(w.rebook.change(site, me, { ...body, confirm: true }), e => e instanceof Say && re.test(e.message), JSON.stringify(body).slice(0, 80));
-    await no(other({ why: ' ' }), /in a line why/); await no(other({ in: 'soon' }), /day of arrival/); await no(other({ out: '2027-02-10' }), /departure comes after/); await no(other({ out: '2028-06-01' }), /a year at the most/); await no(other({ out: '2027-02-14' }), /its nights already/);
+    await no(other({ why: ' ' }), /in a line why/); await no(other({ in: 'soon' }), /day of arrival/); await no(other({ out: '2027-02-10' }), /departure comes after/); await no(other({ out: '2028-06-01' }), /365 nights at the most/); await no(other({ out: '2027-02-14' }), /its nights already/);
     await no(other({ do: 'home', listing: 'Nowhere' }), /Choose the listing/); await no(other({ do: 'home', listing: 'Kits' }), /in that home already/); await no(other({ do: 'late', time: 'noon' }), /the hour they leave/); await no(other({ booking: 'Nobody' }), /not a reservation/);
     assert.strictEqual(w.sent.length, 0);
   });

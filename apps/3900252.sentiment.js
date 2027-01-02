@@ -15,7 +15,7 @@
 
    What it counts over is a span: { size } for the latest so many, or { from, to } for some days, either of them open. A number is beside what it was in the span just before, as long, wherever that holds at
    least half as many reviews: fewer would say more about who happened to write than about the homes. */
-const COUNTS = require('../numbers')({ arrive: 'DaysAReviewTakesToArrive', judged: 'ReviewsAListingIsJudgedBy', worst: 'WorstReviewsShown', lowest: 'LowestListingsShown' });
+const COUNTS = require('../numbers')({ arrive: 'DaysAReviewTakesToArrive', judged: 'ReviewsAListingIsJudgedBy', worst: 'WorstReviewsShown', lowest: 'LowestListingsShown', weeks: 'DaysShownByTheWeek', months: 'DaysShownByTheMonth' });
 const DAY = 86400000, N = Number;
 /** @typedef {{ value: number, sub: Record<string, number>, at: number, wrote: number, came?: number, site?: string, reasons?: { p: number, feel: number }[], ticked?: { id: number, name: string, feel: number }[], intent?: number }} Review */
 /** @typedef {{ size?: number, from?: Date | number | null, to?: Date | number | null }} Span */
@@ -56,8 +56,8 @@ function startOf(day, unit, on = 0) {
   const [y, m, d] = day.split('-').map(N), t = unit === 'week' ? new Date(Date.UTC(y, m - 1, d - (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7 + 7 * on)) : unit === 'quarter' ? new Date(Date.UTC(y, Math.floor((m - 1) / 3) * 3 + 3 * on, 1)) : new Date(Date.UTC(y, m - 1 + on, 1));
   return t.toISOString().slice(0, 10);
 }
-/** weeks for half a year or less, months for three years or less, quarters for longer @param {number} days */
-const unitFor = days => (days <= 184 ? 'week' : days <= 1100 ? 'month' : 'quarter');
+/** weeks for so many days or less, months for so many or less, quarters for longer @param {number} days */
+const unitFor = days => (days <= COUNTS.weeks ? 'week' : days <= COUNTS.months ? 'month' : 'quarter');
 /** How the rating, and each category, moves: { unit, starts: [the first day of each stretch], whole: [[average, how many]], of: { category: the same } }. A stretch nobody rated is [null, 0]. Asked for weeks over so
     long that they would run into each other, it says months @param {Review[]} on @param {{ unit?: string, tz?: string }} [how] */
 function trend(on, { unit = '', tz = 'UTC' } = {}) {

@@ -10,7 +10,7 @@
 const mench = require('../interactions'), zones = require('../zones'), B = require('./7930782.board'), NOTES = require('./7930782.notes'), { dayNo, dayOf } = require('./7930787.pace'), { SEEN_APP } = require('../ids');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const N = Number, sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; }, has = s => Math.max(0, s.paid - s.back, (s.state && s.state.got) || 0), low = s => String(s ?? '').toLowerCase();
-const SAYS = require('../numbers')({ drawn: 'DaysPayoutsAreDrawnOver', visit: ['MinutesAViewCountsOnce', 60000], fits: 'PercentOfPayoutsARuleFits', few: 'PayoutsBeforeARuleIsWeighed' });
+const SAYS = require('../numbers')({ drawn: 'DaysPayoutsAreDrawnOver', visit: ['MinutesAViewCountsOnce', 60000], fits: 'PercentOfPayoutsARuleFits', few: 'PayoutsBeforeARuleIsWeighed', most: 'DaysAPayoutMayTake' });
 const TERMS = { booked: 'PayoutDaysAfterBooking', in: 'PayoutDaysAfterCheckIn', out: 'PayoutDaysAfterCheckOut', arrives: 'PayoutDaysToArrive' };
 
 /** The day by which so many of a hundred of these payouts were there, each said by how many days it took. Pure @param {number[]} took @param {number} percent @returns {number} */
@@ -104,7 +104,7 @@ module.exports = ({ q, pub, born, portfolio, read, overview, over, termed, overd
   /** POST /api/reconciliation { do: 'give', rule, days }: that rule gives its channel so many days from then on, counted as it counts them. One line of its intent is changed, by whoever may change that (apps/4592.js): how many days it may take, or, where the
       money was there before the day the rule has it sent, that day @param {any} site @param {any} me @param {{ rules: any[] }} all @param {{ rule?: any, days?: any }} body */
   async function give(site, me, all, { rule, days }) {
-    const r = all.rules.find(x => low(x.h) === low(rule)), d = Math.round(N(days)), k = r && from(r); if (!r || !k || r.never || !(d >= 0 && d <= 366)) throw new pub.Say(Sx('SayThatIsNoSkillWhoseDaysCanBeChangedHere', "That is no {skill} whose days can be changed here"));
+    const r = all.rules.find(x => low(x.h) === low(rule)), d = Math.round(N(days)), k = r && from(r); if (!r || !k || r.never || !(d >= 0 && d <= SAYS.most)) throw new pub.Say(Sx('SayThatIsNoSkillWhoseDaysCanBeChangedHere', "That is no {skill} whose days can be changed here"));
     const at = await born.idsOf(q, Object.values(TERMS)), called = new Map((await mench.entities(q, { id: Object.values(at).map(N) }, 'id, handle')).map(u => [N(u.id), u.handle])), field = x => called.get(N(at[low(TERMS[x])])), had = x => (r.does.find(y => y.key === x) || {}).to;
     const sets = d >= r[k] ? [['arrives', d - r[k]]] : [[k, d], ...(r.arrives ? [['arrives', 0]] : [])];
     for (const [x, v] of sets) { const was = had(x), done = await change(site, me, { intent: r.h, field: field(x), ...(was === undefined ? { adds: true } : { was: String(was) }), value: String(v) }); if (!done || done.ok === false) throw new pub.Say((done && done.error) || Sx('SayNothingWasChanged', "Nothing was changed")); } return { ok: true };

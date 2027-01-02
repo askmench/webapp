@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), plan$ = require('./11663436');
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 const { way, times, order, share, min, clock, stand, map } = new Function(fs.readFileSync(path.join(__dirname, '11663436.page.sums.js'), 'utf8') + '\nreturn { way: dpWay, times: dpTimes, order: dpOrder, share: dpShare, min: dpMin, clock: dpClock, stand: dpStand, map: dpMap };')();
-const by = { between: 10, pace: 20, saves: 25 }, stop = (id, x = {}) => ({ id, from: 660, to: 960, long: 90, place: id, at: [49.28, -123.12], ...x }), says = list => list.map(x => [x.id, clock(x.begin), clock(x.end), x.late]), ids = days => Object.fromEntries([...days].map(([h, list]) => [h, list.map(x => x.id)]));
+const by = { between: 10, pace: 20, saves: 25, step: 5, late: 10, soon: 30 }, stop = (id, x = {}) => ({ id, from: 660, to: 960, long: 90, place: id, at: [49.28, -123.12], ...x }), says = list => list.map(x => [x.id, clock(x.begin), clock(x.end), x.late]), ids = days => Object.fromEntries([...days].map(([h, list]) => [h, list.map(x => x.id)]));
 
 is([min('13:15'), min(''), clock(795), clock(1440)], [795, null, '13:15', '00:00']);
 // the way: none within one home, what it takes to leave and get in to one next door, more the further it is, and twice that where the map lacks one

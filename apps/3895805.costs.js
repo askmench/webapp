@@ -6,7 +6,7 @@ const Sx = require('../say');
 const listOrder = require('../listorder'), { ANSWERS } = require('../readers');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), failures = require('./5706136'), guardRules = require('./5706500'), route = require('./5705432');
 const { PAYS, ASKS, SAID } = require('./3895805.tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
-const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PICKS = require('../numbers')({ days: 'DaysAPickCounts' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
+const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PICKS = require('../numbers')({ days: 'DaysAPickCounts' }), BUDGET = require('../numbers')({ near: ['PercentOfABudgetThatIsNear', 0.01] }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
 const { made } = require('../memory');
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
@@ -284,15 +284,15 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   }
   const POLICY = { balanced: harness.BORN.balanced, lowest: harness.BORN.lowest, best: harness.BORN.best, picks: harness.BORN.picks };
   const spentSays = async b => harness.spentSays(b, (await titles(['aiusage'])).aiusage);      // the budget is raised on AI Settings, by the name Mench gives it
-  // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (four
-  // fifths of one spent) or spent; `which` is the budget nearest its end, day or month.
+  // Where a member's budgets stand: { caps, spent, which, share, state }. state: none (no budget set), ok, near (@PercentOfABudgetThatIsNear
+  // of one spent) or spent; `which` is the budget nearest its end, day or month.
   async function budgetOf(me, f, set, always = false, kinds = null) {
     const caps = { day: set.day, week: set.week || null, month: set.month };      // the week (@AIBudgetFor7Days)
     if (!caps.day && !caps.week && !caps.month && !always) return { caps, spent: { day: 0, week: 0, month: 0 }, which: '', share: 0, state: 'none' };      // with no budget set, an answer does not wait for the sum
     const had = await paidBy(me, f, kinds), air = flying.get(me.id) || 0, spent = { day: had.day + air, week: (had.week || 0) + air, month: had.month + air };
     if (!caps.day && !caps.week && !caps.month) return { caps, spent, which: '', share: 0, state: 'none' };
     const [which, share] = ['day', 'week', 'month'].filter(k => caps[k]).map(k => [k, spent[k] / caps[k]]).sort((a, b) => b[1] - a[1])[0];
-    return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= 0.8 ? 'near' : 'ok' };
+    return { caps, spent, which, share, state: share >= 1 ? 'spent' : share >= BUDGET.near ? 'near' : 'ok' };
   }
   /* ---------- the limits on one AI app and on one model (AI Settings) ----------
      A member's limit on an app or a model is what @AIAppBudget or @AIModelBudget says of them (listed.js): its number the app or

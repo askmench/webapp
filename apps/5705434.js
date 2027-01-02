@@ -174,7 +174,7 @@ const rankPlaceSays = (place, n, mean, k) => Sx('SayPlaceOfAverageAcrossRankings
 const rankNothingSays = () => Sx('SayFoundNoSetOfThingsToRankInThisIntentSoEachMo4fwj', "Found no set of things to rank in this {intent}, so each {model} asked answers it as any {intent}.");
 const rankLeftSays = () => Sx('SayLeftOutOfTheRankingTheIntentNamesItAndItIsNo2v85', "Left out of the ranking: the {intent} names it, and it is not one of the things it asks to rank.");
 const fellSays = (from, trouble, name) => Sx('SaySoAnsweredInItsPlace0agt', "{} {}, so {} answered in its place.", from, TROUBLE(trouble), name).replace(/[@#]/g, '').slice(0, 300);
-// a budget that is spent, and an answer that crossed four fifths of one
+// a budget that is spent, and an answer that came near the end of one (@PercentOfABudgetThatIsNear)
 const stretch = which => which === 'day' ? Sx('SayTheLast24Hours3jvl', "the last 24 hours") : which === 'week' ? Sx('SayTheLast7Days6sxn', "the last 7 days") : Sx('SayTheLast30Days0qm1', "the last 30 days");
 const overSays = (b, name) => Sx('SayOfSpentInAnsweredByTheLowestCostModelYourKey7far', "{} of {} spent in {}: answered by {}, the lowest cost {model} your keys offer.", money(b.spent[b.which]), money(b.caps[b.which]), stretch(b.which), name).replace(/[@#]/g, '').slice(0, 300);
 const nearSays = (which, spent, cap) => Sx('SaySpentOfIn1czi', "{} spent: {} of {} in {}.", pct(spent / cap), money(spent), money(cap), stretch(which)).replace(/[@#]/g, '');

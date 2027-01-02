@@ -21,6 +21,7 @@ const { PmsError } = require('./43017'), { noKey } = require('../rights');
 const CHANGES = 'MayChangeReservations', ENDS = 'MayCancelReservations', BLOCKS = 'MayBlockNights';
 const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, KINDS = ['dates', 'home', 'late', 'early', 'add', 'end'], BORN = 'Reservations';
 const HOUR = require('../numbers')({ changes: 'ReservationsChangedAnHour' });
+const NIGHTS = require('../numbers')({ stay: 'NightsInAStay', blocked: 'NightsBlockedAtOnce' });
 const TYPED = require('../numbers')({ why: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const nightsOf = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000), next = day => new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
 const low = s => String(s ?? '').trim().toLowerCase(), line = (s, most) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most), cents = n => Math.round(n * 100) / 100;
@@ -117,7 +118,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     const then = { in: is.in, out: is.out, listing: is.listing, money: is.money }, asked = standing.stageOf(is.status) === 'asked'; let to = home, taken = [], extra = null;
     if (what === 'dates') {
       then.in = String(body.in || ''); then.out = String(body.out || ''); if (![then.in, then.out].every(d => DAY.test(d) && !isNaN(Date.parse(d)))) throw new Say(Sx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));
-      if (nightsOf(then.in, then.out) < 1) throw new Say(Sx('SayTheDayOfDepartureComesAfterTheDayOfArrival', "The day of departure comes after the day of arrival")); if (nightsOf(then.in, then.out) > 365) throw new Say(Sx('SayAStayIsAYearAtTheMost', "A stay is a year at the most"));
+      if (nightsOf(then.in, then.out) < 1) throw new Say(Sx('SayTheDayOfDepartureComesAfterTheDayOfArrival', "The day of departure comes after the day of arrival")); if (nightsOf(then.in, then.out) > NIGHTS.stay) throw new Say(Sx('SayAStayIsNightsAtTheMost7haj', "A stay is {} nights at the most", NIGHTS.stay));
       if (then.in === is.in && then.out === is.out) throw new Say(Sx('SayThoseAreItsNightsAlready', "Those are its nights already"));
       if (then.out <= today) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));
     } else if (what === 'home') {
@@ -193,7 +194,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   async function nights(site, me, body = {}) {
     signed(me); if (body.confirm) byHand(me);
     const P = await menchSays(me), l = P.listing(body.listing), a = String(body.in || ''), z = String(body.out || ''), open$ = !!body.open, why = line(body.why, TYPED.why); if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}"));
-    if (![a, z].every(d => DAY.test(d) && !isNaN(Date.parse(d)))) throw new Say(Sx('SayChooseTheFirstNightAndTheDayItIsFreeAgain26gn', "Choose the first night, and the day it is free again")); if (nightsOf(a, z) < 1) throw new Say(Sx('SayTheDayItIsFreeAgainComesAfterTheFirstNight', "The day it is free again comes after the first night")); if (nightsOf(a, z) > 730) throw new Say(Sx('SayTwoYearsAtTheMost', "Two years at the most")); if (!open$ && why.length < 3) throw new Say(Sx('SaySayInALineWhyItIsKeptWithTheChange8lop', "Say in a line why: it is kept with the change"));
+    if (![a, z].every(d => DAY.test(d) && !isNaN(Date.parse(d)))) throw new Say(Sx('SayChooseTheFirstNightAndTheDayItIsFreeAgain26gn', "Choose the first night, and the day it is free again")); if (nightsOf(a, z) < 1) throw new Say(Sx('SayTheDayItIsFreeAgainComesAfterTheFirstNight', "The day it is free again comes after the first night")); if (nightsOf(a, z) > NIGHTS.blocked) throw new Say(Sx('SayNightsAtTheMost5p0u', "{} nights at the most", NIGHTS.blocked)); if (!open$ && why.length < 3) throw new Say(Sx('SaySayInALineWhyItIsKeptWithTheChange8lop', "Say in a line why: it is kept with the change"));
     const { way, why: no } = await wayOf(me, l.keepers, P, BLOCKS); if (!way) throw new Refuse(no); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
     const client = await pms.clientFor(way.id), held = await said(way, () => way.does.taken(client, id, a, z)); if (!held) throw new Say(Sx('SayDoesNotGiveTheCalendarOfThisHomeJustNowNothi7ldw', "{} does not give the {calendar} of this home just now. Nothing was changed", way.app));
     // a night somebody stays, or that another rule closes, is neither blocked nor opened by hand

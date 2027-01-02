@@ -85,7 +85,7 @@
     const s = r.spread; if (!s || !s.some(Boolean)) return '';
     const most = Math.max(...s), of = s.reduce((t, v) => t + v, 0);
     return '<div class="rtspread" role="group" aria-label="' + esc(Tx('SayHowTheLatestRatingsSpreadOver1To109nxj', "How the latest {} {ratings} spread over 1 to 10", n(of))) + '">' + s.map((v, i) => { const k = i + 1, said = v === 1 ? Tx('Say1RatingOfAmongTheLatest215j', "1 {rating} of {} among the latest {}", k, n(of)) : Tx('SayRatingsOfAmongTheLatest0f4f', "{} {ratings} of {} among the latest {}", n(v), k, n(of));
-      const inside = '<span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span>', as = ' class="rtbar' + (k === 10 ? ' hi' : k >= 8 ? ' mid' : ' lo') + '" title="' + esc(said) + '" aria-label="' + esc(said) + '"';
+      const inside = '<span class="rtbn">' + (v ? n(v) : '') + '</span><span class="rtbf" style="height:' + (v ? Math.max(4, Math.round(v / most * 100)) : 0) + '%"></span><span class="rtbk">' + k + '</span>', as = ' class="rtbar' + (k === 10 ? ' hi' : k >= decides('RatingThatIsLow') ? ' mid' : ' lo') + '" title="' + esc(said) + '" aria-label="' + esc(said) + '"';
       return !v ? '<span' + as + '>' + inside + '</span>' : r.mine ? '<button type="button" data-rtbar="' + k + '"' + as + '>' + inside + '</button>' : '<a href="' + rtShow(rtScoreSet('eq' + k)) + '"' + as + '>' + inside + '</a>'; }).join('') + '</div>';
   }
   // the ratings of one bar, in a window: the latest that count that got that rating, each opening as any rating does

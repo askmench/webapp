@@ -28,7 +28,7 @@ const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require(
 const DECIDES = 'MayDecideUpsells';      // whoever was given it does here what whoever runs the space does, in the spaces they are in: all but choosing the account it is paid into (rights.js)
 const N = Number, low = s => String(s || '').toLowerCase(), HOUR = /^([01]\d|2[0-3]):[03]0$/, own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
 const OFFER = named(own(MENU.UpsellOffers)), STATE = named(own(MENU.UpsellStates)), SAYS = named({ app: 'Upsells', price: 'UpsellPrice', each: 'UpsellEachNight', paid: 'UpsellPayment', account: 'UpsellAccount', arrive: 'PMSCheckInDate', leave: 'PMSCheckOutDate' });
-const MAY = require('../numbers')({ nights: 'MostNightsOffered', pays: 'MinutesToPayForAnUpsell' }), SHOWN = 200, HOURS = new Set(['early', 'late']), DAY = 864e5;      // SHOWN: how many stays, and how many things that were asked, a tab holds
+const MAY = require('../numbers')({ nights: 'MostNightsOffered', pays: 'MinutesToPayForAnUpsell', off: 'PercentOffAtTheMost' }), SHOWN = 200, HOURS = new Set(['early', 'late']), DAY = 864e5;      // SHOWN: how many stays, and how many things that were asked, a tab holds
 const plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const money = (cents, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(cents / 100); } catch (e) { return (cents / 100).toFixed(2) + ' ' + cur; } };
 const clock = at => { const [h, m] = String(at).split(':').map(N); return new Date(Date.UTC(2000, 0, 1, h, m || 0)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }); }, dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -74,7 +74,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, write, remove, changes = null,
   /* ---------- what a space offers, and the account its guests pay into ---------- */
   async function offersOf(p) {
     const got = new Map(); for (const l of known(OFFER).length ? await mench.links(q, { entity_type: INCLUDE, entity_in: known(OFFER), entity_out: p.id, alone: true, if: await wrote('l', DECIDES, p.runners, undefined, p.id) }, 'l.entity_in, l.num, l.value', 'l.id') : []) {
-      const key = OFFER.keys().find(k => OFFER.id(k) === N(l.entity_in)), n = N(l.num) || 0; if (key === 'own') continue; if (!HOURS.has(key)) got.set(key, { off: Math.min(90, n) }); else if (HOUR.test(l.value)) got.set(key, { cents: n, at: l.value }); }
+      const key = OFFER.keys().find(k => OFFER.id(k) === N(l.entity_in)), n = N(l.num) || 0; if (key === 'own') continue; if (!HOURS.has(key)) got.set(key, { off: Math.min(MAY.off, n) }); else if (HOUR.test(l.value)) got.set(key, { cents: n, at: l.value }); }
     return new Map(OFFER.keys().filter(k => got.has(k)).map(k => [k, got.get(k)]));
   }
   // what can be added to a stay, all of it: as the calendar stands, and of what the space offers itself
@@ -187,7 +187,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, write, remove, changes = null,
     if (body.do === 'offer' && body.key !== 'own' && OFFER.keys().includes(body.key) && OFFER.id(body.key)) {
       const on = body.on === true, key = body.key; if (!on) await say(OFFER.id(key), false);
       else if (HOURS.has(key)) { const cents = Math.round(N(body.price) * 100), at = String(body.at || ''); if (!HOUR.test(at)) throw new Say(Sx('SayChooseATimeFromTheList', "Choose a time from the list")); if (!(cents >= 0 && cents <= 1e6) || String(body.price ?? '').trim() === '' || (cents && cents < 100)) throw new Say(Sx('SaySayWhatItCosts0OrBetween1And100003y04', "Say what it costs: 0, or between 1 and 10,000")); await say(OFFER.id(key), true, { num: cents, value: at }); }
-      else { const off = N(body.off); if (!Number.isInteger(off) || off < 0 || off > 90 || String(body.off ?? '').trim() === '') throw new Say(Sx('SaySayHowMuchLessANightCostsFrom0To90Percent4tum', "Say how much less a night costs, from 0 to 90 percent")); await say(OFFER.id(key), true, { num: off }); }
+      else { const off = N(body.off); if (!Number.isInteger(off) || off < 0 || off > MAY.off || String(body.off ?? '').trim() === '') throw new Say(Sx('SaySayHowMuchLessANightCostsFrom0ToPercent981y', "Say how much less a night costs, from 0 to {} percent", MAY.off)); await say(OFFER.id(key), true, { num: off }); }
     } else if (body.do === 'own') await owned.write(site, me, p, body); else if (body.do === 'turn') await owned.turn(site, me, p, body.own, body.on === true); else if (body.do === 'drop') await owned.drop(site, me, p, body.own, body.confirmed);
     else if (body.do === 'look') return { ok: true, look: await looked(site, me, p, body.ask) };
     else if (body.do === 'account' && SAYS.id('account')) {

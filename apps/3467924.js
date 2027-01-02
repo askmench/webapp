@@ -100,6 +100,7 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
+const BUDGET = require('../numbers')({ near: ['PercentOfABudgetThatIsNear', 0.01] });
 const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), HOLDS = require('../numbers')({ batch: ['HoursABatchIsWaitedFor', 3600000], failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000] }), { numberOf } = require('../numbers');
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
 module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, guides = null, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], apart = async () => ({ met: new Set() }), log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [], leadsFound = null, lawFound = null, talksBefore = null, declined = null, learned = null, handed = null, crewed = {} }) => {      // declined: what whoever asks said no to before (apps/5699954.declined.js); learned: what they say that is worth remembering (apps/7723776.learned.js); handed: the tasks given to agents (apps/3897375.agents.js); crewed: what the agents are told of who makes them and of what is proposed for them (real, away, named, offered: apps/7694826.js); context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
@@ -1620,7 +1621,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const proposes = through && through.proposed() ? await through.lines().catch(() => []) : [];
     // What the harness decided for this answer, said on it as an intent says anything: a reference with its reason after it.
     // @Auto with why this model was chosen; @AIFallback with what it stands in for; a budget that is spent, or one this
-    // answer took past four fifths. Each is a mention with a value on Mench, like the counts above them.
+    // answer took past @PercentOfABudgetThatIsNear. Each is a mention with a value on Mench, like the counts above them.
     const said = [];
     try {
       if (via.auto && f.auto) said.push('@' + f.auto.handle + ' ' + via.auto);
@@ -1649,7 +1650,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (!via.over && payer === me.id && (set.day || set.week || set.month || limited)) {
         const usd = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, line = usd ? took.find(t => t.startsWith('@' + usd.handle + ' ')) : null, cost = line ? N(line.slice(usd.handle.length + 2)) || 0 : 0;
         const before = await paidBy(me, f);
-        for (const [k, cap, to] of [['day', set.day, f.dayCap], ['week', set.week, f.weekCap], ['month', set.month, f.monthCap]]) if (cap && to && cost > 0 && before[k] < cap * 0.8 && before[k] + cost >= cap * 0.8) said.push('@' + to.handle + ' ' + harness.nearSays(k, before[k] + cost, cap));
+        for (const [k, cap, to] of [['day', set.day, f.dayCap], ['week', set.week, f.weekCap], ['month', set.month, f.monthCap]]) if (cap && to && cost > 0 && before[k] < cap * BUDGET.near && before[k] + cost >= cap * BUDGET.near) said.push('@' + to.handle + ' ' + harness.nearSays(k, before[k] + cost, cap));
         // spend alerts (@AISpendAlerts; AI Settings): an email for each share the member chose that this answer passed, of a budget or of a limit on this app or this model
         if (cost > 0 && set.alerts && set.alerts.length && alert) {
           const each = limited ? await paidEach(me, f) : null, rows = [];

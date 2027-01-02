@@ -40,7 +40,7 @@ const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
 const N = Number;
 const MOST = Object.assign(require('../numbers')({ files: 'FilesChangedInOneProposal', changes: 'ChangesInOneProposal', file: 'CharactersInAFileToChange', made: 'CharactersInANewFile',
-  lines: 'LinesOfCodeReadAtOnce', shown: 'CharactersOfCodeReadAtOnce', tree: 'FilesListedOfARepository' }), { changed: 1000000 });      // how much one proposal or one reading may hold
+  lines: 'LinesOfCodeReadAtOnce', shown: 'CharactersOfCodeReadAtOnce', tree: 'FilesListedOfARepository', touched: 'FilesShownOfAChange', read: ['LargestFileReadInMB', 1000000] }), { changed: 1000000 });      // how much one proposal or one reading may hold
 
 /* ---------- pure ---------- */
 const when = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : undefined; };
@@ -128,7 +128,7 @@ const ACTS = require('../skills').actions([
   { key: 'read_file', is: 'ReadAFileOfARepository', takes: ['repository', 'path', 'branch?', 'from?', 'to?'],
     run: async (client, given) => { const r = await found(client, given), at = refOf(r, given), path = pathOf(given.path), t = path ? await client.tree(r.full_name, at) : null, f = t && t.files.get(path);
       if (!f) throw new PmsError(Sx('SayThereIsNoSuchFileInAt97nt', "There is no such file in {} at {}", r.full_name, at), { kind: 'missing' });
-      if (f.size > 4000000) throw new PmsError(Sx('SayIsTooLargeToReadFromHere74zu', "{} is too large to read from here", path), { kind: 'refused' });
+      if (f.size > MOST.read) throw new PmsError(Sx('SayIsTooLargeToReadFromHere74zu', "{} is too large to read from here", path), { kind: 'refused' });
       const words = await client.blob(r.full_name, f.sha);
       if (words === null) throw new PmsError(Sx('SayIsNotText3v37', "{} is not text", path), { kind: 'refused' });
       const lines = words.split('\n'), a = Math.max(1, Math.round(N(given.from)) || 1), b = Math.min(lines.length, Math.max(a, Math.round(N(given.to)) || a + MOST.lines - 1), a + MOST.lines - 1);
@@ -145,14 +145,14 @@ const ACTS = require('../skills').actions([
   { key: 'commit', is: 'SeeWhatOneCommitChanged', takes: ['repository', 'id'], run: async (client, given) => { const r = await found(client, given), id = String(given.id || '').trim();
       if (!SHORT.test(id)) throw new PmsError(Sx('SayThatIsNotTheIdOfACommit', "That is not the id of a commit"), { kind: 'asked' });
       const got = await client.call('GET', client.rp(r.full_name) + '/commits/' + id), files = got && Array.isArray(got.files) ? got.files : [];
-      return { repository: r.full_name, ...commitLine(got || {}), says_in_full: String((got && got.commit && got.commit.message) || '').slice(0, 2000), files: files.slice(0, 40).map(f => fileLine(f, true)), ...(files.length > 40 ? { files_left_out: files.length - 40 } : {}) }; } },
+      return { repository: r.full_name, ...commitLine(got || {}), says_in_full: String((got && got.commit && got.commit.message) || '').slice(0, 2000), files: files.slice(0, MOST.touched).map(f => fileLine(f, true)), ...(files.length > MOST.touched ? { files_left_out: files.length - MOST.touched } : {}) }; } },
   { key: 'branches', is: 'SeeTheBranchesOfARepository', takes: ['repository'], run: async (client, given) => { const r = await found(client, given), got = await client.call('GET', client.rp(r.full_name) + '/branches?per_page=100');
       return { repository: r.full_name, default_branch: r.default_branch, branches: (Array.isArray(got) ? got : []).map(b => ({ name: String(b.name || ''), at: (b.commit && String(b.commit.sha || '')) || '', protected: b.protected === true })) }; } },
   { key: 'pull_requests', is: 'SeeThePullRequests', takes: ['repository', 'state?'], run: async (client, given) => { const r = await found(client, given), state = ['open', 'closed', 'all'].includes(String(given.state)) ? String(given.state) : 'open';
       const got = await client.call('GET', client.rp(r.full_name) + '/pulls?sort=updated&direction=desc&per_page=30&state=' + state); return { repository: r.full_name, state, pull_requests: (Array.isArray(got) ? got : []).map(pullLine) }; } },
   { key: 'pull_request', is: 'ReadOnePullRequest', takes: ['repository', 'number'], run: async (client, given) => { const r = await found(client, given), n = Math.round(N(given.number));
       if (!(n > 0)) throw new PmsError(Sx('SaySayWhichPullRequestByItsNumber9t1x', "Say which pull request, by its number"), { kind: 'asked' });
-      const p = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n), files = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n + '/files?per_page=40');
+      const p = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n), files = await client.call('GET', client.rp(r.full_name) + '/pulls/' + n + '/files?per_page=' + Math.min(100, MOST.touched));
       return { repository: r.full_name, ...pullLine(p || {}), says: String((p && p.body) || '').slice(0, 3000), can_be_merged: String((p && p.mergeable_state) || ''), files: (Array.isArray(files) ? files : []).map(f => fileLine(f, true)) }; } },
   { key: 'commit_changes', is: 'CommitAChangeOnceApproved',
     takes: ['repository', 'says', 'changes', 'branch?', 'from?'],

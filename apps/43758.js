@@ -64,7 +64,7 @@ const listOrder = require('../listorder');      // the one order of a list on Me
 const crypto = require('crypto');
 
 const TYPE = { next: ID.NEXT, mention: ID.MENTION, start: ID.START, went: ID.WENT, skip: ID.SKIP, choose: ID.CHOOSE, paid: ID.PAID };
-const FORM = require('../numbers')({ most: 'IntentsReadOfAForm' });
+const FORM = require('../numbers')({ most: 'IntentsReadOfAForm', pieces: 'PiecesOfOneThing' });
 const N = Number;
 const QUIET = /^⁣[0-9a-f]{32}$/;                          // the random value a hidden link carries: not an answer
 const amountIn = v => { const m = /^\s*(-?\d{1,9}(?:[.,]\d{1,2})?)\s*$/.exec(String(v ?? '').replace(/[$€£]/g, '')); return m ? N(m[1].replace(',', '.')) : null; };
@@ -87,7 +87,7 @@ const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) :
 
 const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.add(n), free: async n => held.delete(n) });      // where one server is all there is
 
-const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' }), ASKED = require('../numbers')({ days: ['DaysAnInvoiceIsFollowed', 86400000] });
+const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' }), ASKED = require('../numbers')({ days: ['DaysAnInvoiceIsFollowed', 86400000], rests: ['MinutesADraftInvoiceRests', 60000], rows: 'InvoicesOnAPage' });
 module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
   const maySend = often(() => HOUR.invoices, { of: { type: INVOICED, whom: 'entity_in', anew: false } });                                   // invoices an hour for one member: answers changed a few times, and no more
 
@@ -182,7 +182,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
       if (p.marks.has(NUMBER) || upTo(p.marks) > 1) { const n = amountIn(w.value); if (n === null || n <= 0) continue; qty = Math.min(Math.floor(n), 999); if (qty < 1) continue; }
       for (const k of each) { const n = countOf(tree, went, k); if (n === null) { bad.push(name); qty = 0; break; } qty *= n; counted.push(rule.by.get(k) + ' × ' + n); }
       if (qty < 1) continue;
-      if (qty > 9999) { bad.push(name); continue; }
+      if (qty > FORM.pieces) { bad.push(name); continue; }
       if (each.length) chose.push(p.id + 'x' + qty);
       const it = { name, about: [w.pickedOf ? w.pickedOf.title || '' : '', ...counted].filter(Boolean).join(' · ').slice(0, 190), qty, unit, intent: p.hashtag, id: p.id, stock: amountIn(p.marks.get(STOCK)), tax: own && own.percent > 0 ? own : null };
       if (part !== null) { share += -part; offs.push(it); } else if (unit < 0) { discount += -unit * qty; offs.push(it); } else if (unit > 0) lines.push(it);
@@ -220,7 +220,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     open.sort((a, b) => (asked.get(a.v.id) || 0) - (asked.get(b.v.id) || 0)); let moved = 0;
     for (const row of open.slice(0, 60)) {
       const had = row.v, first = !asked.has(had.id); asked.set(had.id, now);
-      if (had.status === 'DRAFT') { if (now - Date.parse(had.at) < 600000) continue; await turn('invoice:' + row.entity_in + ':' + row.intent_in, async () => { const conn = await clientFor(N(row.creator)), it = await conn.invoices.get(had.id); if (it && it.status === 'DRAFT') { await conn.invoices.send(had.id); log('[invoice] ' + had.id + ' was on its way out when a server stopped, and is sent now'); } }).catch(e => { if (first) log('[invoice] ' + had.id + ' could not be sent: ' + String(e && e.message).slice(0, 160)); }); }
+      if (had.status === 'DRAFT') { if (now - Date.parse(had.at) < ASKED.rests) continue; await turn('invoice:' + row.entity_in + ':' + row.intent_in, async () => { const conn = await clientFor(N(row.creator)), it = await conn.invoices.get(had.id); if (it && it.status === 'DRAFT') { await conn.invoices.send(had.id); log('[invoice] ' + had.id + ' was on its way out when a server stopped, and is sent now'); } }).catch(e => { if (first) log('[invoice] ' + had.id + ' could not be sent: ' + String(e && e.message).slice(0, 160)); }); }
       const v = await settle(row).catch(e => { if (first) log('[invoice] ' + had.id + ' could not be asked about: ' + String(e && e.message).slice(0, 160)); return had; });
       if (v.status !== had.status) moved++;
     }
@@ -398,7 +398,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     return { boss, seen, older: boss ? every.length - asked.length : 0 };
   }
   const unpaid = async me => (await theirs(me)).seen.filter(x => x.tab === 'owed' || x.tab === 'late').length;
-  async function list(me, { tab = '', before = '', per = 40 } = {}) {
+  async function list(me, { tab = '', before = '', per = ASKED.rows } = {}) {
     const { boss, seen, older } = await theirs(me);
     const tabs = ['owed', 'late', 'paid', 'over'].map(key => { const of = seen.filter(x => x.tab === key), sum = {}; for (const x of of) add(sum, x.v.currency, key === 'owed' || key === 'late' ? x.v.left || x.v.total : x.v.total); return { key, n: of.length, sum }; });
     const shut = await closedCount(me, boss); if (shut) tabs.push({ key: 'closed', n: shut, sum: {} });
@@ -420,7 +420,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   const SHUT = what => `WITH RECURSIVE sold(id) AS (SELECT intent_in FROM mench.active_links WHERE entity_in = ${INVOICE} AND entity_type = ${TYPE.mention} AND intent_out IS NULL UNION SELECT l.intent_out FROM sold JOIN mench.active_links l ON l.intent_in = sold.id AND l.entity_type = ${TYPE.next} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)
     SELECT ${what} FROM mench.active_intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.entity_creator = $1::bigint) AND p.id IN (SELECT intent_in FROM mench.active_links WHERE entity_in = ${TICKET} AND entity_type = ${TYPE.mention} AND intent_out IS NULL) AND p.id NOT IN (SELECT id FROM sold)`;
   const closedCount = async (me, boss) => N((await q(SHUT('count(*) AS n'), [boss ? 0 : me.id]))[0].n);
-  async function closed(me, { before = '', per = 40 } = {}) {
+  async function closed(me, { before = '', per = ASKED.rows } = {}) {
     const from = /^\d{1,6}$/.test(before) ? N(before) : 0, rows = await q('SELECT * FROM (' + SHUT(`p.id, p.hashtag, p.body, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = ${PRICE} AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS price,
       (SELECT upper(btrim(c.value)) FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = ${CURRENCIES} AND c.entity_out = m.entity_in AND c.entity_type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' WHERE m.intent_in = p.id AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS currency`)
       + ') x ORDER BY x.price IS NULL, x.id DESC OFFSET $2 LIMIT $3', [bossOf(me) ? 0 : me.id, from, per + 1]);

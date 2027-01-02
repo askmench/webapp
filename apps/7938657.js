@@ -59,7 +59,7 @@ const { may, needs } = require('../rights');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zones = require('../zones'), entities = require('../entities'), { clean } = require('./44328'), { inDays } = require('./5706747'), { LEADS, UNDER } = require('../listorder'), gives = require('../given'), { nextOut } = require('./3900242.homes');
 const ID = require('../ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('../listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
-const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm', name: 'CharactersInTheNameOfAField', about: 'CharactersInADescription', fields: 'FieldsOfANewApp' });
+const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm', name: 'CharactersInTheNameOfAField', about: 'CharactersInADescription', fields: 'FieldsOfANewApp', most: 'LargestAmountTyped' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes', applaw: 'law' };      // what a line says, by the handle its first entity was born with
 const BORN = [...Object.keys(PARTS), 'AppKinds', 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks', 'Finished'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
@@ -323,7 +323,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
       } else if (s.kind === 'picks') {
         const all = pick.of.get(s.hashtag) || []; for (const h of [...new Set([].concat(raw))]) { const x = all.find(isIt(h)); if (!x) throw new Say(Sx('SayChooseOneFromTheList95u9', "{}: choose one from the list", s.title)); lines.push('@' + x.h); }
       } else if (s.kind === 'counts') {
-        const all = pick.of.get(s.hashtag) || []; for (const [h, v] of Object.entries(raw)) { if (!(N(v) > 0)) continue; const x = all.find(o => low(o.h) === low(h)); if (!x || !(N(v) <= 100000)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", x ? x.t : s.title)); lines.push('@' + x.h + ' ' + Math.round(N(v) * 100) / 100); }
+        const all = pick.of.get(s.hashtag) || []; for (const [h, v] of Object.entries(raw)) { if (!(N(v) > 0)) continue; const x = all.find(o => low(o.h) === low(h)); if (!x || !(N(v) <= SHOWS.most)) throw new Say(Sx('SayANumberAbove08vhz', "{}: a number above 0", x ? x.t : s.title)); lines.push('@' + x.h + ' ' + Math.round(N(v) * 100) / 100); }
       } else if (s.options) {
         const got = [...new Set((s.kind === 'several' && Array.isArray(raw) ? raw : [raw]).map(low))].map(h => s.options.find(o => low(o.hashtag) === h)); if (got.includes(undefined)) throw new Say(Sx('SayChooseOneOfItsAnswers2a46', "{}: choose one of its answers", s.title));
         for (const o of got) {

@@ -14,7 +14,7 @@ const spaces = require('../spaces');
 const Sx = require('../say');
 const warns = require('./7949897');
 const { PmsError } = require('./43017'), { meant } = require('./7697939');      // (meant: what is looked up by words is found by what means the same too)
-const MOST = require('../numbers')({ rows: 'RecordsLookedUpAtOnce', nights: 'NightsLookedUpAtOnce' });
+const MOST = require('../numbers')({ rows: 'RecordsLookedUpAtOnce', nights: 'NightsLookedUpAtOnce', days: 'DaysOfACalendarAtOnce' });
 const N = Number, DAY = 86400000;
 const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
 const dayOf = v => { const [d] = /^\d{4}-\d{2}-\d{2}/.exec(String(v ?? '').trim()) || ['']; return d && !isNaN(Date.parse(d)) ? d : ''; }, shift = (d, n) => new Date(Date.parse(d) + n * DAY).toISOString().slice(0, 10);
@@ -77,7 +77,7 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
       return { today: await today(), ...some(asked.map(x => bare({ home: x.home, clean_from: x.from, clean_until: x.until, task: '/' + x.task, way_in: x.way.map(w => w.name + ': ' + w.says), nothing_written_of_it: x.way.length ? undefined : true }))) };
     } },
     { key: 'calendar', is: 'SeeWhatTheCalendarHolds', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
-      const { now, from, to } = await between(g, 7); if (nights(from, to) > 120) refuse(Sx('SayAskForFourMonthsAtTheMost', "Ask for four months at the most")); const got = await calendar.range(site, me, from, to, 'all', now, false, '');
+      const { now, from, to } = await between(g, 7); if (nights(from, to) > MOST.days) refuse(Sx('SayAskForDaysAtTheMost1rd1', "Ask for {} days at the most", MOST.days)); const got = await calendar.range(site, me, from, to, 'all', now, false, '');
       return { today: now, from, to, ...some(((got && got.items) || []).filter(x => x.kind !== 'posted').map(x => bare({ day: x.date, time: x.time, until: x.until, title: (x.intent && x.intent.title) || x.title, says: x.field && x.field.name, task: (x.intent && x.intent.task) || undefined, over: x.over || undefined })).sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')))) };
     } }
   ]);

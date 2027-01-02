@@ -47,8 +47,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       assert.deepStrictEqual(await task('AtOnce', '2026-07-18 09:00', '2026-07-18 09:00'), ['07-18 09:00 DueDate']); assert.deepStrictEqual(await task('Backwards', '2026-07-19 12:00', '2026-07-19 10:00'), ['07-19 10:00 DueDate', '07-19 12:00 StartAfter'], 'a mistake is shown as it stands');
     });
     await test('how wide a block may be is a number on Mench', async () => {
-      const numbers = require('../numbers'), was = numbers.use({ now: new Map([['hoursshownasoneblock', 4]]), lost: [], missing: [] });
-      try { assert.deepStrictEqual(await task('FiveHours', '2026-07-21 11:00', '2026-07-21 16:00'), ['07-21 11:00 StartAfter', '07-21 16:00 DueDate']); numbers.use({ now: new Map([['hoursshownasoneblock', 48]]), lost: [], missing: [] });
+      const numbers = require('../numbers'), was = numbers.use({ now: new Map([['hoursshownasoneblock', 4], ['daysofacalendaratonce', 120]]), lost: [], missing: [] });
+      try { assert.deepStrictEqual(await task('FiveHours', '2026-07-21 11:00', '2026-07-21 16:00'), ['07-21 11:00 StartAfter', '07-21 16:00 DueDate']); numbers.use({ now: new Map([...was.now, ['hoursshownasoneblock', 48]]), lost: [], missing: [] });
         assert.deepStrictEqual(await task('TwoNights', '2026-07-22 20:00', '2026-07-24 08:00'), ['07-22 20:00 24:00 StartAfter – DueDate', '07-23 00:00 24:00 StartAfter – DueDate', '07-24 00:00 08:00 StartAfter – DueDate']); } finally { numbers.use(was); }
     });
   } finally { await pool.end(); }

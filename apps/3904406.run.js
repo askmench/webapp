@@ -13,7 +13,7 @@ const { onLists, wasPut, firstId } = require('../listed');      // an intent on 
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
 const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 'who, stands, says, names, answers, address' } });
-const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', days: 'DaysALoopIsJudgedBy', fine: ['DaysBeforeALoopAsksIfItIsFine', 86400000], told: 'CharactersFoundByAnAction' });
+const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', days: 'DaysALoopIsJudgedBy', fine: ['DaysBeforeALoopAsksIfItIsFine', 86400000], told: 'CharactersFoundByAnAction', long: ['MinutesOfALongRun', 60000] });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', past = async () => new Map(), day = null, asks, failing }) => {
@@ -673,8 +673,8 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const taken = open.length ? await claimsOf.taken(q, open.map(l => loopKey(l.intent))).catch(() => null) : new Set();
     // under way with nobody at it for two minutes and more: not held in the database, and not a run this server is still making
     const waiting = taken ? open.filter(l => !taken.has(loopKey(l.intent)) && !claims.has(loopKey(l.intent)) && !paused.has(l.intent) && minute - last.get(l.intent).num >= 2).map(l => l.hashtag) : [];
-    // a run this server began more than half an hour ago and has not ended: what it asks (an AI, an email) takes minutes
-    const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
+    // a run this server began longer ago than @MinutesOfALongRun and has not ended: what it asks (an AI, an email) takes minutes
+    const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > LOOPS.long).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
   return { loopNamed, loopsWork, loopsBetween, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue, repairs, happening, canHappen, loopOfDay };

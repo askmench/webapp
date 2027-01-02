@@ -20,7 +20,7 @@
 
    What a host is paid is told to nobody but who runs the space, and never in a channel. An email, a notification and a text lead to Mench, where it is answered; in Slack it is answered there. Whoever presses is found by the email address Slack
    says they have, and then does it as themselves, with their own rights and none besides */
-const mench = require('../interactions'), named = require('../named'), spaces = require('../spaces'), born = require('../born');
+const mench = require('../interactions'), entities = require('../entities'), named = require('../named'), spaces = require('../spaces'), born = require('../born');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert } = require('./7704290'), Slack = require('./20307'), MENU = require('./11267321.menus');
 const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
@@ -28,7 +28,7 @@ const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.f
 const WHAT = named(own(MENU.AlertsAbout)), HOW = named(own(MENU.AlertWays)), ANSWER = named(own(MENU.AlertAnswers));
 const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
-const CHANNEL = /^[\p{L}\p{N}._-]+$/u, SOON = ['care', 'draft', 'fix'];      // SOON: looked for every time, since a guest waits. The rest is looked for less often (@MinutesBetweenLooksOfAnAlert)
+const CHANNEL = /^[\p{L}\p{N}._-]+$/u;
 
 /* ---------- pure ---------- */
 /** An alert, from what its intent references: { what, low, who: [entities], how: [{ key, to }], space }, or null where it is none @param {{ type: any, entity_in: any, value?: any }[]} links */
@@ -128,8 +128,10 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
   }
   /* @JobAlerts: every alert in force is asked whether there is something new to say. What it did, in words, or '' */
   const last = new Map();      // an alert → when it was last looked
+  // what is looked for every time, since a guest waits (@AlertsLookedForAtOnce). The rest is looked for less often (@MinutesBetweenLooksOfAnAlert)
+  const soon = async () => new Set((((await entities.tree(q, 'AlertsLookedForAtOnce')) || {}).kids || []).map(x => WHAT.of('@' + x.id)));
   async function look() {
-    const all = (await read()).filter(a => SOON.includes(a.what) || now() - (last.get(a.id) || 0) >= MAY.rest); if (!all.length) return ''; const told = await saidOf(all); let n = 0;
+    const first = await soon(), all = (await read()).filter(a => first.has(a.what) || now() - (last.get(a.id) || 0) >= MAY.rest); if (!all.length) return ''; const told = await saidOf(all); let n = 0;
     for (const a of all) try {
       last.set(a.id, now()); const me = await member(a.creator), p = me && (await minds(me)).find(x => x.id === a.space); if (!p || !p.runners.has(a.creator)) continue;      // (whoever no longer runs the space says nothing there)
       const site = await siteOf(p.id), found = await as(me, () => HAPPENS[a.what](me, p, a, site)); if (!found || !found.length) continue;

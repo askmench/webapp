@@ -25,7 +25,7 @@ const mench = require('../interactions'), together = require('../together'), spa
 const { inside, within, byThen, no } = require('../rights'), MAKES = 'MayRunPayrolls', APPROVES = 'MayApproveExpenses';
 const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
-const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' });
+const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' }), TYPED = require('../numbers')({ most: 'LargestAmountTyped' });
 const NAMES = ['Payroll', 'PayrollProjects', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment', 'EveryPayroll', 'PayrollHourlyRate', 'ProjectTeamUser', 'PayrollNextPeriod',
   'FixedPayoutCAD', 'FixedPayoutUSD', 'EstimatedMinutes', ...papers.SUMS, 'todo', 'Finished', 'Pending', 'Working', 'Cancelled', 'ArchivedTasks', 'DueDate', 'Skill', 'TimeTracked', ...FREQS.map(f => f[1])];
 // Who of a space's staff is in it by hand and not by what their connection says: a link of @ProjectTeamUser says that somebody is in it, or was taken out of it
@@ -210,7 +210,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       log('[payroll] member ' + me.id + ' ended the payroll of project ' + t.id); return { ok: true };
     }
     if (what === 'rate') {
-      const u = await person(), s = String(body.rate ?? '').trim(), v = s ? amountOf(s) : null; if (s && (v === null || v < 0 || v > 100000)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
+      const u = await person(), s = String(body.rate ?? '').trim(), v = s ? amountOf(s) : null; if (s && (v === null || v < 0 || v > TYPED.most)) throw new Say(Sx('SayAnAmountIsANumberSuchAs250usi', "An amount is a number, such as 25"));
       if (!(await accounts([u.id])).has(u.id)) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}"));
       await together(pool, async run => { await removeAll(run, k.PayrollHourlyRate, u.id); if (v !== null) await link(run, k.PayrollHourlyRate, String(v), u.id); });
       soon(site, me, k, x, co); return { ok: true };

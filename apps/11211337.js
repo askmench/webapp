@@ -17,7 +17,7 @@
                    the space): a message there that references @GuestReport with the month, so that none is sent twice
 
    No AI model is asked anything here. */
-const mench = require('../interactions'), together = require('../together'), named = require('../named'), spaces = require('../spaces'), zones = require('../zones');
+const mench = require('../interactions'), entities = require('../entities'), together = require('../together'), named = require('../named'), spaces = require('../spaces'), zones = require('../zones');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert } = require('./7704290'), { siteOf } = require('./3900264.bookings'), MENU = require('./11211337.menus');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY } = require('../ids'), { within } = require('../rights');
@@ -52,7 +52,8 @@ function reasonsOf(s, { told = [], waits = 0, broken = [] }, { long, every }) {
   }
   return out;
 }
-const PRESSING = { told: 8, waits: 4, fix: 2, long: 1 }, pressing = list => [...new Set(list.map(x => x.key))].reduce((n, k) => n + PRESSING[k], 0), since = list => Math.min(...list.map(x => x.at));
+/** how pressing it is that they need somebody: what stands first in `order`, the reasons in the order of Mench, weighs more than all that follow it together */
+const pressing = (list, order) => order.reduce((n, k) => n * 2 + (list.some(x => x.key === k) ? 1 : 0), 0), since = list => Math.min(...list.map(x => x.at));
 /** how many days are left to review a stay, or null where it is over, was reviewed, or its channel takes none. `lasts`: a channel → for how many days it takes one */
 function reviewLeft(s, lasts, ask) { const gone = days(s.out, s.day), most = lasts.get(siteOf(s.ch)); return s.rated || !most || gone < 1 || gone > ask || gone > most ? null : most - gone; }
 const mean = list => (list.length ? Math.round(list.reduce((a, x) => a + x.rated.of, 0) / list.length * 100) / 100 : null);
@@ -71,6 +72,8 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   const kindsNow = () => CALLS().map(x => ({ key: KIND.keys().find(k => low(MENU.GuestCallKinds[k]) === x.born), n: x.n })).filter(x => x.key), alone = { entity_out: mench.NONE, intent_out: mench.NONE };
   // what guests want that means something is wrong: those of the tree that reference @NeedsCare, by their hashtags
   const wrongs = async () => new Set((SAYS.id('wrong') ? await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: SAYS.id('wrong'), intent_in: mench.SOME, ...alone }, 'p.hashtag') : []).map(r => low(r.hashtag)));
+  // why a guest needs somebody, the most pressing first, as the list has it on Mench
+  const reasons = async () => { const all = Object.entries(own(MENU.GuestCareReasons)), list = await entities.tree(q, 'GuestCareReasons'), of = ((list && list.kids) || []).map(x => (all.find(([, h]) => low(h) === x.born) || [])[0]).filter(Boolean); return of.length ? of : all.map(([k]) => k); };
   // for how many days a channel takes a review: a channel → days
   const lasting = async () => new Map((SAYS.id('lasts') ? await mench.links(q, { with: { u: 'entity_out' }, entity_type: INCLUDE, entity_in: SAYS.id('lasts'), entity_out: mench.SOME, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name, l.value`) : []).map(r => [siteOf(r.name), N(r.value) || 0]));
   /* What was noted of these stays in these spaces, the newest first: a stay → [{ tag, space, kind, outcome, at, day, by, words }] */
@@ -87,14 +90,14 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   }
   /* The stays around today with all that is known of each, and what is still being read (`late`). null while the reservations are */
   async function read(me) {
-    const kinds = kindsNow(), ahead = Math.max(2, ...kinds.filter(k => k.key === 'before').map(k => k.n)), [book, ix, open, readings, list, wrong] = await Promise.all([portfolio.guestBook(me, { back: Math.max(MAY.over, MAY.ask, MAY.fresh), ahead, direct }), soon(inbox.index(me)), soon(fixes.open(me)), soon(genie.lookBack(me, { days: MAY.fresh })), stays.minds(me), wrongs()]);
+    const kinds = kindsNow(), ahead = Math.max(2, ...kinds.filter(k => k.key === 'before').map(k => k.n)), [book, ix, open, readings, list, wrong, order] = await Promise.all([portfolio.guestBook(me, { back: Math.max(MAY.over, MAY.ask, MAY.fresh), ahead, direct }), soon(inbox.index(me)), soon(fixes.open(me)), soon(genie.lookBack(me, { days: MAY.fresh })), stays.minds(me), wrongs(), reasons()]);
     if (!book || book.none) return book; const notes = await notesOf(list, book.stays), of = new Map(book.stays.map(s => [s.id, s])), home = new Map(list.flatMap(p => (p.listings || []).map(l => [l.h, p])).reverse()), rows = ((ix && ix.rows) || []).filter(r => r.kind === 'Conversations');
     for (const s of book.stays) Object.assign(s, { notes: notes.get(s.id) || [], talk: null, told: [], space: s.listing ? home.get(s.listing.h) || null : null });
     for (const r of rows) for (const b of r.bookings) { const s = of.get(b); if (s && !s.talk) s.talk = r; }      // (the newest stands first)
     const at = new Map(rows.map(r => [N(r.intent), r])); for (const x of readings || []) if (x.want && wrong.has(low(x.want.tag))) for (const b of (at.get(N(x.head)) || { bookings: [] }).bookings) { const s = of.get(b); if (s && !s.told.some(t => t.want === x.want.name)) s.told.push({ at: new Date(x.time).getTime(), says: x.intent || x.want.name, want: x.want.name }); }      // (the newest first: what they wrote twice about the same is said once)
     const broken = s => (open || []).filter(f => (f.about || []).some(id => book.home(id) === s.home)).map(f => ({ at: new Date(f.time).getTime(), says: f.title, tag: f.hashtag })), every = (kinds.find(k => k.key === 'long') || { n: 0 }).n, near = s => s.day >= plus(s.in, -ahead) && s.day <= plus(s.out, MAY.fresh);
     for (const s of book.stays) { const close = near(s); s.broken = close ? broken(s) : []; s.why = close ? reasonsOf(s, { told: s.told, waits: s.talk && s.talk.waits ? s.talk.last * 1000 : 0, broken: s.broken }, { long: MAY.long, every }) : []; }
-    return { ...book, kinds, every, spaces: list, late: !ix || !!ix.waiting || open === null || readings === null || undefined };
+    return { ...book, kinds, every, order, spaces: list, late: !ix || !!ix.waiting || open === null || readings === null || undefined };
   }
   // the last thing each of these guests wrote, where it is the newest in their conversation; and the hashtag that opens it
   async function wordsOf(list) {
@@ -104,7 +107,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   const iso = t => new Date(t).toISOString(), noteOf = x => ({ tag: x.tag, kind: x.kind, outcome: x.outcome, at: iso(x.at), by: x.by, words: x.words || undefined });
   const line = (s, words, more = {}) => ({ h: s.h, code: s.code, guest: s.guest, phone: s.phone || undefined, in: s.in, out: s.out, day: s.day, nights: s.nights, guests: s.guests, ch: s.ch, cur: s.cur, listing: s.listing, arrives: s.arrives || undefined, owes: s.owes || undefined, before: s.before || undefined, lacks: s.lacks.length ? s.lacks : undefined,
     rated: s.rated ? s.rated.of : undefined, thread: (words.get(s.talk) || {}).tag || undefined, wrote: (words.get(s.talk) || {}).says ? { says: words.get(s.talk).says, at: words.get(s.talk).at } : undefined, broken: s.broken.length ? s.broken.map(f => f.says) : undefined, notes: s.notes.length ? s.notes.slice(0, 4).map(noteOf) : undefined, may: !!s.space || undefined, ...more });
-  const caring = r => r.stays.filter(s => s.why.length).sort((a, b) => pressing(b.why) - pressing(a.why) || since(a.why) - since(b.why));
+  const caring = r => r.stays.filter(s => s.why.length).sort((a, b) => pressing(b.why, r.order) - pressing(a.why, r.order) || since(a.why) - since(b.why));
 
   /* GET /api/guestcare: who needs somebody now, whom to call, and whose review is missing. ?view=month&month=2026-12: the report of a month, the last whole one where none is named; &space=: of the homes of that space alone */
   async function page(site, me, { view = '', month = '', space = '' } = {}) {
@@ -181,4 +184,4 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   }
   return { page, count, act, look };
 };
-Object.assign(module.exports, { callDue, reasonsOf, reviewLeft, compare, monthAt, unasked });
+Object.assign(module.exports, { pressing, callDue, reasonsOf, reviewLeft, compare, monthAt, unasked });

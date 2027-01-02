@@ -5,6 +5,10 @@ const mench = require('../interactions');
 const born = require('../born'), entities = require('../entities'), listOrder = require('../listorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const { PIN_ENTITY } = require('../ids'), limits = require('../limits');
 const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove', writers: 'WritersUntilAStrangerReadsOn', days: 'DaysAStrangerReadsBack' }), TWO_MINUTES = 120000;
+// What For You goes by (@WhatForYouGoesBy). A percent says how much of it something then counts for: with 100 it changes nothing
+const YOU = require('../numbers')({ like: 'WorthOfALike', save: 'WorthOfASave', reply: 'WorthOfAReply', picture: ['PercentWithAPicture', 0.01], tree: ['PercentWhereATreeBegins', 0.01], short: ['PercentWhenVeryShort', 0.01], few: 'CharactersOfAVeryShortIntent',
+  hours: 'HoursAnIntentIsNew', old: ['PercentLongAgo', 0.01], follow: ['PercentFromSomebodyYouFollow', 0.01], tag: ['PercentWithAHashtagYouFollow', 0.01], fewer: ['PercentFromWhomYouWantFewer', 0.01], near: ['PercentMoreFromPeopleNearYou', 0.01],
+  liked: ['PercentMoreForEachWhoLikedIt', 0.01], seen: ['PercentSeenAlready', 0.01], chance: ['PercentOfChance', 0.01], again: ['PercentOfTheSameWriterAgain', 0.01], row: ['PercentOfTheSameWriterInARow', 0.01], every: 'IntentsUntilOneFewHaveSeen', views: 'ViewsThatAreFew', popular: 'WorthThatIsPopular' });
 const Sx = require('../say');
 const { made } = require('../memory');
 
@@ -197,10 +201,10 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_type = ${T.mention} AND m.entity_in = ${T.startEntity} AND m.entity_out IS NULL AND m.intent_out IS NULL) AS starts
       FROM (SELECT p.id FROM mench.active_intents p WHERE p.body IS NOT NULL AND NOT (p.stats ?| $4::text[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY($1)) AND ${STANDS} AND ${TELLS('p', '$3')} OFFSET 0) s
       JOIN mench.active_intents p ON p.id = s.id ORDER BY p.id DESC LIMIT 30000`, [limits.of({ by: 'intent' }), REPLIES, await leftOut(), limits.of({ by: 'entity' }).map(String)])).map(r => {
-        const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
+        const s = r.stats || {}, n = k => N(s[k] || 0), acts = YOU.like * n(T.agree) + YOU.save * n(T.save) + YOU.reply * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
         // how much, and how often among those who saw it (steadied, so one like on one view does not win)
         let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);
-        if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
+        if (r.media) worth *= YOU.picture; if (r.starts) worth *= YOU.tree; if (N(r.len) < YOU.few && !r.media) worth *= YOU.short;
         return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
       }), { behind: true, lasts: TWO_MINUTES });
     const since = Date.now() / 1000 - TREND.days * 86400, fresh$ = chosen ? pool.filter(x => x.at > since) : [], who = fresh$.length ? await people([...new Set(fresh$.map(x => x.by))]) : new Set(), from = !chosen ? pool : who.size < TREND.writers ? [] : fresh$.filter(x => who.has(x.by));
@@ -236,31 +240,31 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       const now = Date.now() / 1000, scored = [], fresh = [];
       for (const x of from) {
         if (hiddenFrom.has(x.by) || (me && x.by === me.id) || fewer.has(x.id)) continue;
-        const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
-        let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);
-        if (followed.has(x.by)) s *= 2.2;
-        if (tagged.has(x.id)) s *= 1.8;
-        if (fewerBy.has(x.by)) s *= Math.max(0.15, Math.pow(0.45, fewerBy.get(x.by)));
-        s *= 1 + Math.min(near.get(x.by) || 0, 10) / 10 * 0.8;
-        s *= 1 + Math.min(proof.get(x.id) || 0, 5) * 0.25;
+        const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / YOU.hours, -1.1);
+        let s = (0.4 + x.worth) * (YOU.old + (1 - YOU.old) * newness);
+        if (followed.has(x.by)) s *= YOU.follow;
+        if (tagged.has(x.id)) s *= YOU.tag;
+        if (fewerBy.has(x.by)) s *= Math.max(0.15, Math.pow(YOU.fewer, fewerBy.get(x.by)));
+        s *= 1 + Math.min(near.get(x.by) || 0, 10) / 10 * YOU.near;
+        s *= 1 + Math.min(proof.get(x.id) || 0, 5) * YOU.liked;
         const old = seen.has(x.id);
-        if (old) s *= 0.12;
-        s *= 0.8 + 0.4 * lot(x.id);
+        if (old) s *= YOU.seen;
+        s *= 1 - YOU.chance / 2 + YOU.chance * lot(x.id);
         // why it is here, the strongest reason first (each intent in For You says why)
-        const why = followed.has(x.by) ? 'follow' : tagged.has(x.id) ? 'tag' : proof.get(x.id) ? 'proof' : (liked.get(x.by) || 0) >= 2 ? 'liked' : near.has(x.by) ? 'near' : x.worth > 2.2 ? 'popular' : age < 48 ? 'new' : 'popular';
+        const why = followed.has(x.by) ? 'follow' : tagged.has(x.id) ? 'tag' : proof.get(x.id) ? 'proof' : (liked.get(x.by) || 0) >= 2 ? 'liked' : near.has(x.by) ? 'near' : x.worth > YOU.popular ? 'popular' : age < YOU.hours ? 'new' : 'popular';
         scored.push({ id: x.id, by: x.by, s, why });
-        if (!old && x.views < 5) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)), why: 'fresh' });
+        if (!old && x.views < YOU.views) fresh.push({ id: x.id, by: x.by, s: (0.2 + newness) * (0.5 + lot(x.id + 7)), why: 'fresh' });
       }
       scored.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id); fresh.sort((p1, p2) => p2.s - p1.s || p2.id - p1.id);
-      // best first among the best 800, an author just shown counting for less; every sixth place to one few have seen
+      // best first among the best 800, an author just shown counting for less; every so many a place to one few have seen
       const best = scored.slice(0, 800), used = new Set(), lately = [];
       order = [];
       const whys = new Map(), give = x => { order.push(x.id); whys.set(x.id, x.why); used.add(x.id); lately.push(x.by); if (lately.length > 8) lately.shift(); };
       let f = 0;
       while (order.length < 400 && best.length) {
-        if (order.length % 6 === 5) { while (f < fresh.length && (used.has(fresh[f].id) || lately.includes(fresh[f].by))) f++; if (f < fresh.length) { give(fresh[f++]); continue; } }
+        if (order.length % YOU.every === YOU.every - 1) { while (f < fresh.length && (used.has(fresh[f].id) || lately.includes(fresh[f].by))) f++; if (f < fresh.length) { give(fresh[f++]); continue; } }
         let pick = -1, top = -1;
-        for (let i = 0; i < best.length && i < 120; i++) { const x = best[i]; if (used.has(x.id)) continue; const v = x.s * Math.pow(0.55, lately.filter(b => b === x.by).length) * (lately[lately.length - 1] === x.by ? 0.3 : 1); if (v > top) { top = v; pick = i; } }
+        for (let i = 0; i < best.length && i < 120; i++) { const x = best[i]; if (used.has(x.id)) continue; const v = x.s * Math.pow(YOU.again, lately.filter(b => b === x.by).length) * (lately[lately.length - 1] === x.by ? YOU.row : 1); if (v > top) { top = v; pick = i; } }
         if (pick < 0) break;
         give(best.splice(pick, 1)[0]);
         while (best.length && used.has(best[0].id)) best.shift();

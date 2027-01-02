@@ -1,7 +1,7 @@
 // Guest Care (apps/11211337.js): who needs somebody now, whom to call, whose review is missing, what calls change, and the report of a month; what is written of it on a scratch PostgreSQL database named in MENCH_TEST_PG.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), born = require('../born'), spaces = require('../spaces'), named = require('../named'), zones = require('../zones'), standing = require('./3900264.bookings'), make = require('./11211337'), { callDue, reasonsOf, reviewLeft, compare, monthAt, unasked } = make, N = Number, IN = ID.INCLUDE, DAY = 864e5;
+const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), born = require('../born'), spaces = require('../spaces'), named = require('../named'), zones = require('../zones'), standing = require('./3900264.bookings'), make = require('./11211337'), { pressing, callDue, reasonsOf, reviewLeft, compare, monthAt, unasked } = make, N = Number, IN = ID.INCLUDE, DAY = 864e5;
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n', e); } };
 const KINDS = [{ key: 'before', n: 1 }, { key: 'first', n: 1 }, { key: 'long', n: 7 }, { key: 'after', n: 1 }], at = (day, hour = 12) => Date.parse(day + 'T' + String(hour).padStart(2, '0') + ':00:00Z');
 const stay = (o = {}) => ({ day: '2026-12-31', in: '2026-12-29', out: '2027-01-04', nights: 6, notes: [], ch: 'Airbnb', rated: null, ...o }), note = (kind, outcome, day = '2026-12-31') => ({ kind, outcome, day, at: at(day) }), due = o => callDue(stay(o), KINDS, 14);
@@ -19,6 +19,10 @@ async function rules() {
     assert.strictEqual(unasked(stay({ ...long, notes: [note('review', '', '2026-12-30'), note('first', 'reached', '2026-12-12')] })), 19, 'a message that asks for a review asks nobody how it is');
   });
   await test('a list Mench takes a call out of, or gives other days, is followed', () => { assert.deepStrictEqual([callDue(stay({ in: '2026-12-30' }), KINDS.filter(k => k.key !== 'first'), 14), callDue(stay({ in: '2027-01-03', out: '2027-01-09' }), [{ key: 'before', n: 3 }], 14)], ['', 'before']); });
+  await test('who needs somebody first: what stands first among the reasons on Mench weighs more than all that follow it together', () => {
+    const say = (...keys) => keys.map(key => ({ key })), order = ['told', 'waits', 'fix', 'long'], first = (a, b, by = order) => pressing(a, by) > pressing(b, by);
+    assert.ok(first(say('waits'), say('fix', 'long', 'long')) && first(say('told'), say('waits', 'fix', 'long')) && first(say('fix', 'long'), say('fix'))); assert.ok(first(say('fix'), say('told', 'waits', 'long'), ['fix', 'told', 'waits', 'long']), 'put in another order there, it holds here'); assert.strictEqual(pressing([], order), 0);
+  });
   await test('what was wrong is settled by a note that is newer than it, and that they wait for an answer by none', () => {
     const how = { long: 14, every: 7 }, told = [{ at: at('2026-12-31', 9), says: 'No hot water', want: 'Hot water' }], broken = [{ at: at('2026-12-30'), says: 'The tap drips', tag: 'F' }], keys = (s, x) => reasonsOf(stay(s), x, how).map(r => r.key);
     assert.deepStrictEqual(keys({}, { told, waits: at('2026-12-31', 9), broken }), ['told', 'waits', 'fix']); assert.deepStrictEqual(keys({ notes: [note('care', '', '2026-12-31')] }, { told, waits: at('2026-12-31', 9), broken }), ['waits']);

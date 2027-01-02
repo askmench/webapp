@@ -20,6 +20,7 @@ const N = Number;
 const SHARE = require('../numbers')({ light: ['PercentOfTheBestForALightIntent', 0.01], standard: ['PercentOfTheBestForAUsualIntent', 0.01],
   heavy: ['PercentOfTheBestForAHeavyIntent', 0.01] });    // how near the best score a model must be, for an intent of each weight
 const WRITES = require('../numbers')({ light: 'TokensALightAnswerWrites', standard: 'TokensAUsualAnswerWrites', heavy: 'TokensAHeavyAnswerWrites' });    // the output tokens an answer of each weight is taken to write
+const WEIGHS = require('../numbers')({ tree: 'IntentsOfAHeavyTree', long: 'CharactersOfAHeavyIntent', short: 'CharactersOfALightIntent' });     // from how many intents on a tree, and from how many characters on a text, is heavy, and up to how many it is light
 const TAKES = require('../numbers')({ rules: 'TokensTheRulesTake', file: 'TokensAPictureTakes' });                         // the tokens the protocol's rules take before any question, and a picture
 
 // What an intent asks for. No word of it is read for that: a need is said by an AI command the intent references (apps/5705434.js:
@@ -33,7 +34,7 @@ function needs(asks, { videos = 0 } = {}) {
 // How heavy an intent is. No word of it decides. Now an intent says so itself, by the AI command it references: @DeepThinking
 // makes it heavy and @QuickAnswer makes it light (`deep`, `quick`), whatever else is true of it, and @DeepThinking where
 // it references both. Where it references neither, only what the intent is decides: heavy when it acts through a
-// connection, starts a tree of six intents or more, runs past 6,000 characters, shows a video or holds code (a fence, or a
+// connection, starts a tree of as many intents as @IntentsOfAHeavyTree or more, is as long as @CharactersOfAHeavyIntent, shows a video or holds code (a fence, or a
 // line of a program: its marks, which are no words of the writer's); light when it is short, shows nothing, starts no
 // tree and answers no thread; standard otherwise.
 const CODE = /```|^\s*(?:function\b|class\b|def\b|import\b|SELECT\b|const\b|let\b|var\b|#include\b|public\b|private\b).*[({;:]\s*$/m;
@@ -42,9 +43,9 @@ function weigh({ text = '', chars = null, files = 0, videos = 0, tree = 0, threa
   // why: which test decided, as a word apps/3467924.js says in Mench's own text for it
   if (deep) return { weight: 'heavy', why: 'deep' };
   if (quick) return { weight: 'light', why: 'quick' };
-  const why = acts ? 'acts' : tree >= 6 ? 'tree' : size >= 6000 ? 'long' : videos > 0 ? 'video' : CODE.test(t) ? 'code' : '';
+  const why = acts ? 'acts' : tree >= WEIGHS.tree ? 'tree' : size >= WEIGHS.long ? 'long' : videos > 0 ? 'video' : CODE.test(t) ? 'code' : '';
   if (why) return { weight: 'heavy', why };
-  if (!files && !tree && !thread && size <= 400) return { weight: 'light', why: 'short' };
+  if (!files && !tree && !thread && size <= WEIGHS.short) return { weight: 'light', why: 'short' };
   return { weight: 'standard', why: '' };
 }
 

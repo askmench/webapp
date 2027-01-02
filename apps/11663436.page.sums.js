@@ -1,7 +1,8 @@
   // https://mench.com/@11663436 Day Plan
   /* The arithmetic of Day Plan (apps/11663436.js): how long the way is, when each begins and ends, what a day comes to and how it is shared out. Nothing of it reads the page, so a phone is told the same (apps/11663436.onphone.js), and its test runs it as it is.
      A stop is { id, from, to: when it may begin and has to be done, in minutes of the day, long: how many it takes, at: where it is, place: which home, soon: guests come there that day, done: it is begun or finished, can: who may have it, was: who has it
-     now, set: the minute somebody was told, s: what the server says of it }. `by`: the numbers Mench gives: between, pace, saves, minutes: how long a cleaning takes that does not say, starts: the hour one may begin that does not say */
+     now, set: the minute somebody was told, s: what the server says of it }. `by`: the numbers Mench gives: between, pace, saves, minutes: how long a cleaning takes that does not say, starts: the hour one may begin that does not say, step: to how many minutes the time is rounded that one begins at, late and soon: what a minute
+     too late weighs, and where guests come that day */
   const dpMin = t => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null), dpClock = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   // how many minutes from one home to the next: none within one, and otherwise what it takes to leave and to get in, with the way between them at the pace of a city. Where the map lacks one of them it is taken for twice the first of these
   function dpWay(a, b, by) {
@@ -10,10 +11,10 @@
   }
   // one after another: when each begins and ends, how long the way was, how much too late it is done, and whether its hour is one they cannot be there at
   function dpTimes(list, by) {
-    let was = null; return list.map(x => { const way = dpWay(was, x, by), free = Math.ceil(Math.max(was ? was.end + way : 0, x.from) / 5) * 5, begin = x.set ?? free, end = begin + x.long; return was = { ...x, way, begin, end, late: Math.max(0, end - x.to), early: begin < free }; });
+    let was = null; return list.map(x => { const way = dpWay(was, x, by), free = Math.ceil(Math.max(was ? was.end + way : 0, x.from) / by.step) * by.step, begin = x.set ?? free, end = begin + x.long; return was = { ...x, way, begin, end, late: Math.max(0, end - x.to), early: begin < free }; });
   }
   // what a day comes to, to compare one with another: too late weighs the most, above all where guests come, and a day twice as long as another weighs four times as much, so that nobody has it all
-  const dpCost = (list, by) => { const t = dpTimes(list.map(x => ({ ...x, set: undefined })), by), busy = t.reduce((sum, x) => sum + x.way + x.long, 0); return t.reduce((sum, x) => sum + x.late * (x.soon ? 30 : 10), 0) + busy * busy / 400; };
+  const dpCost = (list, by) => { const t = dpTimes(list.map(x => ({ ...x, set: undefined })), by), busy = t.reduce((sum, x) => sum + x.way + x.long, 0); return t.reduce((sum, x) => sum + x.late * (x.soon ? by.soon : by.late), 0) + busy * busy / 400; };
   const dpFirst = (a, b) => !!b.done - !!a.done || a.to - b.to || !!b.soon - !!a.soon || b.long - a.long || a.from - b.from;
   // one more, where it fits best, and of two places as good the later one: what has to be done first stays first. Nothing comes before what is begun or done already
   function dpInto(list, x, by) { const done = list.filter(y => y.done).length; let best = null; for (let i = x.done ? 0 : done; i <= (x.done ? done : list.length); i++) { const now = [...list.slice(0, i), x, ...list.slice(i)], cost = dpCost(now, by); if (!best || cost < best.cost + 1e-9) best = { now, cost }; } return best; }
