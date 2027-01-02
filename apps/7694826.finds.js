@@ -7,7 +7,7 @@
 
      what it says     an intent on Mench that references @FirstFindingsOfAnAgent and the agent, each alone on a line. What stands in double braces is filled in here, as in its first words: `name`, `agent`, `site`, `space` (the project they
                       run), `n` (how many things it found, and `one`), and `answers` (an AI model answers them as these agents)
-     what it finds    the intents that one leads to, in its order, each a finding. Its words say what there is, with `n` for how many and `one` where it is a single one. It references the number it goes by, one of those the left menu
+     what it finds    the intents that one leads to, in its order, each a finding. Its words say what there is, with `n` for how many, `one` where it is a single one, and `stars` for what a home is held to (@StarsAHomeIsHeldTo). It references the number it goes by, one of those the left menu
                       can count (apps/7950527.js), and the agent that takes care of it, and leads to the loop of that agent a press begins
      how many         of those there are, the first @AgentsIntroducedAtFirst. One whose agent they took on already is left out
 
@@ -16,7 +16,7 @@
    Each stands under the message as whatever an AI model proposes does (5699954.kept.js): it waits for their yes, and one they decline is not proposed again. It is written once to each of them, and only where a connection of theirs is
    new (@DaysAConnectionIsNew): whoever works here for long knows their agents. */
 const mench = require('../interactions'), born = require('../born'), spaces = require('../spaces'), zones = require('../zones'), cron = require('./3904406.cron'), { runsAt } = require('./7704290'), { holds } = require('../rights'), { filled, called } = require('./7694826.greet');
-const { FOLLOW, MENTION, NEXT, LISTED_INTENT: LISTED } = require('../ids'), MOST = require('../numbers')({ agents: 'AgentsIntroducedAtFirst', days: 'DaysAConnectionIsNew' });
+const { FOLLOW, MENTION, NEXT, LISTED_INTENT: LISTED } = require('../ids'), MOST = require('../numbers')({ agents: 'AgentsIntroducedAtFirst', days: 'DaysAConnectionIsNew', stars: 'StarsAHomeIsHeldTo' });
 const Sx = require('../say');
 const N = Number, LIST = 'FirstFindingsOfAnAgent', PROPOSED = 'PMSActions', TRIES = 4, REST = 10000;      // (a number that is still being read is asked for so many times, so long after one another)
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -78,7 +78,7 @@ module.exports = ({ q, pool, pub, greet, agents, handOver, counts, count, readab
     try {
       const frame = await greet.wordsOf(agent, LIST), { space } = frame.id ? await place(me) : {}, found = []; if (!frame.id || await heard(me, agent)) return null; const zone = space ? (await zones.now(q)).of(space.id) : (await zones.now(q)).site, mine = [N(me.id), ...(space ? [N(space.id)] : [])];
       const all = []; for (const f of await findings(frame.id)) if (!(await taken(f.agent, mine))) all.push(f);
-      for (const [f, n] of [...await many(all, site, me)].sort((a, b) => all.indexOf(a[0]) - all.indexOf(b[0]))) if (n > 0 && found.length < MOST.agents) { const says = filled(f.words, { n, one: n === 1 }); if (says && says.says) found.push({ ...f, n, says: says.says }); }
+      for (const [f, n] of [...await many(all, site, me)].sort((a, b) => all.indexOf(a[0]) - all.indexOf(b[0]))) if (n > 0 && found.length < MOST.agents) { const says = filled(f.words, { n, one: n === 1, stars: MOST.stars }); if (says && says.says) found.push({ ...f, n, says: says.says }); }
       if (!found.length) { log('agent ' + agent.id + ' found nothing that waits for an agent, for member ' + me.id); return null; }
       const starts = await holds(me, 'MayStartLoops'), answers = !!(await agents.doer({ ...me, viaLoop: true }, found[0].agent).catch(() => null)), said = filled(frame.words, { name: called(me.name || me.handle), agent: agent.name, site: site.name, space: space ? space.name : '', n: found.length, one: found.length === 1, answers }); if (!said || !said.says) return null;
       const done = await pub.publish(pool, q, { site, me: { id: agent.id, handle: agent.handle, name: agent.name, admin: false }, text: said.says + '\n\n;@' + me.handle, language: 'en', trusted: true });
