@@ -4,7 +4,7 @@
 /* What belongs together, and when money is due, is worked out in apps/7930782.match.js, and what is still owed in apps/7930782.board.js. Here it is read from Mench and written on it.
 
    The money comes from the connections that bring in @PMSTransactions: a spreadsheet at Google Drive (apps/20144.js), a bank through Plaid (apps/7930792.js), the payments guests made through Stripe
-   (apps/20326.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (apps/7949897.rules.js), whose terms are the entities of @PayoutTerms: so many days after it was booked,
+   (apps/20326.js), and the files somebody drops in (7930782.file.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (apps/7949897.rules.js), whose terms are the entities of @PayoutTerms: so many days after it was booked,
    after check-in or after check-out. A rule may ask what a field says that an operator added to the reservations in their PMS (@CustomFieldPaymentsByBookingReceived = Yes); where the reservation says nothing its listing is
    asked, which holds what its reservations begin with, then the building it is a unit of. One may be for the reservations on a listing where they wait for a home (@WaitingListings), and one may say that no payout comes
    (@NoPayoutComes), from a day on: what one of a stay that ended without a home would have brought is nothing anybody owes. One that names a status (@PMSReservationCanceled) is for the reservations of that status: what is still paid for one that was canceled counts where a rule says so. The rules that name no space hold for everybody. One a space says itself, its payment policy, holds for the listings its connections bring in, and comes before those (`rulesOf`). Who
@@ -42,8 +42,8 @@ const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_'), BO
 const idsIn = s => String(s || '').toUpperCase().match(/[A-Z0-9][A-Z0-9-]{5,}/g) || [];      // what could be the ID of a reservation, in the words of a bank
 
 /* `tasks`: the app Tasks, and `asking` what the tasks that ask for what is overdue need besides ({ read, accounts, all, OPEN, LIMITS, GRANTED }, 7930782.tasks.js); `disputed(me)`: the loop that makes a task of each payment somebody disputes at
-   Stripe, { loop, space } (20326.disputes.js). `notes`: what was done about a payout (7930782.notes.js); `change` and `writes`: changes one line of an intent, and says who may (apps/4592.js) */
-module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, notes = { of: async () => new Map() }, change, writes, disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
+   Stripe, { loop, space } (20326.disputes.js). `notes`: what was done about a payout (7930782.notes.js); `change` and `writes`: changes one line of an intent, and says who may (apps/4592.js); `file`: what somebody drops in (7930782.file.js) */
+module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, notes = { of: async () => new Map() }, change, writes, file = async () => ({ ok: false }), disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
   async function ids() {
     const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'WaitingListings', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
     const out = { rules: of('PayoutRules'), nights: of('PMSNights'), waits: of('WaitingListings'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
@@ -57,7 +57,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   // in that order, then those that hold for everybody. `conns`: the connections that bring it in
   function rulesOf(said, held) {
     const every = said.filter(r => !r.spaces.length), by = new Map(); for (const r of said) for (const id of r.spaces) by.set(id, [...(by.get(id) || []), r]);
-    const had = new Map(); return conns => { const key = conns.map(c => c.id).join(' '); if (!had.has(key)) { const own = [...new Set(conns.flatMap(c => [...(c.spaces || []), c.company]).map(N))].filter(id => held.byId.has(id)), of = [...new Set([...own, ...own.flatMap(id => spaces.above(held, id))])]; had.set(key, { spaces: of, rules: of.filter(id => by.has(id)).map(id => by.get(id)).concat([every]) }); } return had.get(key); };
+    const had = new Map(); return conns => { const key = conns.map(c => c.id).join(' '); if (!had.has(key)) { const own = [...new Set(conns.flatMap(c => [...(c.spaces || []), c.company]).map(N))].filter(id => held.byId.has(id)), of = [...new Set([...own, ...own.flatMap(id => spaces.above(held, id))])]; had.set(key, { spaces: of, own, rules: of.filter(id => by.has(id)).map(id => by.get(id)).concat([every]) }); } return had.get(key); };
   }
   /** For Today (apps/7970729.js): the keys of the channels whose guests pay the host themselves: a payout rule says that their money comes through Stripe, and none that it comes into the bank. Every other channel was paid by its guest and
       pays the host later, and of one no rule names nobody knows @param {Map<number, { key: string }>} channels */
@@ -185,7 +185,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   // The rules a page tells of: those the listings go by, each once, a space's own first, with the name of that space; and how many reservations of the days it opens on, and ahead, are due by each (`n`)
   async function rulesSaid(all) {
     const used = new Set(all.stays.map(s => s.l).flatMap(l => l.rules.flat()).map(r => r.h)), held = await spaces.now(), seen = await overview(all), by = new Map(); for (const s of all.stays) if (!s.l.off && !B.lost(s) && seen.on(s)) for (const h of new Set(s.is === 'never' ? [s.never.rule] : [...s.terms.map(t => t.rule), ...(s.off ? [s.still] : [])])) by.set(h, (by.get(h) || 0) + 1);
-    return all.rules.filter(r => used.has(r.h)).sort((a, b) => !!b.spaces.length - !!a.spaces.length || a.id - b.id).map(r => ({ h: r.h, title: r.title, about: r.about, of: r.spaces.map(id => (held.byId.get(id) || {}).name).filter(Boolean).join(', ') || undefined, n: by.get(r.h) || 0 }));
+    return pub.titled(q, all.rules.filter(r => used.has(r.h)).sort((a, b) => !!b.spaces.length - !!a.spaces.length || a.id - b.id).map(r => ({ h: r.h, title: r.title, about: r.about, of: r.spaces.map(id => (held.byId.get(id) || {}).name).filter(Boolean).join(', ') || undefined, n: by.get(r.h) || 0 })), 'about');      // (what a skill names is called by its handle)
   }
   const sourceOf = (all, c) => { const its = all.pays.filter(p => p.conn && N(p.conn.id) === c.id), accts = new Map(); for (const p of its) accts.set(p.acct, (accts.get(p.acct) || 0) + 1); return { h: c.handle, name: c.name, app: c.service, born: (c.adapter && c.adapter.born) || '', own: c.own, waits: c.waits || undefined, wrong: c.wrong, n: its.length, first: its.length ? its.map(p => p.date).sort()[0] : '', last: its.length ? its.map(p => p.date).sort().pop() : '', accts: [...accts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) }; };
 
@@ -282,6 +282,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
      { do: 'settle', stays: [], note }, { do: 'unsettle', stays: [] }     settled without a transaction, for one reason, and not
      { do: 'aside', pay, note }, { do: 'back', pay }   for no reservation, and back among the others
      { do: 'note', stays: [], words, until }           what was done about these payouts, and by which day they are to come, where somebody named one (apps/7930782.notes.js)
+     { do: 'file', name, rows, map, space, yes }       what came in by a file they dropped: which column is which, what it comes to, and with `yes` brought in and matched (apps/7930782.file.js)
      { do: 'give', rule, days }                        a rule gives its channel so many days from then on (apps/7930782.then.js)
      { do: 'since', value }                            from which day on stays are reconciled; empty: from the first day there is money for */
   async function act(site, me, body = {}) {
@@ -307,6 +308,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
       const on = body.do === 'settle', stays = many(body.stays).map(h => stayAt(all, h)); if (!stays.length) throw new pub.Say(Sx('SayTickAReservationFirst', "Tick {a reservation} first")); if (on && !note) throw new pub.Say(Sx('SaySayHowItWasSettled', "Say how it was settled"));
       await write(site, me, stays.flatMap(s => [...marked(all.settled, s.id), ...(on ? [{ a: at.settled, b: s.id, v: note }] : [])])); return { ok: true, stays: stays.length };
     }
+    if (body.do === 'file') { const r = await file(site, me, all, await spaces.now(), body); return body.yes ? { ...r, stays: (await matchAll(site, me)).stays } : r; }
     if (body.do === 'give') return then.give(site, me, all, body);
     if (body.do === 'note') return notes.put(site, me, many(body.stays).map(h => stayAt(all, h)), { words: body.words, until: body.until, today: dayOf(all.today) });
     if (body.do === 'aside' || body.do === 'back') { const p = payAt(all, body.pay), on = body.do === 'aside'; if (on && p.stays.length) throw new pub.Say(Sx('SayItIsMatchedToAReservationTakeThemApartFirst1q9s', "It is matched to {a reservation}. Take them apart first")); await write(site, me, [...marked(all.aside, p.id), ...(on ? [{ a: at.aside, b: p.id, v: note || '-' }] : [])]); return { ok: true }; }

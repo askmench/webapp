@@ -792,6 +792,7 @@
  "DaysPayoutsAreDrawnOver": 90,
  "PercentOfPayoutsARuleFits": 90,
  "PayoutsBeforeARuleIsWeighed": 10,
+ "RowsOfAStatementReadAtOnce": 5000,
  "PayoutsNamedInATask": 20,
  "ValuesAStepChanges": 20,
  "RunsOfAWorkflowShown": 3,

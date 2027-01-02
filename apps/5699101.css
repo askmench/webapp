@@ -69,31 +69,7 @@
 .plfoot { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .pldoes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: -8px; }
 .plform:focus { outline: none; }
-.plwin { display: grid; gap: 14px; min-width: 0; }
-.plwin h3 { margin: 4px 0 -6px; font-size: 15px; }
-.pldrop { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 26px 16px; border: 1.5px dashed var(--line); border-radius: 14px; cursor: pointer; }
-.pldrop:hover, .pldrop.over { border-color: var(--ink); background: var(--soft); }
-.pldrop:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
-.pldrop > :is(.ic, i) { width: 24px; height: 24px; fill: currentColor; font-size: 22px; }
-.pldrop span { display: grid; gap: 2px; }
-.pldrop small { color: var(--muted); font-size: 13px; }
-.pldrop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.plfrom { display: flex; align-items: center; gap: 10px; margin: 0; }
-.plfrom span { display: grid; flex: 1; min-width: 0; }
-.plfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plfrom small { color: var(--muted); }
-.plfrom > :is(.ic, i) { flex: none; width: 18px; height: 18px; fill: currentColor; }
-.plmap, .plpre, .plwhy { display: grid; margin: 0; padding: 0; list-style: none; }
-.plmap { max-height: 38vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
-.plmap li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 40%); gap: 12px; align-items: center; padding: 7px 12px; }
-.plmap li + li { border-top: 1px solid var(--line); }
-.plmap span { display: grid; min-width: 0; }
-.plmap b, .plmap small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plmap small, .plmap .off b { color: var(--muted); font-weight: 400; }
-.plpre { gap: 8px; }
-.plpre li { display: grid; padding: 8px 12px; border-radius: 10px; background: var(--soft); }
-.plpre small { color: var(--muted); overflow-wrap: anywhere; }
-.plwhy { gap: 4px; max-height: 30vh; overflow: auto; color: var(--muted); font-size: 14px; }
+.plwhy { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 30vh; overflow: auto; color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) { .plform { grid-template-columns: minmax(0, 1fr); } .pfpl:has(.plstage) { flex-wrap: wrap; padding-bottom: 10px; } .pfpl:has(.plstage) .pfp { flex: 1 1 100%; padding-bottom: 4px; } .plstage { margin: 0 0 0 68px; } .pfpl .plnext { align-self: start; margin-top: 3px; } }
 /* The agents that find leads, whom they found, and the window that shows them */
 .plask { align-items: center; margin: 0; padding: 12px 16px 4px; }

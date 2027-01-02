@@ -204,6 +204,13 @@
 :is(.rn, .rnwin) .pcrs li { display: block; }
 .pcrs .rntook { margin: 0; padding: 0 16px 10px; color: var(--ink); font-size: 13px; line-height: 1.45; }
 .rnwin .pcrs .rntook { padding-inline: 0; }
+/* payouts from a file: held over the page it may be let go of anywhere */
+.rn.over { outline: 2px dashed var(--blue); outline-offset: -6px; border-radius: 16px; }
+.rfsum { line-height: 1.55; }
+.rfsum + .plpre { margin-top: 10px; }
+.rfwait { opacity: .5; }
+.rfcols summary { cursor: pointer; font-weight: 600; }
+.rfcols .plmap { margin-top: 8px; }
 /* the skills no reservation of these goes by, folded under those that count */
 .rnoff { border-top: 1px solid var(--line); }
 .rnoff summary { padding: 11px 0; color: var(--muted); font-size: 14px; cursor: pointer; }

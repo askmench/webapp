@@ -2056,6 +2056,31 @@ button.automore:hover { background: none; }
 .pcsec { padding: 14px 0 6px; border-top: 1px solid var(--line); }
 .pcsec h3 { margin: 0 16px 8px; font-size: 15px; font-weight: 650; }
 .pcsec h3 small { margin-left: 4px; color: var(--muted); font-weight: 500; }
+/* A file that holds a table: where it is dropped, what it is, and which of its columns is which (Leads in People, Payout Monitor) */
+.plwin { display: grid; gap: 14px; min-width: 0; }
+.plwin h3 { margin: 4px 0 -6px; font-size: 15px; }
+.pldrop { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 26px 16px; border: 1.5px dashed var(--line); border-radius: 14px; cursor: pointer; }
+.pldrop:hover, .pldrop.over { border-color: var(--ink); background: var(--soft); }
+.pldrop:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pldrop > :is(.ic, i) { width: 24px; height: 24px; fill: currentColor; font-size: 22px; }
+.pldrop span { display: grid; gap: 2px; }
+.pldrop small { color: var(--muted); font-size: 13px; }
+.pldrop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.plfrom { display: flex; align-items: center; gap: 10px; margin: 0; }
+.plfrom span { display: grid; flex: 1; min-width: 0; }
+.plfrom b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plfrom small { color: var(--muted); }
+.plfrom > :is(.ic, i) { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.plmap, .plpre { display: grid; margin: 0; padding: 0; list-style: none; }
+.plmap { max-height: 38vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.plmap li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(156px, 40%); gap: 12px; align-items: center; padding: 7px 12px; }
+.plmap li + li { border-top: 1px solid var(--line); }
+.plmap span { display: grid; min-width: 0; }
+.plmap b, .plmap small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plmap small, .plmap .off b { color: var(--muted); font-weight: 400; }
+.plpre { gap: 8px; }
+.plpre li { display: grid; padding: 8px 12px; border-radius: 10px; background: var(--soft); }
+.plpre small { color: var(--muted); overflow-wrap: anywhere; }
 .pcrs { margin: 0; padding: 0; list-style: none; }
 .pcrs li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
 .pcrs li > a, .pcrs li > span { display: grid; flex: 1; gap: 1px; min-width: 0; padding: 9px 16px; color: inherit; text-decoration: none; }

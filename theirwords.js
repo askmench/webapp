@@ -71,6 +71,8 @@ function of(key, { means: must = {}, may = {}, which: kinds }, test) {
     },
     /** does the line of that kind for this entity have these words? @param {string} kind @param {string | number} who @param {any} text */
     is: (kind, who, text) => { const said = textOf(text); return all(kind).some(l => its(who)(l) && !!l.re && l.re.test(said)); },
+    /** which phrase of the line of that kind for this entity these words are, counted from its first; -1 where they are none of them @param {string} kind @param {string | number} who @param {any} text @returns {number} */
+    place: (kind, who, text) => { const l = all(kind).find(its(who)), said = textOf(text); return l ? phrases.listOf(l.words).findIndex(p => { const re = whole(p); return !!re && re.test(said); }) : -1; },
     /** what the line of that kind says for this entity, as it is written: '' where there is none @param {string} kind @param {string | number} who */
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
