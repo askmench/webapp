@@ -44,7 +44,7 @@ function pretend(files) {
 }
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
 // [file, what the part adds up to, minutes ago, what was written of it]; `still`: how many minutes ago there was @StillInTheCode, and the model was last told more, which replies hold it, and the words of each; `laying`: what lays a number; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
-function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [], still = null, laying = undefined } = {}) {
+function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [], still = null, laying = undefined, cost = undefined } = {}) {
   const gh = pretend(files), asked = [], wrote = [], gone = [], puts = [], github$ = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(github$, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
   const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
     : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999, did = 0], i) => ({ id: 10 + i, num: String(num), value, did, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
@@ -52,9 +52,9 @@ function setUp(files, answers, { may = 'write', read = [], line = '', live = fal
     : still && /^SELECT time FROM mench\.interactions/.test(sql) ? [{ time: ago(still.began) }] : still && /^SELECT c\.time FROM mench\.active_intents/.test(sql) ? [{ time: ago(still.told) }] : still && /^SELECT l\.intent_in FROM/.test(sql) ? still.holds.map(id => ({ intent_in: String(id) })) : still && /^SELECT id, body FROM/.test(sql) ? Object.entries(still.words).map(([id, body]) => ({ id, body })) : [];
   const ai = {
     resolveModel: async (me, typed) => typed === 'CodeCheck' ? null : { app: { handle: 'Claude' }, model: 'claude-x', name: 'Claude X', how: typed ? 'chosen' : 'default' },
-    aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { id: 33, name: 'Claude X 2' } }; }
+    aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { id: 33, name: 'Claude X 2' }, cost }; }
   };
-  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12, ...(still ? { stillinthecode: 13 } : {}) };
+  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, loops: 21, goesliveoncetested: 11, codeonitsway: 12, ...(still ? { stillinthecode: 13 } : {}) };
   const base = { q, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])), intentsOf: async (_, list) => new Map(list.map(h => [h.toLowerCase(), 14])) }, now: () => NOW }, coding = make({ ...base, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
     documents: { read: async () => null, markdown: () => '' }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) });
   const it = check({ ...base, coding, laying, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
@@ -137,6 +137,16 @@ test('a run asks a model about each part, and puts its changes in a pull request
   assert.ok(out.found.includes('2 of the 2 files of the code are read by now'), out.found.join('; '));
   assert.ok(!/Shall/.test(t.gh.pulls[0].body), 'what is asked of its writer does not stand at GitHub, where anybody reads it');
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
+});
+
+test('where what nobody has read would take many more runs, the check asks once whether it may read twice as many each time, says what that costs, and goes by the answer', async () => {
+  const many = Object.fromEntries(Array.from({ length: 41 }, (_, i) => ['f' + String(i).padStart(2, '0') + '.js', 'module.exports = ' + i + ';\n'])), nothing$ = () => nothing, t = setUp(many, nothing$, { line: '2', cost: 0.13 }), out = await t.run();
+  const ASKS = 'Shall it read twice as many parts of the code each time, until it has read all of it once?'; assert.deepStrictEqual([t.asked.length, t.puts.length], [2, 1]);
+  assert.deepStrictEqual(t.puts[0], { by: 21, of: 100, under: 'CheckTheCode', title: ASKS, text: 'At 2 parts each time it has read all of the code once after about 20 more runs. With twice as many, after about 10.\n\nA run then costs about US$0.52 on your own key in place of US$0.26. All of it comes to about US$6 either way.\n\nYes: it reads twice as many from its next run on. No: it goes on as it does.' });
+  assert.ok(out.found.includes('asks you in At Work: ' + ASKS), out.found.join('; '));
+  const yes = setUp(many, nothing$, { line: '2', said: [{ title: ASKS, say: 'yes', words: '', up: 100, link: 5 }] }), no = setUp(many, nothing$, { line: '2', said: [{ title: ASKS, say: 'no', words: '', up: 100, link: 5 }] }); await yes.run(); await no.run();
+  assert.deepStrictEqual([yes.asked.length, yes.puts.length, no.asked.length, no.puts.length], [4, 0, 2, 0]); assert.ok(!/twice as many/.test(yes.asked[0].system || ''), 'of its pace the model is told nothing');
+  const few = setUp(Object.fromEntries(Object.entries(many).slice(0, 20)), nothing$, { line: '2' }); await few.run(); assert.strictEqual(few.puts.length, 0, 'nine more runs are soon over');
 });
 
 test('a number a part decides by is laid with the change that reads it from Mench, and where it cannot be laid nothing of that part is changed', async () => {

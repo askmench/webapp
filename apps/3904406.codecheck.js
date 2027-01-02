@@ -9,6 +9,8 @@
 //             and what was left out; a view of its own says what went live
 //   asks      what the rules do not settle and only the loop's writer can, the model asks: a question with a Yes and a No under what it wrote of that part (apps/7756197.js), which waits in their At Work.
 //             Each part after is read with what they said. A yes has the part it was asked of read again first, and the change made, by the same way as any other; nothing is asked twice
+//   its pace  where what nobody has read yet would take more runs than @RunsTheCodeMayStillTake, the check asks them itself, once, whether it may read twice as many parts each time, and says what that costs.
+//             With a yes it does, from the next run on, until all of the code was read once
 //   numbers   a number the code decides by is moved onto Mench by the check itself: the model says what it is a number of and reads it from there, and what is laid for it is written here (apps/3904406.lays.js)
 //   left      what a part still holds itself stands in what was written of it, which then references @StillInTheCode. Once the model is told more than it was then, such a part is read again, with what was found
 //             in it, before parts nobody has read: every other one of a run at the most
@@ -21,10 +23,10 @@ const { objectIn } = require('./5699954');
 const { PmsError } = require('./43017');
 const Sx = require('../say');
 const { isRead, sum, cut, changesIn, mayChange, line, bare, apply, guards } = require('./3904406.coding');
-const { laysIn, TESTS, TRAY } = require('./3904406.lays');
+const { laysIn, TESTS, TRAY } = require('./3904406.lays'), W = require('./3904406.tiewords');
 const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules, decided, lists, before', holds: ['"says"', '"changes"', '"lays"', '"found"', '"asks"'] } });
 
-const READS = require('../numbers')({ usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', told: 'DecisionsToldOfTheCode', big: ['LargestFileOfCodeInMB', 1000000] });
+const READS = require('../numbers')({ usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', told: 'DecisionsToldOfTheCode', big: ['LargestFileOfCodeInMB', 1000000], part: 'CharactersOfCodeInOneQuestion', long: 'RunsTheCodeMayStillTake' });
 const N = Number, BRANCH = 'loop/code-';
 
 // The code in the order it is read. `files`: path → { sha, size }
@@ -35,6 +37,8 @@ function answerOf(said) {
   return { says: line(j.says), changes: changesIn(j), lays: laysIn(j), found: (Array.isArray(j.found) ? j.found : []).map(x => line(x)).filter(Boolean).slice(0, 8),
     asks: (Array.isArray(j.asks) ? j.asks : []).filter(a => a && typeof a === 'object').map(a => ({ title: line(a.question, 200), text: line(a.means) })).filter(a => a.title).slice(0, 1) };
 }
+// What the check asks its writer about itself
+const FASTER = () => Sx('SayShallItReadTwiceAsManyPartsOfTheCodeEachTime0pnz', "Shall it read twice as many parts of the code each time, until it has read all of it once?");
 // What a part is written up as, under the loop
 const writeUp = a => [a.says || Sx('SayNothingToChangeHere5czy', "Nothing to change here."),
   ...a.found.map(x => Sx('SayStillHeldInTheCode1yrd', "Still held in the code: {}", x)),
@@ -46,7 +50,8 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
   /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
      unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. Before all of them the part each yes of the loop's writer is about, where it was not read since: `said`, what they were
      asked and said; then those that left something in the code and were read before the model was told what it is told now (`still`: @StillInTheCode), each with `did`, what was written of it.
-     → { parts, words: path → the file whole, of: what was written of a part → its file, far: the files of which some was read before, until the whole code was read once; null from then on } */
+     → { parts, words: path → the file whole, of: what was written of a part → its file, far: the files of which some was read before, until the whole code was read once; null from then on,
+         rest: about how many parts nobody has read yet, by the sizes of the files } */
   async function unread(client, full, files, loop, check, most, since, said = [], still = 0) {
     const had = new Map(), known = new Set(), first = [], later = [], words = new Map(), of = new Map(), read = await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: check, intent_in: loop.intent }, 'l.id, l.num, l.value, c.time, l.intent_out AS did', 'l.id'); let lately = 0;
     for (const l of read) {
@@ -69,7 +74,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
     }
     const before = [...again, ...lefts.slice(0, Math.max(0, most - lately - again.length))], next = (first.length ? first : later.sort((a, b) => a.last - b.last)).filter(u => !before.some(x => x.path === u.path && x.part === u.part));
     return { parts: [...before, ...next.slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately - before.length))], words, of: new Map([...of].map(([id, l]) => [id, l.value])),
-      far: first.length ? codeOf(files).filter(([path]) => had.has(path)).map(([path]) => path) : null };
+      far: first.length ? codeOf(files).filter(([path]) => had.has(path)).map(([path]) => path) : null, rest: codeOf(files).reduce((n, [path, x]) => n + Math.max(0, Math.ceil(x.size / READS.part) - (had.has(path) ? had.get(path).n : 0)), 0) };
   }
   // When what the model is told of the code was last changed
   async function toldSince() { const id = (await born.intentsOf(q, ['CheckAPartOfTheCode'])).get('checkapartofthecode'), [r] = id ? await mench.intents(q, { with: { c: 'version' }, id }, 'c.time') : []; return r ? new Date(r.time).getTime() : 0; }
@@ -78,10 +83,11 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
 
   // One run of the loop `loop` ({ intent, hashtag }), as its writer `me`, for the minute `since` → { found, trouble }
   async function loopRun(site, me, loop, since = now()) {
-    const { codecheck, stillinthecode } = await born.idsOf(q, ['CodeCheck', 'StillInTheCode']), check = N(codecheck), still = N(stillinthecode) || 0, w = await coding.work(site, me, loop, { branch: BRANCH, about: check, since }); if (w.stop) return { found: [w.stop], trouble: [] };
-    const { client, full, tree, alone } = w, found = w.found, trouble = [], left = [], asked = [], answers = [], rules = await w.rules(), said = await asks.under(me, loop.intent);
+    const { codecheck, stillinthecode, loops } = await born.idsOf(q, ['CodeCheck', 'StillInTheCode', 'Loops']), check = N(codecheck), still = N(stillinthecode) || 0, w = await coding.work(site, me, loop, { branch: BRANCH, about: check, since }); if (w.stop) return { found: [w.stop], trouble: [] };
+    const { client, full, tree, alone } = w, found = w.found, trouble = [], left = [], asked = [], answers = [], rules = await w.rules(), all = await asks.under(me, loop.intent), pace = all.find(x => W.asked(x.title) === W.asked(FASTER())), said = all.filter(x => x !== pace);
+    let paid = 0; const ask = async (...o) => { const made = await w.ask(...o); paid += N(made && made.cost) || 0; return made; };      // what the run takes, where that is known
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
-    const { parts, words, of, far } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since, said, still);
+    const many = Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), { parts, words, of, far, rest } = await unread(client, full, tree.files, loop, check, many * (pace && pace.say === 'yes' ? 2 : 1), since, said, still);
     let files = words; if (parts.length) for (const f of [TRAY, TESTS]) if (tree.files.has(f)) files.set(f, await client.blob(full, tree.files.get(f).sha));      // path → its words, as they stand after the changes made so far
     const numbers = parts.length ? await laying.lists() : [], [mark] = still ? await mench.entities(q, { id: still }, 'handle') : [], wrote = new Map((parts.some(u => u.did) ? await mench.intents(q, { id: parts.map(u => u.did).filter(Boolean) }, 'id, body') : []).map(r => [N(r.id), String(r.body || '').split('\n').slice(1).filter(l => l.trim() && !/^[^\w\s]{0,2}[@#]/.test(l)).join('\n').slice(0, 2000)]));
     // the changes of a part with what lays its numbers, as the files stand now → { next, whole }, or why they cannot be made: all of them or none
@@ -93,7 +99,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
     const read = async u => {
       let answer = null;
       try {
-        const made = await w.ask(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules, decided: decidedOf(said, of, u.path), lists: numbers.map(l => '- ' + l.handle + ': ' + l.name + '. ' + l.about).join('\n'), before: wrote.get(u.did) || '' }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; },
+        const made = await ask(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules, decided: decidedOf(said, of, u.path), lists: numbers.map(l => '- ' + l.handle + ': ' + l.name + '. ' + l.about).join('\n'), before: wrote.get(u.did) || '' }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; },
           () => (mark && answer && answer.found.length ? ['@' + mark.handle + ' ' + answer.found.length] : []));
         await mench.write(q, site.id, me.id, LISTED, { entity_out: check, intent_out: made.id, intent_in: loop.intent, num: u.mark, value: u.path });
         const mine = answer.changes.filter(c => mayChange(c, [u.path], tree.files)), out = { u, answer, made, says: bare(answer.says) || u.path, mine: [], lays: [] };
@@ -103,7 +109,7 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
         if (done.why) { trouble.push(done.why); return out; }
         if (!alone) return { ...out, mine, lays: answer.lays };
         if (!u.yes && mine.some(c => c.path === u.path) && guards(files.get(u.path)) !== guards(done.next.get(u.path))) { left.push(Sx('SayAChangeThatTouchesWhoMaySeeOrDoSomethingWasN3g9z', "a change that touches who may see or do something was not made: {} (#{})", out.says, made.hashtag)); return out; }
-        const wrong = await w.twice(u.path, out.says, done.whole, files, (...o) => w.ask(Sx('SayASecondLookAtWhatWouldChangeInPartOf8t7i', "A second look at what would change in {}, part {} of {}", u.path, u.part, u.of), ...o));
+        const wrong = await w.twice(u.path, out.says, done.whole, files, (...o) => ask(Sx('SayASecondLookAtWhatWouldChangeInPartOf8t7i', "A second look at what would change in {}, part {} of {}", u.path, u.part, u.of), ...o));
         if (wrong.length) { left.push(Sx('SayASecondLookLeftOutAChange027j', "a second look left out a change: {} ({})", out.says, wrong[0])); return out; }
         return { ...out, mine, lays: answer.lays };
       } catch (e) {
@@ -130,6 +136,9 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
     if (done.length > 6) found.push(Sx('SayReadPartsOfTheCodeFromTo36bx', "read {} parts of the code, from {} to {}", done.length, done[0].u.path, done[done.length - 1].u.path));
     else if (done.length) found.push(Sx('SayRead3pn4', "read {}", done.map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag)).join(', ')));
     if (done.length && far) found.push(Sx('SayOfTheFilesOfTheCodeAreReadByNow8jrq', "{} of the {} files of the code are read by now", new Set([...far, ...done.map(a => a.u.path)]).size, codeOf(tree.files).length));
+    const runs = done.length && far ? Math.ceil(Math.max(0, rest - done.length) / many) : 0, one = done.length ? paid / done.length * many : 0;
+    if (!pace && N(loops) && runs > READS.long && await asks.put(site, me, { by: N(loops), of: loop.intent, under: loop.hashtag, title: FASTER(), text: [Sx('SayAtPartsEachTimeItHasReadAllOfTheCodeOnceAfte26vi', "At {} parts each time it has read all of the code once after about {} more runs. With twice as many, after about {}.", many, runs, Math.ceil(runs / 2)),
+      one ? Sx('SayARunThenCostsAboutUSOnYourOwnKeyInPlaceOfUSA59xr', "A run then costs about US${} on your own key in place of US${}. All of it comes to about US${} either way.", (one * 2).toFixed(2), one.toFixed(2), Math.ceil(one * runs)) : '', Sx('SayYesItReadsTwiceAsManyFromItsNextRunOnNoItGoe792f', "Yes: it reads twice as many from its next run on. No: it goes on as it does.")].filter(Boolean).join('\n\n') }).catch(e => { console.error('[loops] #' + loop.hashtag + ' could not ask its writer about its pace: ' + String(e && e.message).slice(0, 200)); return ''; })) asked.push(bare(FASTER()));
     found.push(...asked.slice(0, 5).map(x => Sx('SayAsksYouInAtWork7r4q', "asks you in {At Work}: {}", x)), ...left.slice(0, 5));
     return { found, trouble };
   }

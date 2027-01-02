@@ -47,6 +47,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the check of the code asks its writer whether it may go faster (apps/3904406.codecheck.js)
+    { handle: 'RunsTheCodeMayStillTake', name: 'Runs the Code May Still Take', cover: 'far fa-hashtag', under: [['LoopLimits', 82, '14']], bio: 'Where the check of the code needs more runs than this to have read all of it once, it asks whoever wrote its {loop} whether it may read twice as many parts each time.' },
     // how many faces, places and files stand there or go in at once: numbers that had no name of their own in the code
     { handle: 'FacesInARow', name: 'Faces in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 151, '4']], bio: 'How many faces stand side by side where several people or {agents} belong to one thing, such as a chat or {a goal}.' },
     { handle: 'SpacesNamedInARow', name: '{Spaces} Named in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 152, '4']], bio: 'How many {spaces} a line names of somebody, or of whom their homes belong to.' },
@@ -211,6 +213,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    { handle: 'PartsOfTheCodeReadAtTheMost', was: 'How many parts a loop may ask for.', now: 'How many parts {a loop} may ask for. Whoever wrote it can let it read twice as many until it has read all of the code once.' },
     // Cash Flow counts what is likely to be booked, and its weeks begin the day after somebody said what is in the bank
     { intent: 'WorkOutWhatAWeekLeaves', was: '= @PayoutsOfAWeek − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @Payroll', now: '= @PayoutsOfAWeek + @LikelyPayouts − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @LikelyHomeownerPayout − @Payroll', by: '' },
     { intent: 'WorkOutWhatAWeekLeaves', was: 'Change the line, and every week follows it: leave out', now: 'Change the line, and every week follows it: leave out @LikelyPayouts and @LikelyHomeownerPayout to count only what is booked, or', by: '' },
