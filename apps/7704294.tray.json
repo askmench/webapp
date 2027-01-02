@@ -1,13 +1,8 @@
 {
- "entities": [
-  {"handle": "GenieDemo", "name": "The Demo of Genie", "cover": "far fa-eye", "under": [["GenieHomeMenus", 3]], "bio": "The account that looks after homes that are made up. Whoever opens /demo on {a site} that shows what {Genie} does sees every {app} as this account does, and changes nothing. It is placed here with the number of that {site}. Once it is taken out of here, it opens for nobody."},
-  {"handle": "JobGenieDemo", "name": "Keep the Demo of {Genie} Going", "cover": "far fa-eye", "under": [["BackgroundJobs", 48]], "bio": "The work of the {loop} #KeepTheDemoOfGenieGoing."}
- ],
+ "entities": [],
  "links": [],
  "apart": [],
  "changes": [],
  "skills": [],
- "intents": [
-  {"key": "KeepTheDemoOfGenieGoing", "by": "", "after": "WatchWhatMenchDoesByItself", "title": "Keep the demo of {Genie} going", "words": "The demo shows {Genie} in homes that are made up. Their {guests}, {reservations} and {messages} come in as anybody's do. What people would do there, the server does every hour: {Genie} is turned on for each home, the cleanings of the days ahead are made, and a cleaning whose day is over is finished. Where no demo was made, there is nothing to do.\n\n@@Loops 3600\n@@JobGenieDemo"}
- ]
+ "intents": []
 }

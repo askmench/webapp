@@ -41,7 +41,7 @@ const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again
 const born = require('../born'), { may, refused } = require('../rights');
 const zones = require('../zones'), spaces = require('../spaces'), CAME = require('../named')({ paid: 'BillingPaymentPaid', failed: 'BillingPaymentRefused' });      // CAME: what came of a try to charge
 
-module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
+module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, unbilled = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
   const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'GenieInvoiceMonth', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
@@ -243,8 +243,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     return { co, st, K, data };
   }
 
-  // A month's invoices, for every company whose properties earned: one a currency, written once. by: the member whose view is read
+  // A month's invoices, for every company whose properties earned: one a currency, written once. by: the member whose view is read. None for an account whose homes are made up (unbilled): what Genie would cost is shown there, and nobody owes it
   async function makeFor(site, by, ym) {
+    if (await unbilled(by.id)) return { made: 0 };
     const data = await portfolio.billingOf(by, 180000, true); if (!data) return { made: 0, waiting: true };
     const K = await ids(), set = await settings(K), writer = N(await born.idOf(q, 'GenieBilling')); if (!K.GenieInvoice || !K.GenieInvoiceMonth || !writer) return { made: 0 };
     let made = 0, waiting = false; const z = await zones.now(q);

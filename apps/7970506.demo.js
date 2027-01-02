@@ -9,7 +9,8 @@
      opens      whoever comes is signed in as that account until they leave, a month at the most. Somebody who was signed in as themselves is so again then: their own session waits in a second cookie meanwhile (mench_own)
      shut       what that account may not ask for: everything that changes something, and a copy of it all. So nobody spoils it for the next one, and no AI is paid for a question of theirs
      begin      makes it, once, for whoever may sign in as others (@MayLogInAs): the account, its company, and the connection
-     keep       what nobody does by hand in these homes, every hour (@JobGenieDemo): Genie is turned on for those that came in, the cleanings of the days ahead are made, and one whose day is over was done */
+     keep       what nobody does by hand in these homes, every hour (@JobGenieDemo): Genie is turned on for those that came in, the cleanings of the days ahead are made, the visitor is given one of each day, and one whose day is over was done. Where the table of its homes names an AI model ("Who writes the answers"), and one was lent to its project, that one has answers to its guests ready
+     owes       nothing: no invoice is made for it (apps/5733853.js, unbilled) */
 const mench = require('../interactions'), born = require('../born'), together = require('../together'), made43017 = require('./43017.madeup');
 const zones = require('../zones');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
@@ -18,7 +19,7 @@ const N = Number, DAY = 86400000, TEXTS = ['HomesThatAreMadeUp', 'WhatMadeUpGues
 const KEPT = '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=', STAYS = 30 * DAY / 1000, OWN = /(?:^|;\s*)mench_own=([^;]*)/, NOW = /(?:^|;\s*)mench_session=([^;]*)/;
 // the rows of the tables of an intent, each as its cells; the line over the dashes names them and is none
 const rows = text => { const all = String(text || '').split('\n').map(l => l.trim()); return all.filter((l, i) => l.startsWith('|') && !/^\|[\s:|-]+$/.test(l) && !/^\|[\s:|-]+$/.test(all[i + 1] || '')).map(l => l.replace(/^\||\|$/g, '').split('|').map(c => c.trim())); };
-const WHEN = { 'before they arrive': 'before', 'during the stay': 'during', 'after they left': 'after' }, LINES = { 'once booked': 'booked', 'the day before': 'arrives', 'the last morning': 'leaves', 'the home': 'home', 'house rules': 'rules', 'the way in': 'access', 'house manual': 'manual', wifi: 'wifi', 'who cleans it': 'cleans', 'what a cleaning is': 'cleaning' };
+const WHEN = { 'before they arrive': 'before', 'during the stay': 'during', 'after they left': 'after' }, LINES = { 'once booked': 'booked', 'the day before': 'arrives', 'the last morning': 'leaves', 'the home': 'home', 'house rules': 'rules', 'the way in': 'access', 'house manual': 'manual', wifi: 'wifi', 'who cleans it': 'cleans', 'what a cleaning is': 'cleaning', 'who writes the answers': 'writes' };
 /** What the demo is made of, out of the three intents @param {string[]} texts @param {{ since: number, name: string }} of */
 function reads([homes, asks, thinks], of) {
   const table = rows(homes), talks = rows(asks), lines = Object.fromEntries(Object.values(LINES).map(k => [k, ''])), low = s => s.toLowerCase();
@@ -30,8 +31,8 @@ function reads([homes, asks, thinks], of) {
 /* site(id)  a site by its number, as a request finds it   as(id, site, work)  work(site, me) done in the name of an account, which reads what it may read   member(id)  an account as a request of theirs would have it, with what it may   act(site, me, body)  Spaces (apps/5734145.js)   connect(site, me, body), permit(site, me, body)  apps/3900164.js
    pms(site, me)  the made-up Guesty as an app, { kinds: what it can bring in, connections: those the member has } (apps/3900164.js, state)
    homes(site, me)  the listings it reads: [{ h, genie }]   genie(site, me, body)  Genie turned on for some (portfolio.js)
-   cleanings(site, me)  the cleanings of the days ahead (apps/7691979.checkout.js)   tasks(site, me)  those it has: [{ hashtag, state, due }]   finish(site, me, task)  one that was done   session  apps/4269.session.js   sign(text)  with the site key   freeHandle(run, name)  a handle nobody has */
-module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, act, connect, permit, pms, homes, genie, cleanings, tasks, finish, now = Date.now, log = () => {} }) => {
+   cleanings(site, me)  the cleanings of the days ahead (apps/7691979.checkout.js)   tasks(site, me)  those it has: [{ hashtag, state, due, people }]   finish(site, me, task)  one that was done   take(site, me, task)  one the account takes   writes(site, me, model)  that AI model has an answer to each guest ready (apps/3895805.js)   session  apps/4269.session.js   sign(text)  with the site key   freeHandle(run, name)  a handle nobody has */
+module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, act, connect, permit, pms, homes, genie, cleanings, tasks, finish, take, writes, now = Date.now, log = () => {} }) => {
   const Say = pub.Say;
   // every account that was placed there, the newest last: { id, site, at, live }. One that was taken out again opens for nobody any more, and a session it was begun with ends (lets)
   const accounts = () => made('the accounts of the demo', async () => { const list = N(await born.idOf(q, LIST)) || 0; if (!list) return [];
@@ -44,7 +45,7 @@ module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, a
   const held = {}, kept = { nights: new Map(), hooks: [], asked: {}, changes: [] };
   async function guesty() {
     if (!held.says || now() - held.at > DAY / 24) {
-      const a = await account(), all = await mench.intents(q, { named: TEXTS }, 'hashtag, body, version'), [last] = all.length ? await mench.interactions(q, { id: all.map(r => r.version) }, 'max(c.time) AS at') : [], text = t => (all.find(r => r.hashtag.toLowerCase() === t.toLowerCase()) || {}).body, d = new Date(a ? a.at : now());
+      const a = await account(), all = await mench.intents(q, { named: TEXTS }, 'hashtag, body, version'), [last] = all.length ? await mench.interactions(q, { id: all.map(r => r.version) }, 'max(c.time) AS at') : [], names = await pub.lookup(q, all.map(r => r.body), []), text = t => pub.named((all.find(r => r.hashtag.toLowerCase() === t.toLowerCase()) || {}).body, names), d = new Date(a ? a.at : now());      // (names: whoever cleans and what a cleaning is stand there by their numbers)
       const says = reads(TEXTS.map(text), { name: Sx('SayDemoHomes86il', "Demo Homes"), since: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 6, 1), changed: new Date((last && last.at) || (a && a.at) || now()).getTime() }); if (!says.homes.length) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
       if (JSON.stringify(says) !== JSON.stringify(held.says)) held.says = says; held.at = now();
     }
@@ -83,15 +84,18 @@ module.exports = ({ pool, q, pub, session, sign, freeHandle, site, as, member, a
     const made$ = await connect(at, who, { pms: 'Guesty', values: { ClientID: k.id, ClientSecret: k.secret }, spaces: [company.handle], back: 365, permissions: (await reading(at, who)).set }); held.begins = false;
     log('[demo] member ' + me.id + ' made the demo: account ' + id + ', space ' + company.id + ', connection ' + (made$ && made$.connection)); return { ok: true, account: id, space: company.handle, connection: made$ && made$.connection };
   }
-  // all of it may be read, and nothing changed
-  const reading = async (at, who) => { const { kinds, connections } = await pms(at, who); return { set: Object.fromEntries(kinds.map(k => [k.handle, 'read'])), connections }; };
+  // all of it is read, and where somebody could write to it, that is shown as well. Nothing is written: what is pressed is refused (shut)
+  const reading = async (at, who) => { const { kinds, connections } = await pms(at, who); return { set: Object.fromEntries(kinds.map(k => [k.handle, k.sends ? 'write' : 'read'])), connections }; };
   /** Every hour: what was done, in words for the log, or '' */
   async function keep() { const a = await account(), who = a && await member(a.id); return who ? await as(a.id, a.site, at => kept$(at, who)) : ''; }
   async function kept$(at, who) {
-    const list = await homes(at, who); if (!list.length) { const r = await reading(at, who); for (const c of r.connections) await permit(at, who, { connection: c.handle, set: r.set }); return 'its homes are not there yet'; }
+    const r = await reading(at, who), list = await homes(at, who); for (const c of r.connections) await permit(at, who, { connection: c.handle, set: r.set }); if (!list.length) return 'its homes are not there yet';
     const off = list.filter(x => !x.genie).map(x => x.h); if (off.length) await genie(at, who, { on: true, listings: off });
+    const { writes: by } = held.says ? held.says.lines : {}; if (by) await writes(at, who, by).catch(e => log('[demo] nobody has answers ready there: ' + String(e && e.message).slice(0, 200)));      // (an AI model that was lent to its project)
     const made$ = await cleanings(at, who).catch(e => { log('[demo] its cleanings were not made: ' + String(e && e.message).slice(0, 200)); return null; }), today = zones.dayIn((await zones.now(q)).site, now());
-    const over = (await tasks(at, who)).filter(t => t.due && String(t.due).slice(0, 10) < today && ['Pending', 'Working'].includes(t.state)); for (const t of over) await finish(at, who, t.hashtag);
+    const day = t => String(t.due || '').slice(0, 10), its = (await tasks(at, who)).filter(t => t.due && ['Pending', 'Working'].includes(t.state)), over = its.filter(t => day(t) < today); for (const t of over) await finish(at, who, t.hashtag);
+    // and of each day to come the visitor has one cleaning, so that My Tasks shows them what a cleaner sees
+    const has = t => (t.people || []).some(p => p.handle === who.handle), ahead = its.filter(t => day(t) >= today), taken = new Set(ahead.filter(has).map(day)); for (const t of ahead) if (!taken.has(day(t)) && !(t.people || []).length) { taken.add(day(t)); await take(at, who, t.hashtag); }
     const n = made$ && made$.created ? made$.created.length : 0, no = (made$ && made$.skipped) || []; if (no.length) log('[demo] ' + no.length + ' cleanings were not made: ' + String(no[0].why).slice(0, 200)); return [off.length && off.length + ' homes with Genie', n && n + ' cleanings made', over.length && over.length + ' done'].filter(Boolean).join(', ');
   }
   return { is, lets, opens, leaves, shut, begin, keep, fetch: fetching, guesty };
