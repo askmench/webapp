@@ -28,6 +28,7 @@ import SwiftUI
         // (what is held here is a copy: it goes into no backup of the phone)
         var folder = URL.applicationSupportDirectory, never = URLResourceValues(); never.isExcludedFromBackup = true; try? folder.setResourceValues(never)
         store = Store(folder.appending(path: "mench.db").path); site = Site(ProcessInfo.processInfo.environment["SITE"] ?? Bundle.main.object(forInfoDictionaryKey: "MenchSite") as? String ?? "https://mench.com")
+        if ProcessInfo.processInfo.environment["ANEW"] != nil { store.clear(); site.forget() }      // (a walk begins with nothing of the one before: iphone/walk)
         bare(); dress(store.said("site"), store.said("words"))
         signed = site.signedIn; at = Double(store.said("at")).map(Date.init(timeIntervalSince1970:)) ?? .distantPast; last = store.did().last.flatMap { Phone.clock.date(from: $0.at) } ?? .distantPast      // (what it holds is read by `again`, once it is there for all who ask it for a word)
     }

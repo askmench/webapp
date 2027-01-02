@@ -159,6 +159,7 @@ private fun together(rows: List<Obj>): List<Obj> { val out = ArrayList<Obj>(); f
 }
 
 /** one line, in the way of its kind */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Line(w: World?, r: Obj, given: MutableMap<String, Any?>, open: (String) -> Unit, does: (Obj) -> Unit, puts: (String) -> Unit) { when {
     r["card"] != null -> Card(w, r, open)
     r["yesno"] != null -> Question(w, r, open)
@@ -172,7 +173,7 @@ private fun together(rows: List<Obj>): List<Obj> { val out = ArrayList<Obj>(); f
         Column(Modifier.fillMaxWidth().then(if (at.isEmpty()) Modifier else Modifier.pressed { open(at) }).semantics(true) {}) { Row { Text(x["name"].text(), Modifier.weight(1f), fontSize = 16.sp); val about = x["about"].text(); if (about.isNotEmpty()) Quiet(about, Modifier.padding(end = 10.dp)); Text(x["value"].text(), fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             LinearProgressIndicator({ ((x["part"] as? Number)?.toFloat() ?: 0f).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(top = 5.dp).height(6.dp).clip(CircleShape), color = ink(if (color == "ink") "blue" else color), trackColor = ink("line"), gapSize = 0.dp, drawStopIndicator = {}) } } }
     r["words"] != null -> Words(r["words"].text(), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), ink(if (r["quiet"] == true) "muted" else "ink"), if (r["quiet"] == true) 15.sp else 17.sp)
-    r["side"] != null -> Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp)) { r["side"].list().map { it.obj() }.forEach { d -> if (d["main"] == true) Button({ does(d) }, Modifier.testTag("does ${d["name"].text()}"), shape = RoundedCornerShape(10.dp)) { Text(d["name"].text(), fontWeight = FontWeight.SemiBold) } else OutlinedButton({ does(d) }, Modifier.testTag("does ${d["name"].text()}"), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { Text(d["name"].text(), color = ink(tone(d["tone"].text()))) } } }
+    r["side"] != null -> FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp)) { r["side"].list().map { it.obj() }.forEach { d -> if (d["main"] == true) Button({ does(d) }, Modifier.testTag("does ${d["name"].text()}"), shape = RoundedCornerShape(10.dp)) { Text(d["name"].text(), fontWeight = FontWeight.SemiBold) } else OutlinedButton({ does(d) }, Modifier.testTag("does ${d["name"].text()}"), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { Text(d["name"].text(), color = ink(tone(d["tone"].text()))) } } }
 } }
 /** An intent: who wrote it, what it says and shows, and what its reader says of it with one press. `whole`: on the page of its own all of it is there */
 @Composable private fun Card(w: World?, r: Obj, open: (String) -> Unit) { val at = r["at"].text(); val whole = r["whole"] == true; val who = r["who"].text(); val title = r["card"].text(); val text = r["text"].text(); val photos = r["photos"].list().map { it.text() }; val films = r["films"].list().map { it.text() }; val go = if (at.isEmpty() || whole) Modifier else Modifier.pressed { open(at) }

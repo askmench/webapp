@@ -106,18 +106,37 @@ private struct Frame: View {
     @ViewBuilder private func part(_ id: Int) -> some View {
         if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else if id == w.k("messages") { Messages(w: w) } else if id == Way.more { MoreApps(w: w, apps: Array(menu.dropFirst(4))) } else { SitePage(w: w, first: String(id), inside: true) }
     }
+    @ViewBuilder private func page(_ p: Page) -> some View {
+        switch p {
+        case .task(let id): TaskPage(w: w, id: id).modifier(Typed())
+        case .form(let app, let root, let task): FormPage(w: w, app: app, root: root, task: task).modifier(Typed())
+        case .chat(let with): ChatPage(w: w, with: with)
+        case .newChat: NewChat(w: w)
+        case .newTask: NewTask(w: w).modifier(Typed())
+        case .site(let at): SitePage(w: w, first: at).modifier(Typed())
+        case .app(let id): part(id).navigationTitle(w.name(id))
+        }
+    }
+    // (on a site that is there for many companies, whoever works for one sees whose app it is)
+    @ToolbarContentBuilder private func head() -> some ToolbarContent {
+        let look = Phone.shared.look
+        if !look.company.isEmpty && !look.logo.isEmpty { ToolbarItem(placement: .topBarLeading) { Cover(cover: look.logo, name: look.name, 30).accessibilityIdentifier("company") } }
+        ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") }
+    }
+    private func fills(_ id: Int) -> Bool { id > 0 && !made.contains(id) && full(String(id)) }
+    private func waits(_ id: Int) -> Int { let beside = (w.held.also[id] ?? []).reduce(0) { $0 + long($1["n"]) }; return id == w.k("messages") ? beside + w.talks.filter(\.unread).count : beside }
+    private func within(_ id: Int) -> Binding<[Page]> { Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } } }
+    private func stack(_ id: Int) -> some View {
+        NavigationStack(path: within(id)) {
+            part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }.background(ink("bg")).modifier(Filling(full: fills(id), title: called(id))).toolbar { head() }
+                .navigationDestination(for: Page.self) { p in Group { page(p) }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+        }
+    }
+    private func sign(_ id: Int) -> UIImage { Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "") }
     var body: some View {
-        TabView(selection: $way.app) { ForEach(bar, id: \.self) { id in
-            NavigationStack(path: Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } }) {
-                // (on a site that is there for many companies, whoever works for one sees whose app it is)
-                part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }
-                    .background(ink("bg")).modifier(Filling(full: id > 0 && !made.contains(id) && full(String(id)), title: called(id))).toolbar { let look = Phone.shared.look; if !look.company.isEmpty && !look.logo.isEmpty { ToolbarItem(placement: .topBarLeading) { Cover(cover: look.logo, name: look.name, 30).accessibilityIdentifier("company") } }; ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
-                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root, let task): FormPage(w: w, app: app, root: root, task: task).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w); case .newTask: NewTask(w: w).modifier(Typed()); case .site(let at): SitePage(w: w, first: at).modifier(Typed()); case .app(let id): part(id).navigationTitle(w.name(id)) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
-            }
-            .tabItem { Label { Text(called(id)) } icon: { Image(uiImage: Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "")) } }.badge((w.held.also[id] ?? []).reduce(0) { $0 + long($1["n"]) } + (id == w.k("messages") ? w.talks.filter(\.unread).count : 0)).tag(id)
-        } }
-        .tint(ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
-        .sheet(isPresented: $way.you) { You(w: w) }
+        TabView(selection: $way.app) { ForEach(bar, id: \.self) { id in stack(id).tabItem { Label { Text(called(id)) } icon: { Image(uiImage: sign(id)) } }.badge(waits(id)).tag(id) } }
+            .tint(ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
+            .sheet(isPresented: $way.you) { You(w: w) }
     }
 }
 /// the apps of the menu that the bar has no room for

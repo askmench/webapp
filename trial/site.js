@@ -63,6 +63,7 @@ http.createServer((req, res) => {
     if (p.startsWith('/uploads/')) { const f = files.get(p) || (fs.existsSync(at('.' + p)) && fs.readFileSync(at('.' + p))); if (!f) return json(404, {}); res.writeHead(200, { 'content-type': p.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', 'accept-ranges': 'bytes' }); return res.end(f); }
     if (p === '/api/phone/page') return json(200, { ok: true, pages: pages.read(body, me) }); if (p === '/api/trial/lead') return json(200, pages.lead(body));
     if (!me) return json(401, { ok: false, error: 'Sign in first' });
+    if (p === '/api/act' || p === '/api/report') return json(200, pages.social(p.slice(5), body));
     if (p === '/api/trial/count') return json(200, pages.count(body)); if (p === '/api/keep') return json(200, pages.agree(body)); if (p === '/api/trial/act') return json(200, pages.act(body));
     if (p === '/api/media') { const go = () => { const id = ++next, where = '/uploads/s' + id + '.jpg'; files.set(where, raw); entities.set(id, { id, version: id, handle: 'Photo' + id, name: 'Photo ' + id, cover: where, bio: '', links: [[++next, K.include, K.image, id, 0, 0, null, null]] }); json(200, { ok: true, id, handle: 'Photo' + id, url: where }); }; return slow ? held.push(go) : go(); }
     if (p === '/api/mydata/erase') { if (req.method === 'POST') { asked = body.back ? '' : days(0); return json(200, { ok: true }); } return json(200, { ok: true, own: true, needsYes: true, why: [], day: days(14), wait: 14, asked: null, waits: asked ? { day: asked } : null }); }

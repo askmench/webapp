@@ -48,6 +48,8 @@ final class WalkTest: XCTestCase {
         settled("it can be a widget") { wide.exists }; wide.tap(); sleep(6); seen("widget"); app.activate()
     }
 
+    /// the site is as it was made, and the phone holds nothing of the walk before: `own`, the site whose look it wears
+    private func anew(_ own: String = "") { ask("/trial/anew"); if !own.isEmpty { ask("/trial/menu?own=" + own) }; app.launchEnvironment["ANEW"] = "1"; app.launch(); app.launchEnvironment["ANEW"] = nil }
     private func moved() -> [String: Any] { ask("/trial/moved") as? [String: Any] ?? [:] }
     private func menu(_ name: String) { app.tabBars.buttons[name].tap() }
     private func there(_ words: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", words)).firstMatch.exists }
@@ -57,7 +59,7 @@ final class WalkTest: XCTestCase {
 
     /// The apps the site makes pages of, guests, and a new task; and what there is for whoever has no account
     func testTheOtherApps() {
-        shots = 40; ask("/trial/anew"); app.launch(); wait("contact"); find("door Join our team"); seen("no-account"); on("door Join our team").tap(); wait("fill values.name"); press("does Send"); wait("no")
+        shots = 40; anew(); wait("contact"); find("door Join our team"); seen("no-account"); on("door Join our team").tap(); wait("fill values.name"); press("does Send"); wait("no")
         type("fill values.name", "Ana Reyes"); type("fill values.phone", "604 555 0100"); typed(); press("pick Clean homes", find: true); seen("join"); type("fill values.years", "4", find: true); typed(); press("fill agree", find: true); press("does Send")
         settled("whoever wants to join is on the site") { (moved()["leads"] as? [Any])?.count == 1 }; sleep(1); seen("thanks"); let given = ((moved()["leads"] as? [[String: Any]])?.first?["values"] as? [String: Any]) ?? [:]; XCTAssertEqual(given["name"] as? String, "Ana Reyes"); XCTAssertEqual(given["work"] as? [String], ["clean"]); XCTAssertEqual(given["years"] as? String, "4"); back()
         // somebody new says their name, and then has an account
@@ -89,7 +91,7 @@ final class WalkTest: XCTestCase {
 
     /// What stands beside Tasks and Messages: a task that asks for a yes or a no, the homes of the day in their order, Genie, a report made from its task, what waits for a yes or a no, an app that is said on Mench, and the look of a company
     func testWhatElseThereIs() {
-        shots = 100; ask("/trial/anew"); app.launch(); enters(); wait("task 3.5h CLEAN LOFT-5", 40); allow(); find("task What shall we buy for LOFT-5?"); seen("tasks-and-more"); let yes = 3485002
+        shots = 100; anew(); enters(); wait("task 3.5h CLEAN LOFT-5", 40); allow(); find("task What shall we buy for LOFT-5?"); seen("tasks-and-more"); let yes = 3485002
 
         // a yes and a no, said without a signal: both hold at once, and go out by themselves
         on("task What shall we buy for LOFT-5?").tap(); wait("waits for you"); seen("yes-or-no"); XCTAssertFalse(on("check A lamp for the hall").exists); ask("/trial/down?is=1"); press("yes A toaster with four slots", find: true); press("no A second kettle", find: true)
@@ -119,14 +121,17 @@ final class WalkTest: XCTestCase {
 
     /// Mench's own app: for whoever has no account it opens on Slide; a tree is gone through there, and goes with them as they sign in
     func testMenchsOwn() {
-        shots = 140; ask("/trial/anew"); ask("/trial/menu?own=mench"); app.launch(); wait("slide A day in Vancouver", 40); sleep(2); seen("slide"); app.swipeUp(); settled("a film is next") { inFront("sound") }; sleep(3); seen("slide-film"); app.swipeUp(); settled("words are next") { holds("Four things every kitchen needs") }; sleep(1); seen("slide-words"); app.swipeUp(); wait("slide Green hills"); sleep(1); app.swipeLeft(); seen("slide-across")
-        menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card Green hills"); seen("an-entity"); press("card A day in Vancouver", find: true); wait("does Start"); seen("an-intent")
+        shots = 140; anew("mench"); wait("slide A day in Vancouver", 40); sleep(2); seen("slide"); app.swipeUp(); settled("a film is next") { inFront("sound") }; sleep(3); seen("slide-film"); app.swipeUp(); settled("words are next") { holds("Four things every kitchen needs") }; sleep(1); seen("slide-words"); app.swipeUp(); wait("slide Green hills"); sleep(1); app.swipeLeft(); seen("slide-across")
+        menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card A day in Vancouver"); seen("an-entity"); press("card A day in Vancouver", find: true); wait("does Start"); seen("an-intent")
 
         on("does Start").tap(); wait("step A day in Vancouver"); sleep(1); seen("walk"); press("walk next"); wait("option With children"); sleep(1); XCTAssertFalse(on("walk next").isEnabled); seen("walk-choice"); on("option With children").tap(); sleep(1); seen("walk-chosen"); next("step The aquarium"); tap("walk back"); settled("the choice is in front again") { inFront("option Just me") }; on("option Just me").tap(); sleep(1); next("step The seawall"); seen("walk-other-way")
         next("fill What may we call you?"); type("fill What may we call you?", "Ana"); seen("walk-words"); next("step How was it?"); next("step Have a good day"); next("walk done"); seen("walk-end"); XCTAssertTrue(did().isEmpty); on("walk done").tap()
 
         press("enter"); wait("contact"); seen("sign-in-over"); enters(); wait("you", 50); allow(); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver")
         settled("what was gone through goes with them", 60) { Set(did().filter { id($0["type"]) == 4559 }.map { id($0["intent_in"]) }).isSuperset(of: [3485200, 3485210, 3485213, 3485215, 3485216, 3485217]) }; XCTAssertEqual(did().first { id($0["intent_in"]) == 3485210 }.map(links)?.map { id($0["intent_out"]) }, [3485211]); XCTAssertEqual(did().first { id($0["intent_in"]) == 3485215 }.map(links)?.first?["value"] as? String, "Ana"); seen("walk-again"); tap("walk close")
+        // somebody is followed, reported and blocked
+        let social = { self.moved()["social"] as? [[String: Any]] ?? [] }; menu("Search"); type("find", "sea"); press("row Lena Fischer"); press("does Follow"); wait("does Following"); seen("followed"); press("does Report"); type("fill reason", "She sells something here"); typed(); seen("report"); press("does Report"); settled("it is reported") { social().contains { $0["what"] as? String == "report" && $0["entity"] as? String == "Lena" && $0["reason"] as? String == "She sells something here" } }
+        press("does Block"); let block = app.buttons.matching(NSPredicate(format: "label == 'Block' AND identifier != 'does Block'")).firstMatch; settled("it asks once more") { block.exists }; seen("block"); block.tap(); wait("does Unblock"); seen("blocked"); on("does Unblock").tap(); wait("does Block"); XCTAssertEqual(social().filter { $0["what"] as? String == "act" }.map { $0["verb"] as? String ?? "" }, ["follow", "block", "block"]); back()
         // a like, and a tree that is kept: it is there without a signal
         menu("Feed"); press("like 3485203", find: true); settled("the like is on the site") { did().contains { id($0["type"]) == 42292 && id($0["intent_out"]) == 3485203 } }; seen("liked"); press("card A day in Vancouver", find: true); press("save 3485200", find: true); settled("it is kept") { did().contains { id($0["type"]) == 12896 && id($0["intent_in"]) == 3485200 } }; back()
         ask("/trial/down?is=1"); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver"); seen("walk-no-signal"); tap("walk close"); ask("/trial/down?is=0"); menu("Feed"); night(true); seen("dark-feed"); night(false)
@@ -137,7 +142,7 @@ final class WalkTest: XCTestCase {
     private func next(_ to: String) { tap("walk next"); settled(to + " comes") { all(to).contains { !$0.frame.isEmpty && $0.frame.midY > 0 && $0.frame.midY < app.frame.height } }; usleep(900_000) }
 
     func testADay() {
-        ask("/trial/anew"); app.launch()
+        anew()
         // signing in, once with a wrong code
         wait("contact"); seen("sign-in"); type("contact", "maya@trial.example"); on("go").tap(); type("code", "111111"); on("go").tap(); wait("no"); on("code").tap(); fill("code", "482100"); on("go").tap()
         wait("task 3.5h CLEAN LOFT-5", 40); allow(); seen("tasks"); press("which free"); wait("task 2h CLEAN PINE-11"); press("which mine")

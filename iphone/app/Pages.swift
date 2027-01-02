@@ -58,6 +58,21 @@ private func tone(_ name: String) -> String { ["red", "green", "orange", "blue",
 }
 /// a line with its place in the list
 private struct Row: Identifiable { let id: String, r: Obj }
+/// what can be done, side by side; one under the other where that is too wide
+private struct Sides: View {
+    let all: [Obj], does: (Obj) -> Void
+    var body: some View {
+        ViewThatFits(in: .horizontal) { HStack(spacing: 10) { each; Spacer(minLength: 0) }; VStack(alignment: .leading, spacing: 10) { each }.frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, 16).padding(.vertical, 5)
+    }
+    private var each: some View { ForEach(all.indices, id: \.self) { i in one(all[i]) } }
+    private func one(_ d: Obj) -> some View {
+        let main = yes(d["main"]), name = text(d["name"])
+        return Button { does(d) } label: {
+            Text(name).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 16).padding(.vertical, 10).foregroundStyle(ink(main ? "bg" : tone(text(d["tone"]))))
+                .background { if main { RoundedRectangle(cornerRadius: 10).fill(ink("ink")) } else { RoundedRectangle(cornerRadius: 10).stroke(ink("line")) } }
+        }.buttonStyle(.plain).accessibilityIdentifier("does " + name)
+    }
+}
 /// buttons that follow each other stand side by side
 private func together(_ rows: [Obj]) -> [Row] {
     var out: [Obj] = []; for r in rows { guard let d = r["does"] else { out.append(r); continue }; if let side = out.last?["side"] as? [Any] { out[out.count - 1] = ["side": side + [d]] } else { out.append(["side": [d]]) } }
@@ -145,7 +160,7 @@ private struct LineView: View {
         else if r["numbers"] != nil { let all = objs(r["numbers"]); LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) { ForEach(all.indices, id: \.self) { i in number(all[i]) } }.padding(.horizontal, 16).padding(.vertical, 8) }
         else if r["bars"] != nil { let all = objs(r["bars"]); VStack(spacing: 14) { ForEach(all.indices, id: \.self) { i in bar(all[i]) } }.padding(.horizontal, 16).padding(.vertical, 8) }
         else if let words = r["words"] as? String { Words(words).font(yes(r["quiet"]) ? .subheadline : .body).foregroundStyle(ink(yes(r["quiet"]) ? "muted" : "ink")).padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading) }
-        else if r["side"] != nil { let all = objs(r["side"]); HStack(spacing: 10) { ForEach(all.indices, id: \.self) { i in let d = all[i], main = yes(d["main"]); Button { does(d) } label: { Text(text(d["name"])).font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.vertical, 10).foregroundStyle(ink(main ? "bg" : tone(text(d["tone"])))).background { if main { RoundedRectangle(cornerRadius: 10).fill(ink("ink")) } else { RoundedRectangle(cornerRadius: 10).stroke(ink("line")) } } }.buttonStyle(.plain).accessibilityIdentifier("does \(text(d["name"]))") }; Spacer(minLength: 0) }.padding(.horizontal, 16).padding(.vertical, 5) }
+        else if r["side"] != nil { Sides(all: objs(r["side"]), does: does) }
     }
     private func number(_ x: Obj) -> some View { let at = text(x["at"]), about = text(x["about"])
         return Button { lead(at, w) } label: { VStack(alignment: .leading, spacing: 2) { Text(text(x["value"])).font(.title2.bold()).foregroundStyle(ink(tone(text(x["tone"])))).minimumScaleFactor(0.6).lineLimit(2); Text(text(x["name"])).font(.subheadline.weight(.semibold)); if !about.isEmpty { Quiet(about).lineLimit(2) }; Spacer(minLength: 0) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading).padding(14).background(ink("soft"), in: RoundedRectangle(cornerRadius: 12)) }.buttonStyle(.plain).allowsHitTesting(!at.isEmpty).accessibilityElement(children: .combine) }

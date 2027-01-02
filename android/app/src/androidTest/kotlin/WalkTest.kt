@@ -41,13 +41,15 @@ class WalkTest {
     private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
     // (a page that lies under the one in front is there as well: what stands in front comes last)
     private fun on(tag: String) = rule.onAllNodesWithTag(tag).onLast()
-    private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
+    private fun wait(tag: String, ms: Long = 15000) { try { rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms) } catch (e: Throwable) { shot("not-there-" + tag.filter { it.isLetterOrDigit() || it == ' ' }.replace(' ', '-')); throw e } }
     private fun find(tag: String) { on(tag).performScrollTo(); rule.waitForIdle() }
     // (what somebody typed brings the keyboard, which moves the page a moment later)
     private fun pick(tag: String) { repeat(6) { Thread.sleep(500); find(tag); on(tag).performClick(); rule.waitForIdle(); if (rule.onAllNodes(hasTestTag(tag) and isSelected()).fetchSemanticsNodes().isNotEmpty()) return }; throw AssertionError("$tag is chosen") }
     private fun settled(what: String, ms: Long = 20000, ok: () -> Boolean) { try { rule.waitUntil(ms) { ok() } } catch (e: Throwable) { seen("not-$what"); throw AssertionError(what, e) } }
     private fun dark(on: Boolean) { inst.uiAutomation.executeShellCommand("cmd uimode night " + if (on) "yes" else "no").close(); Thread.sleep(2500) }
     private fun did() = ask("/trial/did").list().map { it.obj() }
+    /** the site is as it was made, and the phone holds nothing of the walk before: `own`, the site whose look it wears */
+    private fun anew(own: String = "") { ask("/trial/anew"); if (own.isNotEmpty()) ask("/trial/menu?own=$own"); rule.runOnUiThread { Way.pages.clear(); Phone.store.say("begun", "1"); Phone.signOut() }; settled("it begins anew") { Phone.store.said("begun").isEmpty() } }
 
     /** a line of a list that is drawn only where it is in front */
     private fun reach(tag: String) { rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
@@ -59,7 +61,7 @@ class WalkTest {
 
     /** The apps the site makes pages of, guests, and a new task; and what there is for whoever has no account */
     @Test fun theOtherApps() {
-        shots = 40; ask("/trial/anew"); wait("contact"); settled("what needs no account is offered") { on("door Join our team").isDisplayed() || runCatching { on("door Join our team").performScrollTo() }.isSuccess }; seen("no-account"); on("door Join our team").performClick(); wait("fill values.name"); press("does Send"); wait("no")
+        shots = 40; anew(); wait("contact"); settled("what needs no account is offered") { on("door Join our team").isDisplayed() || runCatching { on("door Join our team").performScrollTo() }.isSuccess }; seen("no-account"); on("door Join our team").performClick(); wait("fill values.name"); press("does Send"); wait("no")
         on("fill values.name").performTextInput("Ana Reyes"); on("fill values.phone").performTextInput("604 555 0100"); reach("pick Clean homes"); on("pick Clean homes").performClick(); seen("join"); reach("fill values.years"); on("fill values.years").performTextInput("4"); reach("fill agree"); on("fill agree").performClick(); press("does Send")
         settled("whoever wants to join is on the site") { ask("/trial/moved").obj()["leads"].list().size == 1 }; settled("they are thanked") { rule.onAllNodesWithText("Thank you.", substring = true).fetchSemanticsNodes().isNotEmpty() }; seen("thanks"); ask("/trial/moved").obj()["leads"].list()[0].obj()["values"].obj().let { assertEquals(listOf("Ana Reyes", "604 555 0100", "4"), listOf(it["name"], it["phone"], it["years"])); assertEquals(listOf("clean"), it["work"].list()) }
         out()
@@ -94,7 +96,7 @@ class WalkTest {
 
     /** What stands beside Tasks and Messages: a task that asks for a yes or a no, the homes of the day in their order, Genie, a report made from its task, what waits for a yes or a no, an app that is said on Mench, and the look of a company */
     @Test fun whatElseThereIs() {
-        shots = 100; ask("/trial/anew"); enters(); wait("task What shall we buy for LOFT-5?", 30000); seen("tasks-and-more"); val k = Phone.world!!.held::key
+        shots = 100; anew(); enters(); wait("task What shall we buy for LOFT-5?", 30000); seen("tasks-and-more"); val k = Phone.world!!.held::key
 
         // a yes and a no, said without a signal: both hold at once, and go out by themselves
         press("task What shall we buy for LOFT-5?"); wait("waits for you"); seen("yes-or-no"); assertTrue(rule.onAllNodesWithTag("check A lamp for the hall").fetchSemanticsNodes().isEmpty()); ask("/trial/down?is=1"); tap("yes A toaster with four slots"); tap("no A second kettle")
@@ -124,15 +126,18 @@ class WalkTest {
 
     /** Mench's own app: for whoever has no account it opens on Slide; a tree is gone through there, and goes with them as they sign in */
     @Test fun menchsOwn() {
-        shots = 140; ask("/trial/anew"); ask("/trial/menu?own=mench"); rule.activityRule.scenario.recreate(); wait("slides", 40000); wait("slide A day in Vancouver"); seen("slide"); val up = { on("slides").performTouchInput { swipeUp() }; rule.waitForIdle() }
+        shots = 140; anew("mench"); wait("slides", 40000); wait("slide A day in Vancouver"); seen("slide"); val up = { on("slides").performTouchInput { swipeUp() }; rule.waitForIdle() }
         up(); wait("slide The light before the rain"); Thread.sleep(3000); seen("slide-film"); up(); wait("slide Four things every kitchen needs"); seen("slide-words"); up(); wait("slide Green hills", 20000); on("across").performTouchInput { swipeLeft() }; seen("slide-across")
-        press("menu Feed"); wait("card Green hills"); seen("feed"); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); seen("search"); press("row Lena Fischer"); wait("card Green hills"); seen("an-entity"); reach("card A day in Vancouver"); press("card A day in Vancouver"); wait("does Start"); seen("an-intent")
+        press("menu Feed"); wait("card Green hills"); seen("feed"); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); seen("search"); press("row Lena Fischer"); wait("card A day in Vancouver"); seen("an-entity"); press("card A day in Vancouver"); wait("does Start"); seen("an-intent")
 
         press("does Start"); wait("step A day in Vancouver"); seen("walk"); press("walk next"); wait("option With children"); assertTrue(rule.onAllNodes(hasTestTag("walk next") and isEnabled()).fetchSemanticsNodes().isEmpty()); seen("walk-choice"); press("option With children"); seen("walk-chosen"); press("walk next"); wait("step The aquarium"); press("walk back"); wait("option Just me"); press("option Just me"); press("walk next"); wait("step The seawall"); seen("walk-other-way")
         press("walk next"); wait("fill What may we call you?"); on("fill What may we call you?").performTextInput("Ana"); seen("walk-words"); press("walk next"); wait("step How was it?"); press("walk next"); wait("step Have a good day"); press("walk next"); wait("end"); seen("walk-end"); assertTrue(did().isEmpty()); press("walk done"); out()
 
         press("enter"); wait("contact"); seen("sign-in-over"); enters(); wait("you", 40000); rule.runOnUiThread { Way.open(Page.Site("44172?walk=ADayInVancouver")) }; val k = Phone.world!!.held::key
         settled("what was gone through goes with them", 60000) { did().filter { it["type"].long() == k("went") }.map { it["intent_in"].long() }.toSet().containsAll(listOf(3485200L, 3485210L, 3485213L, 3485215L, 3485216L, 3485217L)) }; did().first { it["intent_in"].long() == 3485210L }.let { assertEquals(listOf(3485211L), links(it).map { l -> l["intent_out"].long() }) }; did().first { it["intent_in"].long() == 3485215L }.let { assertEquals("Ana", links(it)[0]["value"]) }; seen("walk-again"); out()
+        // somebody is followed, reported and blocked
+        val social = { ask("/trial/moved").obj()["social"].list().map { it.obj() } }; rule.runOnUiThread { Way.open(Page.Site("5736774?entity=Lena")) }; press("does Follow"); wait("does Following"); seen("followed"); press("does Report"); wait("fill reason"); on("fill reason").performTextInput("She sells something here"); seen("report"); press("does Report"); settled("it is reported") { social().any { it["what"] == "report" && it["entity"] == "Lena" && it["reason"] == "She sells something here" } }
+        press("does Block"); press("sure"); wait("does Unblock"); seen("blocked"); press("does Unblock"); wait("does Block"); assertEquals(listOf("follow", "block", "block"), social().filter { it["what"] == "act" }.map { it["verb"] }); out()
         // a like, and a tree that is kept: it is there without a signal
         press("menu Feed"); wait("like 3485203"); press("like 3485203"); settled("the like is on the site") { did().any { it["type"].long() == k("like") && it["intent_out"].long() == 3485203L } }; seen("liked"); rule.runOnUiThread { Way.open(Page.Site("5736771?intent=ADayInVancouver")) }; press("save 3485200"); settled("it is kept") { did().any { it["type"].long() == k("save") } && Phone.waiting().isEmpty() }; out(); sync(); settled("the tree is on this phone") { Phone.store.pages().containsKey("44172?walk=ADayInVancouver") }
         ask("/trial/down?is=1"); rule.runOnUiThread { Way.open(Page.Site("44172?walk=ADayInVancouver")) }; wait("walk"); seen("walk-no-signal"); ask("/trial/down?is=0"); out(); dark(true); press("menu Feed"); wait("card Green hills"); seen("dark-feed"); dark(false)
@@ -140,7 +145,7 @@ class WalkTest {
 
     @Test fun aDay() {
         // signing in, once with a wrong code
-        ask("/trial/anew")
+        anew()
         wait("contact"); seen("sign-in"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("111111"); on("go").performClick(); wait("no"); on("code").performTextClearance(); on("code").performTextInput("482100"); on("go").performClick()
         wait("task 3.5h CLEAN LOFT-5", 30000); seen("tasks"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("which mine").performClick()
 
