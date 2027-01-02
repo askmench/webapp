@@ -121,6 +121,7 @@ Context shows what an AI model is told when an intent references something, in t
 - Every intent has this tab: its own words and all it leads to. For an entity, open @Context and look it up there: it shows the intents that reference it, and about how many tokens they come to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - The context of a project holds what the projects under it hold as well, for whoever opens them. Where there is not room for all of it, its own comes first, but for what shares words with the question.
+- What is told first is what shares the most words with your question, and words that mean the same count as one: ask about the furnace, and what was written about the heating is told. Which ones do is a list on Mench: https://mench.com/KnowWhichWordsMeanTheSame.
 - What a project decided is told before the rest of it, and then what is still open there. What the projects above it decided holds there too.
 - In Messages an AI model is told the whole of the talk you are in, and a line of each one you had with it before, which it opens where it needs it.
 - Under an answer of an AI model may stand what you said that is worth remembering. Keep it for good or for this week, or press No. What you keep is an intent of yours that every AI model you ask is told from then on. In AI Settings you can choose that nothing is suggested.

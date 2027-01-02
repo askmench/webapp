@@ -46,12 +46,108 @@ Search finds people, places, apps and intents while you type.
 - It looks at names first, then at titles, then at descriptions and the words of intents, then at the values on links: a listing by its nickname, a task by its date, an invoice by its amount. The result says where your word was found.
 - An @ in front looks at entities alone, and a # at intents alone. A number opens whatever has that number.
 - It knows what something is called besides: NYC and Big Apple lead to New York City, Persian to Farsi, YVR to the airport of Vancouver.
+- It knows which words mean the same: furnace finds what was written about the heating as well, below what says furnace itself. Over what was found stands which words were taken as the same, and a press on them opens the list, where whoever may change an intent adds to it: https://mench.com/KnowWhichWordsMeanTheSame. Put a word between quotation marks to find just that one.
 - Ask by the links, beside the box, asks what a word cannot say: which guests of this week come from where Spanish is spoken, which homes have an airport within 10 km, in which countries Spanish is official. Choose a list and what has to be said of each, and the answer says of every one why it is there. An AI model that answers you asks the same way.
 - When almost nothing is found, names spelled nearly the same are offered.
 - An intent with a limit is found only by whoever wrote it and by administrators. An email or a phone number finds somebody only for themselves, for whoever made their entity, and for administrators. A password or a key is found by nobody.
 - What you type is kept in no address and in no log.
 
 #FindItByAWordOrANumber @Search
+
+#### Know which words mean the same
+
+When somebody searches, or asks an AI model, in one word for what was written in another.
+
+Each line is one thing. Before the colon stands what it is called, and after it whatever else people call it, with a comma between them. Whoever searches or asks in one of these words finds what was written in any other.
+
+A word counts in all its forms, so clean is also cleaned and cleaning. What means something else as often, such as sheet, range or light, is left out. Add a line, or a word to a line, and it is found from then on.
+
+heating: heat, heater, furnace, radiator, boiler
+air conditioning: air conditioner, AC, A/C, aircon
+hot water: water heater, hot water tank, warm water
+electricity: hydro, power outage, blackout, breaker, fuse
+wifi: wi-fi, internet, router, modem
+television: TV, telly
+parking: park, parkade, garage, car park
+electric car charger: EV charger, EV charging, car charger, charging station, Tesla charger
+car: vehicle, automobile
+elevator: lift
+stairs: staircase, stairway
+wheelchair: accessible, accessibility, step-free, barrier-free
+door code: entry code, access code, key code, keypad, lockbox, lock box, smart lock
+key fob: fob, key card, keycard
+check-in: checkin, arrival, arrive, move-in
+check-out: checkout, departure, depart, move-out
+luggage: baggage, suitcase, bag storage
+laundry: washer, dryer, washing machine, laundromat
+hair dryer: hairdryer, blow dryer
+linen: bedding, bed sheets, pillowcase, duvet cover
+blanket: duvet, comforter, quilt
+sofa: couch, settee
+sofa bed: sofabed, pullout couch, pull-out couch, pullout sofa, futon
+crib: baby bed, travel cot, playpen, pack n play
+high chair: highchair, baby chair, booster seat
+children: child, kid, toddler, infant, baby
+stove: oven, cooktop, hob
+fridge: refrigerator, freezer
+coffee maker: coffee machine, espresso machine, Nespresso, Keurig
+grocery: supermarket, grocery store, food store
+garbage: trash, rubbish, recycling, compost
+bathroom: washroom, restroom, ensuite, powder room
+toilet: loo, WC
+bathtub: bath tub, soaker tub, soaking tub
+hot tub: jacuzzi, hottub, spa tub
+gym: fitness room, fitness center, fitness centre, exercise room
+balcony: patio, terrace, veranda
+lamp: light bulb, lightbulb, light fixture
+noise: noisy, loud
+smoking: cigarette, smoker, vape
+smoke alarm: smoke detector, fire alarm
+pets: dog, cat, puppy, animal
+pests: insect, cockroach, bedbug, bed bug, rodent, mice, pest control
+mold: mould, mildew
+leak: drip, flood, water damage
+clogged: clog, unclog, plugged
+broken: not working, does not work, doesn't work, isn't working, stopped working, out of order, faulty, defective
+repair: fix, maintenance, handyman
+cleaning: clean, cleaner, housekeeping, housekeeper, maid, turnover
+front desk: concierge, reception, receptionist, doorman
+booking: reservation
+cancel: cancellation, cancelled, cancelling
+refund: reimbursement, reimburse, money back
+discount: coupon, promo code, voucher
+price: cost, how much, nightly rate
+tax: GST, PST, HST, VAT
+invoice: bill, receipt
+payout: disbursement, remittance
+salary: wage, paycheck, payroll
+agreement: contract
+lease: tenancy, rental agreement
+license: licence, permit, registration number
+insurance: coverage, AirCover, damage protection
+homeowner: home owner, property owner, owner, landlord
+tenant: renter, lessee
+employee: staff, staff member, coworker, colleague
+vacation: holiday, time off, day off, PTO
+strata: HOA, condo board, homeowners association, body corporate
+apartment: apt, condo, condominium, suite
+street address: location
+photo: picture, image, photograph
+video: footage, clip
+movie: film
+email: e-mail
+text message: SMS
+phone number: telephone number, cell number, mobile number
+taxi: Uber, Lyft, cab, rideshare, ride share
+transit: public transit, public transport, public transportation, subway, SkyTrain, bus stop
+airplane: aeroplane, aircraft
+pharmacy: drugstore, drug store, chemist
+hospital: emergency room, urgent care
+doctor: physician
+lawyer: attorney, solicitor
+accountant: bookkeeper, CPA
+
+#KnowWhichWordsMeanTheSame @Skills @MENCH @Search @Context
 
 ### Answer everyone from one inbox
 
@@ -76,7 +172,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - Press the brain beside a message, and your AI models and agents remember what it says: of a guest, a home, a project or you. You choose who may know it, and change it or take it away whenever you want.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What AI models and loops report by themselves waits for nobody: it shows in its conversation, and what your loops did stands with Loops. What needs your word, or went wrong, waits. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
-- The search beside Filters finds a conversation by whom it is with, by its home or its booking, and by any word somebody wrote in it, whether it is pending or done. It opens on the message that was found.
+- The search beside Filters finds a conversation by whom it is with, by its home or its booking, and by any word somebody wrote in it or one that means the same, whether it is pending or done. It opens on the message that was found.
 - Filters narrows the list by project, one person or one group, where a guest writes, day, listing, kind, or who has it, and groups it the same ways. Which filters there are is a list on Mench: @MessagesFilters. Choose several conversations to change them at once.
 - A guest is called by name, with a sign of where they write: a booking site, WhatsApp, an email or a text.
 - Press the plus beside the tabs to make a view: a name, and what it shows, such as one project, one person, what is unread, or every conversation that mentions a refund. It is a tab from then on, on every device, for you alone, or for everybody in a project you run. A view is an intent: open it to read what it says, or name it to an agent that reads your conversations.
@@ -529,8 +625,9 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @HoldsUntil, and it runs until then. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
-- One that references @@WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
-- One that references @@WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
+- One that references @WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
+- One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
+- One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
 - Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
@@ -797,6 +894,7 @@ Context shows what an AI model is told when an intent references something, in t
 - Every intent has this tab: its own words and all it leads to. For an entity, open @Context and look it up there: it shows the intents that reference it, and about how many tokens they come to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - The context of a project holds what the projects under it hold as well, for whoever opens them. Where there is not room for all of it, its own comes first, but for what shares words with the question.
+- What is told first is what shares the most words with your question, and words that mean the same count as one: ask about the furnace, and what was written about the heating is told. Which ones do is a list on Mench: https://mench.com/KnowWhichWordsMeanTheSame.
 - What a project decided is told before the rest of it, and then what is still open there. What the projects above it decided holds there too.
 - In Messages an AI model is told the whole of the talk you are in, and a line of each one you had with it before, which it opens where it needs it.
 - Under an answer of an AI model may stand what you said that is worth remembering. Keep it for good or for this week, or press No. What you keep is an intent of yours that every AI model you ask is told from then on. In AI Settings you can choose that nothing is suggested.
@@ -2580,7 +2678,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 - Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
 - The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
 - Whoever signs up there starts projects, connects apps and AI models, answers their guests and makes agents, skills, loops and forms by themselves, until its administrator keeps any of that to some in Superpowers.
-- From then on it is yours, and goes its own way.
+- From then on it is yours. Each newer version of the code you start brings along what is new on Mench, and leaves alone whatever was changed on yours.
 
 #TakeACopyToStartYourOwn @fork
 

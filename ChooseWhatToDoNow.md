@@ -592,7 +592,7 @@ Follow a person, a project or a hashtag, and what is written there comes to your
 
 #### Find anything by its words
 
-Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well.
+Type words to find what holds them all. "Quotes" find the exact words side by side, and -word leaves a word out. Begin with @ for entities only, or with # for intents only. The marks that limit an intent narrow a search as well. A photo or a video is found by what it shows, where a line says that.
 
 #FindAnythingByItsWords @Search
 
@@ -647,7 +647,7 @@ A # name on a line of its own makes that intent the next step. Name several, and
 
 #### Show photos and videos where they belong
 
-A photo or a video is an entity of its own. It shows where your intent references it, the rest of that line is its caption, and several in a row stand together. Camera data is taken out of a photo before it is kept. A picture kept on another site waits for your press, because that site would see that you opened the intent.
+A photo or a video is an entity of its own. It shows where your intent references it, the rest of that line is its caption, and several in a row stand together. Camera data is taken out of a photo before it is kept. A picture kept on another site waits for your press, because that site would see that you opened the intent. Whoever cannot see a photo is read its caption, or the line in which an AI model said what it shows.
 
 #ShowPhotosAndVideosInPlace @Image @Video
 

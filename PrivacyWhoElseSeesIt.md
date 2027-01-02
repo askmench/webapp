@@ -7,6 +7,7 @@
 - Stripe or PayPal, when you pay or are paid through Mench. We never see a whole card number.
 - Whoever made an agent you pay for: Stripe shows them your name, your email address and the last digits of your card, as it does for anything that is paid to them.
 - The makers of the AI models and other services you connect, when you use them. Where somebody else pays for the AI model that answers you, such as the maker of an agent or whoever shares theirs with a project of yours, what you ask goes to the maker of that model too, and whoever pays can read what you asked and what it answered.
+- The maker of an AI model of somebody who can see a photo or video of yours, where they have it say in a line what it shows.
 - GIPHY, which your browser asks for GIFs.
 - Authorities, when the law requires it.
 
