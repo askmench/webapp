@@ -94,10 +94,10 @@ private struct Filling: ViewModifier {
         // (before iOS 26 what stands in the bar is white only where the bar has a ground of its own)
         if full, #available(iOS 26, *) { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }
         else if full { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(Color.black.opacity(0.01), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }
-        else { content.navigationTitle(title) }
+        else { content.navigationTitle(title).toolbarBackground(ink("bg"), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar) }      // (what goes by under it is not read through it)
     }
 }
-/// a page that lies over another has a head with a ground of its own: what goes by under it is not read through it
+/// the same for a page that lies over another
 private struct Headed: ViewModifier {
     let page: Page
     @MainActor private var fills: Bool { if case .site(let at) = page { return full(at) }; return false }
