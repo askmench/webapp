@@ -84,13 +84,13 @@ module.exports = ({ q, pub, born, sign, agents, converse, leads, homes = async (
   // the homes of this space that guests are shown, as they know them
   async function shown(me, p, s) {
     const near = new Set([s.id, ...spaces.above(p, s.id), ...spaces.under(p, s.id, true)].map(N)), its = new Set((await homes(me)).filter(h => (h.at || []).some(x => near.has(N(x)))).flatMap(h => (h.all || [h]).map(x => low(x.h)))), got = await portfolio.listings(me);
-    return (got.listings || []).filter(l => its.has(low(l.h)) && l.active !== false && l.listed !== false && !l.gone && !(l.units > 0)).map(l => ({ h: low(l.h), name: l.full || l.t, city: one(String(l.where || '').split(',')[0]), beds: l.beds, baths: l.baths, sleeps: l.guests, price: l.price ? Math.round(l.price) + ' ' + l.cur : '' }));
+    return (got.listings || []).filter(l => its.has(low(l.h)) && l.active !== false && l.listed !== false && !l.gone && !l.waits && !(l.units > 0)).map(l => ({ h: low(l.h), name: l.full || l.t, city: one(String(l.where || '').split(',')[0]), beds: l.beds, baths: l.baths, sleeps: l.guests, price: l.price ? Math.round(l.price) + ' ' + l.cur : '' }));
   }
   const some = list => { const by = new Map(); for (const h of list) if (h.city) by.set(h.city, (by.get(h.city) || 0) + 1); return [...by].sort((a, b) => b[1] - a[1]).map(([c, n]) => c + ' (' + n + ')').join(', '); };
   /** Which of them are free on these nights, a line each: every night, and for as many guests as they are. '' where nothing could be read */
   async function freeOn(me, list, g) {
     const n = Math.min(MOST.nights, Math.round((Date.parse(g.to) - Date.parse(g.from)) / DAY)), nights = Array.from({ length: n }, (_, i) => plus(g.from, i)), got = await portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, from: g.from, days: String(Math.max(7, n)) }); if (!got || got.loading || !got.lanes) return '';
-    const shut = (l, d) => l.bars.some(b => b.in <= d && b.out > d) || l.blocks.some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d)), open = new Set(got.lanes.filter(l => !l.multi && !l.inactive && !nights.some(d => shut(l, d))).map(l => low(l.h)));
+    const shut = (l, d) => l.bars.some(b => b.in <= d && b.out > d) || l.blocks.some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d)), open = new Set(got.lanes.filter(l => !l.multi && !l.inactive && !l.waits && !nights.some(d => shut(l, d))).map(l => low(l.h)));
     const all = list.filter(h => open.has(h.h)), fits = all.filter(h => !g.guests || !h.sleeps || h.sleeps >= g.guests), there = fits.filter(h => !g.city || low(h.city) === low(g.city)), tell = (there.length ? there : fits).sort((a, b) => (a.sleeps || 99) - (b.sleeps || 99)).slice(0, MOST.homes);
     return tell.map(h => '- ' + [h.name, h.city, h.beds === 0 ? 'studio' : h.beds ? h.beds + ' bedrooms' : '', h.baths ? h.baths + ' bathrooms' : '', h.sleeps ? 'sleeps ' + h.sleeps : '', h.price ? 'from ' + h.price + ' a night' : ''].filter(Boolean).join(', ')).join('\n') || '-';
   }

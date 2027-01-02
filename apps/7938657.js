@@ -392,6 +392,15 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     return some.map(r => ({ hashtag: r.hashtag, title: pub.named(String(r.body || ''), names).split('\n')[0].trim(), at: new Date(when.get(N(r.id))).toISOString(), about: about.get(N(r.id)) })).sort((a, b) => b.at.localeCompare(a.at));
   }
 
+  /** And what was written there in some days, whatever became of it since (Today, of a day that is over), the first one first: [{ hashtag, title, by, time, done: it is closed by now, about }]. The days are of that zone @param {any} me @param {string} handle @param {string} from @param {string} to @param {string} zone */
+  async function written(me, handle, from, to, zone) {
+    const d = await of(handle), t = await at(); if (!d || !me || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return [];
+    const inside = x => { const day = zones.dayIn(zone, new Date(x).getTime()); return day >= from && day <= to; }, when = new Map((await mench.intents(q, { ...w, with: { c: 'id' } }, 'p.id, c.time', 'p.id DESC', 2000)).filter(r => inside(r.time)).map(r => [N(r.id), new Date(r.time).toISOString()])), ids = [...when.keys()]; if (!ids.length) return [];
+    const shut = new Set(givesWork(d, t) ? (await mench.intents(q, still({ ...w, given: { ...w.given }, id: ids }, t, true), 'p.id')).map(r => N(r.id)) : []), cards = await present(await mench.intents(q, { id: ids }, CARD, 'p.id')), about = new Map(ids.map(id => [id, /** @type {number[]} */ ([])]));
+    for (const l of await mench.links(q, { entity_type: MENTION, intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.intent_in, l.entity_in', 'l.id')) /** @type {number[]} */ (about.get(N(l.intent_in))).push(N(l.entity_in));
+    return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, by: c.author ? c.author.name || c.author.handle : '', time: when.get(N(c.id)), done: shut.has(N(c.id)) || undefined, about: about.get(N(c.id)) || [] }));
+  }
+
   /* ---------- a new one ---------- */
   /** GET /api/app: what the window that makes a new app needs. `kinds`: the categories one that is for everybody stands in; `yes`: whether it is there at once, or waits for one @param {any} me */
   const offers = async me => { needs(me, 'MayMakeApps'); return { ok: true, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, kinds: (await offer.kinds()).map(g => ({ handle: g.handle, name: g.name })), yes: await offer.yes(me), spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
@@ -443,6 +452,6 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, spacesFor, takes, add, count, latest, form, asked, open, closed, schedule, offers, make };
+  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, spacesFor, takes, add, count, latest, form, asked, open, closed, written, schedule, offers, make };
 };
 require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, listedBy, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });

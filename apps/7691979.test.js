@@ -110,12 +110,18 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
   assert.deepStrictEqual((await at([])).lines.map(l => [l.t, l.also, l.names.map(x => x.name).join(' '), l.off]), [['Suite 2', [], '', true], ['Suite 9', ['Suite 10'], '#CADClean @CleanA @Ali', undefined]], 'in the order of their names, numbers as numbers, with what either of the two names, once');
   assert.deepStrictEqual(drawn(await at([B(11, 1, '2026-12-18'), B(12, 3, '2026-12-19')], [T(1, [11, 2], '2026-12-18')])), { 'Suite 2': {}, 'Suite 9 + Suite 10': { '12-18': ['linked T1'] }, House: { '12-19': ['missing - look'] } });
 
+  // one where reservations wait for a home is none: it has a line only while something stands on it
+  more.push({ id: 5, handle: 'e', title: 'Waiting 1', parent: '', template: '', group: '', home: 5, waits: true }); assert.deepStrictEqual([(await at([])).lines.map(l => l.t), (await at([B(13, 5, '2026-12-18')])).lines.map(l => [l.t, Object.keys(l.days).length])], [['Suite 2', 'Suite 9'], [['Suite 2', 0], ['Suite 9', 0], ['Waiting 1', 1]]]);
+
   // later: a checkout beyond the days the sync covers; past: today's, its cleaning time over
   const wide = await deps(SEVEN).page({}, { id: 1 }, { days: 30 });
   assert.strictEqual(wide.rows.find(x => x.b.h === 'res7').state, 'later'); assert.deepStrictEqual(drawn(wide).R201['01-10'], ['later -']);
   const late = await deps('2026-12-16T00:30:00Z').page({}, { id: 1 }, { days: 99 });      // 4:30 pm in Vancouver; 99 is no window: 14
   assert.strictEqual(late.days, 14); assert.strictEqual(late.rows.find(x => x.b.h === 'res12').state, 'past'); assert.deepStrictEqual(drawn(late).R201['12-15'], ['past -']);
   assert.strictEqual(await deps(SEVEN).count({}, { id: 1 }), 7);
+  // one day alone, for Today: one that is over, whose cleaning nobody did, and one to come beyond what the sync covers
+  const day = async (at, d) => { const r = await deps(at).page({}, { id: 1 }, { day: d }); return [r.today, r.to, asked.from, asked.to, r.rows.map(x => [x.b.h, x.state, x.tasks.map(t => t.hashtag).join()])]; };
+  assert.deepStrictEqual(await day('2027-01-05T18:00:00Z', '2026-12-16'), ['2026-12-16', '2026-12-16', '2026-12-15', '2026-12-17', [['res1', 'linked', 'T1']]]); assert.deepStrictEqual((await day('2027-01-05T18:00:00Z', '2026-12-18'))[4].map(x => x[1]), ['past']); assert.deepStrictEqual((await day(SEVEN, '2027-01-10'))[4], [['res7', 'later', '']]);
   // each home by the clock where it stands: Cancun two hours ahead of Vancouver, Los Angeles an hour behind it
   const homes = [['Cancun', 'America/Cancun'], ['Vancouver', undefined], ['LA', 'America/Los_Angeles']].map(([title, zone], i) => ({ id: 201 + i, handle: title, title, parent: '', template: '#CADClean', group: '', home: 201 + i, zone }));
   const stands = async (at, tasks = []) => { const out = homes.flatMap((h, i) => ['2026-12-15', '2026-12-16', '2026-12-28', '2026-12-29'].map((d, j) => B(20 + i * 4 + j, h.id, d)));

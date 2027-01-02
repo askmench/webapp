@@ -63,6 +63,11 @@ module.exports = {
     { handle: 'AIJobLeft', name: 'AI Job Left', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list the plan of an AI job stands on once whoever asked for it left it. One left earlier stands among the cancelled {tasks} still.' },
     // which apps say in At Work how many things wait in them (apps/7887041.js)
     { handle: 'AppsThatWaitInAtWork', name: 'Apps That Wait in At Work', cover: 'far fa-hourglass-half', under: [['Menus']], named: 'AtWork', bio: 'The {apps} whose number of waiting things is a line of {At Work}, in this order. Place {an app} here, and what waits in it shows there too, where it has such a number.' },
+    // what Today (apps/7970729.js) says of a day that is over
+    { handle: 'TodayPartsReported', name: 'Reported', cover: 'far fa-wrench', under: [['TodayParts', 8]], bio: 'What was reported as broken on a day that is over, and whether it is finished by now.' },
+    { handle: 'TodayPartsFixed', name: 'Fixed', cover: 'far fa-check', under: [['TodayParts', 9]], bio: 'What was finished on that day of what had been reported.' },
+    { handle: 'TodayPartsSpent', name: 'Spent', cover: 'far fa-receipt', under: [['TodayParts', 10]], bio: 'What was paid for the homes on that day, as it was logged.' },
+    { handle: 'TodayPartsStaying', name: 'Staying', cover: 'far fa-bed', under: [['TodayParts', 11]], bio: 'Who slept there that night, and had come before.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },
@@ -105,16 +110,7 @@ module.exports = {
     { handle: 'WhatYouAsked', name: 'What You Asked', cover: 'far fa-quote-left', under: [['apps'], ['AppsOfMench'], ['InputsNothing'], ['RequireMemberApps']], bio: 'What you asked for in the chats that build {Mench}: each in your own words, with the day, the chat you asked it in, and how far it is. {An intent} that names it on a line of its own, with the day and the time after it, is something you asked for. Only you read yours.' },
     { handle: 'WhatAChatKnows', name: 'What Each Chat Knows', cover: 'far fa-brain', under: [['apps'], ['AppsOfMench'], ['InputsNothing'], ['RequireMemberApps']], bio: 'The working memory of each chat in which Claude builds {Mench}: what it is doing, what it found out, and what comes next. {An intent} that names it and the chat, each on a line of its own, is what that chat knows. The newest one counts. Another chat reads it to go on where that one stopped.' },
     // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
-    { handle: 'IconBolt', name: 'Done by itself', cover: 'far fa-bolt', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconWrench', name: 'To be mended', cover: 'far fa-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconVolume', name: 'Something to hear', cover: 'far fa-volume', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconHourglassHalf', name: 'Waits for somebody', cover: 'far fa-hourglass-half', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconArrowDown', name: 'Gone down', cover: 'far fa-arrow-down', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconBookOpen', name: 'Open to every reader', cover: 'far fa-book-open', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconComments', name: 'Talked about here', cover: 'far fa-comments', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconPaste', name: 'Pasted in', cover: 'far fa-paste', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconCircleNodes', name: 'Tied together', cover: 'far fa-circle-nodes', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
-    { handle: 'IconUserGroup', name: 'Some people', cover: 'far fa-user-group', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'users', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
     { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
     { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The last of the days somebody is off.' },
@@ -222,6 +218,10 @@ module.exports = {
   /** @type {any[]} */ changes: [
     { handle: 'CodeCheck', was: 'Each part is written up in a reply to the loop.', now: 'Each part is written up in a reply to the {loop}. What was laid in the code for {Mench} to take up, and {Mench} holds by now, it takes out of the code again.' },
     ...genie.changes,
+    // any day in Today (apps/7970729.js), and the listings where reservations wait for a home, which are none (apps/7703989.md)
+    { intent: 'BeginTheDayWithWhatNeedsYou', was: '- Look at tomorrow the same way, the evening before.', now: '- Look at tomorrow the same way, the evening before, or at any other day: over the page stand the day before, the day after and a calendar. A day that is over says what was: who came and who left, who cleaned, who stayed on, what was reported and what was fixed, and what was spent. {Genie} can be asked about it too.' },
+    { intent: 'SeeWhatYourHomesEarn', was: '- A home that is listed twice counts once.', now: '- {A reservation} that has no home yet stands on a line of its own, after every home. Once it is over without having got one it counts for nothing, and under the lines stands how many those were and what they said.\n- A home that is listed twice counts once.' },
+    { intent: 'GiveEveryBookingAUnit', was: 'that wears the tag counts.', now: 'that wears the tag counts. They are counted as homes nowhere, and nobody is offered one.' },
     { handle: 'DayByDay', was: 'A page for each day: what you asked and decided,', now: 'A page for each day, each week and each month: what you asked and decided,' },
     { intent: 'SeeAnyDayOnOnePage', was: 'Ask an AI model about a day, such as what did I decide last Friday, and it reads the same page.', now: 'A week and a month stand there the same way, in short: the newest of each part, how many there were in all, and each of their days with its numbers, a press away. A week begins on the day your calendar begins one with.\n\nAsk {an AI model} about a day, such as what did I decide last Friday, and it reads the same page.' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)

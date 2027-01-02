@@ -86,8 +86,14 @@ module.exports = ({ q, pub, payroll, homes, from = { task: async () => null, cle
   // Does a payroll pay for what this member spends for this home (apps/3900242.homes.js)?
   const takes = async (me, home) => { const k = me ? await known() : null; return !!k && !!(await payroll.forHome(me, k, home)); };
   // The number beside the tab: how many are pending, of those the member sees
+  /** What was spent on one day, by the clock of the project that pays it back, as far as this member sees it and nobody declined it, for Today (apps/7970729.js): { rows: [{ hashtag, title, amount, cur, place, who, waits: nobody approved it yet }], sums: { CAD: 24.5 } } @param {any} me @param {string} day */
+  async function spent(me, day) {
+    const k = me ? await known() : null, rows = /** @type {any[]} */ ([]), sums = /** @type {Record<string, number>} */ ({}); if (!k) return { rows, sums }; const all = await payroll.theirs(me, k), got = all.length ? await homes.of(me) : null, named = new Map(((got && got.rows) || []).flatMap(h => h.all.map(x => [x.id, h.t])));
+    for (const x of all) { const b = await payroll.bookOf(k, x); for (const r of await payroll.logged(me, k, x)) if (r.back && !r.every && r.state !== 'declined' && b.dayOf(r.at) === day) { rows.push({ hashtag: r.hashtag, title: r.title, amount: r.amount, cur: r.cur, place: r.refs.map(id => named.get(id)).find(Boolean), who: r.who ? r.who.name : me.name || me.handle, waits: r.state === 'waiting' || undefined }); sums[r.cur] = cents((sums[r.cur] || 0) + r.amount); } }
+    return { rows, sums };
+  }
   async function open(me) { const k = me ? await known() : null; let n = 0; for (const x of k ? await payroll.theirs(me, k) : []) n += await payroll.waiting(me, k, x); return n; }
 
-  return { page, where, act, open, takes };
+  return { page, where, act, open, spent, takes };
 };
 require('../numbers').live(module.exports, { inert, typed, get MOST() { return PAYS.most; } });

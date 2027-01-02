@@ -46,13 +46,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), unit = P.unitsOf(got, today);
     // which are priced together: the units of a multi-unit the tool prices, unless a unit has prices of its own that go out
     const alone = l => { const p = prices.get(l.id); return !!p && p.base > 0 && (p.sync !== false || !(prices.get(l.up) || {}).base); }, groups = new Map();
-    for (const l of got.listings) if (!l.multi) { const key = l.up && !alone(l) && (prices.get(l.up) || {}).base > 0 ? l.up : l.id; groups.set(key, [...(groups.get(key) || []), l]); }
+    for (const l of got.listings) if (!l.multi && !l.waits) { const key = l.up && !alone(l) && (prices.get(l.up) || {}).base > 0 ? l.up : l.id; groups.set(key, [...(groups.get(key) || []), l]); }
     const links = kind => { const out = new Map(); for (const l of got.links) if (l.of === kind) out.set(l.listing, [...(out.get(l.listing) || []), l]); return out; }, newest = (map, ids) => ids.flatMap(id => map.get(id) || []).sort((a, b) => b.id - a.id)[0];
     // (`changed`: what was changed of each at its pricing tool from here, the newest first)
     const set = links(at.aside), changed = await pms.pricesChanged(me, got.listings.map(l => l.id)), dayOf = c => (c ? new Date(c.at).toISOString().slice(0, 10) : ''), market = Object.fromEntries(Object.entries(at.read).map(([k, id]) => [k, links(id)])), leads = new Map(got.priced.map(l => [l.b, l.a]));
     const conns = [...new Set([...got.keepers.values()].flat())], every = await goalsOf(at, conns), usual = SAYS.goal, goalOf = goalIn(got, at.goal, every);
     // how early nights sell: by the city where enough were sold there, else over all of them
-    const live = l => !l.off && !l.inactive, all = got.listings.filter(l => !l.multi && live(l)).map(l => unit(l.id)), whole = P.curveOf(all, today, SAYS.least), cities = new Map();
+    const live = l => !l.off && !l.inactive && !l.waits, all = got.listings.filter(l => !l.multi && live(l)).map(l => unit(l.id)), whole = P.curveOf(all, today, SAYS.least), cities = new Map();
     for (const l of got.listings) if (!l.multi && live(l)) cities.set(l.where, [...(cities.get(l.where) || []), unit(l.id)]);
     const curves = new Map([...cities].map(([k, us]) => [k, P.curveOf(us, today, SAYS.least * 3)]).filter(x => x[1])), said = await rulesNow(at), lines = [];
     for (const [key, of] of groups) {

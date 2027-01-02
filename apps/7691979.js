@@ -60,12 +60,13 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     if (of.size && whys.length) for (const l of await mench.links(q, { entity_type: MENTION, intent_in: [...of.keys()], entity_in: whys }, 'l.intent_in, l.entity_in', 'l.id')) out.set(of.get(N(l.intent_in)), C.WHY.of('@' + l.entity_in));
     return out;
   }
-  async function page(site, me, { days } = {}) {
+  /** GET /api/taskmapper?days=: the checkouts of so many days from today on. `day`: those of one day alone, past or to come (Today, apps/7970729.js) @param {any} site @param {any} me @param {{ days?: any, day?: string }} [query] @returns {Promise<any>} */
+  async function page(site, me, { days, day = '' } = {}) {
     const book = await portfolio.checkoutBook(me);
     if (!book) return { ok: true, loading: true };
     if (book.none) return { ok: true, none: true };
     // the days the page says it shows are the site's; each home goes by the clock where it stands
-    const span = MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span - 1);
+    const span = day ? 1 : MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), here = C.here(own, ms, span - 1), today = day || here.today, to = day || here.end;
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span - 1))]));
     // the task group of each, and what its custom fields name (apps/3900176.js namedIn), as Mench writes it today; a name nothing has there is said as the field has it, and marked (lost)
     const said = sign => [...new Set(book.listings.flatMap(l => (l.names || []).filter(x => x[0] === sign).map(x => low(x.slice(1)))))], groups = book.listings.map(l => low(groupHandle(l.group))).filter(Boolean), handles = [...new Set([...said('@'), ...groups])], tags = said('#');
@@ -89,7 +90,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     // the checkouts, soonest first
     const its = [];
     for (const b of book.bookings) {
-      const l = listings.get(b.listing); if (!booked(b) || !b.out || b.out < l.today || b.out > l.end) continue;
+      const l = listings.get(b.listing); if (!booked(b) || !b.out || b.out < (day || l.today) || b.out > (day || l.end)) continue;
       const here = t => at(t, b), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
       const mine = all$.some(here) ? all$.filter(here) : all$.filter(t => !t.closed);      // (one that references two reservations is the cleaning of the one at its own home, and one of a home its guest has left counts while it is open)
       // a task made by hand or imported for that room that day, where none references the reservation
@@ -112,7 +113,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     its.sort((x, y) => x.b.out.localeCompare(y.b.out) || listOrder.titles(x.l.title, y.l.title));
     const rows = its.map(r => ({ b: bookingOut(r.b), l: listingOut(r.l), state: r.state, look: r.look, how: r.how, tasks: r.all.map(out) }));
 
-    /* The calendar: a line for each home, whether anybody leaves it in these days or not. One that is listed more than once has one, and a multi-unit has one where something stands on it itself. A task stands once: in the
+    /* The calendar: a line for each home, whether anybody leaves it in these days or not. One that is listed more than once has one, and a multi-unit has one where something stands on it itself, as has a listing where reservations only wait for a home. A task stands once: in the
        home it is for, on the day it is due (or was, where it was cancelled), and on every day it was due before it leaves a mark that says where it went (to). A checkout with no task on its day in its home says so there, with the task it
        has elsewhere, if there is one. `is`: how it stands; `why`: what happened to the reservation of one nobody needs */
     const lines = new Map(), stood = new Map(), standing = new Map(its.map(r => [r.b.id, r.state]));
@@ -135,7 +136,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       else put(home, r.b.out, { is: r.state, look: r.look, b: bookingOut(r.b), ...(t ? { task: out(t), to: dayOf(t.due) } : {}) });
     }
     for (const t of works) { const b = t.refs.map(id => byId.get(id)).find(Boolean), home = t.refs.filter(id => listings.has(id)).map(homeOf)[0] || (b && homeOf(b.listing)); if (b && home && t.start && t.state !== 'Cancelled') put(home, t.closed || dayOf(t.start) >= today ? dayOf(t.start) : dayOf(t.due), { task: out(t), b: bookingOut(b), is: t.closed ? 'done' : 'linked', kind: kindOf(t.refs).handle }); }
-    const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, names = [...new Map(of.flatMap(y => y.names || []).map(x => [low(x), x])).entries()].map(([k, x]) => (held.has(k) ? { name: held.get(k).name } : { name: x, lost: true }));
+    const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi && !l.waits)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, names = [...new Map(of.flatMap(y => y.names || []).map(x => [low(x), x])).entries()].map(([k, x]) => (held.has(k) ? { name: held.get(k).name } : { name: x, lost: true }));
       return { h: l.handle, t: l.title, also: also.map(y => y.title), parent: l.parent, names, bare: !of.some(y => y.template) || undefined, off: of.every(y => y.off) || undefined, days }; }).sort((a, b) => listOrder.titles(a.t, b.t));
 
     // what needs a look, each reservation once, and how many tasks there are in these days, and how many of them were cancelled

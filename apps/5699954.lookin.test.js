@@ -11,7 +11,7 @@ const portfolio = {
   reservations: async (who, query) => { asked.push([who.id, query]); if (slow-- > 0) return { ok: true, loading: true };
     return query.view === 'calendar' ? { ok: true, lanes: [
       { t: '1206', parent: '188 Keefer', bars: [stay('Bo', '2026-12-26', '2026-12-28')], blocks: [{ a: '2026-12-29', z: '2026-12-29', why: 'repairs' }] }, { t: '1207', parent: '188 Keefer', bars: [], blocks: [] },
-      { t: '188 Keefer', multi: true, bars: [], blocks: [] }, { t: 'Closed', inactive: true, bars: [], blocks: [] }, { t: 'Full House', bars: [stay('Cy', '2026-12-01', '2027-01-30')], blocks: [] }] }
+      { t: '188 Keefer', multi: true, bars: [], blocks: [] }, { t: 'Closed', inactive: true, bars: [], blocks: [] }, { t: 'Waiting 1', waits: true, bars: [], blocks: [] }, { t: 'Full House', bars: [stay('Cy', '2026-12-01', '2027-01-30')], blocks: [] }] }
       : { ok: true, total: 61, rows: [stay('Anna Lee', '2026-12-28', '2026-12-30'), stay('Bo', '2026-12-28', '2026-12-29', { total: null, listing: { t: '1207', parent: '188 Keefer' } })] }; },
   listings: async () => ({ ok: true, listings: [{ h: 'L1', t: '188 Keefer 1206', full: 'Sea View', where: 'Vancouver, BC', type: 'single', beds: 2, guests: 4, price: 250, cur: 'CAD', ch: ['Airbnb'], tags: ['Pets'], active: true, listed: true }, { h: 'L2', t: 'Old One', active: false, ch: [], tags: [] }] }),
   people: async (who, query) => ({ ok: true, total: 2, rows: [{ name: 'Anna Lee', k: 'Guests', sub: 'anna@x.test · +1 604 555 0101', where: 'Calgary, Canada', n: 2, ls: 1, tags: [] }, { name: 'bo@x.test', k: 'Guests', sub: '', n: 1, ls: 1, tags: [] }] })

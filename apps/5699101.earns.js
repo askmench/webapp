@@ -27,7 +27,7 @@ function homesIn(got, whole = null) {
 function each(got, whole = null) {
   const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), unit = P.unitsOf(got, today), hidden = got.unlisted || new Set(), out = [];
   for (const { its, place } of homesIn(got, whole)) {
-    if (!its.some(l => !l.off && !l.inactive && !hidden.has(l.id))) continue;
+    if (!its.some(l => !l.off && !l.inactive && !l.waits && !hidden.has(l.id))) continue;
     const all = its.map(l => unit(l.id)), own = all.flatMap(u => u.stays), mine = new Set(own.map(s => s.h)), first = own.filter(s => !s.c).reduce((t, s) => Math.min(t, s.a), today);
     const away = all.flatMap(u => u.via).filter(s => !mine.has(s.h)).map(s => ({ ...s, own: true }));      // (a night another listing took: closed, as one its owner stayed there)
     const w = P.windowOf(P.nightsOf([{ stays: [...own, ...away] }], Math.max(today - YEAR, first), today, today, false)), { beds, where } = its[0], { cur } = own.find(s => s.cur) || its[0]; if (w.nights < LEAST.nights || !w.sold || !w.earned || !cur) continue;

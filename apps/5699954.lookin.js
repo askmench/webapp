@@ -58,7 +58,7 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
       const from = dayOf(g.from), to = dayOf(g.to) || (from && shift(from, 1)); if (!from || to <= from) refuse(Sx('SaySayFromWhichNightToWhichDayAs20261226And20266jw3', "Say from which night to which day, as 2026-12-26 and 2026-12-28"));
       const n = Math.min(nights(from, to), MOST.nights), all = Array.from({ length: n }, (_, i) => shift(from, i));
       const got = await read(() => portfolio.reservations(me, { view: 'calendar', status: 'booked', from, days: Math.max(7, n) })), rows = [];
-      for (const l of (got.lanes || []).filter(x => !x.multi && !x.inactive && (!g.words || fits(g.words, x.t, x.parent)))) {
+      for (const l of (got.lanes || []).filter(x => !x.multi && !x.inactive && !x.waits && (!g.words || fits(g.words, x.t, x.parent)))) {
         const booked = all.filter(d => l.bars.some(b => b.in <= d && b.out > d)), blocked = all.filter(d => !booked.includes(d) && l.blocks.some(b => (!b.a || b.a <= d) && (!b.z || b.z >= d))), free = all.filter(d => !booked.includes(d) && !blocked.includes(d));
         rows.push({ free, row: bare({ listing: home({ t: l.t, parent: l.parent }), free: free.length === n ? 'every night' : free.join(', '), booked: booked.length || undefined, blocked: blocked.length || undefined }) });
       }

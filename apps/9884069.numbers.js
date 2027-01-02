@@ -38,7 +38,7 @@ function reckon(homes, today, { days, direct = () => false, worth = new Map(), c
       if (s.a >= from && s.a < today) { t.began++; if (s.c) t.off++; else { t.stays++; t.nights += s.z - s.a; } } if (s.b > from && s.b <= today && !s.c) t.made++;
     }
   }
-  const part = (n, of) => (of ? [n / of * 100, of] : null), money = (sum, of, by = 1) => { const v = of ? inOne(sum, cur, worth) : null; return v === null ? null : [v / by, of]; }, homes$ = homes.filter(h => !h.l.multi && h.till === Infinity).length;
+  const part = (n, of) => (of ? [n / of * 100, of] : null), money = (sum, of, by = 1) => { const v = of ? inOne(sum, cur, worth) : null; return v === null ? null : [v / by, of]; }, homes$ = homes.filter(h => !h.l.multi && !h.waits && h.till === Infinity).length;
   return { cancelled: part(t.off, t.began), occupancy: part(t.sold, t.open), direct: part(t.direct, t.slept), income: money(income, t.slept), night: money(fare, t.priced, t.priced || 1), made: homes.length ? [t.made, t.made] : null, length: t.stays ? [t.nights / t.stays, t.stays] : null, homes: homes.length ? [homes$, homes$] : null };
 }
 /** The currency these homes earn most in @param {any[]} homes @param {Map<string, { worth?: number }>} worth */

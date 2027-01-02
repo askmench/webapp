@@ -71,6 +71,9 @@ const measure = (units, more = {}) => P.measured({ units, goal: 75, curve: null,
     const [house, loft] = r.lines; assert.deepStrictEqual([house.now.next30.n, house.now.next30.s], [60, 11]); assert.deepStrictEqual([loft.now.next30.n, loft.now.next30.s, loft.is.lost, loft.picks.length], [28, 0, 3, 3], "its owner is there two nights, and what was booked and cancelled in the last 30 days is told: two stays that are over, and the one that is off");
     assert.ok(!JSON.stringify(r).includes('guest'), 'nothing of a guest is sent');
   });
+  await test('a listing where bookings wait for a home is none: nothing is said of it, and its nights say nothing of how early others sell', async () => {
+    LISTINGS.push({ id: 40, h: 'Wait', t: 'Wait 1', up: 0, where: 'Vancouver', cur: 'CAD', waits: true }); try { PAST.push(booked(40, 3, 2, -1)); const r = await world().at.page(ME); assert.deepStrictEqual(r.lines.map(l => l.t), ['House', 'Loft', 'Loft B', 'Shed']); } finally { LISTINGS.pop(); PAST.pop(); }
+  });
   await test('a goal is of one listing or of all of them, is written over the last one, and is taken back when it is left empty', async () => {
     const w = world(), goals = async () => { const r = await w.at.page(ME); return [r.goal, ...r.lines.map(l => l.goal)]; }; assert.deepStrictEqual(await goals(), [75, 75, 75, 75, 75]);
     await w.at.act(SITE, ME, { do: 'goal', value: '80' }); await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60%' }); assert.deepStrictEqual(await goals(), [80, 60, 80, 80, 80]); assert.strictEqual((await w.at.act(SITE, ME, { do: 'goal', listing: 'House', value: '60' })).interactions, 0, 'the same again writes nothing');

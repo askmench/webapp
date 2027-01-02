@@ -45,7 +45,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
   async function read(me, at, wait) {
     const got = await portfolio.stock(me, { wait }); if (!got) return null;
     if (got.none) return { got, homes: [], home: new Map() };
-    const homes = homesOf(got.listings, got.ties).map(of => ({ of, top: headsOf(of), on: (headsOf(of).find(l => !l.multi) || of.find(l => !l.multi) || {}).id || 0, may: of.every(l => l.may), items: new Map() })).filter(x => x.on);
+    const homes = homesOf(got.listings.filter((/** @type {any} */ l) => !l.waits), got.ties).map(of => ({ of, top: headsOf(of), on: (headsOf(of).find(l => !l.multi) || of.find(l => !l.multi) || {}).id || 0, may: of.every(l => l.may), items: new Map() })).filter(x => x.on);
     return { got, homes, home: await fill(homes, at) };
   }
   // What stands in some homes ({ of: their listings, items }), into `items`: Map(a listing → its home)

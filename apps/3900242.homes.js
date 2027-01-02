@@ -92,13 +92,14 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
   /** Of the homes of a member (`of`), those they are offered, in the same order: the ones the projects they are placed in clean. A listing says in its Cleaning Task Group which project cleans it, and after that who of it does.
       - Whoever opens a project the home came in for, or made its connection, is offered it, whoever cleans it; and so is whoever its listing names.
       - Everybody else is placed under such a project. Of their own and the ones between, the nearest that cleans anything, itself or by a project under it, offers what it cleans. With it come the homes of the same cities that name no
-        project yet, since somebody may be standing in one, and none of the listings where reservations only wait for a home. Where none of these projects cleans, as in an office, all are offered
+        project yet, since somebody may be standing in one. Where none of these projects cleans, as in an office, all are offered
+      A listing where reservations only wait for a home is none, and nobody is offered it
       @param {any} me @param {{ rows: Home[] } | null} got @returns {Promise<Home[]>} */
   async function offered(me, got) {
     if (!me || !got) return []; const p = await spaces.now(), { in: placed, opens } = await spaces.of(me), low = (/** @type {any} */ v) => String(v || '').toLowerCase(), named = new Map([...p.byId.values()].map(t => [low(t.handle), N(t.id)])), self = low(me.handle);
     const out = /** @type {Set<Home>} */ (new Set()), cleaned = /** @type {Map<number, Home[]>} */ (new Map()), free = /** @type {Home[]} */ ([]), came = new Set(got.rows.flatMap(x => x.at)), put = (/** @type {Home[]} */ list) => { for (const x of list) out.add(x); };
     for (const x of got.rows) {
-      const by = new Set(x.team.map(l => N(named.get(l[0]))).filter(Boolean)); if (!by.size && !x.waits) free.push(x);
+      const by = new Set(x.team.map(l => N(named.get(l[0]))).filter(Boolean)); if (!by.size) free.push(x);
       for (const id of new Set([...by].flatMap(t => [t, ...spaces.above(p, t)]))) cleaned.set(id, [...(cleaned.get(id) || []), x]);
       if (x.own || x.at.some(id => opens.has(id)) || (self && x.team.some(l => l.includes(self)))) out.add(x);
     }
@@ -107,7 +108,7 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
       const theirs = cleaned.get(way.slice(0, end).find(id => cleaned.has(id)) || 0), cities = new Set((theirs || []).map(x => low(x.city)).filter(Boolean));
       put(theirs ? [...theirs, ...free.filter(x => cities.has(low(x.city)))] : got.rows.filter(x => x.at.some(id => way.includes(id))));
     }
-    return got.rows.filter(x => out.has(x));
+    return got.rows.filter(x => out.has(x) && !x.waits);
   }
   const shown = (/** @type {Home} */ { h, t, parent, city, day, next, later, zone, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next: nextOut({ day, next, later, zone }) });      // (next: what a report that waits for the next checkout waits for)
   /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
@@ -158,7 +159,7 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
       @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
   async function page(me, query = {}) {
     if (!me) return { signin: true }; const { only } = query, next = !!query.next, got = await of(me, { next }); if (!got) return { ok: true, loading: true, rows: [] };
-    const fits$ = (/** @type {Home} */ x) => !only || only.has(x.id), rows = (await offered(me, got)).filter(fits$), told = { total: rows.length, checkouts: got.checkouts, ...(rows.length < got.rows.filter(fits$).length ? { part: true } : {}) };
+    const fits$ = (/** @type {Home} */ x) => !only || only.has(x.id), rows = (await offered(me, got)).filter(fits$), told = { total: rows.length, checkouts: got.checkouts, ...(rows.length < got.rows.filter(x => !x.waits && fits$(x)).length ? { part: true } : {}) };
     if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x && fits$(x) ? [shown(x)] : [], ...told }; }
     return { ok: true, rows: find(rows, String(query.find || ''), 30).map(shown), ...told };
   }
