@@ -1836,7 +1836,7 @@ const manage = require('./apps/31912')({ powered: rights.kept, gives: async (run
   leftMenus: { entities: run => leftmenu.entities(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the entities that keep a left menu, and a copied site's own
   idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, names: (me, u) => spacesApp.changes(me, u), after: (...a) => sets.after(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await mench.intents(q, { id }, 'id, body, entity_creator AS creator'); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
-const social = require('./apps/3453406')({ powered: rights.held, ways: rights.ways, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
+const social = require('./apps/3453406')({ powered: rights.held, asks: async id => ((await rights.powers()).some(p => p.id === Number(id) && p.born !== require('./rights').IDEATION) ? Number(id) : 0), ways: rights.ways, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
 Object.assign(api, require('./apps/3445693')({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat, hiddenValue,
   legend, limitedOf, loadSites, lookup, pool, privateFields, q, quiet, readable, slowPool, social, typesNow, under }));      // History: Mench, one interaction after another
 const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, covers, people: ids => accounts(ids),
@@ -2134,7 +2134,7 @@ async function genieTests(me, fresh, going) {
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
-const lastNight = (what, of) => (process.env.RENDER_GIT_REPO_SLUG === updates.REPO ? outside(what, () => updates.nights(of.file, of.tool)) : null);      // what GitHub tried, where the code of Mench is kept and nowhere else
+const lastNight = (what, of) => (process.env.RENDER_GIT_REPO_SLUG === updates.REPO ? outside(what, () => updates.nights(of.file, of.tool, undefined, of.events)) : null);      // what GitHub tried, where the code of Mench is kept and nowhere else
 // what waits for somebody's word before it is written on Mench (`waits`, tray.js) is missing on purpose, and no test counts it
 const onPurpose = new Set(Object.keys(tray.waits).map(w => w.toLowerCase()));
 const healthOf = require('./apps/3904955'), testWorld = {

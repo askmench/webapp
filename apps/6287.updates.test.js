@@ -20,6 +20,10 @@ async function nightly() {
   is(await night([run(1, 'failure'), run(0)], { 1: [line('failure', 'The bar stands at the foot', 'it does\n not'), line('warning', 'x', 'y', '.github'), quit], 0: well }), [['31', false, 'The bar stands at the foot: it does not', '1'], '30', '1', 3, first]);
   is(await night([run(1), run(0)], { 0: well }), [['30', true, 'All 7 work', '0'], '30', '1', 5, first], 'a night on which nothing was ready said nothing'); is((await night([run(1, 'failure')], { 1: [quit] })).slice(0, 3), [null, '31', '1'], 'nor did one that was cut off');
   await assert.rejects(night([run(1)], { 1: 'none' }), /502/, 'and where GitHub does not say, it is not guessed'); n++;
+  // what is tried after every push as well: the runs of both kinds are asked for, and the newest of them all speaks
+  const by = { schedule: [run(0)], push: [run(2), run(1)] }, kinds = [], both = require('./6287.updates')({ q: async () => [], pool: null, pub: null, home: () => 1, bosses: async () => [], client: async () => null, models: async () => [], fetch: async url => { const p = url.replace('https://api.github.com/repos/askmench/webapp', ''), id = N((/\/(?:runs|check-runs)\/(\d+)/.exec(p) || [])[1]), kind = (/event=(\w+)/.exec(p) || [])[1]; if (kind) kinds.push(kind);
+    return { ok: true, status: 200, json: async () => (/\/jobs$/.test(p) ? { jobs: [{ id: id + 70 }] } : /annotations$/.test(p) ? (id - 70 === 2 ? well : []) : { workflow_runs: by[kind] || [] }) }; } }), r = await both.nights('it.yml', T, 5, ['schedule', 'push']);
+  is([r.last.page.slice(-1), r.last.says, r.since.slice(8, 10), r.page.slice(-1), kinds], ['2', 'All 7 work', '30', '2', ['schedule', 'push']], 'the newest of a night and of what followed a push');
 }
 (async () => { await nightly(); if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('the updates of the site: ' + n + ' tests passed'); })().catch(e => { console.error(e); process.exit(1); });
 async function whole(url) {

@@ -640,6 +640,7 @@
     if (was && verb === 'followIntent' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.intent), Tx('SayUnfollow', "Unfollow"), Tx('SayTheIntentsThatReferenceItLeaveYourFollowingY09c3', "The {intents} that reference it leave your {Following}. You can follow it again at any time.")))) return;
     // once it is written the numbers are the server's own, and the page of an entity is read again behind the press: what its menu offers follows from it
     const { intent, entity } = b.dataset, alone = b.closest('.fsteps') || b.hasAttribute('data-inrow'), ai = b.hasAttribute('data-ai'), here = location.pathname;
+    if (verb === 'follow' && !was && b.dataset.asks) return late('supAsk', { power: b.dataset.asks });      // a superpower is asked for: its Follow opens the window that asks (apps/10957.page.js). Pressed anywhere else, the refusal offers the same (wayOn, page/start.js)
     actTell(verb, intent ? { intent } : { entity }, !was, r => {
       if (verb === 'followIntent') stepDone(); else if (!intent) { if (alone) stepDone(); else if (location.pathname === here) render(); sugAgain(); }
       if (verb === 'follow' && r.on && ai) late('aiOpen', entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be

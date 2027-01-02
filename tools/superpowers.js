@@ -10,8 +10,8 @@
 //   taken back        refused again
 //   for one project   where it can be given so (@HeldWithinSpaces), by the head and not by the administrator: done there
 //   with a yes first  where it can wait (@CanWaitForAYes): nothing is done, a message waits for the yes of the head, and nothing is done after their no. Of some the yes is said, and it is done then
-// and a stranger who was given one for that project does nothing in it. A superpower that stands on Mench and is not tried here is a fault as well: whoever makes one says here how it is tried.
-// GitHub runs it every night on the file mench.com gives out (.github/workflows/superpowers.yml), and a door that is open and should be shut, or shut and should be open, is told to whoever runs the site by Mench Tests (@TestEverySuperpower).
+// and a stranger who was given one for that project does nothing in it. Nor does whoever presses Follow on one hold it by that: they are told which one to ask for. A superpower that stands on Mench and is not tried here is a fault as well: whoever makes one says here how it is tried.
+// GitHub runs it every night on the file mench.com gives out, and after every push with the code that was pushed (.github/workflows/superpowers.yml), and a door that is open and should be shut, or shut and should be open, is told to whoever runs the site by Mench Tests (@TestEverySuperpower).
 'use strict';
 const { people, byHand } = require('./proof'), { noted } = require('./iphone'), sleep = ms => new Promise(r => setTimeout(r, ms)), word = () => Math.random().toString(36).slice(2, 7), short = (r, n = 260) => JSON.stringify(r === undefined ? null : r).slice(0, n);
 const day = k => new Date(Date.now() + k * 86400000).toISOString().slice(0, 10), CLIENT = 'demoCustomer', HELD = 1300;      // HELD: how long a site takes, at the most, to hear of what was just said (ms)
@@ -175,6 +175,12 @@ async function proof(x, { log = () => {}, only = null, tries: all$ = TRIES(x), p
     const p = powers.find(x$ => x$.born === 'superpowerofguestanswering'), press = () => all$.GuestAnswering[0](mate), r = await mate.post('/api/superpowers', { do: 'ask', power: p.id, space, why: 'They write to me' }), again = await mate.post('/api/superpowers', { do: 'ask', power: p.id, space });
     if (!r.ok || again.ok) no('a superpower was not asked for, or twice', { r, again }); else { await sleep(pause); const card = (await head.get('/api/intent/' + r.ask)).waits || {}, self = await mate.post('/api/superpowers', { do: 'answer', ask: r.ask, yes: true }), yes = await head.post('/api/superpowers', { do: 'answer', ask: r.ask, yes: true, first: true }); await sleep(pause); const now = await press();
       if (!card.yours || card.kind !== 'power' || self.ok || !yes.ok || typeof now.waits !== 'string') no('a superpower that was asked for was not given by the yes of whoever runs the project, with a yes first as they said', { card, self, yes, now }); else log('ok   asked for, and given'); }
+  }
+  // somebody's own Follow of a superpower gives nothing: it is refused and not written, the refusal names that superpower so that it can be asked for, and its page says that its Follow asks
+  if (!only) {
+    const p = powers.find(x$ => x$.born === 'superpowerofguestanswering'), r = await stranger.post('/api/act', { verb: 'follow', entity: p.handle, on: true }); await sleep(pause);
+    const page = await stranger.get('/api/entity/' + p.handle), so = page.social || {}, may = (((await stranger.get('/api/me')).entity || {}).powers || []).includes('mayanswerguests');
+    if (r.ok !== false || !r.lacks || r.lacks.power !== p.id || so.asks !== p.id || (so.rel || {}).follow || may) no('Follow on a superpower gave it, or did not say which one to ask for', { r, asks: so.asks, follows: (so.rel || {}).follow, may }); else log('ok   followed, and asked for in place of that');
   }
   for (const [born, { name }] of tries) if (!only && !powers.some(p => p.born.slice('superpowerof'.length) === born)) no('there is no superpower for what tries ' + name);
   return { n, wrong };

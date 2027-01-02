@@ -173,11 +173,16 @@ module.exports = {
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
+    // a setting of a space that comes down to the spaces under it (apps/5734145.js, comesDown). It stands with the lists of Spaces, which is 7755031 on mench.com
+    { handle: 'SettingsThatComeDown', name: 'Settings That Come Down', cover: 'far fa-arrow-down-to-line', under: [[7755031, 3]], bio: 'What {a space} says of one of these holds for the {spaces} under it as well, until one of them says its own. Place a setting of {a space} here, and it comes down from then on. Its time zone always does.' },
+
     // a record a connection brought in brings the records it stands under, a stay its home and its guest (apps/7723776.context.js, of)
     { handle: 'RecordsFollowedFromARecord', name: 'Records Followed from a Record', cover: 'far fa-diagram-project', under: [['ContextLimits', 54, '4']], bio: 'How many records {an AI model} is told of beside a record an {intent} references, such as the home and the {guest} of a {reservation}, each with what it says of itself.' },
   ],
   /** @type {any[][]} */ links: [
     ...genie.links,
+    // the currency and the language of a space come down to the spaces under it (apps/5734145.js)
+    ['SettingsThatComeDown', 'ProjectCurrency', 1], ['SettingsThatComeDown', 'ProjectLanguage', 2],
     // the three that stood typed in apps/7887041.js
     ['AppsThatWaitInAtWork', 'GenieAI', 1], ['AppsThatWaitInAtWork', 'ContextServer', 2], ['AppsThatWaitInAtWork', 'FactCheck', 3],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
@@ -305,6 +310,10 @@ module.exports = {
     { intent: 'AnswerEveryoneFromOneInbox', was: 'A green one says that it became one, and opens it.\n- The three dots beside', now: 'A green one says that it became one, and opens it. Once the {task} is done, the {conversation} of the {guest} who wrote that {message} is pending again, so that somebody tells them.\n- The three dots beside' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
+    // Follow on a superpower asks for it, each is tried after every push as well, and a space goes by the currency and the language of the one above it (apps/3453406.js, .github/workflows/superpowers.yml, apps/5734145.js)
+    { intent: 'DecideWhoMayDoWhat', was: '- Whoever may not do a thing asks for it where they meet it.', now: '- Whoever may not do a thing asks for it where they meet it, or presses Follow on the {superpower}, which asks for it as well.' },
+    { intent: 'DecideWhoMayDoWhat', was: '- Every night each superpower is tried on a new Mench, with it and without.', now: '- Every night, and after every change of the code, each {superpower} is tried on a new {Mench}, with it and without.' },
+    { intent: 'PutPeopleInProjects', was: 'and a home whose PMS says where it stands by the clock there.', now: 'and a home whose {PMS} says where it stands by the clock there. Its currency and its language come down the same way: {a space} that says none goes by those of the one above it, and its settings say whose they are.' },
     // a reservation an intent references brings its home and its guest (apps/7723776.context.js, of)
     { intent: 'KnowWhatAnAIModelIsShown', was: 'what people wrote before what {AI models} answered.', now: 'what people wrote before what {AI models} answered. {A reservation} brings its home and its {guest} along, each with what is known of it, for whoever may read them.' },
   ],

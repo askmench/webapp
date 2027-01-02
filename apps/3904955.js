@@ -546,5 +546,5 @@ module.exports = (x, { keep = 20000, each = 15000, atOnce = 3, again = 10, withi
   return { run, last, going, brief };
 };
 // the nightly runs of GitHub that press through the left menu and try every superpower (.github/workflows), each with the tool that says how it went
-const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' }, SUPERPOWERS = { file: 'superpowers.yml', tool: 'tools/superpowers.js' };
+const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' }, SUPERPOWERS = { file: 'superpowers.yml', tool: 'tools/superpowers.js', events: ['schedule', 'push'] };      // (every superpower is tried after every push as well)
 Object.assign(module.exports, { RUN, ROWS, IPHONE, SUPERPOWERS, shell, within, pass, fail, waits, list, ago, trial: journeys.trial });

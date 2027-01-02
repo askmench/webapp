@@ -91,6 +91,7 @@ module.exports = ({ q, pool, pub, rights, person, send, settled, titles, called 
   /** What somebody was refused, as their page is told it: the superpower that would do, which they can ask for, and the space it is for. Nothing where no superpower gives it @param {any} me */
   async function lacking(me) {
     const l = me && me.lacks; if (!l || l.waits || me.viaKey || me.viaLoop) return undefined; const all = (await rights.powers()).filter((/** @type {any} */ x) => x.born !== IDEATION), opens = (/** @type {any} */ x) => !!l.app && x.under.some((/** @type {any} */ y) => y.app === l.app);      // (an app stands under the superpower that opens it, or under the action it does)
+    if (l.power) { const one = all.find((/** @type {any} */ x) => x.id === N(l.power)); return one ? { power: one.id, name: one.name } : undefined; }      // (their own Follow of a superpower: that one is what they lack)
     const a = (await rights.actions()).find((/** @type {any} */ x) => (l.app ? opens(x) : x.born === l.action)), p = all.find(opens) || (a && all.find((/** @type {any} */ x) => a.under.some((/** @type {any} */ y) => y.id === x.id))); if (!p) return undefined;
     const t = l.space ? (await spaces.now()).byId.get(l.space) : null; return { power: p.id, name: p.name, ...(t ? { space: t.handle } : {}) };
   }
