@@ -293,7 +293,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     ['CodeCheck', (site, me, loop, refs, minute) => codeCheck.loopRun(site, me, loop, minute * 60000), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time"), true]      // parts of the code read by an AI model, its changes in a pull request that waits, or goes live by itself (apps/3904406.codecheck.js, codeDue)
   ];
   // what a loop says on its lines: when, only if, do, ask first (3904406.lines.js). Its works are these, and the two a run does in its own place
-  const linesOf = require('./3904406.lines'), lines = linesOf({ q, made, works: { CheckoutCleaningSync: (checkout || {}).SAYS || {}, NewModels: {}, ...Object.fromEntries(WORKS.map(([h]) => [h, {}])) } });
+  const linesOf = require('./3904406.lines'), lines = linesOf({ q, made, works: { CheckoutCleaningSync: require('./7691979.checkout').SAYS, NewModels: {}, ...Object.fromEntries(WORKS.map(([h]) => [h, {}])) } });
   // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.coding.js, settle). As the writer of its loop. Nothing more of a
   // loop that is paused goes live, and what went live is still looked after
   async function codeDue() {
