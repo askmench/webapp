@@ -47,6 +47,8 @@ const as = (app, work, always = false) => { const s = hand.getStore(); return ha
 // so that what it left running goes by the app it belongs to
 const enter = (app, acts = false) => { const acting = acts && idOf(app) ? { app: idOf(app) } : undefined; hand.enterWith({ app: idOf(app) || own, acting, does: held() }); return () => { if (acting) acting.app = 0; }; };
 const now = () => { const s = hand.getStore(); return !s ? own : (s.acting && s.acting.app) || s.app; };
+// is the work in hand done by an app that acts for its member, and not by themselves?
+const acting = () => { const s = hand.getStore(); return !!(s && s.acting && s.acting.app); };
 // run `work` as what was done in an app at a moment that has passed ('2026-12-31T17:00:00.000Z'). What it leaves running after its end is of now, as everything else is
 const when = async (at, app, work) => { const then = { app: idOf(app) || own, at: new Date(at).toISOString(), acting: undefined, does: held() }; try { return await hand.run(then, work); } finally { then.at = ''; } };
 // the moment of what is being done: that one, or now
@@ -126,4 +128,4 @@ function directory({ q, home, include }) {
   return { read, find, acts, ofRequest };
 }
 
-module.exports = { as, enter, now, when, moment, mine, stands, stamp, track, through, writes, directory };
+module.exports = { as, enter, now, acting, when, moment, mine, stands, stamp, track, through, writes, directory };

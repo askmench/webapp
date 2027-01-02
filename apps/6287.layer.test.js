@@ -101,15 +101,15 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
   await test('a request of an app that acts for its member is all its doing, whichever window it goes through, until it is answered', async () => {
     const { pool, sent } = fakePool(), later = []; L.track(pool); let done = () => {};
     await (async () => {
-      await tick(1); done = L.enter(70, true); assert.strictEqual(L.now(), 70);
+      await tick(1); done = L.enter(70, true); assert.deepStrictEqual([L.now(), L.acting()], [70, true]);
       await L.as(5, async () => { assert.strictEqual(L.now(), 70, 'the window an intent is written in'); await pool.query('SELECT mench.append(1, 2, 3)'); await L.as(6, () => pool.query('SELECT mench.append(1, 2, 3)')); });
-      await L.as(9, async () => { assert.strictEqual(L.now(), 9, 'a run of a loop'); await L.as(5, async () => assert.strictEqual(L.now(), 5)); }, true);
+      await L.as(9, async () => { assert.deepStrictEqual([L.now(), L.acting()], [9, false], 'a run of a loop'); await L.as(5, async () => assert.strictEqual(L.now(), 5)); }, true);
       await L.as(null, async () => assert.strictEqual(L.now(), 0));
       L.as(5, () => setTimeout(() => later.push(L.now()), 6)); setTimeout(() => later.push(L.now()), 6);
     })();
     done(); await tick(12); assert.deepStrictEqual(later, [5, 70], 'what it leaves running is of the app it belongs to');
     assert.deepStrictEqual(sent.map(x => x[1]), ['SELECT mench.append_via(70, 1, 2, 3)', 'SELECT mench.append_via(70, 1, 2, 3)']);
-    await (async () => { await tick(1); L.enter(70); await L.as(5, async () => assert.strictEqual(L.now(), 5, 'any other app is the page in front and nothing more')); })();
+    await (async () => { await tick(1); L.enter(70); await L.as(5, async () => assert.deepStrictEqual([L.now(), L.acting()], [5, false], 'any other app is the page in front and nothing more')); })();
   });
 
   // Mench's apps: @apps (10) lists Home, Listings, the app born ListingChannels and called Channels today, and the one born Channels and called Ratings

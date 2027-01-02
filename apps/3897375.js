@@ -47,7 +47,7 @@ const often = require('../often');
 const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, INTENT, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, GRANT, LISTED_INTENT: LISTED } = ID;
 const letsIn = require('../limits');                          // which references let somebody read an intent, as Mench says it
 const together = require('../together');
-const { made, apart } = require('../memory'), { moment } = require('./6287.layer');
+const { made, apart } = require('../memory'), { moment, acting } = require('./6287.layer');
 const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
@@ -907,8 +907,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p), moved }, task, node, isClosed(want));
       let task_state = await stateNow(task), since;
       if (k.time) {
-        // a line that whoever has it checks says that they are at it: their clock starts, as if they had set it to Working. One that runs on another task goes on there, and one they left running here before they came back is another stretch
-        const checks = changed && node !== task && want === 'Finished' && stand.may.time && !me.viaKey && !me.viaLoop && !isClosed(task_state), [on] = checks ? await time.of(run, k.time, { who: me.id, running: true }) : [], back = !!on && String(on.task) === String(task.id) && !!(await leftAt(run, on, nowIso, stand.at));
+        // a line that whoever has it checks says that they are at it: their clock starts, as if they had set it to Working. One that runs on another task goes on there, and one they left running here before they came back is another stretch. What an agent or an app checks for them is no work of theirs
+        const checks = changed && node !== task && want === 'Finished' && stand.may.time && !me.viaKey && !me.viaLoop && !acting() && !isClosed(task_state), [on] = checks ? await time.of(run, k.time, { who: me.id, running: true }) : [], back = !!on && String(on.task) === String(task.id) && !!(await leftAt(run, on, nowIso, stand.at));
         if (back) interactions += await stop(run, site, me, k, on, nowIso);
         if (checks && (back || (!on && goes.at(stand.at).says('starts', (await far()).is)))) { if (task_state !== 'Working') { await write(task, to = task_state = 'Working'); done = { id: N(task.id), hashtag: task.hashtag }; } await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start: nowIso }); interactions++; since = nowIso; }
         if (task_state !== 'Working') for (const x of await runningOn(task.id)) interactions += await stop(run, site, me, k, x, nowIso);
