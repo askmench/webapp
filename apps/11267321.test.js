@@ -72,8 +72,8 @@ async function whole(url) {
     await test('it is tried on whoever asks for that, and nobody else', async () => { await save({ what: 'care', who: ['Ana'], how: ['email'] }); await act({ do: 'try', tag: 'Alert5' }); assert.deepStrictEqual(sent.map(x => x.slice(0, 2)), [['email', U.Shervin]]); assert.match(sent[0][2].text, /Nothing happened/); });
     await test('a report that cannot wait is said at once, of the homes of that space alone, and once', async () => {
       clear(); await save({ what: 'fix', who: ['Ana'], how: ['email', 'text'] }); const then = new Date(Date.now() + 1000).toISOString(); for (const h of ['Leak', 'Elsewhere', 'Old']) await add(U.Zed, ID.INTENT, { v: '#' + h + '\nx' });
-      S.urgent = [{ tag: 'Leak', title: 'Report an issue: Loft 5: The tap drips', names: ['loft5', 'FixRequest'], time: then }, { tag: 'Elsewhere', title: 'Report an issue: Other', names: ['Other'], time: then }, { tag: 'Old', title: 'Old', names: ['Loft5'], time: '2026-01-01T00:00:00Z' }];
-      await app.look(); assert.deepStrictEqual(sent.map(x => x.slice(0, 2)), [['email', U.Ana], ['text', '+16045550100']]); assert.match(sent[0][2].text, /Report an issue: Loft 5: The tap drips\n\nhttps:\/\/test\.com\/fix/); assert.doesNotMatch(sent[0][2].text, /Other|Old/); clear(); clock += 3600000; await app.look(); assert.strictEqual(sent.length, 0);
+      S.urgent = [{ tag: 'Leak', title: 'Report an issue: Loft 5: The tap drips', why: 'Today', names: ['loft5', 'FixRequest'], time: then }, { tag: 'Elsewhere', title: 'Report an issue: Other', names: ['Other'], time: then }, { tag: 'Old', title: 'Old', names: ['Loft5'], time: '2026-01-01T00:00:00Z' }];
+      await app.look(); assert.deepStrictEqual(sent.map(x => x.slice(0, 2)), [['email', U.Ana], ['text', '+16045550100']]); assert.match(sent[0][2].text, /Report an issue: Loft 5: The tap drips \(Today\)\n\nhttps:\/\/test\.com\/fix/); assert.doesNotMatch(sent[0][2].text, /Other|Old/); clear(); clock += 3600000; await app.look(); assert.strictEqual(sent.length, 0);
     });
   } finally { await pool.end(); }
 }

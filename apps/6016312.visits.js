@@ -92,7 +92,7 @@ module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, work = { c
     if (own) return said.add(site, me, form.x.key, told(own.h), null, { also, ...answers });
     if (!sends(from) || !through(x.home.id)) throw tooMany(); const [by] = await mench.entities(q, { id: me ? me.id : x.me.conn }, 'id, handle');
     const done = await said.add(site, x.me, form.x.key, told(x.home.h), { id: N(by.id), handle: by.handle }, { also, ...answers, says: me ? '' : Sx('SaySentWithNoAccountThroughTheLinkOfThisListing6wt3', "Sent with no account, through the link of this {listing}.") });
-    log('[forms] #' + form.tag + ' was sent for entity ' + x.home.id + ' by its link' + (stay ? ', about a stay' : '')); return { ok: true, hashtag: me ? done.hashtag : undefined, says: done.to ? Sx('SayKnowsAboutItNow19ag', "{} knows about it now.", done.to.name) : '' };
+    log('[forms] #' + form.tag + ' was sent for entity ' + x.home.id + ' by its link' + (stay ? ', about a stay' : '')); return { ok: true, hashtag: me ? done.hashtag : undefined, says: done.to ? Sx('SayKnowsAboutItNow19ag', "{} knows about it now.", ((!me && done.of) || done.to).name) : '' };
   }
   /** A photo or a video for such a form, as the body of a request (server.js). `keep(who)` takes it in, sealed, and writes it as that entity's @param {any} body { form, on } @param {string} from @param {(who: number) => Promise<any>} keep */
   async function photo(body, from, keep) {

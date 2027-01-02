@@ -85,9 +85,9 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
       const out = []; for (const w of await waiting(me, p)) if (Date.parse(w.time) > a.at) out.push({ of: { intent: w.reading }, home: w.listing || '', says: (w.listing ? w.listing + ': ' : '') + line(w.asked), quote: w.asked, reply: w.reply || '', left: w.person || w.note || '', url: await at(site, 'draft', w) });
       return out;
     },
-    // what was reported of one of its homes since the alert was written, and cannot wait (apps/7938657.from.js)
+    // what was sent about one of its homes since the alert was written, with an answer that cannot wait: a report, a review of its cleaning, whatever a form says so of (apps/7938657.from.js)
     async fix(me, p, a, site) {
-      const out = []; for (const x of await urgent(a.at)) { const l = (p.listings || []).find(l => x.names.some(h => low(h) === low(l.h))); if (l) out.push({ of: { intent: x.tag }, home: l.t || '', says: line(x.title), url: await at(site, 'fix', x) }); }
+      const out = []; for (const x of await urgent(a.at)) { const l = (p.listings || []).find(l => x.names.some(h => low(h) === low(l.h))); if (l) out.push({ of: { intent: x.tag }, home: l.t || '', says: line(x.why ? x.title + ' (' + x.why + ')' : x.title), url: await at(site, 'fix', x) }); }
       return out;
     }
   };
