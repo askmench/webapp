@@ -2152,7 +2152,7 @@ const healthOf = require('./apps/3904955'), testWorld = {
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await mench.entities(q, { id: want }, 'id')).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.active_entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),
-  numbers: async () => numbers.look(q),                       // the numbers the site decides by: how many Mench holds, and which it holds no more (numbers.js)
+  numbers: async () => { for (const load of Object.values(require('./apps/3901682.pages').PARTS)) load(); return numbers.look(q); },      // the numbers the site decides by: how many Mench holds, and which it holds no more (numbers.js). A page of a phone app is loaded once a phone asks for it, and goes by numbers too
   whose: () => whoseCode.both(q, appStore.screens()),           // whose each file of the code is, and which app has none (apps/6287.code.js)
   linksSay: async () => linksSay.look(q),                     // what links say by naming an entity: how many the code names, and which Mench does not hold (named.js)
   copy: async () => ({ on: media.apart.on(), night: await copies.last() }),      // the copy of the last night, and what came of comparing what the pages read with Mench (apps/7880109.js)

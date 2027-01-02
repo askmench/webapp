@@ -49,6 +49,11 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
     // a file of names takes the later of two in silence, and a number that two things go by is then another for the first of them
     const own = [...fs.readFileSync(path.join(__dirname, 'numbers.test.json'), 'utf8').replace(/\{[^{}]*\}(?=,)/g, '{}').matchAll(/"([A-Za-z0-9]+)":/g)].map(m => m[1]); assert.deepStrictEqual(own.filter((h, i) => own.indexOf(h) !== i), [], 'there is a number of that name already: give this one a name of its own');
   });
+  await test('a page of a phone app, which is loaded once a phone asks for it, is among those that say which numbers they go by', () => {
+    for (const load of Object.values(require('./apps/3901682.pages').PARTS)) load();
+    const named = fs.readdirSync(path.join(__dirname, 'apps')).filter(f => /\.onphone\.js$/.test(f)).flatMap(f => [...fs.readFileSync(path.join(__dirname, 'apps', f), 'utf8').matchAll(/require\('\.\.\/numbers'\)\(\{([\s\S]*?)\}\)/g)].flatMap(m => [...m[1].matchAll(/'([A-Za-z0-9]+)'/g)].map(x => x[1])));
+    assert.ok(named.length > 5); assert.deepStrictEqual(named.filter(h => !numbers.asked.has(h.toLowerCase())), [], 'put its page among PARTS in apps/3901682.pages.js: until then Mench Tests says that nothing goes by them');
+  });
   await test('no number that decides is typed in the code', () => {
     // how the program goes about its own work, or what a standard fixes: no decision of anybody's
     const WORK = new Set(['memory.js: MOST = 8000', 'once.js: MOST = 5000', 'apps/4341.pulse.js: MOST = 4000', 'apps/6172865.asked.js: MOST = 400', 'server.js: COUNT_MOST = 4000', 'apps/7694841.oauth.js: NAME_MOST = 60', 'apps/7694841.oauth.js: URI_MOST = 400', 'apps/7694841.oauth.js: STATE_MOST = 2000']);
