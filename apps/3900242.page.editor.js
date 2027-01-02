@@ -9,6 +9,7 @@
   views.listingeditor = async () => {
     document.title = W('ListingEditor') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
+    if (!drawnPage.startsWith('listingeditor/') && !narrowTold('listingeditor')) Object.assign(pk, { genie: 'on', pms: 'active' });      // come to from anywhere else, it opens on the listings Genie is on for that their PMS keeps active, unless its address says otherwise
     const part = edPart(), asked = edAsk(part.key), held = ed.had.get(asked), r = held || await get(asked), not = pfNot('ListingEditor', 'listingeditor', r, Tx('SayListingsAreChangedHereByWhoeverMadeTheConnec4pr5', "{Listings} are changed here by whoever made the {connection} that brings them in.")); if (not) return not;
     if (!r.rows.length) return pfNone('ListingEditor');
     const same = !!ed.data && ed.data.part === r.part; if (!same) ed.col = typedAt('col');      // (a column looked for in one sheet is none of the next, unless its address says so: a tag that was opened in the Checklist from another tab)
@@ -53,7 +54,7 @@
   const edMoved = (r, i, x) => String(edWas(r, i)) !== String(x.was);
   function edTook() { for (const [key, x] of ed.now) { const r = edRow(x.h), i = ed.data.cols.findIndex(c => c.p === x.p && c.k === x.k); if (r && i >= 0 && String(x.to) === String(edWas(r, i))) ed.now.delete(key); } edFilters(); edGives(); edBar(); }
   const edDraw = () => { grDraw(); edFilters(); edGives(); edBar(); };
-  narrows('listingeditor', { in: ed, redraw: () => { edDraw(); edAgain(); }, keys: { q: {}, col: { typed: true, wide: null }, ...PK_KEYS, from: { as: 'conn', says: v => menuSay('ListingsFilters', 'src') + ': ' + ((ed.data.connections.find(c => c.h === v) || {}).name || v) },
+  narrows('listingeditor', { in: ed, redraw: () => { edDraw(); edAgain(); }, keys: { q: {}, col: { typed: true, wide: null }, ...PK_KEYS, pms: { ...PK_KEYS.pms, base: 'active' }, from: { as: 'conn', says: v => menuSay('ListingsFilters', 'src') + ': ' + ((ed.data.connections.find(c => c.h === v) || {}).name || v) },
     every: { get: () => (ed.every ? '1' : ''), set: v => { ed.every = !!v; }, wide: null }, sort: { wide: null, get: () => grSort(() => edSheet).get(), set: v => grSort(() => edSheet).set(v) } } });
   function edReady(same) {
     $('edq').value = ed.q; gridOn(edSheet, same); edFilters(); edGives(); edPoll(); const on = $('edparts').querySelector('[aria-current]'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
