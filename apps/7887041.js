@@ -9,7 +9,7 @@
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
-const N = Number, WAITS_IN = ['genieai', 'contextserver', 'factcheck'];
+const SLOW = 1000, N = Number, WAITS_IN = ['genieai', 'contextserver', 'factcheck'];
 const mench = require('../interactions');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 
@@ -19,7 +19,8 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offer
   async function of(site, me, day = '') {
     if (!me || !me.id || me.viaKey) return null;
     /** @template T @param {string} what @param {() => Promise<T>} read @returns {Promise<T | null>} */
-    const read = (what, read) => read().catch(e => { log('[work] ' + what + ' could not be read: ' + String((e && e.message) || e).slice(0, 160)); return null; });
+    const began = Date.now(), slow = (/** @type {string} */ what, /** @type {number} */ since) => { const ms = Date.now() - since; if (ms > SLOW) log('[work] ' + what + ' took ' + ms + ' ms'); };      // (what keeps the page waiting is said in the server's log, by what it is and never whose)
+    const read = (what, read) => read().finally(() => slow(what, began)).catch(e => { log('[work] ' + what + ' could not be read: ' + String((e && e.message) || e).slice(0, 160)); return null; });
     const [work, asked, map, signs, runs, inApps, asks$, lefts$, clashes$, checks$, questions$] = await Promise.all([read('what AI models do', () => ai.workOf(me, { failed: SHOWS.failed, done: SHOWS.done })), read('what waits at a connection', () => acts.waiting(me)), read('who asks to join', () => spaces.now()),
       read('the agreements', () => agreements.waiting(me)), read('the loops', () => loops(me)), read('what waits in other apps', () => counts(site, me, WAITS_IN.join(','), day)), read('what others propose', () => offers(me)), read('what answers left to them', () => lefts(me)), read('what cannot both hold', () => clashes(me)), read('what is to be checked', () => checks(me)), read('what is asked of them', () => questions(me))]);
     /** @type {Record<string, any[]>} */ const out = { waits: [...((work || {}).waits || [])], now: [...((work || {}).now || [])], failed: [...((work || {}).failed || [])], done: [...((work || {}).done || [])] };
@@ -33,7 +34,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offer
     for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? (r.fine ? null : out.failed) : ['found', 'part'].includes(r.state) && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', part: r.state === 'part' || undefined, intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
-    const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));
+    const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD), { lean: true }) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));
     const people = await names([...new Set(all.map(x => x.who).filter(Boolean))]);
     /** @type {Record<string, any[]>} */ const told = {};
     for (const [state, lines] of Object.entries(out)) told[state] = lines.filter(x => (!x.intent || cards.has(x.intent)) && (!x.answer || cards.has(x.answer)) && (!x.who || people.has(x.who))).sort((a, b) => (b.at || Infinity) - (a.at || Infinity) || 0).slice(0, SHOWS.most)
