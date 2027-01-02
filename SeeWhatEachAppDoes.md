@@ -2390,6 +2390,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
 - Share a connection with projects, and their people read what it brings in. Only you manage it.
 - Name a connection and an AI model in one intent, and the model answers from it. What it wants to change there waits for your yes.
+- What a service cannot be told from here yet can be found out. Whoever may approve connectors names Connectors and an AI model in one intent that they alone read, and says what the service is to do. One of their AI models that looks things up reads what the maker of the service wrote, on their own key. They see the line that would be kept and what would be sent, and it is kept once they say yes. From then on it can be asked for, and is sent each time after a yes of its own. It goes by two skills, and does nothing before those are approved in Skills.
 - To connect an AI model, the window leads you to the page where its maker gives you a key. Once saved, a key or a password is shown to nobody.
 - For Gmail, a calendar or a folder at Google, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at Google.
 - Set a kind such as tasks or saved replies to None, and what the connection brought in of it can be deleted there, for good and with every word in it. Nothing changes at the service.
