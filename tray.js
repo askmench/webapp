@@ -133,6 +133,8 @@ module.exports = {
     { handle: 'FormatWebm', name: 'webm', cover: 'far fa-file-video', under: [['MediaFormat', 21, 'webm']], bio: 'A film in the format WebM.' },
     { handle: 'FormatWeba', name: 'weba', cover: 'far fa-file-audio', under: [['MediaFormat', 22, 'weba']], bio: 'A sound in the format WebM, as a browser records a voice note.' },
     { handle: 'FormatM4a', name: 'm4a', cover: 'far fa-file-audio', under: [['MediaFormat', 23, 'm4a']], bio: 'A sound in the format MPEG-4, as a phone records a voice note.' },
+    // what Search says of an entity it found by a handle it went by before (apps/7256.js, onceCalled)
+    { handle: 'CalledBefore', name: 'Called Before', cover: 'far fa-clock-rotate-left', under: [['Search']], bio: 'A name something went by before. {Search} finds it by that too, and says which. It is read from what was written of each {entity} before: no list of them is kept.' },
     // what breaks on a page, on anybody's phone or computer (apps/3904955.broke.js)
     { handle: 'ErrorsHeardFromOneAddressAnHour', name: 'Errors Heard From One Address an Hour', cover: 'far fa-hashtag', under: [['MemberLimits', 100, '20']], bio: 'How many errors of the pages are heard in an hour from one address on the internet. What comes after that is not heard, so that nobody can fill the list of them.' },
     // how long the apps take to open for whoever uses them (apps/3904955.slow.js), and what a goal counts of it (apps/9884069.numbers.js)

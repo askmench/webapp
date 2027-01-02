@@ -2,7 +2,7 @@
 // What a search finds: entities and intents by their words, the values on their links, and what a member's connections brought in.
 'use strict';
 const mench = require('../interactions'); const { may } = require('../rights');
-const { LISTED_INTENT: LISTED, MENCH } = require('../ids');
+const { LISTED_INTENT: LISTED, MENCH, ENTITY } = require('../ids');
 const crypto = require('crypto');
 const { meant } = require('./7697939');                       // words that mean the same, as Mench says it (apps/7256.meant.js)
 const born = require('../born'), pub = require('../publish'), facts = require('./5736774.facts'), { blocked } = require('../entities'), { SAYS } = require('../db/keep'), { MARK } = require('./3541686.marks');      // (MARK: a member's own mark on a conversation)
@@ -153,6 +153,12 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       const elseCalled = async () => { const by = noU || !s ? [] : await facts.called(q, [s], { begins: long }); if (!by.length) return [];
         const says = new Map([...by].reverse().map(x => [String(x.id), x])), field = (await facts.fields(q)).find(f => f.id === by[0].of), rows = await entities(`u.id = ANY($1::bigint[])`, '79', 'known, u.id', 12, [by.map(x => x.id)]);
         return rows.map(r => { const x = says.get(String(r.id)); return { ...r, tier: x.just ? 95 : 79, matched: { field: field ? field.name : '', value: x.says } }; }); };
+      // what it was called before: an entity is found by each handle it ever went by, as its own interactions have it, and says which. No list of those is kept: teams and spaces find the projects, in one or in several
+      const onceCalled = async () => { if (noU || !long || !/^[a-z0-9_]+$/.test(compact)) return []; const was = [...new Set([compact, compact + 's', compact.replace(/s$/, '')])];
+        const had = await wentBy(q, was);
+        if (!had.length) return []; const says = new Map(had.map(x => [String(x.id), x.says])), rows = await entities(`u.id = ANY($1::bigint[]) AND lower(u.handle) <> ALL($2::text[])`, '78', 'known, u.id', 12, [had.map(x => x.id), was]); if (!rows.length) return [];
+        const at = await born.idOf(q, 'CalledBefore'), [field] = at ? await mench.entities(q, { id: at }, `coalesce(nullif(name, ''), handle) AS name`) : [];
+        return rows.map(r => ({ ...r, matched: field ? { field: field.name, value: says.get(String(r.id)) } : undefined })); };
       // a photo or a video is found by what it shows, for whoever may see it, and says so
       const pictured = async () => { const sees = noU || !long ? '' : await photoLines.holds('u', 1); if (!sees) return []; const rows = await entities(sees, '58', 'u.id DESC', 12, [tq]), says = await photoLines.told(rows.map(r => Number(r.id))); return rows.map(r => ({ ...r, pic: true, matched: says.get(Number(r.id)) })); };
       const [ua, ub, uc, pa, pb, pc, ud, ue, uf, ug, pd, pe] = await Promise.all([
@@ -162,7 +168,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, known, u.id', 12, [tq]),
         noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled(), pictured(),
+        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), Promise.all([elseCalled(), onceCalled()]).then(x => x.flat()), pictured(),
         noU || !wn ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '45', 'intents DESC, known, length(u.handle), u.id', nU + 6, [wn]), noU || !wq ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '24', 'intents DESC, known, u.id', 12, [wq]),
         noP || !wn ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '45', [wn]), noP || !wq ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '24', [wq])]); if (same) Object.assign(out, { also: same.also, alsoBy: meant.at() });      // (said on the page, with the intent that says so)
       lap('names');
@@ -375,4 +381,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   return { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, search, searchGuide };
 };
-Object.assign(module.exports, { BROUGHT, after, placed });
+/** Which entities ever went by one of these handles, and the one each went by last among them: [{ id, says }]. Read from what was written of each, by the index of the names interactions were written under
+    @param {(sql: string, args?: any[]) => Promise<any[]>} q @param {string[]} handles in small letters */
+const wentBy = (q, handles) => q(`SELECT DISTINCT ON (c.entity_in) c.entity_in AS id, substr(split_part(c.value, E'\\n', 1), 2) AS says FROM mench.interactions c WHERE c.entity_type = $2 AND c.entity_in IS NOT NULL AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1::text[]) ORDER BY c.entity_in, c.id DESC LIMIT 40`, [handles.map(h => '@' + h), ENTITY]);
+Object.assign(module.exports, { BROUGHT, after, placed, wentBy });

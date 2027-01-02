@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const { BROUGHT, after, placed } = require('./7256'), pub = require('../publish'), ID = require('../ids');
+const { BROUGHT, after, placed, wentBy } = require('./7256'), pub = require('../publish'), ID = require('../ids'), mench = require('../interactions');
 
 test('a skill of an app is ranked under all the rest, but for one whose hashtag or number was typed', () => {
   const rows = [{ id: 1, tier: 95, brought: true }, { id: 2, tier: 30, brought: false }, { id: 3, tier: 100, brought: true }, { id: 4, tier: 60, brought: true }];
@@ -26,5 +26,18 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: which intent is a skill of an a
     const said = await mench.intents(q, { if: BROUGHT(skill) }, 'p.hashtag'); assert.deepStrictEqual(said.map(p => p.hashtag), ['GmailSend'], 'and one of the engine is none of an app');
     const names = async (typed, more) => (await pub.suggest(q, '#', typed, null, more)).map(x => x.name);
     assert.deepStrictEqual(await names('gmail', { after: BROUGHT(skill) }), ['GmailRule', 'GmailOfMyOwnHouse', 'GmailSend']); assert.deepStrictEqual(await names('gmail'), ['GmailRule', 'GmailSend', 'GmailOfMyOwnHouse'], 'the shortest first where nothing is said of it'); assert.deepStrictEqual((await names('gmailsend', { after: BROUGHT(skill) }))[0], 'GmailSend');
+  } finally { await pool.end(); }
+});
+
+if (process.env.MENCH_TEST_PG) test('on a Mench: an entity is found by each handle it went by before, and by none it never had', async () => {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows;
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    const site = ID.ENTITY, said = (handle, name, more = {}) => mench.write(q, site, site, ID.ENTITY, { value: mench.entityOf({ handle, name, cover: '' }), ...more });
+    const id = Number(await said('Teams', 'Teams')), other = Number(await said('Crews', 'Crews'));
+    const [first] = await q('SELECT version FROM mench.active_entities WHERE id = $1', [id]), second = await said('Spaces', 'Spaces', { entity_in: id, replaces: first.version }); await said('Projects', 'Projects', { entity_in: id, replaces: second });
+    const by = async (...h) => (await wentBy(q, h)).map(x => [Number(x.id), x.says]);
+    assert.deepStrictEqual([await by('teams'), await by('spaces', 'space'), await by('projects'), await by('crews'), await by('nothing')], [[[id, 'Teams']], [[id, 'Spaces']], [[id, 'Projects']], [[other, 'Crews']], []]);
+    assert.deepStrictEqual(await by('teams', 'spaces'), [[id, 'Spaces']], 'of several it went by, the one it went by last');
   } finally { await pool.end(); }
 });
