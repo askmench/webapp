@@ -16,7 +16,7 @@ const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r,
 const placed = (ranked, most) => { const seen = ranked.filter(r => r.pic).slice(0, Math.ceil(most / 5)), rest = ranked.filter(r => !seen.includes(r)).slice(0, most - seen.length); return ranked.filter(r => seen.includes(r) || rest.includes(r)); };
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
-  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set(), photoLines = { holds: async () => '', told: async () => new Map() } }) => {      // photoLines: what photos and videos show, in words (apps/3904406.shows.js)
+  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set(), photoLines = { holds: async () => '', told: async () => new Map() }, picture = c => c }) => {      // photoLines: what photos and videos show, in words (apps/3904406.shows.js). picture: the address at which a locked one opens for who reads this
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
   const SEARCH_DEEP = { u: 400, p: 900 };
   // What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
@@ -218,7 +218,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     lap('ranked');
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
     lap('named');
-    out.entities = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: u.cover || '', bio: String(u.bio || '').split('\n')[0], intents: Number(u.intents), matched: u.matched, opens: u.opens || undefined }));
+    out.entities = topU.map(u => ({ id: Number(u.id), handle: u.handle, name: u.title || u.name || '', cover: picture(u.cover || ''), bio: String(u.bio || '').split('\n')[0], intents: Number(u.intents), matched: u.matched, opens: u.opens || undefined }));
     lap('people');
     // the people's counts and the intents' cards, side by side
     const countsSoon = full ? countsOf(out.entities.map(u => u.id), personal) : null;

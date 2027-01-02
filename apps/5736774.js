@@ -147,7 +147,7 @@ module.exports = ({ past = async () => false, articleOf = async () => null, slid
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
       if (mine) out.customizes = (await pageMenu.mayOf('entity', me, u).catch(() => false)) || undefined;      // who says which of these lists its page shows: Customize Menu
       if (mine) out.runs = (await spacesApp.runsSpace(me, u).catch(() => false)) || undefined;      // a space or a site they run: they are offered to edit it too, as the server lets them (apps/31912.js, `owns`)
-      out.file = files.get(Number(u.id)) || null;
+      out.file = files.get(Number(u.id)) || null; if (out.file && out.file.sealed && out.file.kind === 'photo') out.cover = out.file.url;      // (a locked photo wears itself, from the address that opens it here)
       if (aiState) out.ai = aiState;
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
