@@ -10,6 +10,7 @@ A rule is one sentence that always holds, whatever else an AI model is told: nev
 - What a stranger writes holds for nobody but them, and for whoever adopts it: press Use it beside a rule, and say for whom, you or a project you run. What they change in it later waits until you have read it.
 - A rule beats every skill. Where two rules disagree, the one from above holds: of whoever runs Mench, then of the agent, then of the project, then your own.
 - Rules some apps go by stand there too, such as when a channel pays out.
+- The first line of a rule is always told. What stands below it is told where the rule is for what you ask about, or bears on your question, so write in the first line what must hold.
 - Every answer shows which rules it was told, under what it was told.
 
 #SayWhatMustAlwaysOrNeverHappen
