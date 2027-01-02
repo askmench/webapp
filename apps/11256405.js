@@ -9,7 +9,8 @@
 
    The airports, the sights and the universities are on Mench with the place they stand at (@Coordinates), so the nearest are found without asking anybody. How well known each is their list says too, and one that is far better known comes before one that is
    a little nearer, and whatever falls far behind the first is left out: an airfield beside the airport (`chosen`). What is missing is asked of OpenStreetMap, whose map anybody may use (ODbL, its makers are named
-   wherever it is shown), at one of two that answer questions of it for everybody, the second where the first does not. Where neither does, what Mench holds itself is written meanwhile, and the rest is asked for at the next turn. It is never told where a home is: it is asked for everything of these kinds in a box some kilometers wide, on a grid that is the same for everybody, and what is nearest is worked out here.
+   wherever it is shown), at one of two that answer questions of it for everybody, the second where the first does not. Where neither does, as on a day when many ask, Photon is asked, a search of the same map that says what is nearest to a point (`corners`). Where that does not either, what Mench holds itself is written
+   meanwhile, and the rest is asked for at the next turn. None of them is ever told where a home is: the two are asked for everything of these kinds in a box some kilometers wide, and Photon for what is around a corner of a grid of half a kilometer, both the same for everybody. What is nearest is worked out here.
 
    A place that is near some home becomes an entity of its own, in the list of its kind, with its address at OpenStreetMap (@PlaceOnOpenStreetMap), so the same store is one entity for every home around it. What is near a home is a fact that names it: a link from the place to the
    home that says @Nearby, whose place among the links is how far it is, in meters. So the page of a home says it, a question by the links finds it (apps/7256.links.js), and Genie AI, its phone and the page of a guest's stay tell it (`told`).
@@ -19,7 +20,7 @@
 const mench = require('../interactions'), together = require('../together'), outbound = require('../outbound'), entities = require('../entities'), { createHash } = require('crypto');
 const { idsOf } = require('../born'), { made } = require('../memory'), { INCLUDE, ENTITY, LOCATE_ENTITY } = require('../ids');
 const Sx = require('../say');
-const N = Number, MAPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'], DAY = 86400000, CELL = 0.02, EDGE = 0.03, TYPES = ['node', 'way', 'relation'], BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
+const N = Number, MAPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'], PHOTON = 'https://photon.komoot.io/reverse', AGENT = { 'user-agent': 'Mench/1.0 (https://mench.com/about)' }, DAY = 86400000, CELL = 0.02, EDGE = 0.03, STEP = 0.005, TYPES = ['node', 'way', 'relation'], BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const MOST = require('../numbers')({ days: 'DaysBetweenLooksAround', boxes: 'BoxesLookedAroundAtOnce' });
 const BORN = ['Nearby', 'LookedForNearHomes', 'LookedAround', 'PlaceOnOpenStreetMap', 'Coordinates', 'PMSLatitude', 'PMSLongitude', 'PMSActive'];
 
@@ -34,6 +35,10 @@ function meters(a, b) { const R = Math.PI / 180, h = Math.sin((b[0] - a[0]) * R 
 const cellOf = at => at.map(x => (Math.floor(x / CELL) * CELL).toFixed(2)).join(','), boxOf = (/** @type {string} */ cell) => { const [lat, lng] = cell.split(',').map(N); return [lat - EDGE, lng - EDGE, lat + CELL + EDGE, lng + CELL + EDGE].map(x => x.toFixed(2)).join(','); };
 /** What OpenStreetMap is asked for one box. Pure @param {{ tags: string[][] }[]} kinds @param {string} cell */
 const questionOf = (kinds, cell) => `[out:json][timeout:50];(${[...new Set(kinds.flatMap(k => k.tags.map(t => `nwr["${t[0]}"="${t[1]}"]["name"](${boxOf(cell)});`)))].join('')});out center tags 2000;`;
+/** The corner of a finer grid a point lies at, up to some hundred meters from it. Pure @param {number[]} at */
+const cornerOf = at => at.map(x => (Math.round(x / STEP) * STEP).toFixed(3)).join(',');
+/** What Photon said around one, in the words the two others have for it. Pure @param {any} data */
+const elementsOf = data => ((data && data.features) || []).flatMap((/** @type {any} */ f) => { const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [], type = TYPES.find(t => t[0].toUpperCase() === p.osm_type); return type && p.osm_id && c.length === 2 ? [{ type, id: p.osm_id, lat: c[1], lon: c[0], tags: { [p.osm_key]: p.osm_value, name: p.name, 'addr:street': p.street } }] : []; });
 /** What came back: [{ of: 'node/123', num, at, name, street, kind }]. Pure @param {any} data @param {any[]} kinds */
 function placesOf(data, kinds) {
   return ((data && data.elements) || []).flatMap((/** @type {any} */ x) => { const t = x.tags || {}, at = x.lat !== undefined ? [x.lat, x.lon] : x.center ? [x.center.lat, x.center.lon] : null, kind = kinds.find(k => k.tags.some((/** @type {string[]} */ g) => t[g[0]] === g[1])), i = TYPES.indexOf(x.type);
@@ -59,9 +64,9 @@ function farSaid(m, booked) {
    site()           the home site, in whose name it is written
    freeHandle(run, name)   a handle nobody has
    ask              how OpenStreetMap is asked (outbound.js)
-   rest()           what it waits between one box and the next, as its makers ask of whoever asks much */
-/** @param {{ q: any, pool: any, site: () => number, freeHandle: (run: any, name: string) => Promise<string>, ask?: (url: string, how: any) => Promise<any>, moved?: () => void, now?: () => number, rest?: () => Promise<any>, log?: (line: string) => void }} given */
-module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outbound.call), moved = () => {}, now = Date.now, rest = () => new Promise(r => { setTimeout(r, 3000); }), log = () => {} }) => {
+   rest(ms)         what it waits between one question and the next, as its makers ask of whoever asks much */
+/** @param {{ q: any, pool: any, site: () => number, freeHandle: (run: any, name: string) => Promise<string>, ask?: (url: string, how: any) => Promise<any>, moved?: () => void, now?: () => number, rest?: (ms?: number) => Promise<any>, log?: (line: string) => void }} given */
+module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outbound.call), moved = () => {}, now = Date.now, rest = (ms = 3000) => new Promise(r => { setTimeout(r, ms); }), log = () => {} }) => {
   const known = /** @returns {Promise<any>} */ () => made('what is looked for near homes', async () => {
     const at = await idsOf(q, BORN), E = Object.fromEntries(BORN.map(h => [h, N(at[h.toLowerCase()]) || 0])), list = E.LookedForNearHomes ? await entities.under(q, E.LookedForNearHomes) : [];
     return { ...E, key: createHash('sha1').update(list.map((/** @type {any} */ k) => k.id + ' ' + k.value).join('\n')).digest('hex').slice(0, 6), kinds: list.flatMap((/** @type {any} */ k) => { const is = kindOf(k.value); return is ? [{ id: N(k.id), name: k.name, handle: k.handle, cover: k.cover, ...is }] : []; }) };
@@ -90,21 +95,31 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
     // what Mench holds itself: where each airport, each sight stands
     const own = k.kinds.filter((/** @type {any} */ x) => !x.tags.length), mapped$ = k.kinds.filter((/** @type {any} */ x) => x.tags.length), held = new Map(own.map((/** @type {any} */ x) => [x.id, /** @type {any[]} */ ([])]));
     for (const r of own.length ? await q(`SELECT l.entity_in AS kind, l.entity_out AS id, l.num AS place, coalesce(nullif(u.name, ''), u.handle) AS name, c.value FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out JOIN mench.active_links c ON c.entity_out = l.entity_out AND c.entity_in = $2 AND c.entity_type = ${INCLUDE} WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = ${INCLUDE} AND ${BARE}`, [own.map((/** @type {any} */ x) => x.id), k.Coordinates]) : []) { const at = pointOf(r.value); if (at) /** @type {any[]} */ (held.get(N(r.kind))).push({ id: N(r.id), name: r.name, at, known: knownBy(r.place) }); }
-    const cells = [...new Set(due.map(h => h.cell))].slice(0, MOST.boxes), near = (/** @type {any} */ h, /** @type {any[]} */ kinds, /** @type {any[]} */ found) => kinds.flatMap(kind => nearest(h.at, kind.tags.length ? found.filter(x => x.kind === kind.id) : held.get(kind.id) || [], kind)); let looked = 0, wrote = 0, fresh = 0, silent = '';
+    const cells = [...new Set(due.map(h => h.cell))].slice(0, MOST.boxes), near = (/** @type {any} */ h, /** @type {any[]} */ kinds, /** @type {any[]} */ found) => kinds.flatMap(kind => nearest(h.at, kind.tags.length ? found.filter(x => x.kind === kind.id) : held.get(kind.id) || [], kind)); let looked = 0, wrote = 0, fresh = 0, silent = '', shut = '';      // (shut: why neither of the two that read a box answered, at this turn)
     for (const [i, cell] of cells.entries()) {
-      if (i && mapped$.length) await rest();
-      const said = mapped$.length ? await around(questionOf(mapped$, cell)) : { data: null, why: '' }; if (said.why) { silent = said.why; break; }
-      const found = placesOf(said.data, mapped$), its = due.filter(h => h.cell === cell), done = await together(pool, run => lay(run, k, its.map(h => ({ h, near: near(h, k.kinds, found) })))); looked += its.length; wrote += done.links; fresh += done.made;
+      if (i && mapped$.length && !shut) await rest();
+      const its = due.filter(h => h.cell === cell); let said = shut ? { data: null, why: shut } : mapped$.length ? await around(questionOf(mapped$, cell)) : { data: null, why: '' };
+      if (said.why) { shut = said.why; said = await corners(mapped$, its); if (said.why) { silent = shut + ', ' + said.why; break; } }
+      const found = placesOf(said.data, mapped$), done = await together(pool, run => lay(run, k, its.map(h => ({ h, near: near(h, k.kinds, found) })))); looked += its.length; wrote += done.links; fresh += done.made;
     }
     // no map answers: what Mench holds itself is written of every home that was never looked around where it stands
     const first = silent ? due.filter(h => h.looked.split(' ')[1] !== h.spot) : []; if (first.length) { const done = await together(pool, run => lay(run, k, first.map(h => ({ h, near: near(h, own, []) })), true)); wrote += done.links; }
     if (silent && !looked && !first.length) throw new Error('OpenStreetMap did not answer (' + silent + ')');
-    moved(); log('looked around ' + looked + ' homes: ' + wrote + ' links, ' + fresh + ' places that were new' + (silent ? '. OpenStreetMap did not answer (' + silent + '), and ' + first.length + ' homes have what Mench holds itself meanwhile' : '')); return Sx('SayLookedAroundHomesAndFoundPlacesThatWereNew1p3s', "Looked around {} homes, and found {} places that were new", looked + first.length, fresh);
+    moved(); log('looked around ' + looked + ' homes: ' + wrote + ' links, ' + fresh + ' places that were new' + (shut && !silent ? ', asked of Photon (' + shut + ')' : '') + (silent ? '. OpenStreetMap did not answer (' + silent + '), and ' + first.length + ' homes have what Mench holds itself meanwhile' : '')); return Sx('SayLookedAroundHomesAndFoundPlacesThatWereNew1p3s', "Looked around {} homes, and found {} places that were new", looked + first.length, fresh);
   }
   // what a map says of a box: { data } of the first that answers, or { why } none did
   async function around(/** @type {string} */ question) {
-    const not = []; for (const map of MAPS) { const r = await ask(map + '?' + new URLSearchParams({ data: question }), { headers: { 'user-agent': 'Mench/1.0 (https://mench.com/about)' }, ms: 60000, most: 8 * 1024 * 1024 }); if (r.status === 200 && r.data && Array.isArray(r.data.elements) && !r.data.remark) return { data: r.data, why: '' }; not.push(new URL(map).hostname + ' ' + (r.status || r.why || (r.late ? 'too late' : 'no answer'))); }      // (remark: it broke off before it had read all of the box)
+    const not = []; for (const map of MAPS) { const r = await ask(map + '?' + new URLSearchParams({ data: question }), { headers: AGENT, ms: 60000, most: 8 * 1024 * 1024 }); if (r.status === 200 && r.data && Array.isArray(r.data.elements) && !r.data.remark) return { data: r.data, why: '' }; not.push(missed(map, r)); }      // (remark: it broke off before it had read all of the box)
     return { data: null, why: not.join(', ') };
+  }
+  const missed = (/** @type {string} */ map, /** @type {any} */ r) => new URL(map).hostname + ' ' + (r.status || r.why || (r.late ? 'too late' : 'no answer'));
+  // and what Photon says of each kind, around every corner some of these homes lie at: { data } in the same words, or { why } it did not answer
+  async function corners(/** @type {any[]} */ kinds, /** @type {any[]} */ homes) {
+    const all = new Map(); for (const corner of new Set(homes.map(h => cornerOf(h.at)))) for (const kind of kinds) for (const [key, value] of kind.tags) {
+      const [lat, lon] = corner.split(','), r = await ask(PHOTON + '?' + new URLSearchParams({ lat, lon, osm_tag: key + ':' + value, radius: String(Math.ceil(kind.far / 1000) + 1), limit: '40' }), { headers: AGENT, ms: 20000, most: 2 * 1024 * 1024 });
+      if (r.status !== 200 || !r.data || !Array.isArray(r.data.features)) return { data: null, why: missed(PHOTON, r) }; for (const e of elementsOf(r.data)) all.set(e.type + e.id, e); await rest(1000);
+    }
+    return { data: { elements: [...all.values()] }, why: '' };
   }
 
   // The links of these homes, each written where it is not there as it is, with the places that are new and the day it was looked
@@ -127,4 +142,4 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
   }
   return { turn, told, kinds };
 };
-Object.assign(module.exports, { kindOf, pointOf, meters, cellOf, boxOf, questionOf, placesOf, chosen, nearest, farSaid });
+Object.assign(module.exports, { kindOf, pointOf, meters, cellOf, boxOf, cornerOf, questionOf, elementsOf, placesOf, chosen, nearest, farSaid });
