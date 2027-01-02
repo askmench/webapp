@@ -47,11 +47,11 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   const world = (intents, interactions = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.active_intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
     if (/^SELECT substr\(n\.line, 2\) AS born/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
     if (/FROM mench\.active_intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
-    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions;
+    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions; if (/SELECT DISTINCT l\.intent_in AS id FROM mench\.active_links/.test(sql)) return intents.filter(p => /^@12$/m.test(String(p.body)) && /^@11$/m.test(p.body)).map(p => ({ id: p.id }));
     if (/FROM mench\.active_links/.test(sql) && /l\.intent_in, u\.id/.test(sql)) return intents.filter(p => args.flat().includes(p.id)).flatMap(p => [...p.body.matchAll(/^@(\d+)$/gm)].map(m => ({ intent_in: p.id, id: Number(m[1]), born: 'E' + m[1] }))); return []; };
     return { q, pub: { lookup: async () => new Map(), named: t => t }, by: async () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
-    const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
+    const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11, proposedskill: 12 });
     const say = S.reads({ TestAnswer: { needs: 'who' } }), logs = [], L = world([{ id: 90, hashtag: 'TestAnswer', creator: 2, body: 'T\n\nNot mine {{who}}' }, { id: 100, hashtag: 'TestAnswer', creator: 1, body: 'T\nwhen\n\nHello {{who}}\n@10\n@11' }, { id: 101, hashtag: 'Rhyme', creator: 1, body: 'T\n\nMake it rhyme.\n@10\n@11\n@55' }]), at = { ...L, log: l => logs.push(l) };
     for (const k of [...S.declared.keys()]) if (k !== 'testanswer') S.declared.delete(k);
     await S.start({ ...at, every: 1e9 });
@@ -73,6 +73,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     // one that is declared after the start, such as an action of a connector that is opened later, is read at once
     L.intents.push({ id: 102, hashtag: 'LateAction', creator: 1, body: 'T\n\nMail it.\nto: whom\n@10\n@11\n@71' }); S.actions([{ is: 'LateAction', takes: ['to'] }]); assert.ok(!say.has('LateAction')); assert.ok(await later(() => say.has('LateAction')));
     assert.deepStrictEqual(say.names('LateAction'), [{ id: 71, born: 'e71' }], 'what an action is of is what its skill references, besides what every skill does'); L.intents.at(-1).body += '\n@72'; await S.changed(102); assert.deepStrictEqual(say.names('LateAction').map(x => x.id), [71, 72], 'and one more, said on Mench, counts at once');
+    // what is only proposed (@ProposedSkill) waits for a yes: nobody goes by it, by whatever name the code reads it, and it is not missed. With the yes it holds from then on
+    L.intents.push({ id: 104, hashtag: 'AskedFirst', creator: 1, body: 'T\n\nLook there.\nwhere: the place\n@12\n@11\n@71' }); S.actions([{ is: 'AskedFirst', takes: ['where'] }]); assert.ok(await later(() => S.proposed().includes(104))); assert.deepStrictEqual([say.has('AskedFirst'), S.health().missing.includes('AskedFirst')], [false, false]);
+    L.intents.at(-1).body = L.intents.at(-1).body.replace('@12', '@10'); S.touched([12]); assert.ok(await later(() => say.has('AskedFirst'))); assert.deepStrictEqual([S.proposed(), say.names('AskedFirst').map(x => x.id)], [[], [71]]); L.intents.at(-1).body = L.intents.at(-1).body.replace('@10', '@12'); await S.changed(104); assert.ok(!say.has('AskedFirst'), 'and taken back it is gone by no more'); S.declared.delete('askedfirst'); L.intents.pop();
     const line = raw => ({ raw, structural: /^[@#]/.test(raw) });
     assert.match(S.refusal(100, { lines: ['T', '', 'Hi you', '@Skill'].map(line) }), /has to keep \{\{who\}\}/, 'and a change that would lose it is not taken where it is made'); assert.strictEqual(S.refusal(100, { lines: ['T', '', 'Hey {{who}}', '@Skill'].map(line) }), ''); assert.strictEqual(S.refusal(101, { lines: ['T', '', 'x'].map(line) }), '');
     born.idsOf = was;
@@ -81,7 +84,7 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   await test('the intents of the tray are written once: what leads to others after them, an entity by its handle of today, a sign that is no reference kept from being one', async () => {
     const born = require('./born'), was = born.idsOf, tray = require('./tray'), entities = tray.entities, wrote = [], logs = [], ids = { [born.OWNER]: 1, doc: 2, about: 3 };
     born.idsOf = async () => ids; tray.entities = [{ handle: 'NewSource', name: 'New', cover: 'c' }];
-    const q = async sql => /SELECT id, handle FROM mench\.active_entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /^SELECT DISTINCT substr\(n\.line, 2\) AS born/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.active_intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
+    const q = async sql => /SELECT id, handle FROM mench\.active_entities/.test(sql) ? [{ id: 2, handle: 'documents' }, { id: 3, handle: 'about' }, { id: 10, handle: 'Skills' }, { id: 11, handle: 'MENCH' }, { id: 12, handle: 'ProposedSkill' }, ...(ids.newsource ? [{ id: 4, handle: 'NewSource' }] : [])] : /^SELECT DISTINCT substr\(n\.line, 2\) AS born/.test(sql) ? [{ born: 'old' }] : /SELECT hashtag FROM mench\.active_intents/.test(sql) ? [{ hashtag: 'ThereAlready' }] : [];
     const pub = { publish: async (pool, asked, n) => { wrote.push(n); return { hashtag: n.hashtag }; } }, site = { id: 9 };
     const all = [{ key: 'Top', title: 'See what it is', words: 'Read on.', refs: ['doc'], leads: ['Leaf', 'Old', 'ThereAlready'] }, { key: 'Leaf', title: 'Name it with an @', words: 'Open @@doc at mench.com/@documents, or write @start. See ##ThereAlready. Write to help@mench.com.', refs: ['doc', 'NewSource', 'Gone'] }, { key: 'Old', title: 'Old', words: 'x' }];
     try {
@@ -96,6 +99,10 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
       const sought = []; born.idsOf = async (run, names) => { sought.push(...names); return ids; };
       wrote.length = 0; const two = await S.write({ pool: {}, q, pub, site, of: [], all: [{ key: 'Page', title: 'Its page', words: '@@doc ##ItsForm\n@@2' }, { key: 'ItsForm', title: 'Its form', words: 'x', refs: ['3'] }, { key: 'One', title: 'One', words: '##Other' }, { key: 'Other', title: 'Other', words: '##One' }] });
       assert.ok(sought.includes('doc') && !sought.some(h => /^\d+$/.test(h)), 'a number is no handle anybody was born with, and is not looked for as one'); assert.ok(two.written.indexOf('ItsForm') < two.written.indexOf('Page') && two.written.length === 4); assert.deepStrictEqual(['Page', 'ItsForm'].map(k => wrote.find(x => x.hashtag === k).text), ['Its page\n@documents #ItsForm\n@documents\n', 'Its form\nx\n\n@about']);
+      // a skill that waits for a yes is proposed: @ProposedSkill stands in place of @Skill. Where Mench holds no such entity it is not written, since it would be no skill and no proposal; and before it is there it is not read from the tray either
+      Object.assign(ids, { skill: 10, mench: 11 }); const some = [{ key: 'AskedFirst', title: 'Look there', when: 'When asked.', words: 'x', refs: ['doc'], waits: true }, { key: 'Told', title: 'Told', when: 'Always.', words: 'y' }], lay = async () => { wrote.length = 0; await S.write({ pool: {}, q, pub, site, all: some }); return wrote.map(x => x.text.split('\n').filter(l => l[0] === '@')); };
+      assert.deepStrictEqual(await lay(), [['@Skills', '@MENCH']]); ids.proposedskill = 12; assert.deepStrictEqual(await lay(), [['@ProposedSkill', '@MENCH', '@documents'], ['@Skills', '@MENCH']]);
+      const laid = tray.skills; tray.skills = some; try { assert.deepStrictEqual(['AskedFirst', 'Told'].map(k => S.reads({}).has(k)), [false, true]); } finally { tray.skills = laid; }
     } finally { born.idsOf = was; tray.entities = entities; }
   });
 

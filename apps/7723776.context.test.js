@@ -91,6 +91,10 @@ async function whole(url) {
       const got = await src$('Heron'); assert.ok(/^@Heron \(Blue Heron\): Twelve rooms by the water$/m.test(got.text), got.text); assert.ok(/^Stands under: @Homes$/m.test(got.text) && /^Check-in: 4 pm$/m.test(got.text) && !/604/.test(got.text), 'its fields, and never a way to reach somebody: ' + got.text);
       assert.ok(/^- @Room1 \(Room 1\): Sleeps two$/m.test(got.text)); const a = got.intents.find(x => x.intent === 'Arrive'); assert.ok(/The key is in the box by the door/.test(a.words) && /Leave the lamp on/.test(a.words), 'the whole tree: ' + a.words); assert.ok(!tags(got).includes('KeyStep'), 'an intent told as part of another is not told again');
     });
+    await test('what is only proposed as a skill of the core engine is told to no model before its yes, neither by itself nor as a part of another', async () => {
+      const was = S.proposed, words = got => (got.intents.find(x => x.intent === 'Arrive') || {}).words; S.proposed = () => [P.MillSide, P.LampStep];
+      try { const got = await src$('Heron'); assert.ok(!tags(got).includes('MillSide') && /The key is in the box/.test(words(got)) && !/lamp/.test(words(got)), got.text); } finally { S.proposed = was; } const after = await src$('Heron'); assert.ok(tags(after).includes('MillSide') && /lamp/.test(words(after)));
+    });
     await test('a project says its business model and its goals with it, to readers who all open it, each of their intents once', async () => {
       const [a, b, x] = [await intent('OwnSite', 'Our own site', { to: ['Hosts'] }), await intent('Fairs', 'Fairs for homeowners', { to: ['Hosts'] }), await intent('ForStranger', 'Only for Cy', { by: 'Stranger', to: ['Cy'] })], asked = [];
       const plans = async (space, { me: who, tells }) => { const may = await tells([a, b, x]); asked.push([space, who.id, may.size]); return space === U.Hosts ? [{ field: 'Channels in the business model', value: 'Our own site; Fairs for homeowners', ids: [a, b] }, { field: 'Goal behind its time', value: 'Fill the homes', ids: [] }] : []; };

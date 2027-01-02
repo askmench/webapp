@@ -44,7 +44,7 @@ function wholeOf(words, apps) {
   return out;
 }
 
-/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is, and what says that a skill comes with Genie: one that names any of them is no app's (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
+/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is, what says that a skill comes with Genie, and what says that it is only proposed: one that names any of them is no app's (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
    worksOn       of some words, the kinds of thing they name, which skills are tied to (apps/3904406.tied.js): { list, kinds: [ids], rest: the words that are left }, or null
    pub, LIMITS   how a title is read of an intent's words, and which types of link keep an intent to some */
 module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), worksOn = async () => null, LIMITS, now = Date.now, log = () => {} }) => {

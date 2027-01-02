@@ -65,6 +65,10 @@ t('one that somebody else wrote is in force once whoever runs the space said yes
   assert.deepStrictEqual([said(true, { version: 800 }), said(true, { space: 600 }), said(true, { by: 99 })], ['writer', 'writer', 'writer'], 'not of words it had before, nor for another space, nor by somebody who does not run it');
   assert.strictEqual(inForce({ ...s, answers: [{ id: 1, space: 500, yes: true, version: 900, by: 7 }, { id: 2, space: 500, yes: false, version: 900, by: 1 }] }, P), 'declined', 'the last word counts');
 });
+t('what is only proposed waits for a yes whoever wrote it, whoever runs the space and the site itself among them', () => {
+  const idea = (creator, yes) => inForce({ creator, version: 900, spaces: [500], limits: [], idea: true, answers: yes === undefined ? [] : [{ id: 1000, space: 500, yes, version: 900, by: 7 }] }, P);
+  assert.deepStrictEqual([idea(1), idea(99), idea(1, true), idea(1, false), inForce({ creator: 1, spaces: [], limits: [], idea: true }, P), inForce({ creator: 1, spaces: [600], limits: [], idea: true }, P)], ['writer', 'writer', '', 'declined', 'writer', 'other']);
+});
 t('a saved reply is a skill of the spaces of the connection that brought it in, and of no other', () => {
   assert.strictEqual(inForce({ creator: 10, spaces: [], limits: [10] }, P), '');
   assert.strictEqual(inForce({ creator: 11, spaces: [], limits: [10] }, P), '', 'an earlier connection to the same account, taken up since');
