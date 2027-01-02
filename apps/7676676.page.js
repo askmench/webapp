@@ -106,7 +106,7 @@
   };
   const lcRedraw = () => { const out = $('lcout'); if (out && lc.data) out.innerHTML = lc.tab === 'holders' ? lcHolders(lc.data) : lcGrid(lc.data); };
   narrows('licenses', { in: lc, redraw: () => { const box = document.querySelector('.pf.lc'), bar = $('lcout'); if (!box || !bar) return; for (const x of box.querySelectorAll('.lctabs, .pfbarq, #lcout')) x.remove(); box.insertAdjacentHTML('beforeend', lcBody(lc.data)); },
-    keys: { q: {}, show: { says: v => menuSay('LicensesShow', v) }, holders: { get: () => (lc.tab === 'holders' ? '1' : ''), set: v => { lc.tab = v ? 'holders' : 'listings'; }, wide: null } } });
+    keys: { q: {}, show: { of: 'LicensesShow', says: v => menuSay('LicensesShow', v) }, holders: { get: () => (lc.tab === 'holders' ? '1' : ''), set: v => { lc.tab = v ? 'holders' : 'listings'; }, wide: null } } });
   // while a connection reads the licenses, the page looks again every few seconds, and shows them when it is done
   function lcWatch(r) {
     clearTimeout(lc.poll);

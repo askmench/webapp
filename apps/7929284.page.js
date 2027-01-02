@@ -7,7 +7,7 @@
   // (the listings are narrowed by their own filters, and the checks as the list of every report is: sapKeys, apps/7938657.page.js)
   function ivNarrows() {
     const s = sapOf('inventory'), at = v => (iv.data && !iv.data.reads ? 'checks' : ivAt()) === v, own = () => at('listings'), checks = sapKeys(s, () => at('checks'));
-    narrows('inventory', { in: iv, redraw: () => (own() ? ivDraw() : sapAgain(s)), keys: { ...checks, q: { get: () => (own() ? iv.q : s.find), set: v => { if (own()) iv.q = v; else s.find = v; }, when: () => !at('items') }, stock: { when: own, is: v => !!IVSTOCK[v], says: v => W('InventoryStock') + ': ' + menuSay('InventoryStock', v) }, genie: { ...PK_KEYS.genie, when: own }, pms: { ...PK_KEYS.pms, when: own } } });
+    narrows('inventory', { in: iv, redraw: () => (own() ? ivDraw() : sapAgain(s)), keys: { ...checks, q: { get: () => (own() ? iv.q : s.find), set: v => { if (own()) iv.q = v; else s.find = v; }, when: () => !at('items') }, stock: { of: 'InventoryStock', when: own, is: v => !!IVSTOCK[v], says: v => W('InventoryStock') + ': ' + menuSay('InventoryStock', v) }, genie: { ...PK_KEYS.genie, when: own }, pms: { ...PK_KEYS.pms, when: own } } });
   }
   views.inventory = async () => {      // (as an administrator sees it, and as whoever only checks: then the checks alone)
     if (!NARROWS.has('inventory')) ivNarrows();

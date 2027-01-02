@@ -1,7 +1,7 @@
 // A search of any app kept under a name (apps/3898679.views.js). Run: node apps/3898679.views.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG they are written on a real Mench, and read back by whom they are for. What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), V = require('./3898679.views'), { written, read, inWords, acts } = V, { MAY } = require('./3541686.views'), skills = require('../skills'), ID = require('../ids');
+const assert = require('assert'), fs = require('fs'), path = require('path'), V = require('./3898679.views'), { written, read, inWords, wordsOf, acts } = V, { MAY } = require('./3541686.views'), skills = require('../skills'), ID = require('../ids');
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 // what a page is narrowed to, as a line says it, and the same read back: an entity by itself, whatever somebody typed as it is, and a filter that is set to all
@@ -10,6 +10,8 @@ is(written(at, v => has.has(v)), 'on/(@SuperhostCanada) on/(#PriceList) genie/ i
 is(read('on/(@NewName) space/(@NewName) state/late'), { on: ['@NewName'], more: { space: 'NewName', state: 'late' }, typed: {} }, 'as what it names is called today'); is(read('by hand, and %E0%A4%A broken q~/%E0%A4%A more/x'), { on: [], more: { more: 'x' }, typed: {} }, 'whatever else stands there says nothing'); is(written({ on: [], more: { 'no key': 'x', __proto__: null }, typed: {} }), '');
 // in words: what somebody wrote besides stays, what it showed before goes, and no sign in it names anything
 is(inWords(['Status: Late', '“@Ann #1”', '  '], 'For the morning.\n- Status: Open\nAsk me first.'), 'For the morning.\nAsk me first.\n- Status: Late\n- “Ann 1”'); is(inWords([]), '');
+// the word an address has for a choice of a menu, by the handle that choice was born with: only where it goes by one word everywhere
+is([...wordsOf({ A: { _: 'names', '': 'AAll', late: 'ALate', open: ['AOpen', 'Older'] }, B: { late: 'ALate', done: 'AOpen', shut: 'BShut' } })], [['alate', 'late'], ['bshut', 'shut']]);
 
 // what an AI model reads of one: looked up where the app is looked up, with what was typed and what the address of the page says
 async function reading() {
@@ -50,6 +52,9 @@ async function whole(url) {
     is(await bodyOf(one.view), 'Late @\u2060home\n\n- Status: Late\n- “soap bars”\n\n@' + H.SavedViews + '\n@' + H.tasks + ' on/(@' + H.Homes + ') channel/(@' + H.Airbnb + ') genie/ state/late q~/soap%20bars\n;@' + H.Ann, 'a word of small letters is a choice, and no entity of that name'); is([await of('Ann'), await of('Bo'), one.views.length], [[base], [], 1]);
     // whatever is renamed, the view follows
     await q('SELECT mench.append(12274, 12274, 12274, p_entity_in => $2, p_value => $1, p_replaces => (SELECT version FROM mench.active_entities WHERE id = $2))', ['@BNB\n\nAirbnb', H.Airbnb]); is((await of('Ann'))[0].more.channel, 'BNB');
+    // a choice of a menu, which the page names by its entity, is kept as that entity and read back as the word its address has for it, whatever it is called since
+    await E('CheckoutsShowCancelled'); const two = await act('Ann', { app: 'tasks', name: 'Cancelled ones', more: { show: 'cancelled', pms: 'inactive', days: 'cancelled' }, menus: { show: 'CheckoutsShow', pms: 'NoSuchMenu', days: 'TaskStatus' } }); is((await bodyOf(two.view)).split('\n').find(l => l.startsWith('@' + H.tasks)), '@' + H.tasks + ' days/cancelled pms/inactive show/(@' + H.CheckoutsShowCancelled + ')', 'only a choice of the menu it names'); const shows = async () => (await of('Ann')).find(v => v.no === two.view).more; is(await shows(), { days: 'cancelled', pms: 'inactive', show: 'cancelled' });
+    await q('SELECT mench.append(12274, 12274, 12274, p_entity_in => $2, p_value => $1, p_replaces => (SELECT version FROM mench.active_entities WHERE id = $2))', ['@CalledOff\n\nCalled off', H.CheckoutsShowCancelled]); is(await shows(), { days: 'cancelled', pms: 'inactive', show: 'cancelled' }); await act('Ann', { view: two.view, remove: true });
     // changed: its name alone, whom it is for alone, or what it shows. What somebody wrote in it stays
     await pub.publish(pool, q, { site, me: me('Ann'), text: (await bodyOf(one.view)).replace('\n\n- Status', '\n\nFor the morning.\n- Status'), edit: one.view, language: 'en' }); await act('Ann', { view: one.view, name: 'Late' }); { const [v] = await of('Ann'); is([v.name, v.more.state, v.typed, v.says, (await bodyOf(one.view)).split('\n').slice(0, 5)], ['Late', 'late', { q: 'soap bars' }, ['Status: Late', '“soap bars”'], ['Late', '', 'For the morning.', '- Status: Late', '- “soap bars”']]); }
     await act('Ann', { view: one.view, name: 'Late', share: 'Homes' }); is([(await of('Ann'))[0].share, (await of('Bo')).map(v => [v.name, v.mine, v.share.handle]), await of('Di')], [{ handle: 'Homes', name: 'Homes' }, [['Late', false, 'Homes']], []]); await act('Ann', { view: one.view, name: 'Open', app: 'tasks', more: { state: 'open' }, says: ['Status: Open'] }); { const [v] = await of('Bo'); is([v.name, v.more, v.typed, v.on, v.says], ['Open', { state: 'open' }, {}, [], ['Status: Open']], 'and it stays with those it was for'); }

@@ -72,7 +72,7 @@
     longstaycleanings: w => [Tx('SayCleanAHomeEveryDaysWhileItsGuestStaysOn8j7l', "Clean a home every {} days while its {guest} stays on", w.every), '@' + w.h + ' ' + w.every] };
   document.addEventListener('click', e => { const on = e.target.closest && e.target.closest('[data-tmbegin]'), w = on && (tm.more || []).find(x => x.key === on.dataset.tmbegin); if (!w || !TM_BEGINS[w.key]) return; const [says, line] = TM_BEGINS[w.key](w);
     late('loopAdd', { says, lines: [line, '@' + H('TaskMapper'), ...(w.template ? ['+@' + ME.handle] : []), ...(w.space ? [';@' + w.space] : [])] }); });
-  narrows('taskmapper', { in: tm, redraw: tmDraw, keys: { q: {}, show: { is: v => !!TM_SHOWS[v], says: v => menuSay('ChannelsFilters', 'state') + ': ' + menuSay('CheckoutsShow', v) }, pms: { base: 'active', says: v => menuSay('ListingsFilters', 'pms') + ': ' + menuSay('ListingsPMSStatus', v) },
+  narrows('taskmapper', { in: tm, redraw: tmDraw, keys: { q: {}, show: { of: 'CheckoutsShow', is: v => !!TM_SHOWS[v], says: v => menuSay('ChannelsFilters', 'state') + ': ' + menuSay('CheckoutsShow', v) }, pms: { of: 'ListingsPMSStatus', base: 'active', says: v => menuSay('ListingsFilters', 'pms') + ': ' + menuSay('ListingsPMSStatus', v) },
     days: { is: v => /^\d{1,3}$/.test(v), base: () => (tm.data ? tm.data.syncDays : undefined), wide: null } } });
   const tmPills = r => { const of = (but, fit) => r.lines.filter(l => tmFits(l, but) && fit(l)).length, any = () => true;
     return pfPill('data-tmset="show"', esc(menuSay('ChannelsFilters', 'state')), menuPairs('CheckoutsShow', { '': of('show', any), ...Object.fromEntries(Object.entries(TM_SHOWS).map(([k, fit]) => [k, of('show', fit)])) }), tm.show)

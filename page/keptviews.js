@@ -18,7 +18,8 @@
   function viewNow() {
     const [name, arg] = route(), { entity, intent } = onOf(arg), on = NARROWS.get(name), more = Object.fromEntries(new URLSearchParams(location.search)), typed = typedNow(); if (overOf(name)) delete more.tab;      // (which tab of another app this one is, its own address says)
     const says = on ? on.keys.filter(x => x.says && x.wide !== null && x.when() && narrowHas(x).trim() !== String(narrowBase(x) ?? '')).map(x => x.says(narrowHas(x))) : (inWordsOf.get(name) || (() => []))();
-    return { app: APP_VIEWS[name] || '', on: [entity && '@' + entity, !STAYS.has(name) && intent].filter(Boolean), more, typed, says: [...says, ...(typed.q ? ['“' + typed.q + '”'] : [])] };
+    const menus = Object.fromEntries((on ? on.keys : []).filter(x => x.of && more[x.k]).map(x => [x.k, x.of]));      // (of which menu a filter's choice is: the server keeps it as the entity of that choice, apps/3898679.views.js)
+    return { app: APP_VIEWS[name] || '', on: [entity && '@' + entity, !STAYS.has(name) && intent].filter(Boolean), more, typed, says: [...says, ...(typed.q ? ['“' + typed.q + '”'] : [])], ...(Object.keys(menus).length ? { menus } : {}) };
   }
   // whether there is something to keep, and whether two are the same: what an address calls an entity is the same in capitals and without
   const viewHas = v => !!(v.on.length || Object.keys(v.typed).length || Object.keys(v.more).some(k => k !== 'tab')), viewKey = v => JSON.stringify([v.on.map(low), ...[v.more, v.typed].map(o => Object.entries(o).map(([k, x]) => [k, low(x)]).sort())]);

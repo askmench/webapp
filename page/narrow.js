@@ -12,6 +12,7 @@
                     typed        typed by hand, so it stands after the # of an address, which no browser sends to the host (typedAt, page/start.js). `q`, the words of the search box, always is
                     is           whether what an address says of it is one of its values, where that has to be known before it is used
                     says         the filter and what it is set to, in words: "Genie status: On"
+                    of           the menu its choices are of, by the handle it was born with: a view keeps what is chosen as the entity of that choice (apps/3898679.views.js)
                     wide         what of it leaves nothing out (''); null where it hides nothing, such as an order
                     when         whether it is in play on the page as it is now, where that is not always so
                     own          the app says it in its address itself: it is here for the red box alone

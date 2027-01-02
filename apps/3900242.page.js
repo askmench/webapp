@@ -78,7 +78,7 @@
   }
   narrows('listings', { in: pf.l, redraw: pfListDraw, keys: { q: {}, tag: { says: v => menuSay('ListingsFilters', 'tag') + ': ' + (pf.l.data.listings.flatMap(x => x.tags).find(t => low(t) === v) || v) },
     genie: { base: () => (pf.l.data ? (pf.l.data.listings.some(x => x.genie) ? 'on' : 'off') : undefined), set: v => { pf.l.genie = v; pf.l.opened = true; }, get: () => pf.l.genie, says: PK_KEYS.genie.says }, pms: { says: PK_KEYS.pms.says },
-    listed: { says: v => menuSay('ListingsFilters', 'listed') + ': ' + menuSay('ListingsListed', v) }, src: { says: v => menuSay('ListingsFilters', 'src') + ': ' + v } } });
+    listed: { of: 'ListingsListed', says: v => menuSay('ListingsFilters', 'listed') + ': ' + menuSay('ListingsListed', v) }, src: { says: v => menuSay('ListingsFilters', 'src') + ': ' + v } } });
   // Genie on or off for these. They stand so at once, in the list and in every number over it
   async function pfGenie(handles, on) {
     if (!handles.length) return;
