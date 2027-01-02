@@ -1822,14 +1822,15 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
 
   /* Something written down from what the web says now, for a member who asked for it, by a model of theirs that looks things up, or, where nothing has to be (`web`), by the same one without: how an
      app is asked that somebody connects first (apps/3900164.builds.js). On their key, within their budgets and their guardrails, as an answer is. It is the best of theirs for its price, as for a heavy intent.
-     `lookerOf`: who that is, { name, cost: what one such answer is taken to cost }, or null where none of theirs can. `lookedUp`: { text: its words as they came, cost } or { error }. What it wrote and took is kept as an intent for
+     `lookerOf`: who that is, { name, cost: what one such answer is taken to cost, with as many searches as are said }, or null where none of theirs can. `lookedUp`: { text: its words as they came, cost } or { error }. What it wrote and took is kept as an intent for
      that member alone. `as`: a feature of theirs it is done as (apps/3895805.js), such as for somebody else who has no AI model: then it is the model they chose there, where that one looks things up, and it is counted
      beside that feature */
   const LOOKS = require('../numbers')({ searches: 'WebSearchesForAConnector', reads: 'WebPagesReadForAConnector', room: 'TokensALongAnswerMayTake' });      // (room: its thinking counts with its words, and it thinks about every page it opens)
-  async function lookerOf(me, { chars = 24000, ask = false, web = true, skip = new Set(), as = '' } = {}) {
+  async function lookerOf(me, { chars = 24000, searches = 0, ask = false, web = true, skip = new Set(), as = '' } = {}) {
     if (!me || !me.id) return null; const f = await fields(), set = await harnessOf(me), all = (await candidates(me, f, skip, null, ask)).filter(c => c.web); if (!all.length) return null;
     const does = as ? await features.doerOf(me, as) : null; if (as && !does) return null; const its = does && does.app ? all.filter(c => c.the.id === does.app.id && (!does.model || c.h.model === does.model)) : [];
-    const r = route.choose(its.length ? its : all, { policy: 'balanced', weight: 'heavy', need: { web }, est: route.estimate('heavy', chars), cap: set.answer }); return r && r.pick ? { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: r.cost } : null;
+    const r = route.choose(its.length ? its : all, { policy: 'balanced', weight: 'heavy', need: { web }, est: route.estimate('heavy', chars), cap: set.answer }); if (!r || !r.pick) return null;
+    const each = searches ? await priceOf(f, r.pick.the.id) : null; return { app: r.pick.the, h: r.pick.h, name: r.pick.name, cost: each && each.search && N(r.cost) ? N(r.cost) + each.search * searches : r.cost };
   }
   async function lookedUp(site, me, { title, system, text, web = false, as = '' }, tried = new Set()) {
     const set = await harnessOf(me), f = await fields(), b = await budgetOf(me, f, set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b) };
