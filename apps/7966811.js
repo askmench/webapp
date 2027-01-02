@@ -29,7 +29,7 @@ const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require(
 const SETS = 'MaySetUpGuestPages', CHARGES = 'MayChargeDeposits', SEES = 'MayOpenGuestIDs';      // what somebody who runs no space can be given here, in the spaces they are in: each by itself (rights.js)
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
-const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept', tries: 'LinksAGuestMayTry', shown: 'QuestionsOnAGuestPage', acts: 'ActsOfAGuestAnHour', dollars: 'MostDollarsOfAnOffer' }), DAY = 864e5;
+const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept', tries: 'LinksAGuestMayTry', shown: 'QuestionsOnAGuestPage', acts: 'ActsOfAGuestAnHour', dollars: 'MostDollarsOfAnOffer', photos: 'PhotosOfAGuestReport' }), DAY = 864e5;
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10), nights = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / DAY);
@@ -162,7 +162,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
       if ((await did(s, x)).has('agreement')) throw new Say(Sx('SayYouSignedThisAlready', "You signed this already")); await put(site, s, x, 'agreement', c.v, a.version);
     } else if (body.do === 'fix' && fixes && x.facts.stay.phase === 'during') {
       const words = String(body.words || '').replace(/\r\n?/g, '\n').trim(); if (words.length < 3) throw new Say(Sx('SaySayWhatIsWrongFirst', "Say what is wrong first")); if (words.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.ask.toLocaleString('en-US')));
-      const [g] = await mench.entities(q, { id: x.who }, 'id, handle'); await fixes.report(site, s.me, { home: x.facts.listing.h, words, files: [].concat(body.files || []).map(String).slice(0, 6) }, { id: N(g.id), handle: g.handle });
+      const [g] = await mench.entities(q, { id: x.who }, 'id, handle'); await fixes.report(site, s.me, { home: x.facts.listing.h, words, files: [].concat(body.files || []).map(String).slice(0, MAY.photos) }, { id: N(g.id), handle: g.handle });
     } else throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     log('[gueststay] the guest of entity ' + s.id + ' did ' + body.do); moved(); return shown(s, x);
   }

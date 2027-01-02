@@ -47,16 +47,10 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'PhotosOfAGuestReport', name: 'Photos of a Report by {a Guest}', cover: 'far fa-images', under: [['HospitalityLimits', 263, '6']], bio: 'How many photos and videos {a guest} can send with one report of what is wrong in the home.' },
     { handle: 'PhotosAtAStepOfATask', name: 'Photos at a Step of {a Task}', cover: 'far fa-images', under: [['FileLimits', 10, '40']], bio: 'How many photos and videos the answer to one {step} of {a task} holds, such as those of a home after its cleaning. Whoever adds more is told how many were left out.' },
     // the check of the code asks its writer whether it may go faster (apps/3904406.codecheck.js)
     { handle: 'RunsTheCodeMayStillTake', name: 'Runs the Code May Still Take', cover: 'far fa-hashtag', under: [['LoopLimits', 82, '14']], bio: 'Where the check of the code needs more runs than this to have read all of it once, it asks whoever wrote its {loop} whether it may read twice as many parts each time.' },
-    // how many faces, places and files stand there or go in at once: numbers that had no name of their own in the code
-    { handle: 'FacesInARow', name: 'Faces in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 151, '4']], bio: 'How many faces stand side by side where several people or {agents} belong to one thing, such as a chat or {a goal}.' },
-    { handle: 'SpacesNamedInARow', name: '{Spaces} Named in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 152, '4']], bio: 'How many {spaces} a line names of somebody, or of whom their homes belong to.' },
-    { handle: 'FilesPutInAtOnce', name: 'Files Put In at Once', cover: 'far fa-hashtag', under: [['FileLimits', 9, '10']], bio: 'How many photos and videos somebody can put into {an intent} in one go. What is more is put in next.' },
-    { handle: 'LacksNamedOfAHome', name: 'Lacks Named of a Home', cover: 'far fa-hashtag', under: [['HospitalityLimits', 260, '4']], bio: 'How many of the facts a home lacks its line names. The rest is counted.' },
-    { handle: 'CallsShownOfAStay', name: 'Calls Shown of a Stay', cover: 'far fa-hashtag', under: [['HospitalityLimits', 261, '4']], bio: 'How many of the last calls about a stay {Guest Care} shows, with what was said.' },
-    { handle: 'QuestionsNearAnAnswer', name: 'Questions Near an Answer', cover: 'far fa-hashtag', under: [['HospitalityLimits', 262, '4']], bio: 'How many questions that come close are offered beside the answer to the one that was asked.' },
     // numbers that stood typed where they decide: each as much as it was
     { handle: 'LinesShownOfAStatement', name: 'Lines Shown of a Statement', cover: 'far fa-hashtag', under: [['HospitalityLimits', 250, '4']], bio: 'How many lines of a bank statement somebody brings in are shown before they say yes to it, those that belong to a stay first.' },
     { handle: 'DaysAheadInDayPlan', name: 'Days Ahead in {Day Plan}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 251, '7']], bio: 'How many days the phone apps offer in {Day Plan}, today among them.' },

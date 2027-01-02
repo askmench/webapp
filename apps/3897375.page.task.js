@@ -328,7 +328,7 @@
       st.files.push({ handle: r.handle, url });
       if (thumbs && thumbs.isConnected) thumbs.insertAdjacentHTML('beforeend', url ? '<img src="' + esc(url) + '" alt="">' : '<span class="tansfile">' + icon('image') + '</span>');
     }
-    if (all.length > list.length) { err.classList.remove('soon'); err.textContent = Tx('SayWereLeftOutAnAnswerHoldsPhotosAndVideosAtThe1bwh', "{} were left out: an answer holds {} photos and videos at the most", n(all.length - list.length), n(most)); }
+    if (all.length > list.length) { err.classList.remove('soon'); err.textContent = Tx('SayNotTakenAnAnswerHoldsPhotosAndVideosAtTheMos74au', "{} not taken: an answer holds {} photos and videos at the most", n(all.length - list.length), n(most)); }
     } catch (e) { err.classList.remove('soon'); err.textContent = Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); }
     finally { st.busy--; }
     const now = $('tdlg') && $('tdlg').querySelector('form.tans[data-tans="' + CSS.escape(f.dataset.tans) + '"] [data-tanscount]');

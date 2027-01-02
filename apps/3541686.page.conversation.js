@@ -450,7 +450,8 @@
   // Photos and videos go on their way as they are picked, one after another. A message may be sent before they arrived: it stands in its conversation, and waits for them (`sent`, writeTo)
   document.addEventListener('change', e => {
     if (e.target.id !== 'chatfile') return;
-    const its = [...e.target.files].map(file => ({ file, kind: /^video\//.test(file.type) ? 'video' : 'photo', url: URL.createObjectURL(file), busy: 0.01 })); e.target.value = '';
+    const most = Number(decides('FilesInAMessage')), all = [...e.target.files], its = all.slice(0, Math.max(0, most - chatState.files.length)).map(file => ({ file, kind: /^video\//.test(file.type) ? 'video' : 'photo', url: URL.createObjectURL(file), busy: 0.01 })); e.target.value = '';
+    if (all.length > its.length) toast(Tx('SayNotTakenAMessageHoldsPhotosAndVideosAtTheMos0i9l', "{} not taken: {a message} holds {} photos and videos at the most", n(all.length - its.length), n(most)));
     chatState.files.push(...its); drawChatFiles(); its.reduce((before, item) => item.sent = before.then(() => chatFile(item)), Promise.resolve());
   });
   async function chatFile(item) {
