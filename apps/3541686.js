@@ -97,6 +97,7 @@ const spoken = opened => ((opened && opened.items) || []).filter(x => x.type ===
 
 const ROWS = require('../numbers')({ inbox: 'ConversationsInTheInboxAtOnce', thread: 'MessagesOfAGuestAtOnce', picked: 'ConversationsPickedAtOnce', shown: 'CharactersOfAMessageInTheList', snooze: 'DaysAConversationMaySnooze',
   sums: 'MessagesASummaryReads', sum: 'CharactersASummaryReads', put: 'MessagesTranslatedAtOnce', puts: 'CharactersTranslatedAtOnce', each: 'CharactersOfOneMessageAModelReads', about: 'ConversationsOfAReservation', text: 'CharactersInAMessage' });
+const WRITES = require('../numbers')({ for: ['MinutesSomebodyIsWriting', 60000] });      // for how long somebody who last wrote something in an answer, and did not send it, is writing it
 const TITLES = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'];      // the fields that say what a home, a guest or a booking is called, the first of them that it has
 // the way a thread of a kind comes that comes by nothing else, by the entity it is
 const WAYS_BY = Object.fromEntries(Object.entries(M.KINDS).filter(([, x]) => x.way).map(([kind, x]) => [kind, M.WAYS[x.way]]));
@@ -110,6 +111,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const open = async p => String(p.body || '');
   // Is this member told how whoever writes through a connection is reached? Whoever made it, runs a space it is shared with or was given the key action @MayReadContacts there; anybody else reads the conversation without it (hush)
   const tellsOf = async me => { const how = me ? await spaces.of(me) : null, all = may(me, 'MayReadPrivateValues'); return s => all || (!!how && through(me, 'MayReadContacts', s, how)); }, quiet = (x, told) => (told === false ? { ...x, title: hush(x.title), who: hush(x.who) } : x);
+
+  // ...and may they answer them? Who does is told who else is writing to the same guest, so that no two of them answer one
+  const answersOf = async me => { const how = await spaces.of(me); return s => !!s && through(me, 'MayAnswerGuests', s, how); };
+  const writesNow = r => (r.writing || []).map(w => ({ who: w.who, until: w.at + WRITES.for })).filter(w => w.until > now()), faces = async ids => new Map((ids.length ? await mench.entities(q, { id: [...new Set(ids)] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
+  const writingSaid = (r, who) => { const all = writesNow(r).filter(w => who.has(w.who)).map(w => ({ ...who.get(w.who), until: new Date(w.until).toISOString() })); return all.length ? all : undefined; };      // [{ handle, name, cover, until: when that is no longer so, should they write nothing more }]
 
   // The lists a thread is put on for one thing alone, by the handles they were born with, and what else its asides reference
   const MARK_HANDLES = ['ConversationAssigned', 'ConversationAside', 'ConversationSummary', 'translation', 'PrimaryLanguage', 'ConversationAnswered', 'AssistantSteppedBack', 'MessagesChannels', ...Object.values(WAYS_BY)];
@@ -206,7 +212,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     // only what is about a property Genie is on for (see aboutListing). Which those are may still be being read: none of theirs is listed meanwhile
     const keep = r => !genie || !aboutListing.has(r.kind) || (!!on && !!r.listing && on.has(r.listing)), counted = new Set(who), rows = [];
     for (const t of all.values()) { const kind = kindOf.get(t.kind) || '', r = { ...t, kind, ways: t.ways.slice() }; if (!keep(r)) continue; if (WAYS_BY[kind] && k[WAYS_BY[kind]]) r.ways.push(k[WAYS_BY[kind]]); rows.push(marked(me, counted, k, r)); }
-    const begun = await marks.begun(me); for (const r of rows) { const d = begun.get(r.intent); if (d) r.begun = d.text; }
+    const [begun, writing, answers] = await Promise.all([marks.begun(me), marks.writing(me, who), answersOf(me)]), from = new Map(sources.map(s => [s.id, s])); for (const r of rows) { const d = begun.get(r.intent), w = writing.get(r.intent); if (d) r.begun = d.text; if (w && answers(from.get(r.source))) r.writing = w; }
     const shared = new Map(sources.map(s => [s.id, (s.spaces || []).map(N)])); for (const r of rows) { r.no = r.intent; r.shared = shared.get(r.source); }      // (their place in a list, as the member's own have one, and the spaces that read them)
     const wake = await settle(me, sources, rows), out = { at: now(), wake: genie && !on ? now() + 1500 : wake, sources, trusted, rows: rows.sort((a, b) => b.last - a.last || b.intent - a.intent), byId: new Map(rows.map(r => [r.intent, r])), listings: new Map(), kinds: new Map(), kindOf, lists, channels, ready, ...(genie && !on ? { waiting: true } : {}) };
     // the property each thread is about, by its title as the connection that holds it wrote it, and what each kind of thread is called
@@ -386,12 +392,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!rows.length) return new Map(); const conns = new Set(ix.sources.flatMap(s => [s.id, ...(s.kin || [])])), byId = new Map(ix.sources.map(s => [s.id, s])), at = await engine.ids();
     const intents = new Map((await mench.intents(q, { id: [...new Set(rows.flatMap(r => [r.intent, r.tail]))], body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body')).map(p => [N(p.id), p])), wrote = rows.map(r => N((intents.get(r.tail) || {}).creator)).filter(id => id && !conns.has(id));
     const who = [...new Set([...rows.map(r => r.guest), ...wrote].filter(Boolean))], [titles, names] = await Promise.all([named(at, who, [...conns]), wrote.length ? mench.entities(q, { id: [...new Set(wrote)] }, `id, coalesce(nullif(name, ''), handle) AS name`) : []]), plain = new Map(names.map(u => [N(u.id), u.name])), out = new Map();
-    const tells = await tellsOf(me), newest = r => (r.fixed || []).filter(x => x.at >= r.last).slice(-1), did = await fixed.told(rows.flatMap(newest)); for (const r of rows) {
+    const writers = await faces(rows.flatMap(r => writesNow(r).map(w => w.who))), tells = await tellsOf(me), newest = r => (r.fixed || []).filter(x => x.at >= r.last).slice(-1), did = await fixed.told(rows.flatMap(newest)); for (const r of rows) {
       const head = intents.get(r.intent), tail = intents.get(r.tail) || head; if (!head) continue;
       const src = byId.get(r.source), told = tells(src), h = quiet(read(await open(head)), told), t = tail === head ? h : quiet(read(await open(tail)), told), by = N(tail.creator), l = r.listing ? ix.listings.get(r.listing) : null, fresh = (r.reviews || []).filter(v => v.last >= r.last), w = givenTo(r), task = newest(r).map(x => did.get(x.id)).find(Boolean);
       const line = fresh.length ? 'review' : task ? 'fixed' : t.way === 'note' && conns.has(by) ? happened(t.words) || 'log' : '', short = words => words.replace(/\s+/g, ' ').slice(0, ROWS.shown), called = (titles.get(r.guest) || {}).text || '';      // (line: the newest thing is a line of the log, a review, or a task of it that is done: shown as the action it is)
       out.set(r.intent, { tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, called: called || undefined, way: wayOf(ix, r, t.via), time: r.last ? new Date(r.last * 1000).toISOString() : null, done: !waits(r), gone: r.gone,
-        read: !!r.read, begun: r.begun ? short(r.begun) : undefined, priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined, assigned: w ? { handle: w.handle, name: w.name } : undefined, listing: l ? { handle: l.handle, name: l.name } : undefined,
+        read: !!r.read, begun: r.begun ? short(r.begun) : undefined, writing: writingSaid(r, writers), priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined, assigned: w ? { handle: w.handle, name: w.name } : undefined, listing: l ? { handle: l.handle, name: l.name } : undefined,
         last: line === 'fixed' ? { act: { kind: line, ...task, said: Sx('SayTheTaskIsDone7uuk', "The {task} is done: {}", short(task.intent.title)) } } : line ? { act: { kind: line, said: line === 'review' ? '' : short(t.words) } } : { way: t.way, mine: by === me.id || undefined, who: called && (t.way === 'in' || conns.has(by)) ? '' : called ? (titles.get(by) || {}).text || plain.get(by) || t.who : t.who, via: t.via, text: short(t.words) } });
     }
     return out;
@@ -496,7 +502,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const theirs = spoken$.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? await pub.tongue(q, theirs) : null;
     return { ok: true, tag: f.intent.hashtag, title: head.title, called: (titles.get(f.row.guest) || {}).text || undefined, way: wayOf(f.ix, f.row, (spoken$.filter(m => m.way !== 'note').pop() || {}).via), kind: f.row.kind, source: sourceSaid(f.source), done: !r.waits, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null, only: only || undefined,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), items, stay: stay || undefined, fresh: news ? news.sec : undefined, older: cut - ROWS.thread > 0 ? String(cut - ROWS.thread) : '', readers: await namesOf([f.source.id, ...(f.source.spaces || [])]),
-      read: !!r.read, begun: r.begun || undefined, keeps: !!K.L.begun || undefined, look: !r.readAt || r.readAt < r.last || undefined, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
+      read: !!r.read, begun: r.begun || undefined, writing: writingSaid(r, await faces(writesNow(r).map(w => w.who))), keeps: !!K.L.begun || undefined, look: !r.readAt || r.readAt < r.last || undefined, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,
       assigned: given ? { handle: given.handle, name: given.name } : r.assigned ? { handle: '', name: '' } : undefined,
       staff: tm ? tm.map(t => ({ handle: t.handle, name: t.name, job: t.job || undefined })) : undefined,
       ...(await asidesOf(me, f, all.length ? all[all.length - 1].id : 0)), primary: await primaryOf(me), spoken: spoken || undefined };
@@ -693,7 +699,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     return out;
   }
 
-  /** What a member began to write in a conversation and did not send, kept there for every device of theirs, or taken away once it was sent or let go of: { thread, text }. Nobody else is told */
+  /** What a member began to write in a conversation and did not send, kept there for every device of theirs, or taken away once it was sent or let go of: { thread, text }. Nobody else is told what it says. Whoever may answer the same guest
+      is told that they are writing (`writing`) */
   async function begin(site, me, body = {}) {
     person(me); const { tags, talks } = named$(body), text = String(body.text || '').replace(/\r/g, '').slice(0, ROWS.text), said = text.trim() ? text : '';
     if (talks.length) return { ok: true, kept: own() ? await own().begin(site, me, talks[0], said) : false };

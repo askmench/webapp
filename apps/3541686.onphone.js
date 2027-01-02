@@ -50,6 +50,8 @@ module.exports.asks = ({ q, pub, talks, welcomes, answers, called, readable, agr
       const u = await named(name), its = u && await called(me, [u]), says = its && its.has(u.id) ? its.get(u.id) : u && u.name; return says ? { name: says, is: { entity_in: u.id } } : null;
     } };
 };
+// who else is writing to this guest, as the site says it (`writing`, 3541686.js)
+const writes = x => { const all = x.writing || []; return all.length ? (all.length === 1 ? Sx('SayIsWriting5eun', "{} is writing", all[0].name) : Sx('SayAreWriting99xj', "{} are writing", all.map(w => w.name).join(', '))) : ''; };
 /** the conversations with guests that stand in one way, the newest first */
 async function list(c) {
   const state = TABS.includes(c.a.state) ? c.a.state : 'pending', r = await c.read('inbox', { kind: 'Conversations', state, before: c.a.before }), title = (await c.called('Guests')).name, no = c.not(r, title); if (no) return no;
@@ -57,14 +59,14 @@ async function list(c) {
   const says = x => (x.last.act ? flat(x.last.act.said) || Sx('SayReview', "{Review}") : (x.last.mine ? Sx('SayYou0yqt', "You:") + ' ' : x.last.way === 'out' && x.last.who ? x.last.who + ': ' : '') + flat(x.last.text));
   const ids = await c.numbersOf(r.threads.map(x => x.tag));
   return { title, tabs: TABS.filter(k => names.has(k)).map(k => ({ name: names.get(k), at: c.here({ state: k }), on: k === state || undefined, n: k === 'done' ? undefined : n[k] || undefined })),
-    rows: r.threads.length ? r.threads.map(x => ({ title: x.called || x.title, about: [x.listing && x.listing.name, x.snoozed ? Sx('SaySnoozedUntil3mhs', "Snoozed until {}", c.ago(x.snoozed)) : ''].filter(Boolean).join(' · ') || undefined, more: says(x), when: c.ago(x.time), cover: x.way && x.way.cover, fresh: !x.read || undefined, tone: x.priority ? 'red' : undefined, thread: ids.get(x.tag), done: x.done || undefined, at: c.here({ thread: x.tag }) }))
+    rows: r.threads.length ? r.threads.map(x => ({ title: x.called || x.title, about: [x.listing && x.listing.name, x.snoozed ? Sx('SaySnoozedUntil3mhs', "Snoozed until {}", c.ago(x.snoozed)) : ''].filter(Boolean).join(' · ') || undefined, more: writes(x) || says(x), when: c.ago(x.time), cover: x.way && x.way.cover, fresh: !x.read || undefined, tone: x.priority ? 'red' : undefined, thread: ids.get(x.tag), done: x.done || undefined, at: c.here({ thread: x.tag }) }))
       : [{ words: state === 'pending' ? Sx('SayNothingIsPending', "Nothing is pending") : state === 'snoozed' ? Sx('SayNothingIsSnoozed', "Nothing is snoozed") : Sx('SayNothingDoneYet', "Nothing done yet"), quiet: true }], next: r.more ? c.here({ state, before: r.more }) : undefined };
 }
 /** one conversation */
 async function one(c) {
   const tag = String(c.a.thread).replace(/^#/, ''), [r, by] = await Promise.all([c.read('messages/in:' + tag, { before: c.a.before }), c.read('msg/thread', { thread: tag }).catch(() => null)]), no = c.not(r); if (no) return no; if (r.missing || r.view || !r.tag) return { no: Sx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened") };
   const about = kind => (r.about || []).find(u => u.kind === kind), home = about('Listing'), booking = about('Reservation'), stay = r.stay, guests = stay && stay.guests ? (stay.guests === 1 ? Sx('Say1Guest8u8q', "1 {guest}") : Sx('SayGuests4wwl', "{} {guests}", c.n(stay.guests))) : '', menus = new Map([...await c.menu('ActionsThatCount'), ...await c.menu('ActionsOnlyShown')].map(x => [x.key, x.name]));
-  const rows = r.items.map(x => { const note = x.type !== 'msg' || x.way === 'note', words = x.type === 'msg' ? x.text : String(x.said || '').trim() || menus.get(x.kind) || ''; return words ? { says: words, way: note ? 'note' : x.way, who: note ? undefined : x.way === 'in' ? r.called || x.who : (x.by && x.by.name) || x.who || undefined, when: c.ago(x.time || x.at) } : null; }).filter(Boolean);
+  const rows = r.items.map(x => { const note = x.type !== 'msg' || x.way === 'note', words = x.type === 'msg' ? x.text : String(x.said || '').trim() || menus.get(x.kind) || ''; return words ? { says: words, way: note ? 'note' : x.way, who: note ? undefined : x.way === 'in' ? r.called || x.who : (x.by && x.by.name) || x.who || undefined, when: c.ago(x.time || x.at) } : null; }).filter(Boolean); if (writes(r)) rows.push({ words: writes(r), quiet: true });
   const g = r.genie && r.genie.state === 'read' && r.genie.current && r.genie.reply ? r.genie : null, can = by && by.can && by.can.text, id = can ? await c.numberOf(r.tag) : 0, way = ((by && by.ways) || [])[0];
   return { title: r.called || r.title, about: [home && home.name, stay ? c.days(stay.in, stay.out) : '', guests].filter(Boolean).join(' · ') || undefined, chat: true, done: r.done || undefined, thread: await c.numberOf(r.tag) || undefined, before: r.older ? c.here({ thread: r.tag, before: r.older }) : undefined, rows,
     leads: [home && { title: home.name, at: c.to(3900242, { listing: home.handle }) }, booking && { title: Sx('SayOpenTheReservation', "Open the {reservation}"), at: c.to(3900264, { booking: booking.handle }) }].filter(Boolean),

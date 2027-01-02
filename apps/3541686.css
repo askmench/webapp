@@ -312,6 +312,14 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .inm svg, .inm i { width: 11px; height: 11px; font-size: 11px; }
 .inm.pri { color: var(--red); }
 .inbegun { font-style: normal; color: var(--red); }
+/* who else is writing to the same guest: in the list in place of the newest message, and above the box of an open conversation */
+.inwrites { font-style: normal; color: var(--blue); }
+.inwriting { display: flex; align-items: center; gap: 8px; margin: 10px 12px 8px; font-size: 13.5px; color: var(--blue); }
+.inwriting .av { width: 22px; height: 22px; font-size: 10px; flex: none; }
+.inwriting > span:not(.av) { min-width: 0; }
+.indots { display: inline-block; width: 16px; height: 4px; flex: none; background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 50% / 6px 100%; animation: indots 1.4s steps(4, jump-none) infinite; }
+@keyframes indots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .indots { animation: none; } }
 .inm.star { color: var(--amber); }
 .inm small { font-size: 12px; }
 .inpickbar { flex-wrap: wrap; }

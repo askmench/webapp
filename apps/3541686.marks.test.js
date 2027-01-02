@@ -42,7 +42,8 @@ async function whole(url) {
 
     // said from now on: what is said already is not written again, what differs takes its place, and what is said of nothing any more is taken back
     const had = await links(); is([await say(ann, one, { read: '55', starred: '1' }), await say(ann, one, { read: '55' }), await say(ann, few, { snoozed: soon, begun: 'Shall we' }), await links() - had], [1, 0, 2, 2]); is((await of()).few, { read: 7, priority: true, snoozed: until, ahead: true, begun: 'Shall we' });
-    is([[...await marks.begun(ann)].map(([k, v]) => [k, v.text]), [...await marks.begun(bo)], [...(await marks.begun(ann, first)).keys()]], [[[first, 'Shall we']], [], [first]], 'what she began to write is hers'); is([await say(ann, few, { begun: null }), await say(ann, few, { begun: null }), [...await marks.begun(ann)]], [1, 0, []]);
+    is([[...await marks.begun(ann)].map(([k, v]) => [k, v.text]), [...await marks.begun(bo)], [...(await marks.begun(ann, first)).keys()]], [[[first, 'Shall we']], [], [first]], 'what she began to write is hers');
+    const writes = async (me, who) => [...await marks.writing(me, who)].map(([k, all]) => [k, all.map(w => [w.who, Math.abs(Date.now() - w.at) < 60000, Object.keys(w).join()])]); is([await writes(bo, [E.Ann, E.Bo]), await writes(ann, [E.Ann, E.Bo]), await writes(bo, [E.Cy])], [[[first, [[E.Ann, true, 'who,at']]]], [], []], 'of whoever else may answer, that she writes, and not what'); is([await say(ann, few, { begun: null }), await say(ann, few, { begun: null }), [...await marks.begun(ann)]], [1, 0, []]);
     // a conversation others say it of too: the newest of all stands, so it is said again, and so is that it says nothing
     is([await say(ann, few, { priority: '1' }, true), await say(ann, few, { priority: '' }, true)], [1, 1]); is((await of()).few.priority, undefined); is(await of(bo), {}, 'and what one says of theirs is no word of another\'s');
 

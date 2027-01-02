@@ -933,6 +933,7 @@
  "WebSearchesForAConnector": 6,
  "WebPagesReadForAConnector": 10,
  "MinutesAConnectorIsBuilt": 90,
+ "MinutesSomebodyIsWriting": 5,
  "ItemsOfAPayrollRead": 3000,
  "CharactersInWhatAnExpenseWasFor": 160,
  "DaysAViewIsInUse": 30,

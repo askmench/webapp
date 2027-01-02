@@ -55,7 +55,7 @@
       + (t.assigned && t.assigned.name ? '<i class="inm who" title="' + esc(Tx('SayAssignedTo0ikz', "Assigned to {}", t.assigned.name)) + '">' + icon('user') + '<small>' + esc(t.assigned.name.split(' ')[0]) + '</small></i>' : '');
     const face = t.own ? '<span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span>' : '<span class="chatav insign" title="' + esc(srcSays(t, src)) + '">' + srcFace(t, src, t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span>';
     const by = (t.own ? last.way === 'out' : last.mine) ? Hx('SayYou0yqt', "You:") + ' ' : (!t.own && last.way === 'out' ? icon('arrow-right') + ' ' : '') + (last.who ? esc(last.who) + ': ' : '') + (t.kind === 'GuestReviews' ? esc(t.title) + ' · ' : '');
-    const newest = t.hit ? '<span class="inhit">' + hitSays(t.hit.text) + '</span>' : t.begun ? '<i class="inbegun">' + Hx('SayNotSentYet0e92', "Not sent yet:") + '</i> ' + esc(t.begun) : t.bare ? Hx('SayNothingWrittenYet', "Nothing written yet") : last.act ? actShort(last.act) : by + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
+    const newest = t.hit ? '<span class="inhit">' + hitSays(t.hit.text) + '</span>' : writesNow(t).length ? '<i class="inwrites">' + icon('pen') + ' ' + writesSays(writesNow(t)) + '</i>' : t.begun ? '<i class="inbegun">' + Hx('SayNotSentYet0e92', "Not sent yet:") + '</i> ' + esc(t.begun) : t.bare ? Hx('SayNothingWrittenYet', "Nothing written yet") : last.act ? actShort(last.act) : by + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
     return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick && !t.space ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.called || t.title)) + '"></label>' : '')
       + '<a href="' + esc(href) + '">' + face + '<span class="chatmid"><b>' + esc(t.called || t.title) + (t.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : t.kind === 'ai' ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>' + newest + '</small>'
       + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (t.space ? '<i class="inprop">' + icon('eye') + ' ' + esc(t.space.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
@@ -100,9 +100,9 @@
     for (const t of msgSide.rows.values()) {
       if (groupNow() && t.group !== was) { was = t.group; const g = msgSide.groups.find(y => y.key === was) || { key: was, count: 0 };
         out.push(['group ' + was, '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every {conversation} in {}", esc(inGroupName(groupNow(), g))) + '"></label>' : '') + '<span>' + esc(inGroupName(groupNow(), g)) + '</span><b>' + n(g.count) + '</b></li>']); }
-      out.push([t.tag, madeOnce(t, how + chatState.picked.has(t.tag), () => inRow(t, srcOf.get(t.source)))]);
+      out.push([t.tag, madeOnce(t, how + chatState.picked.has(t.tag) + writesWho(t), () => inRow(t, srcOf.get(t.source)))]);
     }
-    return out;
+    writesOver(); return out;
   }
   // the end of the list: read on as it comes into sight, or said to be the end
   const sideEnd = () => msgSide.more ? '<p class="chatolder" data-inmore="' + esc(msgSide.more) + '"><span class="pagespin" aria-hidden="true"></span><button type="button" class="btn line small">' + Hx('SayOlderConversations', "Older {conversations}") + '</button></p>' : '';

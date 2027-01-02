@@ -9,10 +9,13 @@ const inboxOf = require('./3541686');
 const told = (counts, sinceAt) => ({ levels: async () => ({ counts: new Set(counts), shows: new Set() }), known: async () => ({ sinceAt }) });
 
 /* A Mench of some conversations that connections brought in, answered in the words the code asks in. `threads`: { id, kind, by: its connection, last, done, home, guest, stays, ways: channels its first intent names, came: other ways it stands on
-   @MessagesChannels for, gone, way: which way its newest went, said, via, said$: what somebody said of it, [list, who, value, whom] }. `homes` and `guests`: what they are called. `views`: { id, name, lines, creator, to } */
-const LIST = { conversationread: 701, pmsconversationdone: 900, conversationstarred: 703, conversationpriority: 704, conversationsnoozed: 705, conversationassigned: 706, conversationanswered: 707, messageschannels: 800, writtenbyemail: 803, writtenbytext: 804, whatsapp: 805, messagesviews: 99 };
+   @MessagesChannels for, gone, way: which way its newest went, said, via, said$: what somebody said of it, [list, who, value, whom] }. `homes` and `guests`: what they are called. `views`: { id, name, lines, creator, to }.
+   `writes`: who began an answer, [who, the thread, when they last wrote something in it], and `names` what they are called */
+const LIST = { conversationread: 701, pmsconversationdone: 900, conversationstarred: 703, conversationpriority: 704, conversationsnoozed: 705, conversationassigned: 706, conversationanswered: 707, messagebegun: 708, messageschannels: 800, writtenbyemail: 803, writtenbytext: 804, whatsapp: 805, messagesviews: 99 };
 const AT = { ready: true, done: 900, extra: {}, kind: new Map([['Conversations', 50], ['GuestReviews', 51], ['PMSEmails', 52], ['Listings', 53], ['Reservations', 54], ['Guests', 55]]), field: new Map([['MessageAt', 60], ['PartNumber', 61], ['DeletedAt', 62], ['Nickname', 70], ['FullName', 71]]) };
-const mench$ = ({ threads, homes = {}, guests = {}, views = [] }) => async (sql, args = []) => {
+const mench$ = ({ threads, homes = {}, guests = {}, views = [], writes = [], names = {} }) => async (sql, args = []) => {
+  if (/AS who, l\.intent_in AS intent, c\.time/.test(sql)) { const ids = args.flat().map(Number); return writes.filter(w => ids.includes(w[0])).map(([who, intent, time]) => ({ who, intent, time })).reverse(); }
+  if (/SELECT id, handle, coalesce/.test(sql) && args[0].some(id => names[id])) return args[0].filter(id => names[id]).map(id => ({ id, handle: names[id], name: names[id], cover: '' }));
   const kindOf = t => t.kind || 50, of = ids => threads.filter(t => ids.map(Number).includes(t.id)), about = t => [[t.home, 53], [t.guest, 55], ...(t.stays || []).map(id => [id, 54]), ...(t.ways || []).map(id => [id, null])].filter(x => x[0]);
   if (/ AS kind,/.test(sql)) return threads.map(t => ({ intent: t.id, kind: kindOf(t), source: t.by || 7, began: t.old ? null : '1.1', act: t.last + ':0', done: !!t.done }));
   if (/ AS thing /.test(sql)) return of(args[0]).flatMap(t => about(t).map(([u, thing]) => ({ intent: t.id, u, thing })));
@@ -43,6 +46,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     // the line the site adds for a language is no part of the words
     assert.strictEqual(inboxOf.read('Avis\n;@7\n\n[← 2026-09-30 10:00 UTC · Guest · Booking.com review]\nTrès bien\n@3301').words, 'Très bien');
     assert.strictEqual(inboxOf.read('').title, '');
+  });
+
+  await test('whoever may answer a guest sees who else is writing to them, for some minutes after they last did, and nothing of what they write; whoever may only read is not told', async () => {
+    const now = Date.parse('2026-12-20T12:00:00Z'), ago = min => new Date(now - min * 60000).toISOString(); require('../spaces').stub([{ id: 20, handle: 'Pier', people: { 1: 'member', 9: 'admin' } }]);
+    const inbox = inboxOn({ threads: [{ id: 100, last: 300 }, { id: 101, last: 200 }], writes: [[5, 100, ago(1)], [9, 101, ago(10)], [9, 100, ago(4)]], names: { 5: 'Ana', 9: 'Bo' } }, { now: () => now, pms: { readable: async () => [{ id: 7, kin: [], handle: 'G', name: 'G', creator: 5, spaces: [20] }] } });
+    const of = async id => Object.fromEntries((await inbox.list({ id: 1 }, { id }, { state: 'all' })).threads.map(t => [t.tag, (t.writing || []).map(w => w.handle + ' ' + (Date.parse(w.until) - now) / 60000)]));
+    assert.deepStrictEqual(await of(9), { T100: ['Ana 4'], T101: [] }); assert.deepStrictEqual(await of(5), { T100: ['Bo 1'], T101: [] }, 'not themselves, and nobody who wrote nothing more for longer than that'); assert.deepStrictEqual(await of(1), { T100: [], T101: [] }, 'who reads the conversation and may not answer it');
   });
 
   await test('whoever answers a conversation by itself reads what was said in it as it is opened: the messages, and nothing that only happened', () => {

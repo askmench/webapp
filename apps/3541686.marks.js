@@ -8,7 +8,7 @@
      starred    @ConversationStarred    1, or 0
      priority   @ConversationPriority   1, or 0
      snoozed    @ConversationSnoozed    the moment it comes back. A moment that is past makes it pending by hand, until it is answered or done
-     begun      @MessageBegun           what they began to write in it and did not send
+     begun      @MessageBegun           what they began to write in it and did not send. Of a conversation with a guest the moment it was written says that they are writing (`writing`), and to others nothing but that
 
    A conversation that begins with an intent (a guest's, an email, a chat of a few people) stands there by that intent: List Intent, the list, whoever says it, the intent. One with an entity (a person, an AI
    model, a space, an app) begins with none: whoever says it is placed under the list, and the number of that link is whom the conversation is with (Include). So one question finds what somebody starred, or
@@ -87,6 +87,12 @@ module.exports = ({ q, pool, idsOf }) => {
     for (const l of await mench.links(q, { entity_in: me.id, entity_out: L.begun, intent_in: intent || mench.SOME, entity_creator: me.id, entity_type: LISTED, intent_out: mench.NONE, value: mench.SOME }, 'l.id, l.intent_in AS intent, l.value', 'l.id')) out.set(N(l.intent), { text: l.value, at: N(l.id) });
     return out;
   }
+  /** Who of these, but for the member who asks, began to write in the conversations that begin with an intent, and when they last wrote something: Map(that intent → [{ who, at }]), the last first. What they wrote is not asked for: nobody is told it */
+  async function writing(me, who) {
+    const L = await lists(), others = who.filter(id => id !== me.id), out = new Map(); if (!L.begun || !others.length) return out;
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: others, entity_out: L.begun, intent_in: mench.SOME, entity_type: LISTED, intent_out: mench.NONE, value: mench.SOME, if: 'l.entity_creator = l.entity_in' }, 'l.entity_in AS who, l.intent_in AS intent, c.time', 'l.id DESC')) out.set(N(l.intent), [...(out.get(N(l.intent)) || []), { who: N(l.who), at: new Date(l.time).getTime() }]);
+    return out;
+  }
   /** Who read a conversation of a member's own, when, and up to which interaction, the oldest first: [{ who, at, upto }], as Mench's history has it. `c`: the conversation; `others`: whoever else is in it */
   async function reads(me, c, others) {
     const L = await lists(), all = [me.id, ...others], first = c.kind === 'groups' ? c.first : 0, whom = c.kind === 'spaces' ? c.who[0] : me.id; if (c.kind === 'groups' && !first) return [];
@@ -108,6 +114,6 @@ module.exports = ({ q, pool, idsOf }) => {
       return n; });
     looked.add(me.id); return n;
   }
-  return { lists, of, say, reads, anew, placeOf, begun };
+  return { lists, of, say, reads, anew, placeOf, begun, writing };
 };
 Object.assign(module.exports, { LISTS, bare, put, stands, kept, apart, MARK, UNMARKED, isMark, WAS });
