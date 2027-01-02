@@ -599,6 +599,8 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Members who were given it, as Superpowers says, may write one too. From whoever was given to teach Genie it counts at once. From anybody else it is suggested, and not used, until whoever runs the project approves it, or somebody who was given that. Changed after that, it is asked for again.
+- What somebody learned at a home becomes a skill with one press: Keep as a Skill, in the menu of an intent, a message or an answer, beside an update of a task and beside what was written to a guest. It names the home and whatever else it is about. Whoever works on that home reads it in the window of each task there, and in its Home File. Genie AI tells guests nothing of it, unless you tick that it may. Anybody in a project can do so: where they may not write a skill there, it waits for the same yes.
+- What people wrote under the tasks of your homes stands under Suggested as well, as worth keeping: keep it with one press, or say no.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
 - They stand in Marketplace, under Skills, where Add begins a new one: say it in your own words, and an AI model of yours can write it out. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
@@ -914,6 +916,8 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
 - Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
 - Write down what was done about a payout, right on it: that you asked the channel, or charged the card again. Say by which day it is to come, and it waits until then and is not called overdue. Press Select to write it down for several at once. Each is an intent on the reservation: whoever runs the project reads it, and an AI model they ask about that reservation knows it.
+- Over the numbers it says what changed since you last looked: what came, what is overdue now, what was canceled and what is new. Press one to see the reservations it is made of.
+- Under each skill that says when a payout is due stands how long its payouts really took, in How payouts work and in Accounts. Where another number of days fits better, whoever may change the skill gives it that number with one press.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.

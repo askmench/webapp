@@ -9,6 +9,8 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
 - Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
 - Write down what was done about a payout, right on it: that you asked the channel, or charged the card again. Say by which day it is to come, and it waits until then and is not called overdue. Press Select to write it down for several at once. Each is an intent on the reservation: whoever runs the project reads it, and an AI model they ask about that reservation knows it.
+- Over the numbers it says what changed since you last looked: what came, what is overdue now, what was canceled and what is new. Press one to see the reservations it is made of.
+- Under each skill that says when a payout is due stands how long its payouts really took, in How payouts work and in Accounts. Where another number of days fits better, whoever may change the skill gives it that number with one press.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.

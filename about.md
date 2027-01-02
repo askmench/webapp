@@ -1211,6 +1211,7 @@ Marketplace holds every app you can open, every service Mench can connect to, ev
 - A skill that was written elsewhere, in the open format SKILL.md that Claude and ChatGPT read, comes in by its file or its address. You read it before it is added. Any skill here is taken elsewhere the same way.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
+- Among the connectors you can also choose what works together with one, such as Guesty or Hostaway, as their makers say on their own pages. The page of a connector says it too, those you use first.
 
 These apps are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 

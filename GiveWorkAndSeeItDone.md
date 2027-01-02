@@ -27,6 +27,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A task can come again by itself: every Monday, on the first of the month, or 30 days after the last time. Choose it under the calendar of its due date. Once it is Finished, or Cancelled for this once, the next one is there, with the same words, people and steps, on its next day. Choose Never, and no more come.
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
 - A task about a home, such as its cleaning, names its listing right after its status, and under it who comes next: how many guests, from which day to which. So beds, towels and the rest are set for as many. It has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
+- What is good to know at that home stands in the task, such as that its hot water takes five minutes. Found out something new? One press beside your update keeps it as a skill, and whoever comes next reads it there. Once you set the task to Finished, you are asked for it.
 
 - @calendar the same work, by its day
 - @Projects who may see it and do it
