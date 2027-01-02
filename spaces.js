@@ -200,8 +200,9 @@ const above$ = (p, id) => { const out = []; for (let t = p.byId.get(N(id)); t &&
 
 // The shape as it stands now: read again when Mench has moved since
 async function now() {
-  const v = [await has.pulse(), ...has.admins].join();      // (who administers the site is part of the shape)
-  if (at !== null && at === v) return held;
+  const v = [await has.pulse(), ...has.admins].join(), stands = () => at !== null && at === v;      // (who administers the site is part of the shape)
+  if (stands()) return held;
+  if (reading) { await reading; if (stands()) return held; }      // (it is being read: right for whoever came meanwhile, unless Mench has moved since that was begun)
   if (!reading) reading = read().then(p => { held = p; at = v; }).finally(() => { reading = null; });
   await reading;
   return held;

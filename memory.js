@@ -11,7 +11,8 @@
                          again: the parts of a page need the same few things, and each asks for itself
 
    Nothing here goes by the clock. Before anything kept is handed out, what was written since is told (`told`: apps/4341.pulse.js, asked once a second at the
-   most, and at once by whoever wrote something themselves), and drops what it touches:
+   most, and at once by whoever wrote something themselves), and drops what it touches. What was dropped is read anew for the first who asks, and whoever comes
+   meanwhile waits for that answer: what it said before is handed to nobody any more, or somebody who may no longer do something could for as long as that is kept. What drops which:
 
      an answer about entities      where an entity it holds, or asked for, was written, or a link of the list it asked for was made or taken back. What is renamed, placed or
                                    put in another order on the site shows at once, and an import that writes a thousand entities drops nothing it has no part in
@@ -69,12 +70,15 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
   let tidied = now(), turn = 1;                                              // moves whenever anything here is dropped or says something else: what was found whole at this turn is whole still
 
   async function ask(h, sql, args) {
-    counts.read++;
+    counts.read++; h.heard = [];
     const rows = await q(sql, args), text = JSON.stringify(rows);
     if (h.text !== text) { h.rev++; turn++; h.text = text; h.rows = rows; h.has = new Set(); for (const r of rows) for (const k in r) idsIn(r[k], h.has); }
-    h.at = now();
+    h.at = now(); if (!h.stale && h.heard.some(changes => touches(h, changes))) drop(h); h.heard = [];      // (what was written while it was asked may be about something it holds only now, and may not be in it yet)
     return rows;
   }
+  // is one of these changes about what this question asked for, or holds?
+  const touches = (h, changes) => changes.some(([a, b, name]) => { const at = Number(a) || 0, out = Number(b) || 0; return !out ? h.has.has(at) || h.asks.has(at) || (!!name && h.words.has(String(name).replace(/^@/, '').toLowerCase())) : !!h.links && (h.asks.has(at) || h.asks.has(out) || (h.links > 1 && h.has.has(at))); });
+  const drop = h => { h.stale = true; turn++; counts.dropped++; };
   /** @type {any} */
   const kept = async (sql, args = []) => {
     await heard();
@@ -82,12 +86,13 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
     counts.asked++;
     if (!h) {
       if (held.size >= MOST) tidy(t);
-      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, has: new Set(), asks: idsIn(args, new Set(named(sql))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.active_links|FROM mench\.interactions c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (interactions.js, interactions); a birth, born.js, is no such question)
+      h = { rows: null, text: '', rev: 0, at: 0, used: t, busy: null, anew: false, heard: [], has: new Set(), asks: idsIn(args, new Set(named(sql))), words: wordsIn(args, new Set()), links: (sql.match(/mench\.active_links|FROM mench\.interactions c\b/g) || []).length };      // (`links`: how many times it asks which entities stand under which, of what stands today or of every record there ever was (interactions.js, interactions); a birth, born.js, is no such question)
       held.set(key, h);
     }
     h.used = t;
     const by = making();
-    if (!h.rows || h.stale) { if (!h.busy) h.busy = (async () => { h.stale = false; try { return await ask(h, sql, args); } catch (e) { h.stale = true; if (!h.rows) held.delete(key); throw e; } finally { h.busy = null; } })(); await h.busy; }
+    if (h.busy && (h.anew || h.stale)) await h.busy;      // (it is being asked anew: what it said before is handed to nobody meanwhile, and what it says then is right for whoever came, unless something was written since it was asked)
+    if (!h.rows || h.stale) { if (!h.busy) h.busy = (async () => { h.stale = false; h.anew = true; try { return await ask(h, sql, args); } catch (e) { h.stale = true; if (!h.rows) held.delete(key); throw e; } finally { h.anew = false; h.busy = null; } })(); await h.busy; }
     else if (t - h.at > every) { if (!h.busy) h.busy = ask(h, sql, args).catch(e => log('not read again, and answered as it was: ' + String(e && e.message).slice(0, 160))).finally(() => { h.busy = null; }); if (by && by.wait) await h.busy; }
     if (by && !by.from.has(h)) by.from.set(h, h.rev);
     return h.rows.map(r => ({ ...r }));
@@ -131,7 +136,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
   const past = m => m.ends !== null && (!m.ends || now() - m.at > m.ends);      // (`lasts`: its time is over, or it is not kept at all)
   function whole(m) {
     if (m.stale || m.looking) return false; if (m.turn === turn && now() < m.next) return true; let sure = true; m.looking = true;      // (`looking`: made of itself, which would never be found out)
-    try { for (const [x, rev] of m.from) { if (x.rev !== rev) return false; if (x.from ? !whole(x) || past(x) : x.stale) { if (!x.behind || x.ends === 0) return false; x.again(); sure = false; } } } finally { m.looking = false; }
+    try { for (const [x, rev] of m.from) { if (x.rev !== rev) return false; if (x.from ? !whole(x) || past(x) : x.stale || x.anew) { if (!x.behind || x.ends === 0) return false; x.again(); sure = false; } } } finally { m.looking = false; }
     if (sure) m.turn = turn; return true;
   }
   /** @template T @param {string} key @param {() => Promise<T>} make @param {Follows<T>} [how] @returns {Promise<T>} */
@@ -160,10 +165,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = wor
     if (!changes) { turn++; for (const h of held.values()) h.stale = true; for (const m of things.values()) if (m.shows) m.stale = true; counts.dropped += held.size; return; }
     const anew = new Set(changes.filter(c => !c[1]).map(c => Number(c[0])));
     if (anew.size) for (const m of things.values()) if (m.shows && !m.stale && meet(m.shows, anew)) { m.stale = true; turn++; counts.dropped++; }
-    for (const h of held.values()) if (!h.stale) for (const [a, b, name] of changes) {
-      const at = Number(a) || 0, out = Number(b) || 0;
-      if (!out ? h.has.has(at) || h.asks.has(at) || (name && h.words.has(String(name).replace(/^@/, '').toLowerCase())) : h.links && (h.asks.has(at) || h.asks.has(out) || (h.links > 1 && h.has.has(at)))) { h.stale = true; turn++; counts.dropped++; break; }
-    }
+    for (const h of held.values()) { if (h.busy) h.heard.push(changes); if (!h.stale && touches(h, changes)) drop(h); }
   };
   /** What new interactions name, and who wrote them and the intents they are about, each as a list of numbers: what is made of intents is dropped by these. null: more than can be told
       @param {number[] | null} names @param {number[]} [wrote] */

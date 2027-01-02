@@ -1,7 +1,5 @@
 {
- "entities": [
-  {"handle": "GenieHomeDemo", "name": "Demo", "cover": "far fa-eye", "under": [["GenieHomeMarks", 5]], "bio": "Opens the line that says what stands on the button to the demo, in which everybody can click through {Genie} in homes that are made up. Without such a line in the pitch no button leads there."}
- ],
+ "entities": [],
  "links": [],
  "apart": [],
  "changes": [],

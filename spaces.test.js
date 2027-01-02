@@ -85,6 +85,7 @@ async function whole(url) {
     is((await how('boss'))[1].split(' ').length, 12, 'a site administrator runs every space');
     given = [P.kim]; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [12, true], 'and so does whoever was given that (rights.js), as soon as Mench says so');
     given = []; beat++; is([(await spaces.of({ id: P.kim })).runs.size, spaces.runners(await spaces.now(), T.usa).has(P.kim)], [0, false], 'and no longer than it does');
+    given = [P.kim]; beat++; const before = spaces.now(); await new Promise(r => setImmediate(r)); given = []; beat++; is((await spaces.of({ id: P.kim })).runs.size, 0, 'nor while what Mench said before is still being read'); await before;
 
     // an intent kept to a space, reader by reader, as SQL answers it and as the numbers of New count it: the same whether the question works out whom its reader stands with, or its request already did
     const knows = async (m, work) => { lists = new Map(); try { await spaces.ready(P[m]); return await work(spaces.known(P[m])); } finally { lists = null; } };

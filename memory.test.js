@@ -38,6 +38,20 @@ test('what is made of such answers is made once, and again only when one of them
   w.names[103] = 'C2'; w.kept.changed([[103, null, '@c']]); assert.strictEqual(await w.menu(), 'ABC2'); assert.strictEqual(w.made, 2); assert.strictEqual(w.asked, 3, 'only what changed is asked for again');
   const whole = () => w.kept.made('whole', async () => '<' + await w.menu() + '>'); assert.strictEqual(await whole(), '<ABC2>'); w.names[101] = 'A2'; w.kept.changed([[101, null, '@a']]); assert.strictEqual(await whole(), '<A2BC2>', 'what is made of something made follows it');
 });
+// A list whose answer is read as it is asked for, and comes once it is let through: what is written between the two is not in it
+const slow = () => { const w = { t: 1e6, asked: 0, under: [101, 102], names: { 101: 'A', 102: 'B' }, gate: null }, called = rows => rows.map(r => r.name).join('');
+  w.kept = memory({ now: () => w.t, q: async () => { w.asked++; const was = w.under.map(id => ({ id: String(id), name: w.names[id] })); await w.gate; return was; } });
+  w.list = async () => called(await w.kept(LIST, [900])); w.made = () => w.kept.made('made of it', w.list); w.shut = () => { let go; w.gate = new Promise(r => { go = r; }); return () => { w.gate = null; go(); }; }; w.turn = () => new Promise(r => setImmediate(r)); return w; };
+test('while a question is asked anew, nobody is handed what it said before, neither by itself nor in what is made of it', async () => {
+  const w = slow(); assert.strictEqual(await w.made(), 'AB');
+  w.under = [101]; w.kept.changed([[900, 102]]); let go = w.shut(); const first = w.made(); await w.turn(); const more = [w.made(), w.list()]; await w.turn(); go();
+  assert.deepStrictEqual(await Promise.all([first, ...more]), ['A', 'A', 'A'], 'somebody was told what it said before'); assert.strictEqual(w.asked, 2, 'it is asked once for all of them');
+  w.under = [102]; w.kept.changed([[900, 102]]); go = w.shut(); const other = w.list(); await w.turn(); const made = w.made(); await w.turn(); go(); assert.deepStrictEqual(await Promise.all([other, made]), ['B', 'B'], 'the same where somebody else asks it'); assert.strictEqual(w.asked, 3);
+});
+test('what is written while a question is asked has it asked again, also where it is about something the answer holds for the first time', async () => {
+  const w = slow(); let go = w.shut(); const first = w.made(); await w.turn(); w.names[101] = 'A2'; w.kept.changed([[101, null, '@a']]); go(); assert.strictEqual(await first, 'AB', 'as it stood when it was asked'); assert.strictEqual(await w.made(), 'A2B'); assert.strictEqual(w.asked, 2);
+  w.t += 400000; go = w.shut(); assert.strictEqual(await w.made(), 'A2B', 'it is read again behind whoever asks'); await w.turn(); w.names[102] = 'B2'; w.kept.changed([[102, null, '@b']]); const after = [w.made(), w.list()]; await w.turn(); go(); assert.deepStrictEqual(await Promise.all(after), ['A2B2', 'A2B2'], 'whoever came after that was written was told what was read before it'); assert.strictEqual(w.asked, 4);
+});
 test('after five minutes the old answer is given at once, and the new one from then on', async () => {
   const w = world(); await w.menu(); w.names[101] = 'A2'; w.t += 299000; await w.menu(); await w.rest(); assert.strictEqual(w.asked, 2);
   w.t += 2000; assert.strictEqual(await w.menu(), 'ABC'); await w.rest(); assert.strictEqual(await w.menu(), 'A2BC'); assert.strictEqual(w.asked, 4);
