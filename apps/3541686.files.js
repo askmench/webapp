@@ -64,7 +64,7 @@ module.exports = ({ q, pms, keep, among, siteOf, kept = () => true, call = outbo
   /* A conversation that came in before its files were, or whose files could not be had: its app is asked for it again, and what came with its messages is told (brought). Only one that is known there by a number of its own */
   async function again(t) {
     const [head] = await mench.intents(q, { named: t.tag }, 'id'), field = N((await pms.engine.ids()).field.get('ConversationID')); if (!head || !field) return; if (opened.size > 5000) opened.clear(); opened.add(N(head.id));
-    const [l] = await mench.links(q, { intent_in: N(head.id), entity_in: field, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.entity_creator AS conn, l.value', 'l.id DESC', 1); if (l) pms.readSoon(N(l.conn), 'Conversations', String(l.value), {}, 'opened for its files');
+    const [l] = await mench.links(q, { intent_in: N(head.id), entity_in: field, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.entity_creator AS conn, l.value', 'l.id DESC', 1); if (l) pms.readSoon(N(l.conn), t.kind || 'Conversations', String(l.value), {}, 'opened for its files');      // (a conversation of a PMS, or a thread of a mailbox: both say in the same field what their app knows them by)
   }
   const of = async ids => (ids.length ? among(ids) : new Map());
   async function shown(t) {

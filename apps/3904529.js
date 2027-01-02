@@ -8,7 +8,8 @@
 //                     Internal, so Google asks for no review): its client ID and secret are typed into Connectors, then
 //                     the member signs in at Google as the mailbox. Google answers with a code, exchanged here for a
 //                     token to read with and one to renew it with. No password of the mailbox is ever seen
-//   what it may do    read the mailbox (gmail.readonly), and send from it (gmail.send): an AI app the
+//   what it may do    read the mailbox (gmail.readonly), and send from it (gmail.send): whoever may write through the connection
+//                     answers a thread from Messages (`answers`), and an AI app the
 //                     member asks proposes an email on its answer, and it is sent only once the member approves it there,
 //                     signed in on the site (apps/5699954.js). Not label, not delete, not read drafts. A mailbox signed in to
 //                     before sending was asked for is signed in to again to send: Google asks the member once more
@@ -28,6 +29,7 @@ const { PmsError } = require('./43017'), google = require('./12193'), { means } 
 const N = Number;
 const BASE = 'https://gmail.googleapis.com/gmail/v1';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
+const LONGEST = 20000;      // how many characters of an email's words are sent: what goes out is one plain message, and Google takes far more
 
 /* ---------- reading an email ---------- */
 // A part's words: its bytes read in the character set the part itself names (mail from older programs is often not UTF-8).
@@ -92,7 +94,7 @@ function thread(raw, mailbox) {
         + (w.text || Sx('SayNoWords4xjg', "(no words)")) + (!w.files ? '' : '\n' + (w.files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", w.files))) };
   };
   const subject = headerOf(msgs[0], 'subject').replace(/\s+/g, ' ').trim();
-  return { id: String(raw.id), title: subject || Sx('SayNoSubject57pd', "(no subject)"), msgs: msgs.map(one), lang: 'en', stamp: String(raw.historyId || msgs.length + ':' + msgs[msgs.length - 1].id), fields: {}, options: {}, links: {} };
+  return { id: String(raw.id), title: subject || Sx('SayNoSubject57pd', "(no subject)"), msgs: msgs.map(one), lang: 'en', stamp: String(raw.historyId || msgs.length + ':' + msgs[msgs.length - 1].id), fields: { ConversationID: String(raw.id) }, options: {}, links: {} };      // (what the mailbox knows the thread by: an answer from Messages is sent there)
 }
 
 module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
@@ -165,10 +167,44 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const sends = { PMSEmails: true };
   const head1 = s => String(s || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   const list = v => (Array.isArray(v) ? v : String(v || '').split(/[,;]/)).map(x => String(x || '').trim()).filter(Boolean);
-  const who = v => { const out = []; for (const x of list(v)) for (const a of addresses(x)) if (/^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/i.test(a.email)) out.push(a); return out; };
+  const real = a => /^[^\s@<>",;]+@[^\s@<>",;]+\.[a-z]{2,}$/i.test(a.email), who = v => { const out = []; for (const x of list(v)) for (const a of addresses(x)) if (real(a)) out.push(a); return out; };
   const named = a => a.name ? '"' + a.name.replace(/["\\]/g, '') + '" <' + a.email + '>' : a.email;
   const enc = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';
   const told = m => { const w = wordsOf(m); return { id: String(m.id), from: headerOf(m, 'from'), to: headerOf(m, 'to'), cc: headerOf(m, 'cc') || undefined, subject: headerOf(m, 'subject'), at: stamped(m.internalDate), text: w.text.slice(0, 6000), attachments: w.files || undefined }; };
+  // An email as Google takes it: one plain message, its words in base64, its headers each on one line (so nothing typed into a subject adds a header)
+  const whom = x => head1(x).replace(/^"([^"]*)" </, (all, name) => (/^[\x20-\x7e]*$/.test(name) ? all : enc(name) + ' <'));      // (a name that is not plain letters is written as a header takes it)
+  const written = w => { const lines = ['To: ' + w.to.map(whom).join(', '), ...(w.cc && w.cc.length ? ['Cc: ' + w.cc.map(whom).join(', ')] : []), 'Subject: ' + enc(head1(w.subject)),
+    ...(w.reply ? ['In-Reply-To: ' + head1(w.reply), 'References: ' + head1(w.refs)] : []), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    Buffer.from(String(w.body), 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n')];
+    return Buffer.from(lines.join('\r\n'), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  // The emails of a thread as they were sent, oldest first, drafts left out; and how an answer to it is headed: under the thread's own subject, as an answer to its last email
+  const sentIn = raw => (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => m && !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT'))).sort((x, y) => N(x.internalDate) - N(y.internalDate));
+  const headed = msgs => { const last = msgs[msgs.length - 1], s = head1(headerOf(msgs[0], 'subject')), reply = headerOf(last, 'message-id'); return { subject: /^re:/i.test(s) ? s : 'Re: ' + s, reply, refs: [headerOf(last, 'references'), reply].filter(Boolean).join(' ').slice(-2000) }; };
+
+  /* An email thread is answered from Messages (apps/3541686.messaging.js), by whoever may write through the connection: the answer goes out from the mailbox as one more email of the thread.
+       whom       whoever wrote last, at the address they ask answers to be sent to (Reply-To) or else the one they wrote from. Nobody who was only copied. Where the mailbox alone wrote so far, whom its last email went to
+       as what    plain words under the thread's own subject, as an answer to its last email, so every mail program shows it in the same thread
+       once       a request that got no answer is not made again (apps/12193.js): nobody is written to twice */
+  const answers = {
+    born: 'PMSEmails', most: 5000,      // (as many characters as Messages keeps of one answer: apps/3541686.messaging.js)
+    ways: () => [{ key: 'email', name: Sx('SayEmail', "Email") }],
+    async send(c, id, { text: words }) {
+      const msgs = sentIn(await c.thread(String(id))); if (!msgs.length) throw new PmsError(Sx('SayThereIsNoSuchThreadInThisMailbox', "There is no such thread in this mailbox"), { kind: 'missing' });
+      const p = await c.profile(), own = String((p && p.emailAddress) || '').trim().toLowerCase(), ours = m => (Array.isArray(m.labelIds) && m.labelIds.includes('SENT')) || (addresses(headerOf(m, 'from'))[0] || {}).email === own;
+      const came = [...msgs].reverse().find(m => !ours(m)), to = (came ? [...addresses(headerOf(came, 'reply-to')), ...addresses(headerOf(came, 'from'))] : addresses(headerOf(msgs[msgs.length - 1], 'to'))).filter(a => real(a) && a.email !== own).slice(0, 1);
+      if (!to.length) throw new PmsError(Sx('SayNobodyInThisThreadGaveAnAddressAnAnswerCanGo7ogm', "Nobody in this thread gave an address an answer can go to"), { kind: 'asked' });
+      const sent = await c.send(written({ to: to.map(named), ...headed(msgs), body: String(words).replace(/\r/g, '').trim() }), String(id));
+      return { id: sent && sent.id ? String(sent.id) : '', at: new Date(now()).toISOString(), way: { key: 'email' }, to };
+    },
+    // The record of that one email, as the import reads a thread: added to the thread Mench holds, in the name of the member who sent it. `to`: whom it went to, as an entity on Mench, where one is known. What is not for the
+    // other side is written the same way, and Messages says so in its first line
+    said(id, sent, { text: words, entity, to }) {
+      const at = Date.parse(sent.at) || now(), whom = (sent.to || [])[0];
+      return { id: String(id), title: '', lang: 'en', fields: { ConversationID: String(id) }, options: {}, links: {}, msgs: [{ id: String(sent.id), at, side: 'out', files: [], from: entity ? { entity } : null, to: to ? [{ entity: to }] : (sent.to || []).map(a => ({ email: a.email, name: a.name })),
+        text: '[' + [stamped(at), Sx('SayTo4wrm', "To {}", said(whom) || Sx('SayNobodyNamed91m7', "nobody named")), Sx('SayEmail', "Email")].join(' · ') + ']\n' + String(words) }] };
+    }
+  };
+
   const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means
     { key: 'search_mail', is: 'FindEmailsInAMailbox', takes: ['words', 'limit?'],
       run: async (client, given) => { const words = head1(given.words).slice(0, 300), most = Math.min(25, Math.max(1, Math.round(N(given.limit)) || 10));
@@ -180,16 +216,15 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
     { key: 'send_email', is: 'SendAnEmailOnceApproved',
       takes: ['to', 'cc?', 'subject?', 'body', 'thread?'],
       plan: async (client, given) => {
-        const to = who(given.to), cc = who(given.cc), body = String(given.body || given.text || '').replace(/\r/g, '').trim().slice(0, 20000);
+        const to = who(given.to), cc = who(given.cc), body = String(given.body || given.text || '').replace(/\r/g, '').trim().slice(0, LONGEST);
         if (!to.length) throw new PmsError(Sx('SaySayWhomTheEmailGoesToByTheirAddress2pwi', "Say whom the email goes to, by their address"), { kind: 'asked' });
         if (to.length + cc.length > 20) throw new PmsError(Sx('SayThatIsMoreThan20PeopleForOneEmail808z', "That is more than 20 people for one email"), { kind: 'asked' });
         if (!body) throw new PmsError(Sx('SaySayWhatTheEmailSays', "Say what the email says"), { kind: 'asked' });
         let subject = head1(given.subject).slice(0, 250), thread = String(given.thread || '').trim(), refs = '', reply = '';
         if (thread) {
-          const raw = await client.thread(thread), msgs = (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT'))).sort((x, y) => N(x.internalDate) - N(y.internalDate)), last = msgs[msgs.length - 1];
-          if (!last) throw new PmsError(Sx('SayThereIsNoSuchThreadInThisMailbox', "There is no such thread in this mailbox"), { kind: 'missing' });
-          reply = headerOf(last, 'message-id'); refs = [headerOf(last, 'references'), reply].filter(Boolean).join(' ').slice(-2000);
-          if (!subject) { const s = head1(headerOf(msgs[0], 'subject')); subject = /^re:/i.test(s) ? s : 'Re: ' + s; }
+          const msgs = sentIn(await client.thread(thread));
+          if (!msgs.length) throw new PmsError(Sx('SayThereIsNoSuchThreadInThisMailbox', "There is no such thread in this mailbox"), { kind: 'missing' });
+          const h = headed(msgs); reply = h.reply; refs = h.refs; if (!subject) subject = h.subject;
         }
         if (!subject) throw new PmsError(Sx('SaySayTheEmailsSubject5fsw', "Say the email's subject"), { kind: 'asked' });
         const p = await client.profile(), from = String((p && p.emailAddress) || '');
@@ -198,17 +233,13 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
           shows: [{ path: subject, what: thread ? 'reply' : 'new', lines: [Sx('SayTo4fg5', "To: {}", to.map(named).join(', ')), ...(cc.length ? [Sx('SayCopied3gcc', "Copied: {}", cc.map(named).join(', '))] : []), Sx('SaySubject55q4', "Subject: {}", subject), '', ...body.split('\n')] }] };
       },
       run: async (client, w) => {
-        const lines = ['To: ' + w.to.map(head1).join(', '), ...(w.cc && w.cc.length ? ['Cc: ' + w.cc.map(head1).join(', ')] : []), 'Subject: ' + enc(head1(w.subject)),
-          ...(w.reply ? ['In-Reply-To: ' + head1(w.reply), 'References: ' + head1(w.refs)] : []), 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
-          Buffer.from(String(w.body), 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n')];
-        const raw = Buffer.from(lines.join('\r\n'), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        const sent = await client.send(raw, w.thread || '');
+        const sent = await client.send(written(w), w.thread || '');
         return { said: Sx('SayGmailSentItTo1cgq', "{Gmail} sent it to {}", w.to.map(x => head1(x).replace(/^.*<([^>]+)>$/, '$1')).join(', ')) + (sent && sent.id ? ' (' + String(sent.id) + ')' : '') };
       } }]);
   // what the model is told the connection holds: the mailbox it is
   const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
-  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, does, back: [1, 7, 30], open, account, kinds, one, poll, sends, files, acts, holds,
+  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, does, back: [1, 7, 30], open, account, kinds, one, poll, sends, answers, files, acts, holds,
     get steps() { return [Sx('SayInGoogleCloudInsideYourWorkspaceOrganization3t22', "In {Google} Cloud, inside your Workspace organization, make a project, switch the {Gmail} API on, and set the consent screen to Internal"), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith23vk', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret.")]; },
     get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows Mench
 };

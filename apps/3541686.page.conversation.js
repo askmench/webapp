@@ -121,7 +121,7 @@
      runs through; a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen here. Both are asked for side by side, but where its row in the list says that it
      is of a kind nobody answers from here. (`how`: get, or ask where it is read ahead) */
   async function inThreadRead(tag, before, only, how) {
-    const answers = kind => ['PMSTexts', 'PMSWhatsApp', 'Conversations'].includes(kind), way = '/api/msg/thread?thread=' + encodeURIComponent(tag), asks = () => how(way).catch(() => null), row = msgSide.rows.get(tag), soon = !row || answers(row.kind) ? asks() : null;
+    const answers = kind => ['PMSTexts', 'PMSWhatsApp', 'Conversations', 'PMSEmails'].includes(kind), way = '/api/msg/thread?thread=' + encodeURIComponent(tag), asks = () => how(way).catch(() => null), row = msgSide.rows.get(tag), soon = !row || answers(row.kind) ? asks() : null;
     const said = '/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }), r = await how(said);
     if (r && r.view) return { view: r.view };      // (the hashtag of a view: that tab)
     if (!r || !r.ok) {
@@ -149,7 +149,7 @@
       + older(r, key, before)
       + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items, msg, r.fresh, inTr.key === key && inTr.to ? inTr.to.handle + Object.keys(tr).length : '') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
       + inTurn(r.tag, a && a.assistant)
-      + (can.text ? inWriting(r) + '<form class="insend" data-insend="' + esc(r.tag) + '"' + (tmo.open.has(r.tag) ? ' hidden' : '') + '><textarea class="field" name="text" rows="2" data-own maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
+      + (can.text ? inWriting(r) + '<form class="insend" data-insend="' + esc(r.tag) + '"' + (tmo.open.has(r.tag) ? ' hidden' : '') + '><textarea class="field" name="text" rows="2" data-own maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' || r.kind === 'PMSEmails' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourIntentReadOnl1gch', "Sent through {} and written here as your {intent}, read only by the {members} of this {connection}.", '<b>' + esc(a.through || r.source.name) + '</b>') + '</span>'
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
           + tmoBtn(r) + svrBtn(r, chatDraft.get(key) || '')

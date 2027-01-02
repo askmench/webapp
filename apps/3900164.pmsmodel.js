@@ -104,8 +104,9 @@ const KINDS = {
   Conversations: { as: 'intent', one: () => Sx('SayConversation', "{Conversation}"), group: 'intents', thread: true, known: 'ConversationID', profiles: ['PMSConversationProfile'], rel: { Guests: {}, Reservations: {}, Listings: {} } },
   GuestReviews: { as: 'intent', one: () => Sx('SayGuestReview5m1k', "{Guest Review}"), group: 'intents', thread: true, thing: true, known: 'ReviewID', profiles: ['PMSReviewProfile'], rel: { Reservations: {}, Listings: {}, Guests: {} } },
   // an email thread of a connected mailbox: each email an intent of its own, in the name of whoever sent it, found on Mench
-  // by their address; what the mailbox sent is the connection's own, and names whom it was sent to
-  PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, way: 'email', profiles: ['PMSEmailProfile'], rel: {} },
+  // by their address; what the mailbox sent is the connection's own, and names whom it was sent to. Its first intent says what the mailbox knows the
+  // thread by, in the field a conversation says it in: an answer from Messages is sent there
+  PMSEmails: { as: 'intent', one: () => Sx('SayEmail', "Email"), group: 'intents', thread: true, way: 'email', known: 'ConversationID', profiles: ['PMSEmailProfile'], rel: {} },
   // messaging apps. A number of the account is an object like any other: what it is and where it answers are private values on
   // it. What is said through it is a thread for each person it talks with, every text, call or chat message an intent in the name
   // of whoever sent it: someone one of the member's connections already holds under that number (a guest a PMS brought in), or

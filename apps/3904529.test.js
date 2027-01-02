@@ -55,6 +55,7 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
       mail('m4', 1765200180000, 'ann@stays.test', 'office@stays.test', 'Great', { parts: [{ mimeType: 'text/plain', body: { data: b64('Great') } }, { mimeType: 'image/png', filename: 'a.png', body: { attachmentId: 'A1', size: 40 } }, { mimeType: 'image/png', filename: 'b.png', body: {} }] })] };
     const t = gmailOf.thread(raw, 'Office@Stays.test');
     assert.strictEqual(t.id, 't1'); assert.strictEqual(t.title, 'Early check-in?'); assert.strictEqual(t.stamp, '9001');
+    assert.deepStrictEqual(t.fields, { ConversationID: 't1' });      // what the mailbox knows the thread by, kept where a conversation keeps its own: an answer from Messages is sent there
     assert.deepStrictEqual(t.msgs.map(m => [m.id, m.side, m.at]), [['m1', 'in', 1765200000000], ['m2', 'out', 1765200060000], ['m4', 'in', 1765200180000]]);
     assert.deepStrictEqual(t.msgs[0].from, { email: 'ann@stays.test', name: 'Ann Guest' }); assert.deepStrictEqual(t.msgs[0].to, []);
     assert.strictEqual(t.msgs[0].text, '[2025-12-08 13:20 UTC · Ann Guest <ann@stays.test> · Email]\nCan we come early?');
@@ -149,6 +150,35 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
     assert.deepStrictEqual(asked, ['/messages/m4/attachments/A1', '/messages/m4/attachments/GONE', '/messages/m4/attachments/BIG']);      // one that says it is too large is not asked for; one that is larger than it said is not read to its end
     const g2 = gmailOf({ fetch: async () => ({ ok: false, status: 401, text: async () => '{}' }), gap: 0, sleep: async () => {} });      // a sign-in that ended is said, and not passed over as a file that is gone
     await assert.rejects(() => g2.files(g2.open({ lane: 'g', token: 't' }), [{ of: 'm', at: 'A', size: 1 }], { most: 10 }), e => e instanceof PmsError && e.kind === 'pair');
+  });
+
+  await test('a thread is answered from Messages: one plain email in the same thread, to whoever wrote last at the address they want answers at, and to nobody who was only copied', async () => {
+    const sent = [], h = (m, name, value) => { m.payload.headers.push({ name, value }); return m; };
+    const first = h(mail('m1', 1000, 'Ann Guest <ann@stays.test>', 'office@stays.test', 'Can we come early?', { cc: 'Bo <bo@stays.test>' }), 'Message-ID', '<a1@stays.test>'), ours = h(mail('m2', 2000, 'office@stays.test', 'ann@stays.test', 'Yes.', { labels: ['SENT'] }), 'Message-ID', '<o2@stays.test>');
+    const asks = h(h(mail('m3', 3000, 'Booking Desk <desk@stays.test>', 'office@stays.test', 'And parking?'), 'Message-ID', '<a3@stays.test>'), 'Reply-To', '"Ann, at home" <ann.home@stays.test>'), draft = mail('m4', 4000, 'office@stays.test', 'x@y.co', 'not sent', { labels: ['DRAFT'] });
+    const threads = { t1: [ours, first, asks, draft], t2: [ours], t3: [mail('m9', 1, 'office@stays.test', 'office@stays.test', 'to myself', { labels: ['SENT'] })], t4: [h(first, 'X', 'y')] };
+    const g = gmailOf({ fetch: async (url, o = {}) => { const u = new URL(url), json = b => ({ ok: true, status: 200, text: async () => JSON.stringify(b), json: async () => b }), id = u.pathname.split('/').pop();
+      if (u.pathname.endsWith('/profile')) return json({ emailAddress: 'Office@Stays.test' });
+      if (/\/threads\//.test(u.pathname)) return threads[id] ? json({ id, messages: threads[id] }) : { ok: false, status: 404, text: async () => '{}' };
+      if (u.pathname.endsWith('/messages/send')) { sent.push(JSON.parse(o.body)); return json({ id: 'sent' + sent.length, threadId: sent[sent.length - 1].threadId }); }
+      return { ok: false, status: 404, text: async () => '{}' }; }, gap: 0, sleep: async () => {}, now: () => 1765200000000 });
+    const A = g.answers, c = g.open({ lane: 'a', token: 't' }), raw = i => Buffer.from(sent[i].raw, 'base64url').toString('utf8');
+    assert.deepStrictEqual([A.born, A.ways().map(w => w.key)], ['PMSEmails', ['email']]);
+    const got = await A.send(c, 't1', { text: 'There is a spot behind the house.\r\nSee you then.  ' });
+    assert.deepStrictEqual(got, { id: 'sent1', at: '2025-12-08T13:20:00.000Z', way: { key: 'email' }, to: [{ email: 'ann.home@stays.test', name: 'Ann, at home' }] });
+    assert.strictEqual(sent[0].threadId, 't1'); assert.match(raw(0), /^To: "Ann, at home" <ann\.home@stays\.test>\r\nSubject: Re: Early check-in\?\r\nIn-Reply-To: <a3@stays\.test>\r\nReferences: <a3@stays\.test>\r\n/); assert.ok(!/bo@stays|desk@stays|Cc:/.test(raw(0)));
+    assert.strictEqual(Buffer.from(raw(0).split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8'), 'There is a spot behind the house.\nSee you then.');
+    // where the mailbox alone wrote so far, it goes to whom its last email went; where nobody can be answered, nothing is sent; a thread the mailbox no longer has says so
+    assert.deepStrictEqual((await A.send(c, 't2', { text: 'One more thing.' })).to, [{ email: 'ann@stays.test', name: '' }]); assert.match(raw(1), /^To: ann@stays\.test\r\nSubject: Re: Early check-in\?\r\nIn-Reply-To: <o2@stays\.test>/);
+    threads.t5 = [h(mail('m7', 5, 'José Ñu <jose@stays.test>', 'office@stays.test', 'Hola'), 'Message-ID', '<j7@stays.test>')]; await A.send(c, 't5', { text: 'Hola, José.' }); assert.match(raw(2), /^To: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?= <jose@stays\.test>\r\n/); sent.pop();      // (a name with other letters is written as a header takes it)
+    await assert.rejects(() => A.send(c, 't3', { text: 'Hello?' }), e => e instanceof PmsError && e.kind === 'asked'); await assert.rejects(() => A.send(c, 't8', { text: 'Hello?' }), e => e instanceof PmsError && e.kind === 'missing'); assert.strictEqual(sent.length, 2);
+    // what was sent is written into the thread as the member's own, under the number Google gave it, so the mailbox's own word of it later finds it written
+    const rec = A.said('t1', got, { text: 'There is a spot behind the house.', who: 'Sam', entity: 7, to: 55 });
+    assert.deepStrictEqual([rec.id, rec.title, rec.fields, rec.msgs.length, rec.msgs[0].id, rec.msgs[0].side, rec.msgs[0].from, rec.msgs[0].to, rec.msgs[0].files], ['t1', '', { ConversationID: 't1' }, 1, 'sent1', 'out', { entity: 7 }, [{ entity: 55 }], []]);
+    assert.strictEqual(rec.msgs[0].text, '[2025-12-08 13:20 UTC · To Ann, at home <ann.home@stays.test> · Email]\nThere is a spot behind the house.');
+    assert.deepStrictEqual(A.said('t1', got, { text: 'x', entity: 7, to: 0 }).msgs[0].to, [{ email: 'ann.home@stays.test', name: 'Ann, at home' }]);      // nobody on Mench yet: found by their address, as the import finds whoever wrote
+    // a line that is not for the other side is handed the same record, with no way and nobody it went to: Messages words its first line itself
+    assert.match(A.said('t1', { id: 'mench:1', at: '2026-01-01T10:00:00.000Z', way: { key: '' } }, { text: 'Ask Bo first', entity: 7, to: 0 }).msgs[0].text, /^\[2026-01-01 10:00 UTC · To nobody named · Email\]\nAsk Bo first$/);
   });
 
   await test('a mailbox Google will not open says what to do about it', async () => {

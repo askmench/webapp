@@ -339,6 +339,8 @@ module.exports = {
     { handle: 'GenieAStayBringsItsHomeAndGuest', name: 'Every stay brings its home and its guest along', cover: 'far fa-diagram-project', under: [['GenieTestsGuests', 6]], bio: '{An AI model} that is asked about a stay is told of its home and of its {guest}, each with what is known of it. A few stays are looked at, other ones each hour.' },
   ],
   /** @type {any[][]} */ links: [
+    // an email thread keeps what its mailbox knows it by, in the field a conversation keeps its own in: an answer from Messages is sent there (apps/3904529.js)
+    ['PMSEmailProfile', 'PMSConversationID', 3],
     ['ListsOfPeople', 'FirstName', 1], ['ListsOfPeople', 3291, 2], ['ListsOfPeople', 3292, 3], ['ListsOfPeople', 30063, 4], ['ListsOfPeople', 42930, 5],
     // it was written with no place, since its group was named by what it is called today
     ['TestChain', 'TestChatsKeepTheirMemory'],
@@ -406,6 +408,7 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    { handle: 'GoogleWorkspace', was: ', and is read in Messages.', now: ', and is read and answered in {Messages}.' },
     { intent: 'HaveWorkRepeatItself', was: '- A loop can send its answer by email to the people it is limited to.', now: '- {A loop} can send its answer by email to the people it is limited to.\n- For whoever runs a {Mench}: {a loop} that references {@SendingReport} emails them how the emails and texts of the {site} arrived since its run before: how many went out, which addresses took no mail or reported an email as spam, how many texts did not arrive and why, and what to do about it. One that runs every Monday says it of the week before. It asks no {AI model}.' },
     // the photos and files of an email show in Messages (apps/3904529.js, apps/3541686.files.js)
     { handle: 'GoogleWorkspace', was: ', a thread at a time, and is read in …', now: ', a thread at a time, with the photos, videos and PDFs that came with it, and is read in {Messages}.' },

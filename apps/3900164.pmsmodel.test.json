@@ -248,8 +248,7 @@
 ],
 "PMSEmailProfile": [
 "PMSMessageAt",
-"PMSRecordPrint"
-],
+"PMSRecordPrint", "PMSConversationID"],
 "PMSPhoneNumberProfile": [
 "PMSPhone",
 "PMSNickname",
