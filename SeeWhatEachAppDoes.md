@@ -230,7 +230,7 @@ An intent that leads on has a Start button. Press it, and one intent at a time f
 - Where an intent asks something, you answer it there. One tap on an answer goes on by itself. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.
-- You need no account. How far you are and what you answered is kept in your own browser. Sign in from the walk, and it goes with you. Only a photo, a signature and the form of an app ask you to sign in first, and not every form of an app does.
+- You need no account. How far you are and what you answered is kept in your own browser. All that is counted of it is how often each page is opened, with nothing of who you are. Sign in from the walk, and it goes with you. Only a photo, a signature and the form of an app ask you to sign in first, and not every form of an app does.
 - Once you are signed in, what you went through in one tree counts in every other tree that leads to it.
 - Put ?start after the address of a tree, or /slide/ before its hashtag, and its link opens on the first step.
 - A link can fill in what it knows. Put the handle of a home after a form of an app, as in /slide/ReportAnIssue/@TheHome, and nobody is asked which home it is. Put ?TheStep=an answer behind that, with the hashtag of a step, and that step is answered too, until you change it.
@@ -260,6 +260,7 @@ Tree Map shows a whole tree in one window: the intent you began from and everyth
 - Begin a new tree on the page of Tree Map, by hand or drafted by an AI model of yours: from a few words, a web page, an intent or a file, with its questions, its answers and what comes after each. It is asked once, with your own key, and what it took is written on its answer. You change all of it as you like before you publish it.
 - It says how many intents there are, how deep they go and how many a reader goes through. A press on one opens it.
 - Building takes the superpower @SuperpowerOfTreeBuilding. Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
+- Beside each intent it says how many people got there, and how often visitors who are not signed in opened it.
 - Add parts a line each, paste a list, or have your AI model draft what comes under an intent. A line that is a #hashtag leads on to an intent that is there already.
 - Move a part up or down, take it out of its list, write the words of a new one, and choose what each one asks its reader. The words of one that is there are changed by Edit its words.
 - Nothing is written until you press Publish. Until then it is a draft, yours alone. It is kept as you go, and the page of Tree Map lists it on every device of yours. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
@@ -2118,6 +2119,8 @@ For whoever inspects a home after its cleaning. Review The Cleaner is a tab of O
 - Press what was not right: the beds, the bathrooms, the kitchen, the floors. They are the same intents an inspection goes through.
 - Add what you found in your own words, and photos or a video.
 - Opened by the link in an inspection or a cleaning, which names the stay, the review answers the cleaning of that stay. So the cleaning shows its review, and says who did it.
+- A home found with 1 or 2 stars cannot wait: whoever an alert names is told at once, by text or email, with the address of the review.
+- The stars count for whoever did that cleaning. Reviews shows them cleaner by cleaner on its tab Cleaners, in the column Inspected, beside what the guests said. Whoever cleans is not shown it.
 - Each review is kept to the project the listing belongs to. Every review stands in a list: the listing, the rating, what was not right, the notes, the photos, who reviewed it and when.
 
 #ReviewHowAHomeWasCleaned @ReviewCleaning
