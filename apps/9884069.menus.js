@@ -7,5 +7,5 @@ module.exports = {
   // under the three dots of a key result: other words or numbers, left out, and counted again
   KeyResultActions: { change: 'ChangeAKeyResult', cancel: 'LeaveOutAKeyResult', back: 'CountAKeyResultAgain' },
   // the numbers a key result takes by itself, each reckoned in apps/9884069.numbers.js
-  KeyResultNumbers: { _: 'names tips', cancelled: 'CancellationRate', occupancy: 'OccupancyOfTheLastDays', direct: 'DirectNights', income: 'IncomeOfTheLastDays', night: 'PriceOfANight', made: 'ReservationsMade', length: 'NightsOfAStay', rating: 'AverageRatingOfHomes', ratings: 'RatingsReceived', homes: 'HomesOnMench', answered: 'GuestsAnsweredInTime', wait: 'MinutesUntilAnswered', quick: 'AppsOpenedInTime' }
+  KeyResultNumbers: { _: 'names tips', cancelled: 'CancellationRate', occupancy: 'OccupancyOfTheLastDays', direct: 'DirectNights', income: 'IncomeOfTheLastDays', night: 'PriceOfANight', made: 'ReservationsMade', length: 'NightsOfAStay', rating: 'AverageRatingOfHomes', ratings: 'RatingsReceived', homes: 'HomesOnMench', answered: 'GuestsAnsweredInTime', wait: 'MinutesUntilAnswered', quick: 'AppsOpenedInTime', intime: 'EmailTasksInTime' }
 };

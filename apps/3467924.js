@@ -1777,7 +1777,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // (`more`: further lines of references the caller knows are sound, each an entity of Mench with what the intent says of it:
   // what a reading of Genie AI's was asked, the skill it went by, the intent it goes on from. Made by the caller, never by the model)
   // (`web`: it may look things up and open pages before it answers, { searches, reads } of them at the most, or open those whose addresses stand in the question, where that is what its maker offers; `by`: the intent this is done for, whose own choices hold, such as how hard the model thinks)
-  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null, words = false, web = null, by = 0, files = [] }) {
+  // (`light`: a small part of some work, such as finding what a message asks for before it is answered. The same AI app does it, in the cheapest version its key offers that is good enough for a light intent)
+  const lighter = async (me, app, chars) => { const r = route.choose((await candidates(me, await fields())).filter(c => c.the.id === app.id), { weight: 'light', est: route.estimate('light', chars) }); return (r && r.pick && r.pick.h.model) || ''; };
+  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', light = false, may = null, reshape = null, words = false, web = null, by = 0, files = [] }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
@@ -1786,7 +1788,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
     if (!(may ? may() : asked(me.id, HOUR.answers))) throw new Say(manySays());
     const set = await harnessOf(me, by); { const b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
-    const model = wanted || await latest(me, app, h);
+    const model = (light && await lighter(me, app, String(system || '').length + String(text || '').length)) || wanted || await latest(me, app, h);
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
     if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
     const eyes = files.length ? await seeable(app.service, h.key, files, files.length) : { parts: [], said: [] };      // what it is to look at, each told of in words: that it is there, or why it is not
@@ -1801,7 +1803,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // what is kept may be the answer put in shape (a translation's messages, one after another): `reshape` says it, or that nothing usable came
     if (reshape) { said = String(reshape(said) || '').trim(); if (!said) await nothing('empty'); if (!said) throw new Say(Sx('SaySentBackAnAnswerThatCouldNotBeRead9zxf', "{} sent back an answer that could not be read", app.service.who)); }
     const done = await kept(site, me, { app, h, model, got, title: typeof title === 'function' ? title(said) : title, body: said, refs, limits, more: typeof more === 'function' ? more(said) : more, language });
-    return { text: said, hashtag: done.hashtag, id: done.id, by: done.by, cost: done.cost };
+    return { text: said, hashtag: done.hashtag, id: done.id, by: done.by, cost: done.cost, model };
   }
   // What one use of an AI made and took, kept as an intent by the version that did it: its title, its words, what it is
   // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
@@ -1852,17 +1854,15 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // feature, so it is listed and counted as that feature's. `born`: the handle the feature was born with.
   // (`own`: a question of the member's own, asked at their press. Where they have not chosen who does the feature, the AI
   // app they connected first answers it, as it answers any question of theirs: nothing that runs by itself passes this.)
-  // (`light`: a small part of the work, such as finding what a message asks for before it is answered. The same AI app does it, in the cheapest version its key offers that is good enough for a light intent.)
-  async function feature(site, me, born, { own = false, light = false, ...opts } = {}) {
+  async function feature(site, me, born, { own = false, ...opts } = {}) {
     const key = String(born || '').toLowerCase();
     let d = me && me.id ? await featureDoer(me, key) : null;
     if (!d && own && me && me.id && !(await features.isOff(me, key).catch(() => true))) { const app = (await mine(me))[0], h = app ? await held(q, me, app.id) : null; if (h) d = { app, h: { key: h.key, model: await latest(me, app, h), conn: h.conn } }; }
     if (!d) return null;
-    if (light) { const r = route.choose((await candidates(me, await fields())).filter(c => c.the.id === d.app.id), { weight: 'light', est: route.estimate('light', String(opts.system || '').length + String(opts.text || '').length) }); if (r && r.pick) d = { app: d.app, h: r.pick.h }; }
     const fid = (await idsOf(q, [key]))[key], [fu] = fid ? await mench.entities(q, { id: fid }, 'handle') : [];
     if (!fu) return null;
     const made = await aside(site, me, { ...opts, app: d.app.handle, model: d.h.model, refs: [fu.handle, ...(opts.refs || [])] });
-    return { ...made, app: { handle: d.app.handle, name: d.app.name }, model: d.h.model };
+    return { ...made, app: { handle: d.app.handle, name: d.app.name } };
   }
   // who would do a feature for a member, read from Mench alone: { name } or null where nobody would
   // (`own`: who would answer a question of the member's own: where they chose nobody, the AI app they connected first, unless they turned the feature off)

@@ -16,7 +16,8 @@
                                            the one its task is near: what the nearest space from there upwards says. With none, what the nearest one says from each space its writer is in, and
                                            where none does, what the spaces say that they open: where these all send it to one space, that one, and where they differ, nothing
      list(me, space, site)                 for the window behind the gear: { in: { h, t }, spaces: [{ h, t, level }] the ones its reader runs, as the tree has them, under: the same of `in`
-                                           and those under it, makers: [{ h, t, cover, says, asks, to: { h, t }, above: { h, t, by } what a space above says, where this one says nothing }] }.
+                                           and those under it, makers: [{ h, t, cover, says, asks, to: { h, t }, above: { h, t, by } what a space above says, where this one says nothing,
+                                           loop: of one a loop does and that is turned on here, { h: the loop, '' where none does it yet, space: the one it would be kept to } }] }.
                                            `space`: the one it is read for, which its reader runs. Otherwise that of the site, or the first they run
      say(site, me, { in, maker, space })   the tasks a maker makes in `in` go to `space` from now on: `in` itself or one under it, run by its reader. With no `space`, what `in` said is taken back */
 const mench = require('../interactions'), entities = require('../entities'), born = require('../born'), spaces = require('../spaces'), limits = require('../limits'), { made } = require('../memory'), { MENTION } = require('../ids');
@@ -31,8 +32,8 @@ const within = (p, id, of) => N(id) === N(of) || spaces.above(p, N(id)).includes
 /** What says where the tasks of a maker go, as the intent it is kept as: its first line, and what it references, a line each. Pure @param {{ maker: { handle: string, name: string }, to: { handle: string, name: string }, of: { handle: string, name: string }, marker: string }} w by the handles of today */
 const written = ({ maker, to, of, marker }) => [to.handle === of.handle ? Sx('SayKeepTheTasksThatMakesInThere68mk', "Keep the {tasks} that {} makes in {} there", maker.name, of.name) : Sx('SaySendTheTasksThatMakesInTo6r6b', "Send the {tasks} that {} makes in {} to {}", maker.name, of.name, to.name), '', '@' + marker, '@' + maker.handle, '@' + to.handle, ';@' + of.handle].join('\n');
 
-/** `order`: the spaces at the top of a member's list, in the order they gave them in Spaces; `remove`: takes an intent of theirs away @param {{ q: any, pool?: any, pub: any, remove: (site: any, me: any, rule: { id: number, h: string }) => Promise<any>, order?: (me: any) => Promise<number[]> }} x */
-module.exports = ({ q, pool, pub, remove, order = async () => [] }) => {
+/** `order`: the spaces at the top of a member's list, in the order they gave them in Spaces; `remove`: takes an intent of theirs away; `loops`: what makers a loop does and who has it on, { the handle a maker was born with, in small letters → { loop, space } } (apps/3904529.tasks.js, kept) @param {{ q: any, pool?: any, pub: any, remove: (site: any, me: any, rule: { id: number, h: string }) => Promise<any>, order?: (me: any) => Promise<number[]>, loops?: (me: any) => Promise<Record<string, { loop: string, space?: any }>> }} x */
+module.exports = ({ q, pool, pub, remove, order = async () => [], loops = async () => ({}) }) => {
   const { Say, Refuse } = pub;
   // what makes tasks: the entities under the list, in its order. While Mench holds none it is asked again a minute later: the list may be laid after the first who asks
   const makers = () => made('what makes tasks', async () => (((await entities.tree(q, LIST, 1)) || {}).kids || []).map(k => ({ id: N(k.id), handle: k.handle, name: k.name || k.handle, cover: k.cover || '', bio: k.bio || '', born: String(k.born || '') })), { lasts: v => (v.length ? null : 60000) });
@@ -73,11 +74,11 @@ module.exports = ({ q, pool, pub, remove, order = async () => [] }) => {
 
   async function list(me, space = '', site = null) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const { p, runs, all: run, at } = await theirs(me, space, site), { all } = await rules(), named = t => ({ h: t.handle, t: t.name });
+    const { p, runs, all: run, at } = await theirs(me, space, site), { all } = await rules(), by = await loops(me).catch(() => ({})), named = t => ({ h: t.handle, t: t.name });
     const level = (t, from = 0) => spaces.above(p, t.id).filter(id => runs.has(id)).length - from, deep = level(at);
     return { ok: true, in: named(at), spaces: run.map(t => ({ ...named(t), level: level(t) })), under: run.filter(t => within(p, t.id, at.id)).map(t => ({ ...named(t), level: level(t, deep) })),
-      makers: (await makers()).map(m => { const asks = ASKS.some(h => low(h) === low(m.born)), its = asks ? standing(p, all, m) : [], own = its.find(x => x.of === at.id), up = own ? null : nearest(p, its, at.id);
-        return { h: m.handle, t: m.name, cover: m.cover, says: m.bio, asks: asks || undefined, to: own ? named(p.byId.get(own.to)) : undefined, above: up ? { ...named(p.byId.get(up.to)), by: p.byId.get(up.of).name } : undefined }; }) };
+      makers: (await makers()).map(m => { const asks = ASKS.some(h => low(h) === low(m.born)), its = asks ? standing(p, all, m) : [], own = its.find(x => x.of === at.id), up = own ? null : nearest(p, its, at.id), l = by[low(m.born)];
+        return { h: m.handle, t: m.name, cover: m.cover, says: m.bio, asks: asks || undefined, loop: l ? { h: l.loop, space: l.space } : undefined, to: own ? named(p.byId.get(own.to)) : undefined, above: up ? { ...named(p.byId.get(up.to)), by: p.byId.get(up.of).name } : undefined }; }) };
   }
 
   async function say(site, me, body = {}) {

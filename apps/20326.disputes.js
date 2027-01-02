@@ -22,6 +22,7 @@
    changed it, and one that somebody cancelled is left alone. One that was over before anybody was asked gets no task. Like what asks for overdue payouts it is read by whoever runs the space and whoever has it
    (@OnlyWhoRunsTheSpace), and it says nothing of who paid. Nothing is answered at Stripe from here. */
 const mench = require('../interactions'), given = require('../given'), spaces = require('../spaces'), zones = require('../zones');
+const goes = require('./3904406.goes');
 const Sx = require('../say');
 const { means } = require('../theirwords'), { centsOf } = require('./20326'), { rewritten, inert, money, said } = require('./7930782.tasks');
 const N = Number, YEAR = 366 * 86400, text = (v, most = 300) => inert(typeof v === 'string' ? v : '').slice(0, most);
@@ -76,8 +77,8 @@ const make = ({ q, pool, pub, pms, tasks, born, read: source, accounts, paidFor 
   }
   /** What a loop that references @DisputeTasks does (apps/3904406.run.js): for the space it is kept to, or else for what its writer connected. Whom it gives the work to has the tasks */
   async function loopRun(site, me, loop, refs = []) {
-    const p = await spaces.now(), named = refs.map(N).filter(id => p.byId.has(id)), runs = spaces.stand(p, N(me.id)).runs, space = named.find(id => runs.has(id)) || 0; if (named.length && !space) return { found: [], trouble: [Sx('SayIsNotASpaceYouRun5gkf', "@{} is not {a space} you run", p.byId.get(named[0]).handle)] };
-    const to = (await mench.links(q, { intent_in: loop.intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'DISTINCT l.entity_in')).map(l => N(l.entity_in)), some = await accounts(to), r = await ask(site, me, { space, to: to.filter(id => some.has(id)), loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
+    const g = await goes(q, me, loop, refs, accounts); if (g.not) return { found: [], trouble: [g.not] };
+    const r = await ask(site, me, { space: g.space, to: g.to, loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
     return { trouble: r.trouble, found: [...tell(r.made, (tag, says) => Sx('SayMade9c1f', "made #{}: {}", tag, says)), ...tell(r.opened, (tag, says) => Sx('SayOpenedAgain9f3f', "opened #{} again: {}", tag, says)), ...tell([...r.changed, ...r.closed], (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says))] };
   }
   /** For the page that lists a Stripe account (apps/7930782.js): { loop: the loop that keeps these tasks, of those this member reads, '' where none does, space: the one of theirs such a loop would be kept to } @param {any} me */

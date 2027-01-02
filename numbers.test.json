@@ -1151,5 +1151,10 @@
  "DraftsHeldAtOnce": 10,
  "HoursBeforeADraftIsHeld": 2,
  "HoursGenieStepsAside": 24,
- "DraftsLookedAtInOneTurn": 60
+ "DraftsLookedAtInOneTurn": 60,
+ "DaysBackForNewEmails": 14,
+ "EmailsLookedAtInOneTurn": 60,
+ "EmailsInOneQuestion": 12,
+ "CharactersOfAnEmailLookedAt": 2500,
+ "DaysForAnEmailThatNamesNoDay": 2
 }

@@ -19,6 +19,7 @@
    them, of its people, its day and its project, stay as anybody changed them. It is finished once nothing of its channel is overdue any more, with a reply that says so. One that somebody finished is opened again when
    a payout became overdue since, and one that somebody cancelled is left alone. It says what a host is paid, so it is read by whoever runs the project and whoever has it, and by nobody else (@OnlyWhoRunsTheSpace). */
 const mench = require('../interactions'), given = require('../given');
+const goes = require('./3904406.goes');
 const Sx = require('../say');
 const TELLS = require('../numbers')({ most: 'PayoutsNamedInATask' });
 const N = Number, low = s => String(s ?? '').toLowerCase().replace(/^[@#]/, ''), line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), CLOSED = ['Finished', 'Cancelled'];
@@ -79,8 +80,8 @@ const make = ({ q, pool, pub, tasks, born, spaces, lates, read, accounts, all, O
   }
   /** What a loop that references @PayoutTasks does (apps/3904406.run.js): for the space it is kept to, whose tasks they then are, or else for all its writer looks after. Whom it gives the work to has them */
   async function loopRun(site, me, loop, refs = []) {
-    const p = await spaces.now(), named = refs.map(N).filter(id => p.byId.has(id)), runs = spaces.stand(p, N(me.id)).runs, space = named.find(id => runs.has(id)) || 0; if (named.length && !space) return { found: [], trouble: [Sx('SayIsNotASpaceYouRun5gkf', "@{} is not {a space} you run", p.byId.get(named[0]).handle)] };
-    const to = (await mench.links(q, { intent_in: loop.intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'DISTINCT l.entity_in')).map(l => N(l.entity_in)), some = await accounts(to), r = await ask(site, me, { space, to: to.filter(id => some.has(id)), loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
+    const g = await goes(q, me, loop, refs, accounts); if (g.not) return { found: [], trouble: [g.not] };
+    const r = await ask(site, me, { space: g.space, to: g.to, loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
     return { trouble: r.trouble, found: [...tell(r.made, (tag, says) => Sx('SayMade9c1f', "made #{}: {}", tag, says)), ...tell(r.opened, (tag, says) => Sx('SayOpenedAgain9f3f', "opened #{} again: {}", tag, says)), ...tell(r.changed, (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says)), ...tell(r.closed, (tag, name) => Sx('SayFinishedNothingOfIsOverdueAnyMore9rpy', "finished #{}: nothing of {} is overdue any more", tag, name))] };
   }
   /** What asks for it now, for the page: { tasks: the ones that are open, each { h, name: its channel }, loop: the one that keeps them, '' where none does }, of what this member reads. `channels`: Map(channel's entity → its name) */
