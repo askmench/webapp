@@ -8,7 +8,7 @@
   // how the cleaning after a departure stands: its task, a press away, with who has it; where it has none, or it is not as it should be, why
   function tdClean(c) {
     if (!c) return ''; const says = x => Tx('SayCleaning8t8y', "Cleaning: {}", x), why = () => tdChip(says(menuSay('CheckoutStates', c.state)), c.look ? 'bad' : ''); if (!c.tasks.length) return why();
-    return c.tasks.map(t => '<a class="tdchip ' + (t.state === 'Finished' ? 'good' : c.look ? 'bad' : '') + '" href="' + esc(appOn('tasks', t.hashtag)) + '" title="' + esc(t.title) + '">' + esc(says(W(t.state)) + ' · ' + (t.people.length ? t.people.join(', ') : Tx('SayNobodyHasIt7jtu', "nobody has it"))) + '</a>').join('') + (c.look && !c.nobody ? why() : '');
+    return c.tasks.map(t => '<a class="tdchip ' + (t.state === 'Finished' ? 'good' : c.look ? 'bad' : '') + '" href="' + esc(appOn('tasks', t.hashtag)) + '" title="' + esc(t.title) + '">' + esc(says(W(t.state)) + ' · ' + (t.people.length ? t.people.join(', ') : Tx('SayNobodyHasIt7jtu', "nobody has it"))) + '</a>').join('') + (c.look && !c.nobody && c.state !== 'dropped' ? why() : '');      // (that it was cancelled, its task says already)
   }
   const tdFacts = x => [x.ch, x.nights === 1 ? Tx('Say1Night2e98', "1 night") : x.nights ? Tx('SayNights2p49', "{} nights", n(x.nights)) : '', x.guests === 1 ? Tx('Say1Guest8u8q', "1 {guest}") : x.guests ? Tx('SayGuests4wwl', "{} {guests}", n(x.guests)) : ''].filter(Boolean).join(' · ');
   const tdRow = (x, at, facts, says) => '<li class="tdrow"><span class="tdat">' + (at || '') + '</span><button type="button" data-pfbook="' + esc(x.h) + '"><b>' + esc(x.guest || x.code || '–') + '</b><small>' + esc(facts) + '</small></button>'
