@@ -46,7 +46,9 @@ module.exports = ({ q, intent, shut = async () => false, appOf = async () => 0, 
     const parts = String(path || '').split('/').filter(Boolean), last = parts[parts.length - 1] || '', at = origin + '/' + parts.map(plainly).join('/');
     if (!parts.length) return { ...own, one: own.at };
     if (parts.length > 3) return own;
-    if (/^@[A-Za-z0-9_.]{1,120}$/.test(parts[0])) return (await ofEntity('lower(u.handle) = lower($1)', parts[0].slice(1), { ...own, at }, site, origin, true)) || own;
+    // the page of an entity; and what stands under it, gone through in Slide over that page (apps/44172.js), which is at home there
+    const named = parts.length === 2 && parts[1][0] === '@' && '/' + parts[0].toLowerCase() === (await pathOf('slide')).toLowerCase() ? parts[1] : parts[0];
+    if (/^@[A-Za-z0-9_.]{1,120}$/.test(named)) return (await ofEntity('lower(u.handle) = lower($1)', named.slice(1), { ...own, at }, site, origin, true)) || own;
     if (!/^[A-Za-z0-9_]{1,55}$/.test(last)) return own;
     const c = await intent(last);
     if (c) { const photo = (c.files || []).find(f => f.kind === 'photo' && f.url), url = photo ? absolute(photo.url, origin) : '', by = (c.author && (c.author.name || c.author.handle)) || '';

@@ -959,5 +959,9 @@
   "ThingsThatWaitWithAYes": 200,
   "YesesAMemberWaitsFor": 30,
   "LinesOfADay": 300,
-  "LinesShownOfADay": 8
+  "LinesShownOfADay": 8,
+  "FactsOnASlide": 6,
+  "NamesOfAFactOnASlide": 3,
+  "IntentsOnASlide": 3,
+  "OfferedAtTheEnd": 4
 }

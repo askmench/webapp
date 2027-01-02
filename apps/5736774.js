@@ -6,7 +6,7 @@ const answersOf = require('./6016312.answers'), known = require('./5736774.facts
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 const WAIT = 250;                                            // how long a page waits for the numbers that take long to count, all of them together, in milliseconds
-module.exports = ({ past = async () => false, articleOf = async () => null, factCheck = { at: async () => undefined, on: async () => '' }, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
+module.exports = ({ past = async () => false, articleOf = async () => null, slides = async () => false, factCheck = { at: async () => undefined, on: async () => '' }, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
@@ -126,7 +126,7 @@ module.exports = ({ past = async () => false, articleOf = async () => null, fact
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (empty.length && !paging) out.empty = empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover }));
     if (!paging && !lone && !numbers) {                                                        // what the page shows beside the list, asked all at once
-      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, waits, checked, article, was, said] = await Promise.all([
+      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, waits, checked, article, was, leads, said] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
         filesAmong([Number(u.id)]),                                                   // an entity that stands for a photo or a video shows it
         ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
@@ -141,6 +141,7 @@ module.exports = ({ past = async () => false, articleOf = async () => null, fact
         closed ? '' : factCheck.on(Number(u.id)).catch(() => ''),                     // the day its facts were last held against Wikidata
         articleOf(Number(u.id)).catch(() => null),
         mine ? past(me, u).catch(() => false) : false,                                // whether this member sees it as it was on a day (apps/12759919.js)                                     // the article that is written together about it (apps/44348.articles.js)
+        closed ? false : slides(Number(u.id)).catch(() => false),                     // whether Slide goes through what stands under it (apps/44172.js)
         closed ? null : known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
@@ -151,7 +152,7 @@ module.exports = ({ past = async () => false, articleOf = async () => null, fact
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
       if (said && said.where.length) out.where = said.where; const called = async id => ((await pageMenu.offers('entity')).find(e => e.id === id) || { handle: '' }).handle; if (said && said.facts.length) { out.facts = said.facts; if (said.facts.some(f => f.n)) out.factsIn = await called(LEGEND.followings); } if (said && said.others.length) out.others = { list: said.others, tab: await called(LEGEND.followers) };      // where it is, and what anybody may read of it
-      out.website = website || undefined; if (article) out.article = article.tag; if (waits) out.waits = waits; if (checked && out.facts) out.checked = checked;
+      out.website = website || undefined; if (article) out.article = article.tag; if (leads) out.slides = true; if (waits) out.waits = waits; if (checked && out.facts) out.checked = checked;
       if (mine) { out.linkValues = lv || undefined; out.past = was || undefined; }
       if (isPms) out.pms = true;
       if (shut) out.shut = shut;

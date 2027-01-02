@@ -53,3 +53,39 @@
   .slsays { left: var(--side); } .slstep.back { left: 14px; } .sldots { left: auto; right: 0; width: 40%; bottom: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .slover, .slshade, .sldots i { transition: none; } }
+
+/* One of a list of entities (apps/44172.page.list.js). One without a photo stands on its own icon or emoji: large and out of focus behind it, which gives the ground its color, and once more as it is, in the room above the words */
+.slsign { background: radial-gradient(130% 78% at 50% 22%, color-mix(in srgb, var(--hue) 74%, #000), color-mix(in srgb, var(--hue) 34%, #000) 58%, color-mix(in srgb, var(--hue) 12%, #000)); color: #fff; }
+.slsign > * { display: grid; place-items: center; line-height: 1; }
+.slglow { font-size: 110vmin; opacity: .3; filter: blur(34px) saturate(1.5); transform: translateY(-16%); }
+.slsign.own { background: color-mix(in srgb, #fff 9%, #000); } .own > .slglow { opacity: .72; filter: blur(46px) saturate(1.4) brightness(.8); }      /* an emoji brings its colors along */
+.slmark { top: calc(56px + env(safe-area-inset-top)); bottom: auto; height: calc(var(--room, 40vh) - 72px); min-height: 110px; font-size: clamp(84px, 27vmin, 190px); filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .36)); }
+.slsign .cvi { width: 1em; height: 1em; border-radius: 22%; object-fit: cover; }
+.slover.one { padding-right: 86px; }
+.slof, .slwhere, .slin { margin: 0 0 10px; }
+.slof a, .slto { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: inherit; }
+.slof a { padding: 5px 11px 5px 9px; border-radius: 99px; background: var(--glass); font-size: 13px; font-weight: 600; backdrop-filter: blur(9px); }
+.slwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; font-size: 14px; } .slwhere > :not(a) { font-size: 9px; width: 9px; opacity: .7; }
+.slto .cvi, .slof .cvi { width: 1.1em; height: 1.1em; border-radius: 4px; object-fit: cover; } .slto > :first-child:not(span:last-child) { flex: none; font-size: .92em; }
+.slto:hover > span:last-child, .slof a:hover > span:last-child { text-decoration: underline; }
+.slfacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px 14px; margin: 14px 0 0; }
+.slfacts > div { min-width: 0; } .slfacts dt { font-size: 12px; font-weight: 600; opacity: .76; } .slfacts dd { margin: 1px 0 0; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; } .slfacts dd i { font-style: normal; } .slfacts .slto { display: inline; } .slfacts .slto > :first-child:not(span:last-child) { margin-right: 5px; } .slfacts small { opacity: .8; }
+.slwrote { display: grid; gap: 8px; margin: 16px 0 0; } .slwrote a { display: flex; align-items: center; gap: 9px; min-width: 0; color: inherit; font-size: 14px; } .slwrote a > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .slwrote b { margin-right: 6px; } .slwrote .av { width: 26px; height: 26px; flex: none; font-size: 12px; }
+.slin { margin: 16px 0 0; } .slin small { margin-left: 4px; opacity: .8; }
+.slrail { position: absolute; z-index: 2; right: 10px; bottom: calc(var(--foot) + 10px); display: grid; gap: 14px; justify-items: center; }
+.slb { display: grid; justify-items: center; gap: 5px; width: 60px; color: #fff; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.slb > :first-child { box-sizing: border-box; display: grid; place-items: center; width: 46px; height: 46px; padding: 13px; border-radius: 50%; background: var(--glass); font-size: 19px; backdrop-filter: blur(9px); transition: background .12s, color .12s; }
+.slb:hover > :first-child { background: color-mix(in srgb, #000 60%, transparent); } .slb[aria-pressed="true"] > :first-child { background: #fff; color: #000; }
+.slb > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reads .slrail, .typing .slrail, .alone .slrail { opacity: 0; visibility: hidden; } .slrail { transition: opacity .2s, visibility .2s; }
+@media (max-height: 620px) { .slrail { gap: 8px; } .slb > :first-child { width: 40px; height: 40px; padding: 11px; font-size: 16px; } }
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .slover.one { padding-right: var(--side); } .slsign > .slmark { top: 0; left: 48%; width: 42%; height: 100%; font-size: min(24vw, 46vh); } .slsign > .slglow { left: 24%; width: 90%; }
+  .slsign:not(.own) { background: radial-gradient(90% 110% at 70% 46%, color-mix(in srgb, var(--hue) 74%, #000), color-mix(in srgb, var(--hue) 30%, #000) 60%, color-mix(in srgb, var(--hue) 10%, #000)); }
+  .slrail { right: 22px; bottom: 34px; gap: 18px; }
+}
+/* what there is to go through: a tile for each kind of thing */
+.slkinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 16px; }
+.slkind { display: grid; grid-template-rows: 1fr auto auto; gap: 2px; min-height: 148px; padding: 14px; border-radius: 18px; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--hue) 82%, #000), color-mix(in srgb, var(--hue) 38%, #000)); transition: transform .12s; }
+.slkind:hover { transform: translateY(-2px); } .slkpic { font-size: 34px; line-height: 1; } .slkpic .cvi { width: 1em; height: 1em; border-radius: 22%; object-fit: cover; } .slkind b { font-size: 15px; line-height: 1.25; } .slkind small { font-size: 13px; opacity: .82; }
+@media (prefers-reduced-motion: reduce) { .slrail, .slkind { transition: none; } .slkind:hover { transform: none; } }

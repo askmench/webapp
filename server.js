@@ -2432,6 +2432,8 @@ const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, F
 const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
+const slides = require('./apps/44172')({ q, home: () => HOME.id, page: (...a) => api.entity(...a), readable: me => READABLE(me), viewless: (kind, ids) => viewless(kind, ids), covers: async site => (site.covers ? covers.of(site) : []), imported: h => IMPORTED.test(h),      // Slide: what stands under an entity, gone through one at a time
+  cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`), { lean: true }) });
 const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether });      // a tree read with what each intent asks, and a draft of it written as one
 // the task manager: tasks are intents that reference @todo, their states links of the four types under @TaskStatus
 // (apps/3897375.js) AI Usage over a stretch of time: a member's own numbers, added up over the range the page asks for by their
@@ -2902,7 +2904,7 @@ async function factPage(me, arg) {
   const [lists, fields] = await Promise.all([factFill.lists(), require('./apps/5736774.facts').fields(q)]), of = (all, h) => (h ? (all.find(x => low(x.handle) === low(h)) || { id: -1 }).id : 0);
   const [got, far] = await Promise.all([factCheck.waiting(me, { list: of(lists, arg('of')), field: of(fields, arg('field')), after: arg('after') }), factsHeld.far()]); return { ok: true, ...got, far, choices: lists.map(l => ({ handle: l.handle, name: l.name })) };
 }
-Object.assign(api, require('./apps/5736774')({ past: (me, u) => asItWas.opens(me, u), articleOf: id => articles.about(id), factCheck: { at: (...a) => factCheck.at(...a), on: id => factsHeld.on(id) }, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
+Object.assign(api, require('./apps/5736774')({ past: (me, u) => asItWas.opens(me, u), articleOf: id => articles.about(id), slides: id => slides.leads(id), factCheck: { at: (...a) => factCheck.at(...a), on: id => factsHeld.on(id) }, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
@@ -3307,6 +3309,7 @@ const partsOf = u => { try { return decodeURIComponent(u.pathname).split('/').sl
    that, /slide/Hashtag/@Home), and the covers of a home page that opens on them (apps/14565.covers.js) */
 const askedFirst = path => '<script>window.MENCH_WALK = { path: "' + path + '", answer: fetch("' + path + '", { headers: { accept: "application/json" } }).then(async r => ({ status: r.status, ok: r.ok, text: await r.text() })).catch(() => null) };</script>\n';
 const earlyOf = (u, told, site) => { const [app, name = '', ...on] = partsOf(u), tag = name.toLowerCase(), path = '/api/discover/' + tag + (on.length ? '?on=' + on.join(',') : ''); if (!app && u.pathname === '/') return site && site.covers ? askedFirst('/api/covers') : '';
+  if (!on.length && /^@[a-z0-9]{1,80}$/.test(tag) && viewNamed(app, told && told.of) === 'slide') return askedFirst('/api/slide/' + tag);
   return on.every(h => /^@[A-Za-z0-9]{1,80}$/.test(h)) && on.length < 3 && /^[a-z0-9]{1,55}$/.test(tag) && ['slide', 'discover'].includes(viewNamed(app, told && told.of)) ? askedFirst(path) : ''; };
 function codeOf(u, told, site) {
   const { views, v, needs } = pageparts.said(), legend = told && told.of, all = new Set(), add = id => { if (id && v[id] && !all.has(id)) { all.add(id); (needs[id] || []).forEach(add); } }, [first] = partsOf(u), view = h => viewNamed(h, legend);
@@ -3788,6 +3791,8 @@ const READS = new Map(Object.entries({
     // take long to count, which numbers asks for by themselves)
     intent: (site, me, arg, rest, req) => api.intent(site, rest.join('/'), me, arg('inside') === 'lines' ? INSIDE_LINES : arg('inside') === 'all' ? INSIDE_ALL : arg('links'), arg('before'), arg('type'), listAsked(arg, req)),
     entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
+    // (what stands under an entity, as Slide goes through it; what to begin after what was gone through; what there is to go through at all)
+    slide: (site, me, arg, rest) => rest.length ? slides.open(site, me, rest.join('/'), some(arg, 'from', 'at')) : arg('of') ? slides.others(site, me, arg('of')) : slides.home(site),
     linkmap: (site, me, arg) => linkMap.around(site, me, String(arg('of') || '').slice(0, 90), String(arg('list') || '').slice(0, 80)),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: async (site, me, arg, rest) => { const tag = rest.join('/'), tree = await api.discover(site, tag, me); return arg('on') ? visits.opened(onSite(me), tag, arg('on'), tree) : tree; }, document: async (site, me, arg, rest) => { const d = await documents.read(site, rest.join('/'), me); return d && { ...d, article: (await articles.of(d, me)) || undefined }; }, sheet: (site, me, arg, rest, req) => api.sheetOpen(site, rest.join('/'), me, { ...some(arg, 'since', 'wait'), gone: left(req) }),
     // (which of these names an entity goes by today that this reader may see: a handle that a page shows leads there, page/handles.js)

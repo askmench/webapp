@@ -22,11 +22,11 @@
     const home = fx.data && fx.data.on && fx.data.on.photo; if (home) return '<div class="slground"><img src="' + esc(home) + '" alt="" aria-hidden="true" referrerpolicy="no-referrer"></div>';      // (the home a form is about)
     return '<div class="slground">' + (SITE.background && !isVideo(SITE.background) ? '<img src="' + esc(SITE.background) + '" alt="" aria-hidden="true">' : '') + '</div>';
   }
-  function slFrame(html, { p, took = [], cls = '' } = {}) {
+  function slFrame(html, { p, took = [], cls = '', over = '' } = {}) {      // over: what stands on it beside its words, such as what can be done with an entity
     const at = p ? Math.min(sl.at.get(p.hashtag) || 0, Math.max(0, took.length - 1)) : 0, many = took.length > 1, step = (by, says, sign) => '<button type="button" class="slstep' + (by < 0 ? ' back' : '') + '" data-slstep="' + by + '" aria-label="' + says + '">' + icon(sign) + '</button>';
-    return (took.length ? '<div class="slpics" data-at="' + at + '" data-of="' + esc(p.hashtag) + '" style="transform:translateX(' + -100 * at + '%)">' + took.map(slPic).join('') + '</div>' : slGround()) + '<div class="slshade"></div>'
-      + '<div class="slover' + (took.length ? '' : ' bare') + (many ? ' many' : '') + '" data-fxroll><div class="fxin' + cls + '">' + html + '</div></div>'
-      + (took.some(f => f.says) ? '<p class="slsays" data-says="' + esc(JSON.stringify(took.map(f => f.says || ''))) + '">' + esc(took[at].says || '') + '</p>' : '')
+    return (took.length ? '<div class="slpics" data-at="' + at + '" data-of="' + esc(p.hashtag) + '" style="transform:translateX(' + -100 * at + '%)">' + took.map(slPic).join('') + '</div>' : p && p.of ? slMarked(p.of) : slGround()) + '<div class="slshade"></div>'
+      + '<div class="slover' + (p && p.of ? ' one' : took.length ? '' : ' bare') + (many ? ' many' : '') + '" data-fxroll><div class="fxin' + cls + '">' + html + '</div></div>'
+      + over + (took.some(f => f.says) ? '<p class="slsays" data-says="' + esc(JSON.stringify(took.map(f => f.says || ''))) + '">' + esc(took[at].says || '') + '</p>' : '')
       + (many ? step(-1, Hx('SayTheOneBefore', "The one before"), 'chevron-left') + step(1, Hx('SayTheNextOne', "The next one"), 'chevron-right') + '<div class="sldots" role="img" aria-label="' + Hx('SayPhotosAndVideos', "Photos and videos") + '">' + (took.length > 12 ? '<b>' + (at + 1) + ' / ' + took.length + '</b>' : took.map((f, i) => '<i' + (i === at ? ' class="on"' : '') + '></i>').join('')) + '</div>' : '');
   }
   // A photo covers the screen, and what does not fit is cut off at its sides. One that would keep next to nothing of itself, and a video, which is there to be seen, is shown whole, over a soft copy of itself
@@ -173,11 +173,11 @@
     return false;
   }
   const slShow = {
-    app: 'slide', turns: true, takes: p => fxPics(p), frame: slFrame, put: slPut, key: slKey, hurry: slStop,
-    ahead() { clearTimeout(sl.wait); sl.wait = setTimeout(slAhead, 40); },
-    foot() { slShow.ahead(); const say = fx.box.querySelector('.fxsay'); if (fx.path.length === 1 && !fx.done && !fx.check && !say.textContent && window.matchMedia('(pointer: coarse)').matches) say.textContent = Tx('SaySwipeUp', "Swipe up"); },
+    app: 'slide', turns: true, takes: p => fxPics(p), frame: slFrame, put: slPut, key: slKey, hurry: slStop, draws: slEntity, counts: slCounts, further: slFurther, again: () => slOpen(fx.data.list.handle, { first: true }), back: slBack, from: slFrom, returns: slReturns,
+    ahead() { clearTimeout(sl.wait); sl.wait = setTimeout(slAhead, 40); if (fx.data && fx.data.list) slNear(); },
+    foot() { slShow.ahead(); const say = fx.box.querySelector('.fxsay'); if (fx.path.length === 1 && !fx.done && !fx.check && !slFrom() && !say.textContent && window.matchMedia('(pointer: coarse)').matches) say.textContent = Tx('SaySwipeUp', "Swipe up"); },
     sized() { fx.box.querySelectorAll('.fxslide').forEach(slRoom); },
-    left() { slStop(); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, for: '', drag: null, y: 0 }); sl.films.clear(); sl.frames.clear(); sl.at.clear(); sl.got.clear(); }
+    left() { slStop(); clearTimeout(sl.sees); fx.box.classList.remove('reads'); clearTimeout(sl.wait); slAlone(false); for (const v of [...sl.films.values(), ...fx.box.querySelectorAll('video[data-film]')]) { v.pause(); v.removeAttribute('src'); v.load(); } Object.assign(sl, { next: null, for: '', drag: null, y: 0 }); sl.films.clear(); sl.frames.clear(); sl.at.clear(); sl.got.clear(); }
   };
   function slideLook() { slHear(fx.box); return slShow; }
-  views.slide = on => fxPage('slide', on);
+  views.slide = on => (!on ? slHome() : on[0] === '@' ? slPage(onOf(on).entity) : fxPage('slide', on));

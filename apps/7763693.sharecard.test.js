@@ -24,6 +24,7 @@ const say = (p, s = site) => card.link(s, p, at), esc = v => String(v).replace(/
   assert.strictEqual(l.about, 'An intent by Shervin on MENCH'); assert.strictEqual(l.image.url, site.background, 'an intent without a photo shows the site\'s picture');
   l = await say('/@shervin');
   assert.deepStrictEqual([l.title, l.about, l.image.wide], ['Shervin E', 'Builds Mench.', false]);
+  l = await say('/slide/@shervin'); assert.deepStrictEqual([l.title, l.at, l.one], ['Shervin E', at + '/slide/@shervin', 'https://beans.example/@Shervin'], 'what stands under an entity, gone through in Slide, is of that entity'); assert.strictEqual((await say('/tasks/@shervin')).title, 'MENCH', 'an app that opens on one says its own');
   l = await say('/tasks');
   assert.deepStrictEqual([l.title, l.about, l.image.url], ['Tasks', 'What there is to do.', site.background], 'an app says what it is, and its icon is no picture');
   // which of the addresses it has is its own: at the site it was written on, for an intent, one opened in an app and an entity. An app and the front of a site are each their own
