@@ -10,6 +10,8 @@ const parts = day => dayOf(day).split('-').map(N), at = (y, m, d) => dayNo(new D
 function weeksFrom(today, n) { const end = today + 6 - (((today - MONDAY) % 7) + 7) % 7; return Array.from({ length: n }, (_, i) => (i ? { from: end + 7 * i - 6, to: end + 7 * i } : { from: today, to: end })); }
 /** The days from one to another on which that day of a month falls: [{ day, month: '2027-01' }] @param {number} nth @param {number} from @param {number} to */
 function monthly(nth, from, to) { const out = []; for (let [y, m] = parts(from); ; m === 12 ? (y++, m = 1) : m++) { const day = at(y, m, nth); if (day > to) return out; if (day >= from) out.push({ day, month: y + '-' + String(m).padStart(2, '0') }); } }
+/** That day of the month after the one a day is in @param {number} day @param {number} nth */
+const monthAfter = (day, nth) => (([y, m]) => (m === 12 ? at(y + 1, 1, nth) : at(y, m + 1, nth)))(parts(day));
 /** The days from one to another on which something planned falls. `on`: its first day; `every`: 'once', 'weekly', 'biweekly', 'monthly', or 'semimonthly', which is that day of a month and the one half a month from it
     @param {{ on: number, every: string }} x @param {number} from @param {number} to @returns {number[]} */
 function falls({ on, every }, from, to) {
@@ -31,4 +33,4 @@ function flow(moves, weeks, { terms, rate, works, bank = 0 }) {
 }
 /** Which of them leaves the least, by what there is then: its place, the first of several alike @param {{ after: number }[]} weeks */
 const lowest = weeks => weeks.reduce((a, w, i) => (w.after < weeks[a].after ? i : a), 0);
-module.exports = { weeksFrom, monthly, falls, flow, lowest };
+module.exports = { weeksFrom, monthly, monthAfter, falls, flow, lowest };

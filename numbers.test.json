@@ -1061,5 +1061,6 @@
   "CharactersAboutATree": 2000,
   "WeeksOfCashFlow": 13,
   "PayrollsAGuessIsOf": 3,
-  "LargestPlannedAmount": 10000000
+  "LargestPlannedAmount": 10000000,
+  "DaysBeforeBookingsAreGuessed": 28
 }

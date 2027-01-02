@@ -4,6 +4,7 @@
 
      payouts      what is still to come of the reservations of Payout Monitor, each on the last day its payout rule gives it, or the day somebody wrote down that it comes (ahead, apps/7930782.js). What is overdue is in no week: nobody knows
                   when it comes, so it is told by itself
+     likely       what is not booked yet: the bookings of the last weeks once more, each as long after today as it was before it, with what it brought in and what its homeowner got of it. A guess, which ?booked=1 leaves out
      rent, hydro  what each home that is rented from a landlord costs a month, as Arbitrage has it (costs, apps/7816010.js)
      homeowners   what their homeowners get of the stays that began in a month, as the PMS says it, paid in the month after: of every home that is not rented
      payroll      what the payrolls still to be paid come to, on their pay days (ahead, apps/7687070.js). One whose days are not over is told from the last ones
@@ -13,18 +14,19 @@
 
    On which day of a month rent and homeowners are paid is said by a rule, an intent that references @BillDays (apps/7949897.rules.js): one for everybody, and one of a space, which comes before it for the homes of that space.
 
-   What is in the bank is a link from @CashInTheBank to the space all of it is of, or to whoever said it, its number the currency. It stands under @PrivateValues, so that nothing but this page shows it.
+   What is in the bank is a link from @CashInTheBank to the space all of it is of, or to whoever said it, its number the currency. It stands under @PrivateValues, so that nothing but this page shows it. It is what is there once everything of
+   the day it was said on is paid: said today, the weeks begin tomorrow. What fell due since an earlier day is told (`since`), so that somebody says it again.
 
    Who: whoever reads Payout Monitor. What is in the bank is told to whoever runs the space it is of, and to nobody else (`shut`); what is planned is read by whoever runs its space (@PlannedAmount stands under @OnlyWhoRunsTheSpace); and
    they alone change any of it. */
-const mench = require('../interactions'), together = require('../together'), spaces$ = require('../spaces'), rules = require('./7949897.rules'), { dayNo, dayOf } = require('./7930787.pace'), { amountOf } = require('./7816010'), W = require('./12779729.weeks');
+const mench = require('../interactions'), together = require('../together'), spaces$ = require('../spaces'), rules = require('./7949897.rules'), zones = require('../zones'), { dayNo, dayOf } = require('./7930787.pace'), { amountOf } = require('./7816010'), W = require('./12779729.weeks');
 const { MENTION, INCLUDE, INCLUDES_ANY } = require('../ids'), MENU = require('./12779729.menus'), skills = require('../skills');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const N = Number, low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, ''), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; }, group = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); m.set(k, [...(m.get(k) || []), x]); } return [...m]; }, cents = v => Math.round(v * 100);
-const SAYS = require('../numbers')({ weeks: 'WeeksOfCashFlow', payrolls: 'PayrollsAGuessIsOf', title: 'CharactersInAValue', amount: 'LargestPlannedAmount' });
+const SAYS = require('../numbers')({ weeks: 'WeeksOfCashFlow', payrolls: 'PayrollsAGuessIsOf', title: 'CharactersInAValue', amount: 'LargestPlannedAmount', known: 'DaysBeforeBookingsAreGuessed' });
 const BORN = { bank: 'CashInTheBank', amount: 'PlannedAmount', on: 'PlannedOn', days: 'BillDays', rent: 'RentIsPaidOn', owners: 'HomeownersArePaidOn' }, EVERY = Object.fromEntries(Object.entries(MENU.PlannedEvery).filter(([k]) => k !== 'once' && k !== '_'));
 // the numbers the line of #WorkOutWhatAWeekLeaves knows, by what the code calls each
-const HOW = 'WorkOutWhatAWeekLeaves', LEFT = 'LeftOfAWeek', TERMS = { payouts: 'PayoutsOfAWeek', rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', owners: 'UpcomingAmountsHomeownerPayout', payroll: 'Payroll', planned: 'PlannedAmount' };
+const HOW = 'WorkOutWhatAWeekLeaves', LEFT = 'LeftOfAWeek', TERMS = { payouts: 'PayoutsOfAWeek', likely: 'LikelyPayouts', rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', owners: 'UpcomingAmountsHomeownerPayout', shares: 'LikelyHomeownerPayout', payroll: 'Payroll', planned: 'PlannedAmount' };
 const sums = skills.reads({ [HOW]: { sums: { [LEFT]: Object.values(TERMS).join(', ') } } }), named = v => Object.fromEntries(Object.entries(TERMS).map(([k, h]) => [h, v[k] || 0]));
 const works = v => { const n = named(Object.fromEntries(Object.entries(v).map(([k, c]) => [k, c / 100]))); return { left: cents(sums.sum(HOW, LEFT, n) ?? 0), parts: sums.parts(HOW, LEFT, n).map(p => cents(p.value || 0)) }; };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,35 +64,45 @@ module.exports = ({ q, pool, pub, born, payouts, rents, payroll, rates, currenci
     for (const l of rows) { const c = money.get(N(l.num)), v = amountOf(String(l.value).replace(/^[-−]/, '')); if (c && v !== null && v !== undefined) out.set(c.code, { id: N(l.id), cents: cents(v) * (/^[-−]/.test(l.value) ? -1 : 1), at: new Date(when.get(N(l.id))).toISOString() }); } return out;
   }
 
-  // everything that comes in or goes out in these weeks, each a move (12779729.weeks.js) with what it is of; null while the reservations are still being read
-  async function read(me, at, wait) {
+  // everything that comes in or goes out in these weeks, each a move (12779729.weeks.js) with what it is of; null while the reservations are still being read. `booked`: nothing of what is not booked yet
+  async function read(me, at, wait, booked = false) {
     const [got, homes] = await Promise.all([payouts.ahead(me, wait), rents.costs(me, wait)]); if (!got || !homes) return null; if (!got.any) return { any: false, none: got.none };
-    const { today } = got, weeks = W.weeksFrom(today, SAYS.weeks), end = weeks[weeks.length - 1].to, money = new Map((await currencies()).map(c => [N(c.id), c])), said = await rules.read(q, { of: at.days, when: new Map(), does: new Map([[at.rent, 'rent'], [at.owners, 'owners']]), by: await byWhom(), spaces }), dayFor = daysBy(said), byId = new Map(got.listings.map(l => [l.id, l]));
-    const moves = [], late = got.pieces.filter(p => p.late), spacesOf = list => [...new Set(list.flatMap(id => (byId.get(id) || { spaces: [] }).spaces || []))], rented = new Set(homes.flatMap(h => h.ids)), over = new Set([...rented].map(id => (byId.get(id) || {}).up).filter(Boolean));
-    for (const p of got.pieces) if (!p.late && p.day <= end) moves.push({ what: 'payouts', day: p.day, cents: p.cents, cur: p.s.cur, s: p.s });
-    for (const h of homes) { const d = !h.off && dayFor('rent', spacesOf(h.ids)); if (d) for (const what of ['rent', 'hydro']) if (h[what]) for (const { day } of W.monthly(d.day, today, end)) moves.push({ what, day, cents: cents(h[what]), cur: h.cur || (byId.get(h.ids[0]) || {}).cur || '', home: h }); }
-    // (a stay of a home with no owner's share on file counts as nothing, and is counted: `blank`)
-    const blank = new Set(), owes = got.stays.filter(s => got.counts(s) && !rented.has(s.on) && !over.has(s.on)), month = d => { const [y, m] = dayOf(d).split('-').map(N); return m === 1 ? y - 1 + '-12' : y + '-' + String(m - 1).padStart(2, '0'); };
-    for (const [key, its] of group(owes, s => s.on)) { const d = dayFor('owners', spacesOf([key])); if (d) for (const { day } of W.monthly(d.day, today, end)) for (const s of its.filter(x => dayOf(x.a).slice(0, 7) === month(day))) if (s.owner > 0) moves.push({ what: 'owners', day, cents: s.owner, cur: s.cur, s }); else if (s.owner === null) blank.add(s.id); }
-    for (const p of await payroll.ahead(me, dayOf(end), SAYS.payrolls)) for (const [cur, v] of Object.entries(p.net)) if (v > 0) moves.push({ what: 'payroll', day: Math.max(today, dayNo(p.pay)), cents: cents(v), cur, p });
-    const plans = await planned(me, at, money); for (const x of plans) for (const day of W.falls({ on: dayNo(x.on), every: x.every }, today, end)) moves.push({ what: 'planned', day, cents: x.cents, cur: x.cur, x });
-    const home = await homeOf(me, got.listings), first = home.space ? [home.id, ...spaces.above(await spaces.now(), home.id)] : [];
-    return { any: true, today, weeks, moves, late, plans, home, money, blank: blank.size, unsaid: homes.filter(h => !h.off && !h.rent).length, days: { rent: dayFor('rent', first), owners: dayFor('owners', first) }, back: got.days, bank: home.runs ? await bankOf(at, home.id, money) : new Map(), shut: !home.runs || undefined, sets: got.sets && home.runs, worth: await rates.of([...new Set([...moves, ...late.map(p => p.s)].map(m => m.cur).filter(Boolean))]) };
+    const { today } = got, money = new Map((await currencies()).map(c => [N(c.id), c])), home = await homeOf(me, got.listings), bank = home.runs ? await bankOf(at, home.id, money) : new Map(), zone = [...got.zones.values()][0] || 'UTC', told = Math.max(0, ...[...bank.values()].map(b => dayNo(zones.dayIn(zone, new Date(b.at).getTime()))));
+    const first = told === today ? today + 1 : today, weeks = W.weeksFrom(first, SAYS.weeks), end = weeks[weeks.length - 1].to, said = await rules.read(q, { of: at.days, when: new Map(), does: new Map([[at.rent, 'rent'], [at.owners, 'owners']]), by: await byWhom(), spaces }), dayFor = daysBy(said), byId = new Map(got.listings.map(l => [l.id, l]));
+    const spacesOf = list => [...new Set(list.flatMap(id => (byId.get(id) || { spaces: [] }).spaces || []))], rented = new Set(homes.flatMap(h => h.ids)), over = new Set([...rented].map(id => (byId.get(id) || {}).up).filter(Boolean)), owes = s => got.counts(s) && !rented.has(s.on) && !over.has(s.on), plans = await planned(me, at, money), blank = new Set();
+    // the bills that fall on these days: what the landlords get, what the homeowners get of the stays that began in the month before, and what somebody planned. A stay with no owner's share on file counts as nothing, and is counted (`blank`)
+    const bills = (a, z) => { const out = [], on = day => day >= a && day <= z;
+      for (const h of homes) { const d = !h.off && dayFor('rent', spacesOf(h.ids)); if (d) for (const what of ['rent', 'hydro']) if (h[what]) for (const { day } of W.monthly(d.day, a, z)) out.push({ what, day, cents: cents(h[what]), cur: h.cur || (byId.get(h.ids[0]) || {}).cur || '', home: h }); }
+      for (const s of got.stays) { const d = owes(s) && dayFor('owners', spacesOf([s.on])), day = d && W.monthAfter(s.a, d.day); if (day && on(day)) { if (s.owner > 0) out.push({ what: 'owners', day, cents: s.owner, cur: s.cur, s }); else if (s.owner === null) blank.add(s.id); } }
+      for (const x of plans) for (const day of W.falls({ on: dayNo(x.on), every: x.every }, a, z)) out.push({ what: 'planned', day, cents: x.cents, cur: x.cur, x }); return out; };
+    const since = told && told < today ? bills(told + 1, today - 1).filter(m => m.what !== 'planned' || m.cents < 0) : []; blank.clear(); const moves = bills(first, end), late = got.pieces.filter(p => p.late);
+    for (const p of got.pieces) if (!p.late && p.day <= end) moves.push({ what: 'payouts', day: Math.max(first, p.day), cents: p.cents, cur: p.s.cur, s: p.s });
+    for (const p of await payroll.ahead(me, dayOf(end), SAYS.payrolls)) for (const [cur, v] of Object.entries(p.net)) if (v > 0) moves.push({ what: 'payroll', day: Math.max(first, dayNo(p.pay)), cents: cents(v), cur, p });
+    // what is likely to be booked: so many days of bookings as there are weeks here, or as there are since counting began, over and over until the last of these weeks
+    const span = Math.min(7 * SAYS.weeks, got.own ? today - got.own + 1 : Infinity), guess = !booked && span >= SAYS.known ? span : 0;
+    if (guess) for (const s of got.stays) if (got.counts(s) && s.b > today - span && s.b <= today) for (let by = span; s.b + by <= end; by += span) {
+      for (const p of got.anew(s)) if (p.day + by >= first && p.day + by <= end) moves.push({ what: 'likely', day: p.day + by, cents: p.cents, cur: s.cur, s });
+      const d = owes(s) && s.owner > 0 && dayFor('owners', spacesOf([s.on])), day = d && W.monthAfter(s.a + by, d.day); if (day && day >= first && day <= end) moves.push({ what: 'shares', day, cents: s.owner, cur: s.cur, s });
+    }
+    const near = home.space ? [home.id, ...spaces.above(await spaces.now(), home.id)] : [];
+    return { any: true, today, weeks, moves, late, plans, home, money, blank: blank.size, unsaid: homes.filter(h => !h.off && !h.rent).length, days: { rent: dayFor('rent', near), owners: dayFor('owners', near) }, back: got.days, bank, since, told, guess, shut: !home.runs || undefined, sets: got.sets && home.runs, worth: await rates.of([...new Set([...moves, ...since, ...late.map(p => p.s)].map(m => m.cur).filter(Boolean))]) };
   }
 
-  /* GET /api/cashflow: the weeks, with what each part of them is made of. ?cur=CAD: what is in that currency alone; without it all of it, in the one most of it is in, at the average market rate of the day */
+  /* GET /api/cashflow: the weeks, with what each part of them is made of. ?cur=CAD: what is in that currency alone; without it all of it, in the one most of it is in, at the average market rate of the day. ?booked=1: only what is booked already */
   async function page(me, f = {}, wait) {
     signedIn(me); const at = await ids(); if (!at) return { ok: true, ready: false };
-    const all = await read(me, at, wait); if (!all) return { ok: true, ready: true, loading: true }; if (!all.any) return { ok: true, ready: true, may: false, none: all.none };
+    const all = await read(me, at, wait, !!f.booked); if (!all) return { ok: true, ready: true, loading: true }; if (!all.any) return { ok: true, ready: true, may: false, none: all.none };
     const worth = c => (all.worth.get(c) || {}).worth || 0, curs = group([...all.moves, ...all.late.map(p => ({ cents: p.cents, cur: p.s.cur }))].filter(m => m.cur), m => m.cur).map(([code, its]) => ({ code, sum: sum(its, m => Math.abs(m.cents)) * (worth(code) || 1) })).sort((a, b) => b.sum - a.sum).map(c => c.code), only = curs.find(c => low(c) === low(f.cur)) || '', cur = only || curs[0] || 'CAD';
     const rate = c => (c === cur ? 1 : only ? 0 : worth(c) && worth(cur) ? worth(c) / worth(cur) : 0), its = all.moves.filter(m => !only || m.cur === only), late = all.late.filter(p => !only || p.s.cur === only), held = [...all.bank].filter(([c]) => !only || c === only), bank = held.length ? Math.round(sum(held, ([c, b]) => b.cents * rate(c))) : undefined;
     const weeks = W.flow(its, all.weeks, { terms: Object.keys(TERMS), rate, works, bank }), total = (list, of = m => m.cents * rate(m.cur)) => Math.round(sum(list, of)), by = (list, key, say) => group(list, key).map(([, x]) => ({ ...say(x[0], x), sum: total(x) })).sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum));
-    const of = { payouts: l => by(l, m => m.s.name, (m, x) => ({ name: m.s.name, n: x.length })), rent: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), hydro: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), owners: l => by(l, m => m.s.on, (m, x) => ({ name: m.s.l.t, h: m.s.l.h, n: x.length })),
+    const channels = l => by(l, m => m.s.name, (m, x) => ({ name: m.s.name, n: new Set(x.map(y => y.s)).size })), owned = l => by(l, m => m.s.on, (m, x) => ({ name: m.s.l.t, h: m.s.l.h, n: x.length }));
+    const of = { payouts: channels, likely: channels, rent: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), hydro: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), owners: owned, shares: owned,
       payroll: l => by(l, m => m.p.space.handle + m.p.start, m => ({ name: m.p.space.name, space: m.p.space.handle, start: m.p.start, end: m.p.end, guess: m.p.guess })), planned: l => by(l, m => m.x.h + m.day, m => ({ name: m.x.title, intent: m.x.h, day: dayOf(m.day) })) };
-    const line = sums.parts(HOW, LEFT, named(Object.fromEntries(Object.keys(TERMS).map(k => [k, 1])))), keys = line.map(p => Object.keys(TERMS).find(k => low(TERMS[k]) === low(p.of)) || '');
+    const line = sums.parts(HOW, LEFT, named(Object.fromEntries(Object.keys(TERMS).map(k => [k, 1])))), keys = line.map(p => Object.keys(TERMS).find(k => low(TERMS[k]) === low(p.of)) || ''), likely = keys.indexOf('likely');
     return { ok: true, ready: true, may: true, sets: all.sets, today: dayOf(all.today), cur, only, curs, lacks: only ? [] : curs.filter(c => !rate(c)), mixed: !only && new Set(its.map(m => m.cur)).size > 1 || undefined,
-      weeks: weeks.map(w => { const here = its.filter(m => m.day >= w.from && m.day <= w.to); return { ...w, from: dayOf(w.from), to: dayOf(w.to), days: [w.from - all.today, w.to - all.today], of: keys.map(k => (k ? of[k](here.filter(m => m.what === k)) : [])) }; }), low: W.lowest(weeks),
-      sum: { in: sum(weeks, w => w.in), out: sum(weeks, w => w.out), left: sum(weeks, w => w.left) }, late: { n: new Set(late.map(p => p.s.id)).size, sum: total(late, p => p.cents * rate(p.s.cur)) }, back: String(all.back), how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: line.map((p, i) => ({ says: p.says, key: keys[i] })) },
+      weeks: weeks.map((w, i) => { const here = its.filter(m => m.day >= w.from && m.day <= w.to); return { ...w, from: dayOf(w.from), to: dayOf(w.to), days: [i ? w.from - all.today : 0, w.to - all.today], of: keys.map(k => (k ? of[k](here.filter(m => m.what === k)) : [])) }; }), low: W.lowest(weeks),
+      sum: { in: sum(weeks, w => w.in), out: sum(weeks, w => w.out), left: sum(weeks, w => w.left), likely: likely < 0 ? undefined : sum(weeks, w => Math.max(0, w.parts[likely])) || undefined }, booked: !!f.booked, guessed: all.guess ? Math.round(all.guess / 7) : undefined,
+      since: all.since.length ? { day: dayOf(all.told), sum: total(all.since, m => Math.abs(m.cents) * rate(m.cur)) } : undefined, late: { n: new Set(late.map(p => p.s.id)).size, sum: total(late, p => p.cents * rate(p.s.cur)) }, back: String(all.back), how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: line.map((p, i) => ({ says: p.says, key: keys[i] })) },
       rates: Object.fromEntries(curs.map(c => [c, rate(c)])), bank, shut: all.shut, banks: curs.map(c => ({ cur: c, ...(all.bank.has(c) ? { cents: all.bank.get(c).cents, at: all.bank.get(c).at } : {}) })), days: all.days, home: all.home.space ? { h: all.home.h, name: all.home.name } : undefined, spaces: all.home.spaces, blank: all.blank || undefined, unsaid: all.unsaid || undefined, guess: its.some(m => m.p && m.p.guess) || undefined,
       plans: all.plans.filter(x => !only || x.cur === only).map(x => ({ ...x, next: (d => (d === undefined ? '' : dayOf(d)))(W.falls({ on: dayNo(x.on), every: x.every }, all.today, all.today + 400)[0]) })) };
   }
