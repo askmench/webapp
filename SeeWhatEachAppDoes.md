@@ -3216,9 +3216,8 @@ A few times a day the server looks at what people of each project answered guest
 How often each page of a tree is opened by people who are not signed in is counted, so that whoever builds the tree sees how far they come. A server counts what it is told, and adds it here once an hour and as it stops: one number for each page and day, on the list @OpenedByVisitors. Nothing in that number says who they were.
 
 - @Loops 3600
-@DiscoveryTree
 
-#CountThePagesVisitorsOpen @JobPagesOpened
+#CountThePagesVisitorsOpen @JobPagesOpened @DiscoveryTree
 
 #### Finish what was asked of a listing once it does it
 
