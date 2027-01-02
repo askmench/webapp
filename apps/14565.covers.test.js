@@ -45,6 +45,11 @@ async function whole(url) {
     assert.strictEqual((await c.choose(site, may, { order: ['Film', 'First'] })).interactions, 0, 'the same again writes nothing'); assert.deepStrictEqual((await make().of(site))[0].pic, { url: 'https://x.test/film.mp4', kind: 'video' }, 'the picture is its first photo or film');
     assert.deepStrictEqual(await c.find(site, may, '#O'), { ok: true, found: [] }, 'not before there are two letters'); assert.deepStrictEqual((await c.find(site, may, 'Fil')).found, [{ hashtag: 'Film', title: 'See it', pic: { url: 'https://x.test/film.mp4', kind: 'video' } }]); assert.deepStrictEqual((await c.find(site, may, 'kep')).found, [], 'what is kept to some is not offered');
     assert.ok(logs.some(l => /chose 2 trees for the home page of site/.test(l)));
+    // from the home site, for another site by its handle; any other site chooses for itself alone
+    await entity('Camp'); await add(1, ID.PIN, { ui: U.Camp, po: P.Loose, n: 1 }); const camp = { id: U.Camp, handle: 'Camp' }, far = covers({ q, pool, cards, walk: async () => ({ intents: {} }), look: async () => ({ items: [] }), reads, limits, home: () => U.Site, named: async h => (h === 'camp' ? camp : null) });
+    assert.deepStrictEqual(tags((await far.choose(site, may, { order: ['First', 'Loose'], of: '@Camp' })).covers), ['First', 'Loose'], 'the covers of the site that was named'); assert.deepStrictEqual(await pins(), ['Film 1', 'First 2', 'Kept 3', 'Extra 4'], 'and the home site keeps its own');
+    await assert.rejects(far.choose(site, may, { order: ['First'], of: '@Nowhere' }), /@nowhere is not a site/); await assert.rejects(far.choose(site, { id: U.Bob, powers: [] }, { order: ['First'], of: '@Camp' }), /given that may do it/);
+    assert.deepStrictEqual(tags((await far.choose(camp, may, { order: ['Loose'], of: '@Site' })).covers), ['Loose', 'First'], 'a site that is not the home site chooses its own, whatever is named'); assert.deepStrictEqual(await pins(), ['Film 1', 'First 2', 'Kept 3', 'Extra 4']);
   } finally { await pool.end(); }
 }
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log('covers: ' + passed + ' tests passed'); })();

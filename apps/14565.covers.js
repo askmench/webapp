@@ -40,9 +40,10 @@ const visible = c => c && !c.limited && !c.closed;
 /** what an intent shows of its own, a photo or a film: the first @param {any} c */
 const picOf = c => { const f = (c.files || []).find((/** @type {any} */ x) => x.kind === 'photo' || x.kind === 'video'); return f && { url: f.url, kind: f.kind }; };
 
-/** @param {{ q: Mench.Query, pool: any, cards: (ids: number[]) => Promise<any[]>, walk: (site: any, hashtag: string) => Promise<any>, look: (site: any, me: any, typed: string) => Promise<any>, reads: string, limits: any, Say?: any, log?: (line: string) => void }} at
-    cards: intents as a stranger sees them; walk: a tree as somebody goes through it; look: what there is to pin to a site, as its name is typed (apps/3898679.listbar.js); reads, limits: how a question says that everybody may read an intent */
-module.exports = ({ q, pool, cards, walk, look, reads, limits, Say = Error, log = () => {} }) => {
+/** @param {{ q: Mench.Query, pool: any, cards: (ids: number[]) => Promise<any[]>, walk: (site: any, hashtag: string) => Promise<any>, look: (site: any, me: any, typed: string) => Promise<any>, reads: string, limits: any, home?: () => number, named?: (handle: string) => Promise<any>, Say?: any, log?: (line: string) => void }} at
+    cards: intents as a stranger sees them; walk: a tree as somebody goes through it; look: what there is to pin to a site, as its name is typed (apps/3898679.listbar.js); reads, limits: how a question says that everybody may read an intent;
+    home(): the number of the home site; named(handle): another site by its handle, or null */
+module.exports = ({ q, pool, cards, walk, look, reads, limits, home = () => 0, named = async () => null, Say = Error, log = () => {} }) => {
   const pins = (/** @type {Mench.Query} */ run, /** @type {number} */ site) => mench.links(run, { entity_in: site, entity_type: PIN, entity_out: mench.NONE, intent_in: mench.NONE, intent_out: mench.SOME }, 'l.id, l.num, l.intent_out AS intent', UNDER('l'));
   /** the covers of a site, in their order @param {{ id: number }} site @returns {Promise<Cover[]>} */
   const of = async site => (await made('the covers of ' + N(site.id), async () => {
@@ -65,10 +66,13 @@ module.exports = ({ q, pool, cards, walk, look, reads, limits, Say = Error, log 
     const all = new Map((await cards([...had.values()])).map(c => [N(c.id), c]));
     return { ok: true, found: rows.map((/** @type {any} */ x) => all.get(had.get(low(x.name)))).filter(visible).map((/** @type {any} */ c) => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, pic: picOf(c) })) };
   }
-  /** POST /api/covers { order: ['about', 'AGuidetoBurningMan'], off: ['Reimagine'] }: what the home page of this site opens on from now on, in this order, and what it opens on no more. What the site pins beside these stays, behind them
-      @param {{ id: number }} site @param {any} me @param {{ order?: any, off?: any }} body */
-  async function choose(site, me, { order, off }) {
+  /** POST /api/covers { order: ['about', 'AGuidetoBurningMan'], off: ['Reimagine'] }: what the home page of this site opens on from now on, in this order, and what it opens on no more. What the site pins beside these stays, behind them.
+      Sent to the home site with `of: '@AnotherSite'`, it is of that site: whoever chooses is signed in at one site, and runs several
+      @param {{ id: number }} site @param {any} me @param {{ order?: any, off?: any, of?: any }} body */
+  async function choose(site, me, { order, off, of: other }) {
     needs(me, 'MayPlaceEntities');
+    const handle = String(other || '').trim().replace(/^@/, '').toLowerCase();
+    if (handle && N(site.id) === N(home())) { const its = /^[a-z0-9]{1,55}$/.test(handle) ? await named(handle) : null; if (!its) throw new Say(Sx('SayIsNotASite4dx1', "@{} is not {a site}", handle)); site = its; }
     const said = (/** @type {any} */ v) => [...new Set((Array.isArray(v) ? v : []).slice(0, 200).map(low).filter(t => /^[a-z0-9]{1,55}$/.test(t)))], tags = said(order), gone = said(off).filter(t => !tags.includes(t));
     if (!tags.length) throw new Say(Sx('SayLeaveAtLeastOneOnThePage', "Leave at least one on the page")); if (tags.length > MOST.covers) throw new Say(Sx('SayNoMoreThanStandOnThePage7s9q', "No more than {} stand on the page", MOST.covers));
     const found = await open(tags), lost = tags.find(t => !found.has(t)); if (lost) throw new Say(Sx('SayIsNotThereOrIsKeptToSomeAndEverybodyReadsThe8ko7', "#{} is not there, or is kept to some, and everybody reads the home page of {a site}", lost));
