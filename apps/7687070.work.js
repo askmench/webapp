@@ -43,7 +43,7 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
 
   /** The lines of some payrolls that follow one another. `me` who asks: the work of others is counted whether they may read it or not, and a task they may not open is told without its words. `id` which payroll, `all` those of the
       company, `book` its days (7687070.js), `periods` the newest first, `who`: what it pays this person, and nobody else.
-      { lines: [{ who, period: its first day, hashtag, title, place, cur, amount, hours, rate, custom, split, at }], unsure: [the tasks whose payout nobody who runs the project wrote] } */
+      { lines: [{ who, period: its first day, task: its number, hashtag, title, place, cur, amount, hours, rate, custom, split, at }], unsure: [the tasks whose payout nobody who runs the project wrote] } */
   async function of(me, k, { id, all, book, periods, who = 0 }) {
     const none = { lines: [], unsure: [] }; if (!periods.length || !k.todo || !k.Finished) return none;
     const mine = all.find(x => x.id === id), p = await spaces.now(), company = companyOf(p, id), from = book.begins(periods[periods.length - 1].start), until = book.begins(addDays(periods[0].end, 1)), asked = new Map(periods.map(x => [x.start, x]));
@@ -73,11 +73,11 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
       if (period) { const pay = payAt(book.shut(period)), payees = paidFor(whose, new Set(did.get(t) || []), done.spell.by);
         if (pay && pay.amount) { const theirs = payees.filter(x => payer(all, { place: at, cur: pay.cur, who: x }) === id);
           if (pay.unsure) { if (theirs.length) unsure.push({ ...about(t), cur: pay.cur, amount: pay.amount, who: theirs }); }
-          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, ...about(t), cur: pay.cur, amount: payOf('PayOfATask', { PayoutOfATask: pay.amount, PeoplePaidForATask: payees.length }, book.shut(period)), split: payees.length, hours: cents(spent(x, book.shut(period), payees.length)) || undefined, at: done.spell.from }); } }
+          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, task: t, ...about(t), cur: pay.cur, amount: payOf('PayOfATask', { PayoutOfATask: pay.amount, PeoplePaidForATask: payees.length }, book.shut(period)), split: payees.length, hours: cents(spent(x, book.shut(period), payees.length)) || undefined, at: done.spell.from }); } }
       // the hours of a task that pays no fixed amount, each person's own, by the period each stretch ended in
       const sums = new Map(); for (const s of logged) if (s.task === t) { const on = asked.get(book.of(s.at).start), key = on && on.start + ':' + s.by; if (key) sums.set(key, { on, by: s.by, h: ((sums.get(key) || {}).h || 0) + s.h, at: s.at }); }
       for (const { on, by, h, at: last } of sums.values()) { const pay = payAt(book.shut(on)); if ((pay && pay.amount) || payer(all, { place: at, cur: '', who: by }) !== id) continue; const rate = rateOf(by, on);
-        lines.push({ who: by, period: on.start, ...about(t), custom: true, hours: cents(h), rate, cur: rate === null ? '' : mine.code, amount: rate === null || !mine.code ? null : payOf('PayOfHours', { HoursLogged: h, PayrollHourlyRate: rate }, book.shut(on)), split: 1, at: last }); }
+        lines.push({ who: by, period: on.start, task: t, ...about(t), custom: true, hours: cents(h), rate, cur: rate === null ? '' : mine.code, amount: rate === null || !mine.code ? null : payOf('PayOfHours', { HoursLogged: h, PayrollHourlyRate: rate }, book.shut(on)), split: 1, at: last }); }
     }
     return { lines: lines.sort((a, b) => a.at - b.at), unsure };
   }

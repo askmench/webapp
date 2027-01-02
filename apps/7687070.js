@@ -23,11 +23,11 @@
 const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
 const { inside, within, byThen, no } = require('../rights'), MAKES = 'MayRunPayrolls', APPROVES = 'MayApproveExpenses';
-const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
+const { INCLUDE, MENTION } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
 const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' }), TYPED = require('../numbers')({ most: 'LargestAmountTyped' });
 const NAMES = ['Payroll', 'PayrollProjects', 'PayrollFrequency', 'PayrollPayDays', 'PayrollStartsOn', 'PayrollStart', 'PayrollEnd', 'PayrollPayDate', 'PayrollExpense', 'PayrollAdjustment', 'EveryPayroll', 'PayrollHourlyRate', 'ProjectTeamUser', 'PayrollNextPeriod',
-  'FixedPayoutCAD', 'FixedPayoutUSD', 'EstimatedMinutes', ...papers.SUMS, 'todo', 'Finished', 'Pending', 'Working', 'Cancelled', 'ArchivedTasks', 'DueDate', 'Skill', 'TimeTracked', ...FREQS.map(f => f[1])];
+  'FixedPayoutCAD', 'FixedPayoutUSD', 'EstimatedMinutes', ...papers.SUMS, 'todo', 'Finished', 'Pending', 'Working', 'Cancelled', 'ArchivedTasks', 'StartAfter', 'DueDate', 'Skill', 'TimeTracked', ...FREQS.map(f => f[1])];
 // Who of a space's staff is in it by hand and not by what their connection says: a link of @ProjectTeamUser says that somebody is in it, or was taken out of it
 const HAND = require('../named')({ in: 'TeamRolesMember', out: 'ActionTakenOut' });
 const low = h => String(h || '').replace(/^[@#]/, '').trim().toLowerCase();
@@ -70,7 +70,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function compute(me, k, co, x, book, periods, who = 0) {
     const [w, list, h] = await Promise.all([work.of(me, k, { id: x.id, all: co, book, periods, who }), items.read(k, x.id, { of: who }), items.hands(x.id)]), theirs = who ? list.filter(i => i.who === who) : list, on = items.lines(theirs, k, h, book, periods), titles = await items.titles(on.map(l => l.item)), codes = await items.codes(), sheets = new Map(periods.map(p => [p.start, new Map()]));
     const row = (start, id) => { const s = sheets.get(start); return s.get(id) || s.set(id, { tasks: [], items: [] }).get(id); };
-    for (const l of w.lines) { const { who: id, period, ...t } = l; row(period, id).tasks.push(t); }
+    for (const l of w.lines) { const { who: id, period, task, ...t } = l; row(period, id).tasks.push(t); }
     for (const l of on) row(l.period.start, l.item.who).items.push(itemOf(l.item, l, titles, codes, x.code));
     return { sheets, unsure: w.unsure, list, h, titles, codes };
   }
@@ -140,6 +140,21 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
       for (const p of open) out.push(told(p)); for (let p = nextOf(b.set, b.on(b.today)); p.pay <= to; p = nextOf(b.set, p)) out.push(told(p));
     }
     return out.filter(p => p.pay <= to && Object.values(p.net).some(v => v > 0)).sort((a, z) => a.pay.localeCompare(z.pay));
+  }
+
+  /** For Monthly Report (apps/7966592.js): what the payrolls this member makes pay for homes: of every task they pay for, and every expense that was approved, the entities it references ({ refs, day, cur, v, spent: it is an expense, starts: it says when it begins, as every cleaning of a stay does }), finished or
+      logged in these days. Of those payrolls alone that had begun by the first of them; null where there is none @param {any} me @param {string} from @param {string} until */
+  async function forHomes(me, from, until) {
+    const k = await ids(), out = []; if (!me || me.viaKey || !ready(k)) return null; let some = false;
+    for (const x of (await theirs(me, k)).filter(y => y.makes && y.first <= from)) {
+      const b = await bookOf(k, x), to = until < b.today ? until : b.today; if (to < from) continue; some = true;
+      const [w, h, list, codes] = await Promise.all([work.of(me, k, { id: x.id, all: x.co, book: b, periods: b.all(from, to) }), items.hands(x.id), items.read(k, x.id), items.codes()]);
+      for (const l of w.lines) if (l.amount) out.push({ task: l.task, day: b.dayOf(l.at), cur: l.cur, v: l.amount });
+      for (const i of list) { const s = items.said(i, k, h); if (s && s.back && !s.every && s.state === 'approved') out.push({ refs: s.refs, day: b.dayOf(i.time), cur: s.refs.map(u => codes.get(u)).filter(Boolean).pop() || x.code, v: s.amount, spent: true }); }
+    }
+    const tasks = [...new Set(out.map(l => l.task).filter(Boolean))], of = new Map(tasks.map(t => [t, []])); if (!some) return null;
+    for (const l of tasks.length ? await mench.links(q, { entity_type: MENTION, intent_in: tasks, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in', 'l.id') : []) of.get(N(l.intent_in)).push(N(l.entity_in));
+    return out.map(({ task, ...l }) => (task ? { ...l, refs: of.get(task), starts: of.get(task).includes(k.StartAfter) || undefined } : l)).filter(l => l.day >= from && l.day <= until);      // (the days of a payroll may begin before them)
   }
 
   /** GET /api/payroll?view=mine&space=&page=: what the payrolls of a project pay the member, the newest first, each once its last day is over (whoever runs the project sees the one that is growing too): those that are pending; ?done=1: those that were paid */
@@ -318,6 +333,6 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   }
   const quiet = () => Promise.all([...line.values()].map(p => p.catch(() => {})));      // (for a test: all of it is written)
 
-  return { page, history, overview, ahead, ofPerson, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, logged, waiting, items, Say };
+  return { page, history, overview, ahead, ofPerson, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, forHomes, logged, waiting, items, Say };
 };
 require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });

@@ -66,3 +66,4 @@
 .drmap { display: inline-flex; align-items: center; gap: 4px; padding: 0; color: var(--muted); font: inherit; vertical-align: baseline; cursor: pointer; }
 .drmap:hover, .drmap:focus-visible { color: var(--ink); }
 .drmap > svg, .drmap > .ic { width: 11px; height: 11px; }
+.drv .drfrom { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.25; }

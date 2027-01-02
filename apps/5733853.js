@@ -138,6 +138,16 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     } catch (e) { out.cardsWhy = e && e.message ? String(e.message).slice(0, 200) : Sx('SayStripeCouldNotBeAskedForTheCards', "{Stripe} could not be asked for the cards"); }
     return out;
   }
+  /** For Monthly Report (apps/7966592.js): what Genie costs of what a home brings in that month: (the numbers of its listing and of the multi-unit it is in, an income of it) → the fee. null while the listings are being read, and where it costs nothing yet: a month counts from the first that began
+      with Genie on for a listing of the same company @param {any} me @param {string} ym */
+  async function feesIn(me, ym) {
+    const data = await portfolio.billingOf(me, 4000, true); if (!data || !data.props.length) return null; const set = await settings(await ids()), Z = await zones.now(q), rate = B.rateOf(set.rates), at = now(), parts = new Map();
+    for (const c of new Set(data.props.map(p => p.company))) {
+      const zone = Z.of(c), its = data.props.filter(p => p.company === c), [began] = B.bounds(ym, zone); if (!its.some(p => p.intervals.some(([a, b]) => a <= began && (b === null || b > began)))) continue;
+      for (const p of its) parts.set(p.id, B.share(p.intervals, ym, { now: at, open: ym >= zones.monthIn(zone, at), zone }));
+    }
+    return parts.size && rate ? (of, income) => { const part = of.map(id => parts.get(id)).find(v => v !== undefined); return part ? B.feeOn(income, part, rate) : 0; } : null;
+  }
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
@@ -388,5 +398,5 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     for (const t of Object.values(totals)) t.perMonth = Math.round(t.fee / n * 100) / 100;
     return { ok: true, from, to, months, rate, props: out, totals, listings: props.length };
   }
-  return { overview, would, cardStart, cardDone, card, automatic, details, pay, file, admin, tick, makeFor, charge, unpaid };
+  return { overview, feesIn, would, cardStart, cardDone, card, automatic, details, pay, file, admin, tick, makeFor, charge, unpaid };
 };

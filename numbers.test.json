@@ -1116,5 +1116,6 @@
  "HoursAChatMayWorkBeforeWritingItDown": 12,
  "SecondsWhatIsBroughtInStepsAside": 3,
  "WordsAnUpdateNeedsToBeOfferedAsASkill": 5,
- "CharactersOfAHomeInTheTitleOfATask": 40
+ "CharactersOfAHomeInTheTitleOfATask": 40,
+ "DaysACleaningMayTake": 14
 }

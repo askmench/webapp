@@ -5,7 +5,7 @@
      payouts      what is still to come of the reservations of Payout Monitor, each on the last day its payout rule gives it, or the day somebody wrote down that it comes (ahead, apps/7930782.js). What is overdue is in no week: nobody knows
                   when it comes, so it is told by itself
      likely       what is not booked yet: the bookings of the last weeks once more, each as long after today as it was before it, with what it brought in and what its homeowner got of it. A guess, which ?booked=1 leaves out
-     rent, hydro  what each home that is rented from a landlord costs a month, as Arbitrage has it (costs, apps/7816010.js)
+     rent, hydro  what each home that is rented from a landlord costs a month, as Arbitrage has it (costs, apps/7816010.js): each bill is the amount of its month, so a rent that changes in March is the new one from March on
      homeowners   what their homeowners get of the stays that began in a month, as the PMS says it, paid in the month after: of every home that is not rented
      payroll      what the payrolls still to be paid come to, on their pay days (ahead, apps/7687070.js). One whose days are not over is told from the last ones
      planned      what somebody planned besides: an intent that says @PlannedAmount, above 0 for what comes in and below for what goes out, and @PlannedOn, its first day, with one of the entities under @PlannedEvery where it comes again
@@ -72,7 +72,7 @@ module.exports = ({ q, pool, pub, born, payouts, rents, payroll, rates, currenci
     const spacesOf = list => [...new Set(list.flatMap(id => (byId.get(id) || { spaces: [] }).spaces || []))], rented = new Set(homes.flatMap(h => h.ids)), over = new Set([...rented].map(id => (byId.get(id) || {}).up).filter(Boolean)), owes = s => got.counts(s) && !rented.has(s.on) && !over.has(s.on), plans = await planned(me, at, money), blank = new Set();
     // the bills that fall on these days: what the landlords get, what the homeowners get of the stays that began in the month before, and what somebody planned. A stay with no owner's share on file counts as nothing, and is counted (`blank`)
     const bills = (a, z) => { const out = [], on = day => day >= a && day <= z;
-      for (const h of homes) { const d = !h.off && dayFor('rent', spacesOf(h.ids)); if (d) for (const what of ['rent', 'hydro']) if (h[what]) for (const { day } of W.monthly(d.day, a, z)) out.push({ what, day, cents: cents(h[what]), cur: h.cur || (byId.get(h.ids[0]) || {}).cur || '', home: h }); }
+      for (const h of homes) { const d = !h.off && dayFor('rent', spacesOf(h.ids)); if (d) for (const what of ['rent', 'hydro']) for (const { day, month } of W.monthly(d.day, a, z)) { const v = h.of(what, month); if (v) out.push({ what, day, cents: cents(v), cur: h.cur || (byId.get(h.ids[0]) || {}).cur || '', home: h }); } }
       for (const s of got.stays) { const d = owes(s) && dayFor('owners', spacesOf([s.on])), day = d && W.monthAfter(s.a, d.day); if (day && on(day)) { if (s.owner > 0) out.push({ what: 'owners', day, cents: s.owner, cur: s.cur, s }); else if (s.owner === null) blank.add(s.id); } }
       for (const x of plans) for (const day of W.falls({ on: dayNo(x.on), every: x.every }, a, z)) out.push({ what: 'planned', day, cents: x.cents, cur: x.cur, x }); return out; };
     const since = told && told < today ? bills(told + 1, today - 1).filter(m => m.what !== 'planned' || m.cents < 0) : []; blank.clear(); const moves = bills(first, end), late = got.pieces.filter(p => p.late);

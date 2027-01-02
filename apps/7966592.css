@@ -37,3 +37,4 @@
 @container (max-width: 720px) { .rp .rptable .rpunder > :first-child { padding-left: 14px; } }
 @media (max-width: 640px) { [data-rpviews].pfchips { flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; } }
 @media print { .rp .rpgo { display: none !important; } }
+.rpwas { margin: -6px 0 12px; font-variant-numeric: tabular-nums; }

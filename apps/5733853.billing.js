@@ -68,6 +68,9 @@ const over = (ym, { now = Date.now(), zone = 'UTC' } = {}) => { const end = boun
 const incomeIn = (stay, ym, when = undefined) => { const nt = nights(stay.in, stay.out, ym); return nt.all && nt.inMonth ? sums.sum(HOW, 'IncomeOfAMonth', { IncomeOfAStay: stay.gross, NightsInThatMonth: nt.inMonth, PMSNights: nt.all }, when) ?? 0 : 0; };
 const feeOf = (r, c) => ({ IncomeOfAMonth: r.income[c], PartOfTheMonthWithGenie: r.share, GenieCommissionRate: r.rate / 100 });      // what its line is given, of one listing in one currency
 
+// Genie's fee on so much income of a month, of which it was on for that part, at that rate in percent: not rounded, as one part of a fee
+const feeOn = (income, part, rate, when = undefined) => sums.sum(HOW, 'GenieFeeOfAMonth', { IncomeOfAMonth: income, PartOfTheMonthWithGenie: part, GenieCommissionRate: rate / 100 }, when) ?? 0;
+
 /* ---------- the rate ---------- */
 // The commission in percent, the same for every property: what Mench says (@GenieCommissionRate). Where it says none, none is charged
 const rateOf = rates => r2(N((rates && rates.commission) || 0));
@@ -126,4 +129,4 @@ function restated(text, was, now) {
   return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
 }
 
-module.exports = { HOW, formula: () => sums.formula(HOW, 'GenieFeeOfAMonth'), linesOf, restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, get LEAST() { return BILLS.least; }, money, invoiceText };
+module.exports = { HOW, formula: () => sums.formula(HOW, 'GenieFeeOfAMonth'), linesOf, restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, feeOn, rateOf, percentOf, month, cents, get LEAST() { return BILLS.least; }, money, invoiceText };
