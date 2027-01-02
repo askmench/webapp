@@ -84,6 +84,11 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     const on = rented(homes);
     return { ok: true, ready: true, may: true, sets: !!got.own || somewhere(me, LEASES), months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of, by: p.of && p.value })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
   }
+  /** For Cash Flow (apps/12779729.js): each home that is rented from a landlord, with what it costs a month: [{ h, t, ids: the numbers of its listings, cur, rent, hydro, off: Genie is on for none of them }], the amounts as they were typed, 0 where nobody said one. null while the listings are still being read @param {any} me @param {number} [wait] */
+  async function costs(me, wait) {
+    const at = !me || me.viaKey ? null : await ids(); if (!at) return []; const all = await read(me, { mark: at.mark, rent: at.rent, hydro: at.hydro }, { wait, action: [READS, LEASES] }); if (!all) return null;
+    return all.homes.filter(x => x.on).map(x => ({ h: x.top[0].h, t: x.top[0].t, ids: x.of.map(l => l.id), cur: x.top[0].cur || '', rent: amountOf(x.said.rent) || 0, hydro: amountOf(x.said.hydro) || 0, off: x.of.every(l => l.off) || undefined }));
+  }
   /** Whom the text beside a rented home names as its landlord, each once, with those homes: [{ values: { name, email, phone, details }, homes }] */
   async function named(me) {
     const at = await ids(), all = at ? await read(me, { mark: at.mark, landlord: at.landlord }, { wait: 3000 }) : null, by = new Map(); if (!all) return [];
@@ -123,6 +128,6 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await interaction(run, site, me, { replaces: id }); for (const x of on) for (const l of toMark(x)) await interaction(run, site, me, { a: at.mark, b: l.id }); });
     return { ok: true, interactions: on.reduce((k, x) => k + toMark(x).length, 0) + gone.length, on: on.length, off: off.length };
   }
-  return { page, count, act, named };
+  return { page, count, costs, act, named };
 };
 Object.assign(module.exports, { monthsTo, earned, amountOf, whoIn, FIELDS, MARK });

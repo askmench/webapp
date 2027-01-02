@@ -45,6 +45,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const w = world(); await assert.rejects(w.at.act(SITE, ME, { do: 'terms', listing: 'RoomB', rent: 'a lot' }), Say); assert.strictEqual(w.live().length, 0);
     await w.at.act(SITE, ME, { do: 'terms', listing: 'RoomB', rent: '1,000', hydro: ' ', landlord: 'Ann' }); const [x] = (await w.at.page(ME, { day: '2026-12-24' })).rows; assert.deepStrictEqual([x.t, x.rent, x.hydro, x.deposit, x.landlord], ['Room B', 1000, null, null, 'Ann']);
   });
+  await test('what the rented homes cost a month is told to Cash Flow: each once, with every listing it is known by, and nothing where nobody said an amount', async () => {
+    const w = world({ ties: [{ id: 1, kind: 'SameRentalUnit', a: 20, b: 21 }] }); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomB', 'Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'rent', value: '1,000' }); await w.at.act(SITE, ME, { do: 'set', listing: 'RoomB', what: 'hydro', value: '80.50' });
+    assert.deepStrictEqual(await w.at.costs(ME), [{ h: 'RoomB', t: 'Room B', ids: [12], cur: 'CAD', rent: 1000, hydro: 80.5, off: undefined }, { h: 'Loft', t: 'Loft', ids: [20, 21], cur: 'USD', rent: 0, hydro: 0, off: undefined }]); assert.deepStrictEqual([await w.at.costs(null), await w.at.costs({ ...ME, viaKey: true })], [[], []]);
+  });
   await test('a value changed is written over the old one, the same again writes nothing, and an empty one is taken back', async () => {
     const w = world(), set = value => w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'hydro', value }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] });
     assert.strictEqual((await set('80')).interactions, 1); assert.strictEqual((await set('80.00')).interactions, 0); assert.strictEqual((await set('95.5')).interactions, 2);

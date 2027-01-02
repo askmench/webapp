@@ -1051,5 +1051,8 @@
   "OfferedAtTheEnd": 4,
   "TreesDraftedAnHour": 15,
   "IntentsAnAIDrafts": 40,
-  "CharactersAboutATree": 2000
+  "CharactersAboutATree": 2000,
+  "WeeksOfCashFlow": 13,
+  "PayrollsAGuessIsOf": 3,
+  "LargestPlannedAmount": 10000000
 }

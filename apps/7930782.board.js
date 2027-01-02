@@ -32,6 +32,11 @@ function weighed(s, today, from = 1) {
 /** Whether a rule says, by that day, that nothing is to come of a stay some of whose money is missing */
 const never = (s, today) => !!s.never && today >= s.never.from && !!weighed(s, today);
 const stands = (s, today, from) => (never(s, today) ? null : weighed(s, today, from));
+/** What is still to come of a stay, each part of it by itself: [{ cents, day: the last day its rule gives it, or the one somebody named, late: it is overdue and nobody knows when it comes }], what is due of it first. Of a stay that is paid in parts each of those that are not due yet has a day of its own */
+function pieces(s, today, from) {
+  const o = stands(s, today, from); if (!o) return []; const t = termOf(s), out = o.cents ? [{ cents: o.cents, day: o.wait || Math.max(today, o.by), late: o.late !== null }] : []; let rest = o.later, day = o.next;
+  const each = t && t.parts > 1 ? Math.max(1, Math.round(s.due * t.every / s.nights)) : rest; while (rest > 0) { out.push({ cents: Math.min(each, rest), day: Math.max(today, day), late: false }); rest -= each; day += t ? t.every : 0; } return out;
+}
 /** The same of a stay something is due of, or null */
 const owed = (s, today, from) => (o => (o && o.cents ? o : null))(stands(s, today, from));
 
@@ -71,18 +76,19 @@ function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old
   const drawn = (x, list) => ({ ...x, n: list.length, sum: total(list), late: total(late(list)) }), coming = (x, list) => ({ ...x, n: list.length, sum: total(list, later) }), early = due.filter(o => o.age < 0), end = Math.max(0, today - Math.min(z, today));
   const ages = [...(early.length ? [drawn({ ahead: true }, early)] : []), ...(a > today ? [] : columns(end, today - a, parts).map(x => drawn(x, due.filter(o => o.age >= x.from && o.age <= x.to))))];
   const next = ahead.length ? [...columns(0, soon - 1, parts).map((x, i, all) => ({ from: x.from || 1, to: i < all.length - 1 ? x.to : soon })).map(x => coming(x, ahead.filter(o => o.next - today >= x.from && o.next - today <= x.to))), coming({ from: soon + 1 }, ahead.filter(o => o.next - today > soon))] : [];
-  return { its, before, paid, none, today, on, fits, rate, board: {
+  return { its, before, paid, none, today, overdue, on, fits, rate, board: {
     from: a, to: to ? z : 0, cur, left: part(its, left), when: { late: part(late(due), cents), wait: part(due.filter(o => o.wait), cents), now: part(due.filter(o => o.late === null && !o.wait), cents), later: part(ahead, later) }, paid: { n: paid.length, ahead: paid.filter(s => s.z > today).length }, none: group(none, o => o.s.never.rule).map(([rule, list]) => ({ rule, ...part(list, left) })),
     sum: total(due), own: own(due), n: due.length, late: { n: late(due).length, sum: total(late(due)) }, before: { n: before.length, sum: total(before), from: Math.max(old, first), to: a - 1 }, lacks: [...new Set([...its, ...before].map(o => o.s.cur))].filter(c => !rate(c)),
     homes: homes.length, of: new Set(stays.filter(s => !lost(s) && on(s) && fits(s) && begins(s) <= today && !gone.has(s)).map(s => s.on)).size, listings, many: many.map(x => listings.indexOf(x)), ages, soon: next,
     channels: channels.sort((x, y) => y.sum - x.sum || y.n - x.n), statuses: statuses.sort((x, y) => y.n - x.n || y.sum - x.sum), tags: tags.sort((x, y) => titles(x.name, y.name)) } };
 }
 /** What of it one press shows: 'due', all that is due; 'late', what of it is overdue, 'wait', what waits for a day somebody named, and 'now', the rest; 'later', what is not due yet; 'never', what a rule says nothing is to come of; 'before', what is due of the ones that began
-    before those days; 'ahead', what is due of a stay that is still to begin; '@Loft', what is due of one listing, or of every unit of a building, and 'late@Loft' or 'later@Loft' what of it is that; '16-30', of the stays that began so many days ago; 'in-16-30', what should be there in so many days, and 'in-91' in that many or
-    more; anything else, all that is still to come */
+    before those days; 'ahead', what is due of a stay that is still to begin; '@Loft', what is due of one listing, or of every unit of a building, and 'late@Loft' or 'later@Loft' what of it is that; '16-30', of the stays that began so many days ago; 'in-16-30', what is not due yet and should be there in so many days, and 'in-91' in that many or
+    more; 'on-3-9', all that should be there in so many days, what is due already too, as Cash Flow puts it into a week; anything else, all that is still to come */
 const of = (s, listing) => [s.l.h, s.l.over].some(h => h && low(h) === low(listing));      // (over: the building a unit is of)
-function some({ its, before, none, today }, which) {
-  const [, how, home] = /^([a-z]*)@(.+)$/i.exec(which) || []; if (home) return some({ its, before, none, today }, how || 'due').filter(o => of(o.s, home));
+function some({ its, before, none, today, overdue }, which) {
+  const [, how, home] = /^([a-z]*)@(.+)$/i.exec(which) || []; if (home) return some({ its, before, none, today, overdue }, how || 'due').filter(o => of(o.s, home));
+  const [, a, z] = /^on-(\d+)-(\d+)$/.exec(which) || []; if (a) return its.flatMap(o => { const all = pieces(o.s, today, overdue), here = all.filter(p => !p.late && p.day - today >= Number(a) && p.day - today <= Number(z)), cents = o.cents && here[0] === all[0] ? here[0].cents : 0; return here.length ? [{ ...o, cents, later: sum(here, p => p.cents) - cents, next: here[0].day, by: here[0].day }] : []; });
   const [, soon, from, to] = /^(in-)?(\d+)(?:-(\d+))?$/.exec(which) || [], within = v => v >= Number(from) && (!to || v <= Number(to)), due = its.filter(o => o.cents);
   return which === 'before' ? before : which === 'never' ? none : which === 'due' ? due : which === 'late' ? due.filter(o => o.late !== null) : which === 'wait' ? due.filter(o => o.wait) : which === 'now' ? due.filter(o => o.late === null && !o.wait) : which === 'later' ? its.filter(o => o.later) : which === 'ahead' ? due.filter(o => o.age < 0)
     : from && soon ? its.filter(o => o.later && within(o.next - today)) : from ? due.filter(o => within(o.age)) : its;
@@ -94,4 +100,4 @@ function some({ its, before, none, today }, which) {
 function course(days, stays, { then, on, rate, overdue = 1 }) {
   return days.map(day => { const list = stays.flatMap(s => { const x = on(s, day) && then(s, day), o = x && stands(x, day, overdue); return o ? [o] : []; }), all = (its, f = o => o.cents) => Math.round(sum(its, o => f(o) * rate(o.s.cur))), due = list.filter(o => o.cents); return { day, n: due.length, sum: all(due), late: all(due.filter(o => o.late !== null)), later: all(list, o => o.later) }; });
 }
-module.exports = { stands, lost, never, owed, columns, overview, some, of, course };
+module.exports = { stands, lost, never, owed, pieces, columns, overview, some, of, course };

@@ -128,6 +128,20 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return { ok: true, ...out, rows: out.rows.sort((a, z) => z.start.localeCompare(a.start)), others: await without(me, k) };
   }
 
+  /** For Cash Flow (apps/12779729.js): the payrolls this member makes that are still to be paid, up to one day, the soonest first: [{ space, start, end, pay, h: its intent, net: what it comes to in each currency, guess: its days are not over, so it is told from the last ones }]. What one whose days are
+      not over comes to is what the last `of` payrolls of that project came to on average, those that came to nothing left out, or what the one of these days comes to already where that is more @param {any} me @param {string} to @param {number} of */
+  async function ahead(me, to, of) {
+    const k = await ids(), out = []; if (!me || me.viaKey || !ready(k)) return out;
+    for (const x of (await theirs(me, k)).filter(y => y.makes)) {
+      const b = await bookOf(k, x), held = b.all(b.first, b.today), over = held.filter(p => p.end < b.today && !p.off), last = over.slice(0, of), open = held.filter(p => !settled(p)), its = held.filter(p => last.includes(p) || open.includes(p)), c = its.length ? await compute(me, k, x.co, x, b, its) : { sheets: new Map() };      // (the newest first, as the work is read)
+      const net = p => totalOf([...(c.sheets.get(p.start) || new Map()).values()].map(s => breakdown(s, p.shuts))).net, some = last.map(net).filter(v => Object.values(v).some(x => x > 0)), usual = {}; for (const v of some) for (const [cur, x] of Object.entries(v)) addTo(usual, cur, x / some.length);
+      for (const p of open) if (p.end >= b.today) for (const [cur, x] of Object.entries(net(p))) usual[cur] = Math.max(usual[cur] || 0, x);
+      const told = p => ({ space: shown(x), start: p.start, end: p.end, pay: p.pay, h: p.hashtag, guess: p.end >= b.today || undefined, net: p.end < b.today ? net(p) : usual });
+      for (const p of open) out.push(told(p)); for (let p = nextOf(b.set, b.on(b.today)); p.pay <= to; p = nextOf(b.set, p)) out.push(told(p));
+    }
+    return out.filter(p => p.pay <= to && Object.values(p.net).some(v => v > 0)).sort((a, z) => a.pay.localeCompare(z.pay));
+  }
+
   /** GET /api/payroll?view=mine&space=&page=: what the payrolls of a project pay the member, the newest first, each once its last day is over (whoever runs the project sees the one that is growing too): those that are pending; ?done=1: those that were paid */
   async function history(me, query = {}) {
     if (!me) return { signin: true };
@@ -304,6 +318,6 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   }
   const quiet = () => Promise.all([...line.values()].map(p => p.catch(() => {})));      // (for a test: all of it is written)
 
-  return { page, history, overview, ofPerson, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, logged, waiting, items, Say };
+  return { page, history, overview, ahead, ofPerson, act, follows, loopRun, spaceView, staffIn, paying, open, quiet, soon, ids, ready, theirs, company, bookOf, forHome, logged, waiting, items, Say };
 };
 require('../numbers').live(module.exports, { periodOf, nextOf, beforeOf, payDaysOf, amountOf, FREQS, breakdown, get PER_PAGE() { return PAGES.periods; } });
