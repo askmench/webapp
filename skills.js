@@ -323,7 +323,8 @@ function refusal(id, parsed) {
   const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), typed = new Map((parsed.refs || []).filter(r => r.sign === '@' && r.node).map(r => [String(r.name || r.node.handle).toLowerCase(), state.born.get(N(r.node.id)) || ''])), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))), h => typed.get(h) ?? h);
   return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The {site} works by this {skill}, so this change was not taken: {}", why) : '';
 }
-const lacks = (/** @type {string} */ k) => !held.has(k) && !(declared.get(k).spared && ids.has(k));      // (one that was taken away is not missing)
+// (one that was taken away is not missing, and neither is one that is only proposed: it waits for a yes, on Mench or, in the moment before the first start writes it there, in the tray)
+const asks = (/** @type {string} */ k) => (ids.has(k) ? state.waits.has(N(ids.get(k))) : tray.skills.some(x => !!x.waits && x.key.toLowerCase() === k)), lacks = (/** @type {string} */ k) => !held.has(k) && !asks(k) && !(declared.get(k).spared && ids.has(k));
 const health = () => ({ at: state.at, of: declared.size, held: held.size, missing: [...declared].filter(([k]) => lacks(k)).map(([, s]) => s.key), troubles: [...state.troubles].map(([k, why]) => ({ skill: declared.get(k).key, why })) });
 
 /* ---------- writing the ones Mench does not hold yet ---------- */
