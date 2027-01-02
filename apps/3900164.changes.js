@@ -106,4 +106,4 @@ module.exports = ({ engine }) => {
   }
   return { open, put, before };
 };
-Object.assign(module.exports, { STATE, LIST, LISTS, marksIn, marksSaid, said, fieldId, linksOf, changesIn });
+Object.assign(module.exports, { STATE, LIST, LISTS, marksIn, marksSaid, parted, said, fieldId, linksOf, changesIn });

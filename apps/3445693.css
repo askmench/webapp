@@ -54,3 +54,25 @@
 @media (prefers-reduced-motion: no-preference) { .interaction.new > summary { animation: bump 1.4s ease-out; } }
 @media (max-width: 690px) { .cbody { padding-left: 16px; } }
 @media (max-width: 520px) { .hssum .tiles { grid-template-columns: 1fr 1fr; gap: 12px 10px; } .hspanel { grid-template-columns: 1fr; } .hsnote { display: block; } .hsnote b { display: block; margin-top: 2px; } }
+.syhead { display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: flex-start; justify-content: space-between; padding: 16px 20px 10px; }
+.syhead h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.syhead h2 a:hover { text-decoration: underline; }
+.syhead p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+.syhead .synow { text-align: right; }
+.syhead .synow a { color: var(--ink); font-weight: 600; }
+.sy > .pfchips { padding: 0 20px 8px; }
+.syday { margin: 18px 20px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.sylist { list-style: none; margin: 0; padding: 0; }
+.sylist li { display: grid; grid-template-columns: 68px 30px minmax(0, 1fr); gap: 0 10px; align-items: start; padding: 8px 20px; }
+.sylist time { padding-top: 5px; text-align: right; color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sylist .syic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--soft); color: var(--muted); font-size: 13px; }
+.sylist .sy-stays .syic { color: var(--blue); }
+.sylist .sy-reviews .syic { color: var(--amber); }
+.sylist .sy-tasks .syic { color: var(--green); }
+.sylist p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.sylist p a { color: inherit; }
+.sylist p a:hover { text-decoration: underline; }
+.sylist small { display: block; margin-top: 1px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.sylist small b { color: var(--ink); font-weight: 600; }
+.symore { padding: 12px 20px; text-align: center; }
+@media (max-width: 520px) { .syhead .synow { text-align: left; } .sylist li { grid-template-columns: 54px 28px minmax(0, 1fr); gap: 0 8px; padding: 8px 14px; } .sylist .syic { width: 28px; height: 28px; } .syhead, .sy > .pfchips { padding-left: 14px; padding-right: 14px; } .syday { margin-left: 14px; } }

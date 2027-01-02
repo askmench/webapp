@@ -63,8 +63,9 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
   }
   const read = async ids => (ids.length ? await mench.interactions(q, { with: { 'c2?': 'replaces' }, id: ids }, 'c.id, c.time, c.entity_creator AS by, c.entity_app AS app, c.entity_type AS type, c.entity_in AS e, c.entity_out AS o, c.intent_in AS i, c.intent_out AS p, c.value, c.replaces, c2.id AS "wId", c2.entity_type AS "wType", c2.entity_in AS "wE", c2.entity_out AS "wO", c2.intent_in AS "wI", c2.intent_out AS "wP", c2.value AS was', 'c.id') : []).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, k === 'time' || k === 'value' || k === 'was' || v === null ? v : N(v)])));
 
-  /* What happened, for this member: { time_zone, since, until, found, rows, older_ones_not_read } */
-  async function happened(me, site, g) {
+  /* What happened, for this member: { time_zone, since, until, found, rows, older_ones_not_read }. `whole`: { from, to }, from one moment to another, each change by itself: { told: [{ at, by, intent, line }], the newest first, left: what came
+     before this moment was not read } (3445693.story.js) */
+  async function happened(me, site, g, whole = null) {
     await spaces.now(); const held = spaces.held(), mine = await spaces.of(me), opens = id => mine.opens.has(id) || mine.runs.has(id), every = all(me), k = (await numbers()) || {}, types = await pub.types(q), hides = await hidden(), of = about ? await about() : { about: [], kept: [] };
     const yes = k.yn ? [k.yn.yes, k.yn.no] : [], lists = [...(k.stateIds || []), ...yes, ...(k.archive ? [k.archive] : [])].filter(Boolean);
     // what it is about, and whose doing it was
@@ -81,7 +82,7 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
     const z = await clock(space, Date.now()), zone = z.zone, start = d => zones.startOf(d, zone), one$ = d => (day(d) ? day(d) : ''), since = one$(g.from) || (subject || by.length ? '' : new Date(Date.parse(z.day) - 86400000).toISOString().slice(0, 10)), until = one$(g.to);
     if (!subject && !by.length) by.push(...(await named.peopleOf(me)).map(u => N(u.id)));
     const person$ = near.length === 1 && !space && (await people(near)).has(near[0]), its = near.length && !person$ ? (await mench.links(q, { entity_in: near, entity_type: [...of.about, ...of.kept], intent_in: mench.SOME, by: 'l.intent_in' }, 'l.intent_in AS id', 'l.intent_in DESC', MOST.read)).map(r => N(r.id)) : [];
-    const asks = { on: near, within: subject && subject.intent ? [subject.intent] : its, by, from: since ? start(since) : null, to: until ? start(next(until)) : null, but: by.length && person || (subject && subject.intent) ? 0 : await born.idOf(q, 'PMSImporter').catch(() => 0), at: subject ? null : [...held.byId.keys()] };
+    const asks = { on: near, within: subject && subject.intent ? [subject.intent] : its, by, from: whole ? whole.from : since ? start(since) : null, to: whole ? whole.to : until ? start(next(until)) : null, but: by.length && person || (subject && subject.intent) ? 0 : await born.idOf(q, 'PMSImporter').catch(() => 0), at: subject ? null : [...held.byId.keys()] };
     const piles = await Promise.all([found(asks, [INTENT, ...types.refIds], lists), found(asks, [ENTITY, ...BETWEEN], [])]), rows = await read([...new Set(piles.flat())]);
 
     // one change: what one person wrote in one moment about one thing
@@ -134,8 +135,9 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
     const known = a => every || ((a.by === N(me.id) || a.rows.some(r => [r.x.e, r.x.o].some(id => id === N(me.id) || opens(id)))) && a.rows.every(r => [r.x.e, r.x.o].every(id => { const t = held.byId.get(id); return !t || t.shows || opens(id); })));
     const told = []; for (const a of acts.reverse()) {
       const did = a.intent ? toIntent(a) : known(a) ? toEntity(a) : null; if (!did) continue; const w = zones.dayIn(zone, a.at) + ' ' + zones.timeIn(zone, a.at).slice(0, 5), line = bare({ when: w, by: call(a.by) || Sx('SaySomebodyWhoWasErased4eot', "somebody who was erased"), ...did, through: name(a.app) });
-      if (g.words && !meant.fits(g.words, Object.values(line).flat().filter(v => typeof v === 'string').join(' '))) continue; told.push({ at: a.at, kind: [a.by, a.app, Object.keys(line)].join(), line });
+      if (g.words && !meant.fits(g.words, Object.values(line).flat().filter(v => typeof v === 'string').join(' '))) continue; told.push({ at: a.at, by: a.by, intent: a.intent, kind: [a.by, a.app, Object.keys(line)].join(), line });
     }
+    if (whole) { const when = new Map(rows.map(r => [r.id, ms(r.time)])), left = Math.max(0, ...piles.filter(ids => ids.length >= MOST.read).map(ids => when.get(ids[ids.length - 1]) || 0)); return { told: left ? told.filter(t => t.at >= left) : told, left }; }
     const out = gathered(told, MOST.alike);
     return { ...bare({ time_zone: zone, today: z.day, from: since, to: until }), found: told.length, rows: out.slice(0, MOST.rows), ...bare({ left_out: Math.max(0, out.length - MOST.rows) || undefined, older_ones_not_read: piles.some(ids => ids.length >= MOST.read) }) };
   }

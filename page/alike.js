@@ -102,6 +102,8 @@
     + (t.rule ? '<p class="lawkept">' + pic('GenieRules', 'shield-check') + '<span>' + Hx('SayARuleThatBeatsEverySkill2vjm', "A rule that beats every {skill}: {}", '<a class="u" href="/' + esc(t.rule.tag) + '">' + esc(t.rule.says) + '</a>') + '</span></p>' : '');
   const chatHref = key => appOn('messages', /^in:/i.test(key) ? key.slice(3) : '') + (/^in:/i.test(key) ? '' : '/' + key.replace(/^ai:/i, '').split('+').map(h => '@' + plainly(h.replace(/^@/, '') || ME.handle)).join('+'));
   const chatKey = arg => { const at = String(arg || ''); return !at || /^(in|ai):/i.test(at) ? at : at.includes('@') ? at.split('+').map(h => h.replace(/^@/, '')).join('+') : 'in:' + at; };
+  // the story of a home, a guest or a booking: all that happened to it (apps/3445693.page.story.js)
+  const storyBtn = h => '<a class="btn small line" href="' + esc(appOn('story', '@' + h)) + '">' + pic('Story', 'timeline') + '<span>' + esc(W('Story')) + '</span></a>';
   const searchAt = text => urlOf('explore') + typedTo(String(text || '').trim());
   // an intent opened as a sheet, a document or a presentation, and the row of those it is opened as already and those it could be (Drive, apps/5990204.page.js)
   const driveHref = (a, tag) => '/' + String(a.handle).toLowerCase() + '/' + encodeURIComponent(tag);

@@ -527,6 +527,7 @@
  "StaysAQuestionGoesThrough": 1500,
  "LinksShownAsTheyWere": 1500,
  "DaysOfChangeShown": 14,
+ "DaysOfAStoryAtOnce": 30, "LinesAStoryBeginsWith": 20, "DaysOfAStoryToldByItself": 7, "LinesOfAStoryToldByItself": 25,
  "UpdatesOfferedAsSkills": 12,
  "DaysAnUpdateIsOfferedAsASkill": 14,
  "FactsOnAPage": 50,

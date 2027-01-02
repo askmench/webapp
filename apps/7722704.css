@@ -29,10 +29,10 @@
 .mfcold { border-color: var(--ink); }
 .mfcstate.mfcold > .ic, .mfcstate.mfcold > i { color: var(--ink); }
 /* a story: what several articles say, side by side (apps/7722704.page.js) */
-.story { margin: 14px 8px 4px; padding: 14px 0 6px; }
-.story .utw { padding: 0; }
-.story .sth { margin: 0; padding: 0 16px 12px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
-.story .sth b { color: var(--ink); }
+.utstory { margin: 14px 8px 4px; padding: 14px 0 6px; }
+.utstory .utw { padding: 0; }
+.utstory .sth { margin: 0; padding: 0 16px 12px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.utstory .sth b { color: var(--ink); }
 .stt { width: 100%; border-collapse: collapse; font-size: 15px; }
 .stt th, .stt td { padding: 12px 3px; border-top: 1px solid var(--line); text-align: center; font-weight: 400; }
 .stt thead th, .stt thead th:first-child { border-top: 0; padding-top: 0; font-size: 12.5px; font-weight: 600; vertical-align: bottom; }

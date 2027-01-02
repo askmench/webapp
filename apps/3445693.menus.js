@@ -5,4 +5,6 @@ module.exports = {
   InteractionOrders: { new: 'InteractionOrdersNewestFirst', old: 'InteractionOrdersOldestFirst', late: 'InteractionOrdersLatestFirst', early: 'InteractionOrdersEarliestFirst',
     long: 'InteractionOrdersLongestFirst' },
   InteractionStanding: { '': 'InteractionStandingAny', live: 'InteractionStandingNoItStillStands', archived: 'InteractionStandingYesALaterOneTookItsPlace' },
+  // the kinds of things a story tells of (3445693.page.story.js)
+  StoryKinds: { '': 'StoryWhole', stays: 'Reservations', talks: 'Messages', tasks: 'tasks', reviews: 'GuestReviews', changes: 'PMSChanges' },
 };
