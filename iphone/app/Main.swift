@@ -64,7 +64,7 @@ struct Whole: View {
             } else if phone.signed { VStack(spacing: 16) { ProgressView(); Text(said(phone.signal ? "getting" : "nosignal")).foregroundStyle(ink("muted")) } }
             else if !phone.look.open.isEmpty { Around(open: phone.look.open).task { await phone.greet() } }
             else {      // (what the site has open for whoever has no account lies over it)
-                NavigationStack(path: Binding { way.pages[way.app] ?? [] } set: { way.pages[way.app] = $0 }) { SignIn().background(ink("bg")).toolbar(.hidden, for: .navigationBar).navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).navigationBarTitleDisplayMode(.inline) } }.task { await phone.greet() }
+                NavigationStack(path: Binding { way.pages[way.app] ?? [] } set: { way.pages[way.app] = $0 }) { SignIn().background(ink("bg")).toolbar(.hidden, for: .navigationBar).navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).navigationBarTitleDisplayMode(.inline).modifier(Headed(page: p)) } }.task { await phone.greet() }
             }
         }
         .foregroundStyle(ink("ink")).tint(ink("blue"))
@@ -97,6 +97,12 @@ private struct Filling: ViewModifier {
         else { content.navigationTitle(title) }
     }
 }
+/// a page that lies over another has a head with a ground of its own: what goes by under it is not read through it
+private struct Headed: ViewModifier {
+    let page: Page
+    @MainActor private var fills: Bool { if case .site(let at) = page { return full(at) }; return false }
+    func body(content: Content) -> some View { content.toolbarBackground(fills ? Color.clear : ink("bg"), for: .navigationBar).toolbarBackground(fills ? .automatic : .visible, for: .navigationBar) }
+}
 /// The apps that need no account, for whoever has not signed in
 private struct Around: View {
     let open: [(id: Int, name: String, cover: String)]; @State private var way = Way.shared
@@ -105,7 +111,7 @@ private struct Around: View {
             NavigationStack(path: Binding { way.pages[a.id] ?? [] } set: { if $0 != way.pages[a.id] ?? [] { way.pages[a.id] = $0 } }) {
                 SitePage(w: nil, first: String(a.id), inside: true).background(ink("bg")).modifier(Filling(full: full(String(a.id)), title: a.name))
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(said("signin")) { way.enter = true }.fontWeight(.semibold).accessibilityIdentifier("enter") } }
-                    .navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+                    .navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline).modifier(Headed(page: p)) }
             }.tabItem { Label { Text(a.name) } icon: { Image(uiImage: Icons.image(a.cover)) } }.tag(a.id)
         } }.tint(full(String(way.app)) ? .white : ink("ink")).onAppear { if !open.contains(where: { $0.id == way.app }) { way.app = open[0].id } }
             .sheet(isPresented: $way.enter) { NavigationStack { SignIn().background(ink("bg")).toolbar { ToolbarItem(placement: .topBarLeading) { Button { way.enter = false } label: { Icon("far fa-xmark", 18) }.accessibilityLabel(said("back")).accessibilityIdentifier("close") } } }.foregroundStyle(ink("ink")).tint(ink("blue")) }
@@ -144,7 +150,7 @@ private struct Frame: View {
     private func stack(_ id: Int) -> some View {
         NavigationStack(path: within(id)) {
             part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }.background(ink("bg")).modifier(Filling(full: fills(id), title: called(id))).modifier(Typed()).toolbar { head() }
-                .navigationDestination(for: Page.self) { p in Group { page(p) }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+                .navigationDestination(for: Page.self) { p in Group { page(p) }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline).modifier(Headed(page: p)) }
         }
     }
     private func sign(_ id: Int) -> UIImage { Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "") }
