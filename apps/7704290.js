@@ -478,6 +478,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return ids.length ? list(me, 60, ids) : { spaces: [], skills: [] };      // (it waits for no listing: which ones a skill names is not said here)
   }
 
-  return { list, add, decide, take, takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
+  /** How many skills wait for this member's yes (At Work, apps/7887041.js) @param {any} me */
+  const waiting = async me => ((await list(me, 60)).skills || []).filter(s => (s.waits || []).some(w => w.yours && !w.no)).length;
+
+  return { list, waiting, add, decide, take, takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

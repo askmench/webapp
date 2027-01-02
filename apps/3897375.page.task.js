@@ -9,7 +9,7 @@
   function taskWin() {
     let d = $('tdlg');
     if (d) return d;
-    d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; document.body.appendChild(d);
+    d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; d.dataset.app = 'tasks'; document.body.appendChild(d);      // (what is written in it is written in Tasks, whatever page it was opened over)
     d.addEventListener('close', () => {
       const moved = tk.moved; Object.assign(tk, { open: '', own: null, cur: null, moved: false }); taskMenuClose(); taskPopClose(); d.innerHTML = '';
       const [app, on] = route(); if (app === 'tasks' && onOf(on).intent) history.replaceState(null, '', listHref(onOf(on).entity, tk.view));

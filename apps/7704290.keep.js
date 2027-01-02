@@ -15,13 +15,13 @@
    One press is enough where what was pressed says it in a line, is about one home and is kept to one project whose people all read it already. Else whoever pressed is asked for what is missing (`ask`): nothing is opened to more
    people without somebody saying so, and what was said to a guest or by one is no skill as it stands.
 
-   What nobody pressed is offered (`worth`): of what people wrote under the tasks of a home in the last days, what is long enough to say something, asks nothing, and was neither kept nor passed over (@NotWorthKeeping). Fixed rules
-   say which, so it takes no AI. */
-const mench = require('../interactions'), spaces = require('../spaces'), { REPLY, MENTION, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
+   What nobody pressed is offered (`worth`): of what people wrote in Tasks under the tasks of a home in the last days, what is long enough to say something, asks nothing, is no answer to a step, and was neither kept nor passed over
+   (@NotWorthKeeping). What a loop or an AI agent wrote there in somebody's name is not theirs. Fixed rules say which, so it takes no AI. */
+const mench = require('../interactions'), spaces = require('../spaces'), { REPLY, NEXT, MENTION, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
 const Sx = require('../say');
 const { begins } = require('./3897375.said'), { leads, quiet } = require('./3541686.remember');
 const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', words: 'CharactersInHowASkillAnswers', things: 'EntitiesToldOfAnIntent', offers: 'UpdatesOfferedAsSkills', lately: ['DaysAnUpdateIsOfferedAsASkill', 86400000] });
-const N = Number, BORN = { skill: 'Skill', idea: 'ProposedSkill', shut: 'NotForGuests', from: 'SkillKeptFrom', passed: 'NotWorthKeeping', todo: 'todo' };
+const N = Number, BORN = { skill: 'Skill', idea: 'ProposedSkill', shut: 'NotForGuests', from: 'SkillKeptFrom', passed: 'NotWorthKeeping', todo: 'todo', app: 'tasks' };
 const low = h => String(h ?? '').replace(/^[@#]/, '').trim().toLowerCase(), REF_LINE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+([ \t].*)?$/;
 /** A text in one line, without the sign a name leaves off: what two texts that say the same have alike. Pure @param {any} s */
 const flat = s => String(s || '').replace(/\s+/g, ' ').replace(/[\s.,;:]+$/, '').trim();
@@ -139,12 +139,12 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
 
   /** What people wrote of late under the tasks of homes, in the projects whose skills this member decides on, that may be worth keeping: [{ hashtag, words, by, time, home, task: { hashtag, title } }], the newest first @param {any} me */
   async function worth(me) {
-    if (!me || me.viaKey) return []; const K = await ids(), rows = K.from && K.passed && K.todo ? await all(me) : [], of = new Map(rows.flatMap(x => x.all.map(y => [N(y.id), x.t]))), p = await spaces.now(), how = await spaces.of(me), mine = []; if (!of.size) return [];
+    if (!me || me.viaKey) return []; const K = await ids(), rows = K.from && K.passed && K.todo && K.app ? await all(me) : [], of = new Map(rows.flatMap(x => x.all.map(y => [N(y.id), x.t]))), p = await spaces.now(), how = await spaces.of(me), mine = []; if (!of.size) return [];
     for (const x of how.opens) if (!p.byId.get(x).archived && decides(me, await place(me, x))) mine.push(x); if (!mine.length) return [];
     const [since] = await mench.interactions(q, { time: { over: new Date(Date.now() - MOST.lately) } }, 'id', 'time', 1); if (!since) return [];
     const t = await brings(), is = (a, at) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = ${at} AND ${a}.entity_in = :todo AND ${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL)`, on = (list, at, col) => `NOT EXISTS (SELECT 1 FROM mench.active_links n WHERE n.${col} = ${at} AND n.entity_out = :${list} AND n.entity_type = ${LISTED})`;
-    const found = await mench.links(q, { with: { p: 'intent_in', c: 'p.id', u: 'p.entity_creator', p2: 'intent_out' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, id: { from: N(since.id) }, 'p.body': mench.SOME, given: { todo: K.todo, from: K.from, passed: K.passed, homes: [...of.keys()], mine, types: [...t.about, ...t.kept] },
-      if: `${is('a', 'l.intent_out')} AND NOT ${is('b', 'l.intent_in')} AND ${on('from', 'l.intent_in', 'intent_out')} AND ${on('passed', 'l.intent_in', 'intent_in')} AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_out AND s.entity_in = ANY(:mine::bigint[]) AND s.entity_type = ANY(:types::bigint[]) AND s.entity_out IS NULL AND s.intent_out IS NULL)
+    const found = await mench.links(q, { with: { p: 'intent_in', c: 'p.id', u: 'p.entity_creator', p2: 'intent_out' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, id: { from: N(since.id) }, 'p.body': mench.SOME, 'c.entity_app': K.app, given: { todo: K.todo, from: K.from, passed: K.passed, homes: [...of.keys()], mine, types: [...t.about, ...t.kept] },
+      if: `${is('a', 'l.intent_out')} AND NOT ${is('b', 'l.intent_in')} AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_type = ${NEXT} AND x.intent_out IS NOT NULL) AND ${on('from', 'l.intent_in', 'intent_out')} AND ${on('passed', 'l.intent_in', 'intent_in')} AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_out AND s.entity_in = ANY(:mine::bigint[]) AND s.entity_type = ANY(:types::bigint[]) AND s.entity_out IS NULL AND s.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = l.intent_out AND g.entity_in = ANY(:homes::bigint[]) AND g.entity_type = ${MENTION} AND g.entity_out IS NULL AND g.intent_out IS NULL)` },
       `p.id, p.hashtag, p.body, p.entity_creator AS creator, c.time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, p2.id AS task, p2.hashtag AS at, p2.body AS says, p2.entity_creator AS made`, 'p.id DESC', MOST.offers * 4);
     const folk = found.length ? await people([...new Set(found.map(r => N(r.creator)))]) : new Set(), theirs = found.filter(r => folk.has(N(r.creator))); if (!theirs.length) return [];
