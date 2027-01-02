@@ -15,6 +15,7 @@
      next           the first of their tasks from today on that is not done, with its day; and `at`, its address
      others         there is somebody they share a project with
      answers        an AI model answers them as this agent: one of their own, or one that somebody shared with their project (agentDoer, apps/3467924.js)
+     soon           none does yet, and one will from the day Genie is on for a home of theirs: the AI that is in what Genie costs (5733853.included.js)
 
    A line of it that references @YouCouldAsk is nothing the agent says: it is what somebody could ask it first, and stands under the message as a button until they have written something.
 
@@ -33,11 +34,12 @@ function filled(words, vals) {
 
 /* q, pool, pub     ask the database, and publish
    agents           apps/7694826.js: store.held(), and doer(me, agent), who answers as it for them
+   soon             soon(me): whether an AI model answers them once Genie is on for a home of theirs
    makers           whose words an agent speaks: [ids]
    tasks            tasks(site, me): their tasks, as Tasks lists them
    today, dayOf     the day it is on a site, and how a day is written: dayOf('2026-12-31', me)
    LIMITS           the types of link that keep an intent to some */
-module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async () => [], today = async () => new Date(now()).toISOString().slice(0, 10), dayOf = d => d, LIMITS = [], now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pool, pub, agents, soon = async () => false, makers = async () => [], tasks = async () => [], today = async () => new Date(now()).toISOString().slice(0, 10), dayOf = d => d, LIMITS = [], now = Date.now, log = () => {} }) => {
   // The agent of each site that chose one: Map(the site's id → the agent)
   const sites = () => made('the agent that welcomes on each site', async () => {
     const field = N(await born.idOf(q, FIELD)) || 0, all = field ? (await mench.links(q, { entity_in: field, entity_out: mench.SOME, entity_type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)) : [], { of } = all.length ? await agents.store.held() : { of: new Map() }, some = all.filter(id => of.has(id));
@@ -63,8 +65,9 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
     const cleans = mine.length > 0 && of('Reservations') > 0 && of('Listings') > 0 && (await mench.intents(q, { id: mine.slice(0, 200).map(t => N(t.id)), if: about(of('Reservations')) + ' AND ' + about(of('Listings')) }, '1', '', 1)).length > 0;
     const onDay = t => String(t.due || t.start || '').slice(0, 10), from = await today(site), runs = how.runs.has(N(site.id)), next = open.find(t => onDay(t) >= from) || open.find(t => !onDay(t)) || null, when = next && onDay(next);      // (what was left behind on an earlier day is not what comes next)
     const is = runs ? 'runs' : cleans ? 'cleans' : own.length || mine.length ? 'works' : await stands(of('HomeOwners')) ? 'owns' : await stands(of('Guests')) ? 'stays' : 'new';
+    const answers = !!(await agents.doer(me, agent).catch(() => null));
     return { name: called(me.name || me.handle), agent: agent.name, site: site.name, ...Object.fromEntries(ARE.map(k => [k, k === is])), space: own.length ? own[0].name : '', next: next ? one(next.title).slice(0, 120) + (when ? ', ' + dayOf(when, me) : '') : '', at: next ? 'https://' + site.host + '/' + next.hashtag : '',
-      others: own.some(t => t.people.size > 1), answers: !!(await agents.doer(me, agent).catch(() => null)) };
+      others: own.some(t => t.people.size > 1), answers, soon: !answers && !!(await soon(me).catch(() => false)) };
   }
   const said = async (site, me, agent) => { const { words } = await wordsOf(agent), got = words ? filled(words, await who(site, me, agent)) : null; if (words && !got) log('what agent ' + agent.id + ' says first cannot be read: its braces do not close'); return got; };
 
@@ -91,6 +94,8 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   const due = async (site, me) => { const agent = me && !me.viaKey && !me.viaLoop ? await on(site) : null; return !!agent && N(me.id) !== agent.id && !known.has(agent.id + ':' + me.id); };
   // What somebody could ask it first, by who they are: for the conversation, while they have written nothing in it. [] where this is not the agent of the site
   const asks = async (site, me, id) => { const agent = await on(site); if (!agent || agent.id !== N(id) || !(await talks(me, agent))) return []; const got = await said(site, me, agent); return got ? got.asks : []; };
-  return { on, due, come, asks, who, said, wordsOf };
+  // whether it answers them here only later on, from the day Genie is on for a home of theirs: for the conversation with it, while nobody answers. false where this is not the agent of the site
+  const later = async (site, me, id) => { const agent = await on(site); return !!agent && agent.id === N(id) && !(await agents.doer(me, agent).catch(() => null)) && !!(await soon(me).catch(() => false)); };
+  return { on, due, come, asks, later, who, said, wordsOf };
 };
 Object.assign(module.exports, { filled, called, FIELD, WORDS, MARK });

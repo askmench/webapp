@@ -38,6 +38,10 @@ module.exports = ({ q, pool, sharedFor, given, makers = async () => [], paid = a
     const company = await companyOf(me, at, space); if (!company) return NONE; const got = await sharedFor(me, [{ id: at.field, handle: FIELD, name: '', by: await givers() }]);
     return new Map([...got].filter(([, h]) => h.shared.owner.id !== N(me.id)).map(([app, h]) => [app, { ...h, shared: { owner: h.shared.owner, space: { ...company, by: [h.shared.owner.id] }, included: true } }]));
   }
+  /** Whether anybody gives one that could answer them, now or once Genie is on for a home of theirs: then there is none they have to connect @param {any} me */
+  const given$ = async me => !!me && !!me.id && !me.viaKey && (await gives(await ids())).some(x => x.owner.id !== N(me.id));
+  /** Whether one answers somebody only from the day Genie is on for a home of theirs, and nobody until then: for what is said to whoever begins @param {any} me */
+  const soon = async me => await given$(me) && !(await mine(me)).length && !(await companyOf(me));
   /** Whether something the site does by itself is among what is included: it stands under @AIInGeniesPrice @param {string} feature the handle it was born with */
   const does = async feature => { const at = await ids(), id = N((await born.idsOf(q, [feature]))[feature.toLowerCase()]) || 0; return !!at.field && !!id && (await mench.links(q, { entity_type: INCLUDE, entity_in: at.field, entity_out: id, alone: true }, '1', '', 1)).length > 0; };
   /** The most one company may cost whoever gives it, in any 30 days: { most, own: said of that company alone } @param {number} company @param {number} owner */
@@ -74,6 +78,6 @@ module.exports = ({ q, pool, sharedFor, given, makers = async () => [], paid = a
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
   }
-  return { of, does, stop, most, companyOf, companies: async () => [...await worksFor(await ids())], page, act };      // (companies: every one Genie works for)
+  return { of, given: given$, soon, does, stop, most, companyOf, companies: async () => [...await worksFor(await ids())], page, act };      // (companies: every one Genie works for)
 };
 Object.assign(module.exports, { FIELD });

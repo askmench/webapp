@@ -2317,7 +2317,7 @@ const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAdd
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
 const hasView = b => b === 'home' || hasPage(b, true), viewless = (kind, ids) => leftmenu.viewless(q, kind, ids, hasView);
 // The agent that welcomes whoever signs in on a site for the first time, with a message (apps/7694826.greet.js). `welcomed`: whoever asks who they are is spoken to, where they have to be, and told where that stands
-const greet = require('./apps/7694826.greet')({ q, pool, pub, LIMITS, makers: byWhom, agents: { store: ai.agents.store, doer: (me, a) => ai.agentDoer(me, a, false) }, tasks: async (site, me) => { const r = await tasks.list(site, me); return (r && r.tasks) || []; },
+const greet = require('./apps/7694826.greet')({ q, pool, pub, LIMITS, makers: byWhom, agents: { store: ai.agents.store, doer: (me, a) => ai.agentDoer(me, a, false) }, soon: me => ai.included.soon(me), tasks: async (site, me) => { const r = await tasks.list(site, me); return (r && r.tasks) || []; },
   today: async site => zones.today(q, Number(site.id)), dayOf: d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), log: line => console.log('[agents] ' + line) });
 async function welcomed(site, me) {
   if (!(await greet.due(site, me).catch(() => false))) return undefined;
