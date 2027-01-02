@@ -1,9 +1,9 @@
 /* Customize Menu (apps/31916.page.js): the lists of a page, a line each, carried by the grip and put in or taken out by the switch */
 .pm .pml { list-style: none; margin: 0 -8px; padding: 0; }
-.pml li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 7px 8px 7px 26px; border-radius: 10px; background: var(--bg); }
+.pml li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 7px 8px 7px 26px; border-radius: var(--r-row); background: var(--bg); }
 .pml li[data-on]:hover { background: var(--hover); }
-.pmi { flex: none; width: 20px; text-align: center; } .pmi .ic, .pmi i { width: 18px; height: 18px; font-size: 18px; }
-.pmn { flex: 1; min-width: 0; } .pmn b { font-weight: 600; } .pmn i { margin-left: 4px; color: var(--muted); font-style: normal; } .pmn small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.pmi { flex: none; width: 20px; text-align: center; } .pmi .ic, .pmi i { width: 18px; height: 18px; font-size: var(--t-name); }
+.pmn { flex: 1; min-width: 0; } .pmn b { font-weight: 600; } .pmn i { margin-left: 4px; color: var(--muted); font-style: normal; } .pmn small { display: block; color: var(--muted); font-size: var(--t-small); line-height: 1.35; }
 .pmoff .pmi, .pmoff .pmn b { opacity: .6; }
 .pm .pmgrip { position: absolute; left: 4px; top: 0; width: 20px; height: 100%; padding: 0; border: 0; background: none; color: var(--muted); cursor: grab; touch-action: none; }
 .pm .pmgrip::before { content: ""; position: absolute; left: 6px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }

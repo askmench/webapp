@@ -3,16 +3,16 @@
 .drl { list-style: none; margin: 0; padding: 0 16px; }
 .drr { display: grid; grid-template-columns: minmax(0, 1fr) 52px 44px 52px 52px minmax(0, 284px); align-items: center; gap: 0 4px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .drf { display: contents; }
-.drhead { min-height: 0; padding: 7px 0 5px; color: var(--muted); font-size: 11px; line-height: 1.2; align-items: end; }
+.drhead { min-height: 0; padding: 7px 0 5px; color: var(--muted); font-size: var(--t-label); line-height: 1.2; align-items: end; }
 .drt { min-width: 0; }
 .drt p { display: flex; align-items: center; gap: 3px; margin: 0; min-width: 0; }
-.drt p > .pflink, .drt p > b { min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
-.drt small { display: block; color: var(--muted); font-size: 11px; line-height: 1.3; }
+.drt p > .pflink, .drt p > b { min-width: 0; font-size: var(--t-fine); font-weight: 600; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+.drt small { display: block; color: var(--muted); font-size: var(--t-label); line-height: 1.3; }
 .drt small .pflink { font-size: inherit; font-weight: 400; text-align: left; }
 .drv { position: relative; min-width: 0; }
 .drv > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.drv > b { font-size: 12px; font-variant-numeric: tabular-nums; }
-.drv .field { display: block; width: 100%; height: 32px; min-height: 0; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.drv > b { font-size: var(--t-fine); font-variant-numeric: tabular-nums; }
+.drv .field { display: block; width: 100%; height: 32px; min-height: 0; padding: 4px 6px; border-radius: var(--r-small); font-size: var(--t-fine); font-variant-numeric: tabular-nums; }
 .dr-landlord { height: 32px; }
 .dr-landlord textarea.field { overflow: hidden; line-height: 22px; white-space: nowrap; resize: none; }
 .dr-landlord textarea.field:focus { position: absolute; top: 0; right: 0; z-index: 3; width: 260px; height: 120px; overflow: auto; line-height: 1.4; white-space: pre-wrap; }
@@ -24,46 +24,46 @@
 .drl.sums .drr { border-bottom: 0; border-top: 1px solid var(--line); background: var(--soft); box-shadow: -16px 0 0 var(--soft), 16px 0 0 var(--soft); }
 .drms { display: grid; grid-template-columns: repeat(var(--months), minmax(0, 1fr)) minmax(0, 1.35fr); }
 .drhead .drms { text-align: center; }
-.drm { display: grid; align-content: start; gap: 1px; padding: 2px 0; border-radius: 6px; text-align: center; cursor: default; }
+.drm { display: grid; align-content: start; gap: 1px; padding: 2px 0; border-radius: var(--r-mark); text-align: center; cursor: default; }
 .drm:hover, .drm:focus-visible { background: var(--hover); outline: none; }
-.drm small { display: none; color: var(--muted); font-size: 11px; }
-.drm b { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drm small { display: none; color: var(--muted); font-size: var(--t-label); }
+.drm b { font-size: var(--t-label); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .drm b.lost { color: var(--red); }
-.sums .drm:not(.avg) b { font-size: 10.5px; letter-spacing: -.03em; }
+.sums .drm:not(.avg) b { font-size: var(--t-tiny); letter-spacing: -.03em; }
 /* the average of a month is in a color of its own, from its heading down to the last line */
 .drhead .avg { color: var(--blue); font-weight: 700; }
 .drm.avg { margin-left: 4px; background: color-mix(in srgb, var(--blue) 13%, transparent); }
 .drm.avg:hover, .drm.avg:focus-visible { background: color-mix(in srgb, var(--blue) 22%, transparent); }
 .drm.avg small, .drm.avg b, .drm.avg b.lost { color: var(--blue); font-weight: 700; }
-.drm.avg b { font-size: 12.5px; }
+.drm.avg b { font-size: var(--t-fine); }
 .drb { position: relative; height: 18px; }
 .drb::before { content: ""; position: absolute; left: 0; right: 0; top: var(--zero); height: 1px; background: var(--line); }
 .drb i { position: absolute; left: 50%; width: 14px; height: var(--h); min-height: 1px; margin-left: -7px; }
-.drb i.won { bottom: calc(100% - var(--zero)); border-radius: 3px 3px 0 0; background: var(--green); }
-.drb i.lost { top: var(--zero); border-radius: 0 0 3px 3px; background: var(--red); }
+.drb i.won { bottom: calc(100% - var(--zero)); border-radius: var(--r-line) var(--r-line) 0 0; background: var(--green); }
+.drb i.lost { top: var(--zero); border-radius: 0 0 var(--r-line) var(--r-line); background: var(--red); }
 .drm.avg .drb i { background: var(--blue); }
 .drtip .drsum { display: grid; grid-template-columns: 1fr auto; row-gap: 1px; margin: 4px 0; }
 .drtip .drsum .num { padding-left: 18px; text-align: right; font-variant-numeric: tabular-nums; }
-.drtip .drsum .of { color: var(--muted); font-size: 12px; }
+.drtip .drsum .of { color: var(--muted); font-size: var(--t-fine); }
 .drtip .drsum .of:not(.num) { padding-left: 10px; }
 .drtip .drsum .end { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--line); font-weight: 700; }
 .drg { border-top: 1px solid var(--line); }
-.drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.drg > p { position: sticky; top: 0; z-index: 1; margin: 0; padding: 7px 12px; background: var(--soft); color: var(--muted); font-size: var(--t-small); font-weight: 600; overflow-wrap: anywhere; }
 .drg .drc { padding-left: 28px; }
 @container (max-width: 650px) {
   .drhead { display: none; }
   .drr { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 9px 0; }
   .drf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 6px; }
-  .drv > span { position: static; display: block; width: auto; height: auto; margin-bottom: 2px; color: var(--muted); font-size: 11px; clip-path: none; white-space: nowrap; text-overflow: ellipsis; }
+  .drv > span { position: static; display: block; width: auto; height: auto; margin-bottom: 2px; color: var(--muted); font-size: var(--t-label); clip-path: none; white-space: nowrap; text-overflow: ellipsis; }
   .dr-landlord { height: auto; } .dr-landlord textarea.field:focus { top: 16px; }
   .sums .dr-landlord { display: none; }
-  .drm small { display: block; } .drt p > .pflink, .drt p > b { font-size: 14.5px; }
+  .drm small { display: block; } .drt p > .pflink, .drt p > b { font-size: var(--t-medium); }
 }
 @container (min-width: 1000px) {      /* where the page is wide, room in every column, and larger numbers */
   .drr { grid-template-columns: minmax(0, 2fr) 88px 76px 88px minmax(96px, 1fr) minmax(0, 4.5fr); gap: 0 12px; }
-  .drt p > .pflink, .drt p > b { font-size: 14px; } .drt small { font-size: 12px; } .drm b, .sums .drm:not(.avg) b { font-size: 12.5px; letter-spacing: 0; } .drm.avg b { font-size: 13.5px; }
+  .drt p > .pflink, .drt p > b { font-size: var(--t-medium); } .drt small { font-size: var(--t-fine); } .drm b, .sums .drm:not(.avg) b { font-size: var(--t-fine); letter-spacing: 0; } .drm.avg b { font-size: var(--t-small); }
 }
 .drmap { display: inline-flex; align-items: center; gap: 4px; padding: 0; color: var(--muted); font: inherit; vertical-align: baseline; cursor: pointer; }
 .drmap:hover, .drmap:focus-visible { color: var(--ink); }
 .drmap > svg, .drmap > .ic { width: 11px; height: 11px; }
-.drv .drfrom { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; line-height: 1.25; }
+.drv .drfrom { display: block; margin-top: 2px; color: var(--muted); font-size: var(--t-label); line-height: 1.25; }

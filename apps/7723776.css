@@ -10,15 +10,15 @@
 .ctxfind .field, .ctxtry .field { flex: 1; min-width: 0; }
 .ctxsug, .ctxg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
 .ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 16px; }
-.ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
+.ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: var(--t-huge); border-radius: 50%; }
 .ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .ctxadd { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; }
-.ctxadd label { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
+.ctxadd label { grid-column: 1 / -1; font-weight: 600; font-size: var(--t-medium); }
 .ctxadd .field { width: 100%; }
 .ctxadd > input { grid-column: 1 / -1; }      /* what is remembered; under it who reads it, and for how long it holds */
-.ctxpast summary { cursor: pointer; color: var(--muted); font-size: 14px; }
-.ctxsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
-.ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.ctxpast summary { cursor: pointer; color: var(--muted); font-size: var(--t-medium); }
+.ctxsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--t-medium); }
+.ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: var(--t-medium); }
 .ctxsum .ctxdo { margin-left: auto; }
 .ctxhd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
 .ctxhd .ctxtry { flex: 0 1 280px; margin: 0; }
@@ -27,35 +27,35 @@
 .ctxrefs { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ctxno { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ctxno:hover { color: var(--ink); }
-.ctxsh { margin: 14px 0 0; font-size: 14px; }
+.ctxsh { margin: 14px 0 0; font-size: var(--t-medium); }
 .ctxsh a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
-.ctxsh svg, .ctxsh i, .ctxsh img { width: 16px; height: 16px; font-size: 15px; border-radius: 50%; }
+.ctxsh svg, .ctxsh i, .ctxsh img { width: 16px; height: 16px; font-size: var(--t-normal); border-radius: 50%; }
 .ctxgos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
-.ctxgo2 { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+.ctxgo2 { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-button); background: none; color: var(--ink); font: inherit; font-size: var(--t-medium); text-decoration: none; cursor: pointer; }
 .ctxgo2:hover { background: var(--soft); }
-.ctxgo2 svg, .ctxgo2 i, .ctxgo2 img { flex: none; width: 15px; height: 15px; font-size: 14px; }
-.ctxopt { padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: 16px; }
+.ctxgo2 svg, .ctxgo2 i, .ctxgo2 img { flex: none; width: 15px; height: 15px; font-size: var(--t-medium); }
+.ctxopt { padding: 14px 16px 10px; border: 1px solid var(--line); border-radius: var(--r-card); }
 .ctxopt textarea { width: 100%; margin: 8px 0 2px; }
 .ctxgo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 4px; }
 .ctxgo .btn:last-child { margin-left: auto; }
 .ctxrvs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-.ctxrv { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ctxrv { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); }
 .ctxrv.done { opacity: .6; }
-.ctxkeep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.ctxkeep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--t-medium); }
 .ctxab { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 8px; }
-.ctxab textarea { width: 100%; min-height: 150px; margin: 2px 0 0; font-size: 14px; }
-.ctxold { margin-top: 2px; padding: 8px 10px; min-height: 150px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--soft); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.ctxab textarea { width: 100%; min-height: 150px; margin: 2px 0 0; font-size: var(--t-medium); }
+.ctxold { margin-top: 2px; padding: 8px 10px; min-height: 150px; max-height: 320px; overflow: auto; border-radius: var(--r-row); background: var(--soft); font-size: var(--t-medium); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
 @media (max-width: 690px) {
   .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
-  .ctxfind .field, .ctxtry .field, .ctxadd .field { font-size: 16px; }
+  .ctxfind .field, .ctxtry .field, .ctxadd .field { font-size: var(--t-body); }
   .ctxadd { grid-template-columns: minmax(0, 1fr); } .ctxadd .btn { justify-self: end; }
   .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
 }
 /* What guides an AI model (apps/7723776.page.guides.js): the four, each with its lines, and under a skill what it leads to */
 .guall { display: grid; gap: 14px; }
-.guh { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
-.guh > svg, .guh > i, .guh > img { flex: none; width: 16px; height: 16px; font-size: 15px; color: var(--muted); }
-.guh b { color: var(--muted); font-weight: 500; font-size: 14px; }
+.guh { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--t-normal); font-weight: 600; }
+.guh > svg, .guh > i, .guh > img { flex: none; width: 16px; height: 16px; font-size: var(--t-normal); color: var(--muted); }
+.guh b { color: var(--muted); font-weight: 500; font-size: var(--t-medium); }
 .guh .tdots { margin-left: auto; }
 .guls, .guls ul { margin: 0; padding: 0; list-style: none; }
 .guls { border-top: 1px solid var(--line); }
@@ -65,18 +65,18 @@
 .gul { position: relative; display: flex; align-items: flex-start; gap: 4px; padding-right: 4px; border-bottom: 1px solid var(--line); }
 .gul:hover { background: var(--soft); }
 .gul > .btn { flex: none; margin: 8px 0 0 8px; }
-.guo { flex: none; display: grid; place-items: center; width: 28px; height: 32px; margin-top: 4px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.guo { flex: none; display: grid; place-items: center; width: 28px; height: 32px; margin-top: 4px; padding: 0; border: 0; border-radius: var(--r-button); background: none; color: var(--muted); cursor: pointer; }
 i.guo { cursor: default; }
 button.guo:hover { background: var(--hover); color: var(--ink); }
-.guo svg, .guo i { width: 12px; height: 12px; font-size: 12px; transition: transform .15s; }
+.guo svg, .guo i { width: 12px; height: 12px; font-size: var(--t-fine); transition: transform .15s; }
 .guo[aria-expanded="true"] svg, .guo[aria-expanded="true"] i { transform: rotate(90deg); }
 .gua { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 9px 0; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .gua b { font-weight: 500; }
-.gua span { color: var(--muted); font-size: 14px; }
-.gua small { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 13px; }
+.gua span { color: var(--muted); font-size: var(--t-medium); }
+.gua small { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: var(--t-small); }
 .gua small b { font-weight: 600; }
 .gua small .bad { color: var(--red); }
-.gun { flex: none; margin: 10px 6px 0; color: var(--muted); font-size: 13px; }
+.gun { flex: none; margin: 10px 6px 0; color: var(--muted); font-size: var(--t-small); }
 .gul.off .gua { opacity: .55; }
 @media (prefers-reduced-motion: reduce) { .guo svg, .guo i { transition: none; } }
 @media (max-width: 520px) { .guls ul { margin-left: 8px; } }

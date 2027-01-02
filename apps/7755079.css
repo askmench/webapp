@@ -1,12 +1,12 @@
 .emo .emotabs { display: flex; gap: 2px; margin: 8px 0 6px; overflow-x: auto; scrollbar-width: none; }
-.emo .emotabs button { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; cursor: pointer; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.emo .emotabs button { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-small); background: none; font-size: var(--t-headline); line-height: 1; cursor: pointer; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .emo .emotabs button:hover { background: var(--hover); outline: 0; }
 .emo .emolist { position: relative; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
-.emo .emolist h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 2px; background: var(--bg); font-size: 13px; color: var(--muted); font-weight: 600; }
+.emo .emolist h4 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 2px; background: var(--bg); font-size: var(--t-small); color: var(--muted); font-weight: 600; }
 
 /* The emoji groups as icons: thin and grey, the one in view solid and dark with a bar under it */
-.emo .emotabs button { color: var(--muted); opacity: .75; font-size: 17px; font-family: inherit; }
-.emo .emotabs button .ic, .emo .emotabs button i { width: 18px; height: 18px; font-size: 17px; }
+.emo .emotabs button { color: var(--muted); opacity: .75; font-size: var(--t-lead); font-family: inherit; }
+.emo .emotabs button .ic, .emo .emotabs button i { width: 18px; height: 18px; font-size: var(--t-lead); }
 .emo .emotabs button[aria-selected="true"] { color: var(--ink); opacity: 1; background: var(--hover); box-shadow: inset 0 -2px 0 var(--ink); }
 
 /* its search, and the button that closes it: the one that opens it is a line of the plus menu */
@@ -14,4 +14,4 @@
 .emo .emohead .field { flex: 1; min-width: 0; }
 .emo .emohead .ins { flex: none; display: inline-grid; place-items: center; width: 32px; min-width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--muted); }
 .emo .emohead .ins:hover { background: var(--hover); color: var(--ink); }
-.emo .emohead .ins svg, .emo .emohead .ins i { width: 13px; height: 13px; font-size: 13px; }
+.emo .emohead .ins svg, .emo .emohead .ins i { width: 13px; height: 13px; font-size: var(--t-small); }

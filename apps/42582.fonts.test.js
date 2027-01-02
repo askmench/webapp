@@ -70,14 +70,15 @@ const world = () => {
     assert.strictEqual(scaled(css), '.a { font-size: calc(19px * var(--fs)); } .b{font:500 calc(14px * var(--fs))/1.2 var(--mono)} .c { font: 700 calc(13px * var(--fs))/20px system-ui, sans-serif; } .d{font-size:calc(13px * var(--fs))!important}'
       + ' .e { font: inherit; font-size: .9em; line-height: 20px; width: 14px; border: 1px solid } .f{font:400 calc(16px * var(--fs))/1.45 var(--font)} .g { font: 700 clamp(26px, 4.6vw, 40px)/1.15 "Bodoni Moda", Georgia, serif; font-size: min(90px, 20vw) }'
       + ' .h { font: 500 .88em var(--mono); font-size: calc(12.5px * var(--fs)) }');
+    assert.strictEqual(scaled(':root { --t-small: 13px; --r-card: 14px; } .a { font-size: var(--t-small); }'), ':root { --t-small: calc(13px * var(--fs)); --r-card: 14px; } .a { font-size: var(--t-small); }', 'a size that has a name is multiplied where it is given its pixels');
   });
 
   await test('the site\'s own stylesheet: sent with its sizes following --fs, the same file once that is undone, and none written that way by hand', async () => {
     const src = require('../pageparts').styles(), out = scaled(src);
-    assert.ok(!/var\(--fs\)/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'a sheet writes its sizes plainly (font-size: 14px): the server multiplies them');
+    assert.ok(!/var\(--fs\)/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'a sheet names its sizes (font-size: var(--t-medium)): the server multiplies them');
     assert.strictEqual(out.replace(/calc\((\d+(?:\.\d+)?px) \* var\(--fs\)\)/g, '$1'), src);
-    assert.ok((out.match(/\* var\(--fs\)\)/g) || []).length > 400);
-    const left = (out.match(/font(-size)?:[^;}]*\dpx[^;}]*/g) || []).filter(x => !/var\(--fs\)/.test(x));
+    const named = [...new Set(src.match(/(?<=var\()--t-[a-z]+(?=\))/g))]; assert.ok(named.length > 10); for (const t of named) assert.ok(new RegExp(t + ': calc\\(\\d+px \\* var\\(--fs\\)\\);').test(out), t + ' does not follow --fs');
+    const left = (out.match(/font(-size)?:[^;}]*\dpx[^;}]*/g) || []).filter(x => !/var\(--(?:fs|t-[a-z]+)\)/.test(x));
     for (const x of left) assert.ok(/clamp\(|min\(|max\(/.test(x), 'a size of text that does not follow --fs: ' + x);
     assert.strictEqual(scaled(out), out, 'done twice it is the same');
   });

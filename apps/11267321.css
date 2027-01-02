@@ -6,28 +6,28 @@
 .allist, .alfirst { margin: 0; padding: 0; list-style: none; }
 .alrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 14px; padding: 16px 0; border-top: 1px solid var(--line); }
 .allist > .alrow:first-child { border-top: 0; }
-.alsign { font-size: 20px; color: var(--muted); padding-top: 1px; }
-.alsays h3 { margin: 0; font-size: 16px; line-height: 1.35; }
-.alsays h3 small { font-weight: 500; color: var(--muted); font-size: 13.5px; }
-.alsays > small { color: var(--muted); font-size: 13px; }
-.alto { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 6px; font-size: 14.5px; }
+.alsign { font-size: var(--t-title); color: var(--muted); padding-top: 1px; }
+.alsays h3 { margin: 0; font-size: var(--t-body); line-height: 1.35; }
+.alsays h3 small { font-weight: 500; color: var(--muted); font-size: var(--t-small); }
+.alsays > small { color: var(--muted); font-size: var(--t-small); }
+.alto { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 6px; font-size: var(--t-medium); }
 .alwho, .alway { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .alway { color: var(--muted); }
 .alway b { color: var(--ink); font-weight: 600; }
 .aldo { display: flex; gap: 6px; align-items: flex-start; }
 .alfirst { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 26px; }
 .alfirst button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; width: 100%; height: 100%; padding: 16px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.alfirst button > :first-child { font-size: 19px; color: var(--muted); padding-top: 1px; }
-.alfirst small { display: block; margin-top: 3px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.alfirst button > :first-child { font-size: var(--t-title); color: var(--muted); padding-top: 1px; }
+.alfirst small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 .alfirst button:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .alset { border: 0; margin: 0 0 20px; padding: 0; min-width: 0; }
-.alset legend { padding: 0; font-weight: 650; font-size: 15px; }
-.alset > small { display: block; color: var(--muted); font-size: 12.5px; }
+.alset legend { padding: 0; font-weight: 650; font-size: var(--t-normal); }
+.alset > small { display: block; color: var(--muted); font-size: var(--t-fine); }
 .alset .alchoice { border-bottom: 1px solid var(--line); padding: 2px 0 6px; }
 .alset .alchoice .saptick { border-bottom: 0; padding-bottom: 4px; }
 .alset .none .saptick { opacity: .6; cursor: default; }
 .alchoice > .btn, .alto2 { margin: 0 0 6px 27px; }
-.alto2 { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.alto2 { display: flex; align-items: center; gap: 10px; font-size: var(--t-medium); }
 .alto2 .field { width: 190px; max-width: 60%; }
 .alpeople .saptick { align-items: center; }
 @container (max-width: 620px) {

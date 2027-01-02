@@ -5,9 +5,9 @@
 .lcgrid tbody tr { cursor: pointer; }
 .lcgrid tbody tr:hover > * { background: var(--hover); }
 .lcgrid td { font-variant-numeric: tabular-nums; }
-.lcgrid td small { display: block; font-size: 11.5px; }
+.lcgrid td small { display: block; font-size: var(--t-label); }
 .lcgrid td .linkbtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.lcgrid .lc-none { color: var(--red); font-size: 12.5px; line-height: 1.35; }
+.lcgrid .lc-none { color: var(--red); font-size: var(--t-fine); line-height: 1.35; }
 .lcgrid [data-is=unread] .lc-none, .lcgrid [data-is=exempt] .lc-none { color: var(--muted); }
 .lcgrid .lcexp { white-space: nowrap; }
 .lcgrid .lcexp.soon { color: var(--amber); font-weight: 600; }
@@ -18,7 +18,7 @@
 .lcgrid .lc-c.bad { color: var(--red); }
 .lcgrid .lc-c.unk, .lcgrid .lc-c.off { font-weight: 400; }
 .lcgrid .lc-c.notlive { box-shadow: 0 0 0 1.5px var(--line); }
-.lcgrid .lcpage { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 6px; color: var(--muted); font-size: 11px; vertical-align: -2px; }
+.lcgrid .lcpage { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: var(--r-mark); color: var(--muted); font-size: var(--t-label); vertical-align: -2px; }
 .lcgrid .lcpage:hover, .lcgrid .lcpage:focus-visible { color: var(--ink); background: var(--soft); }
 .lc .lcchips { gap: 6px; }
 .lc .lctabs { gap: 6px; padding: 4px 16px 0; }
@@ -27,21 +27,21 @@
 .lc .pfchip.on { border-color: var(--ink); color: var(--ink); font-weight: 600; background: var(--soft); }
 .lcholders { list-style: none; margin: 0; padding: 6px 16px 16px; }
 .lcholders > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.lcholders .lchh small { margin-left: 8px; color: var(--muted); font-size: 12.5px; }
+.lcholders .lchh small { margin-left: 8px; color: var(--muted); font-size: var(--t-fine); }
 .lcholders ul { list-style: none; margin: 6px 0 0; padding: 0; }
-.lcholders ul li { display: flex; gap: 10px; align-items: baseline; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.lcholders ul li { display: flex; gap: 10px; align-items: baseline; padding: 4px 6px; border-radius: var(--r-mark); cursor: pointer; }
 .lcholders ul li:hover { background: var(--hover); }
 .lcholders ul li small { color: var(--muted); font-variant-numeric: tabular-nums; }
-.lcholders .lcst { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; }
+.lcholders .lcst { margin-left: auto; font-style: normal; font-size: var(--t-fine); font-weight: 600; }
 .lcholders .lcst.soon { color: var(--amber); }
 .lcholders .lcst.expired, .lcholders .lcst.none { color: var(--red); }
 .rthead [data-lcsync] { flex: none; }
-.lc .lcsrc { list-style: none; margin: -4px 16px 10px; padding: 0; font-size: 13px; color: var(--muted); }
+.lc .lcsrc { list-style: none; margin: -4px 16px 10px; padding: 0; font-size: var(--t-small); color: var(--muted); }
 .lc .lcsrc li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
 .lc .lcsrc li > i:first-child, .lc .lcsrc li > svg:first-child { flex: none; width: 14px; }
 .lc .lcsrc li.off { color: var(--red); }
-.lcform .lcline { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.lcform .lcline > span { flex: 0 0 13em; color: var(--muted); font-size: 13px; }
+.lcform .lcline { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: var(--t-medium); }
+.lcform .lcline > span { flex: 0 0 13em; color: var(--muted); font-size: var(--t-small); }
 .lcform .lcline b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .lcform .lcline small { color: var(--muted); font-weight: 400; }
 .lcform .lcwhere { margin-top: 12px; }

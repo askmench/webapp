@@ -4,9 +4,9 @@
 .cvset { margin: -6px 0 14px; }
 .cvtools { display: flex; flex-wrap: wrap; gap: 8px; }
 .cvtools .btn { gap: 6px; }
-.cvsay { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
-.cvsay code { font-family: var(--mono); font-size: 12.5px; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+.cvsay { margin: 8px 0 0; font-size: var(--t-small); color: var(--muted); line-height: 1.4; }
+.cvsay code { font-family: var(--mono); font-size: var(--t-fine); background: var(--soft); padding: 1px 4px; border-radius: var(--r-line); }
 .cvsay a { text-decoration: underline; }
-.cvemo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
+.cvemo { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); }
 .cvemo .cvgrid { max-height: 190px; overflow-y: auto; margin-top: 8px; }
 .cvp .av { width: 40px; height: 40px; }

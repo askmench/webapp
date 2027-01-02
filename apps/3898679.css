@@ -1,31 +1,31 @@
 /* The line over a list: it searches the list, and adds to it (apps/3898679.page.js) */
 .lbar { position: relative; scroll-margin-top: 120px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.lbin { display: flex; align-items: center; gap: 2px; min-height: 42px; padding-right: 5px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.lbin { display: flex; align-items: center; gap: 2px; min-height: 42px; padding-right: 5px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); }
 .lbin:focus-within { border-color: var(--ink); }
-.lbadd { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; height: 40px; padding: 0 4px 0 13px; border-radius: 999px 0 0 999px; color: var(--muted); font-size: 14px; }
+.lbadd { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; height: 40px; padding: 0 4px 0 13px; border-radius: var(--r-button) 0 0 var(--r-button); color: var(--muted); font-size: var(--t-medium); }
 .lbadd .ic { width: 14px; height: 14px; } button.lbadd { padding-right: 9px; border-right: 1px solid var(--line); color: var(--ink); } button.lbadd:hover, button.lbadd[aria-expanded="true"] { background: var(--hover); }
-button.lbadd > :last-child { width: 9px; height: 9px; font-size: 9px; color: var(--muted); }
-.lbin input { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 15px; } .lbin input::placeholder { color: var(--muted); }
+button.lbadd > :last-child { width: 9px; height: 9px; font-size: var(--t-smallest); color: var(--muted); }
+.lbin input { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: var(--t-normal); } .lbin input::placeholder { color: var(--muted); }
 .lbin button.lbadd + input { padding-left: 11px; } .lbar.adds .lbin input { font-weight: 500; }
-.lbn { flex: none; padding: 0 4px; color: var(--muted); font-size: 13.5px; white-space: nowrap; } .lbar.busy .lbn { opacity: .5; }
+.lbn { flex: none; padding: 0 4px; color: var(--muted); font-size: var(--t-small); white-space: nowrap; } .lbar.busy .lbn { opacity: .5; }
 .lbx { flex: none; width: 34px; height: 34px; border-radius: 50%; color: var(--muted); } .lbx:hover { background: var(--hover); color: var(--ink); } .lbx .ic { width: 13px; height: 13px; }
 .lbin .btn.small { flex: none; margin-left: 2px; }
-.lbar .err { margin: 8px 4px 0; color: var(--red); font-weight: 500; font-size: 14.5px; }
+.lbar .err { margin: 8px 4px 0; color: var(--red); font-weight: 500; font-size: var(--t-medium); }
 .lbar .sug { left: 16px; right: auto; width: min(640px, calc(100% - 32px)); top: calc(100% - 8px); max-height: none; } .lbar .sug li { padding-block: 6px; } .lbar .sug li > div { flex: 1; } .lbar .sug li.here { color: var(--muted); }
-.lbar .sug em { flex: none; display: flex; align-items: center; gap: 5px; margin-left: auto; font-style: normal; font-size: 13px; color: var(--muted); } .lbar .sug em .ic { width: 11px; height: 11px; }
-.lbar .sug .tip { position: sticky; bottom: -4px; display: block; padding: 8px 10px; background: var(--bg); line-height: 1.45; overflow-wrap: anywhere; } .lbar .sug li + .tip { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0; } .lbar .sug .tip code { padding: 1px 6px; border-radius: 6px; background: var(--soft); color: var(--ink); font: 500 13px var(--mono); }
+.lbar .sug em { flex: none; display: flex; align-items: center; gap: 5px; margin-left: auto; font-style: normal; font-size: var(--t-small); color: var(--muted); } .lbar .sug em .ic { width: 11px; height: 11px; }
+.lbar .sug .tip { position: sticky; bottom: -4px; display: block; padding: 8px 10px; background: var(--bg); line-height: 1.45; overflow-wrap: anywhere; } .lbar .sug li + .tip { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0; } .lbar .sug .tip code { padding: 1px 6px; border-radius: var(--r-mark); background: var(--soft); color: var(--ink); font: 500 var(--t-small) var(--mono); }
 .lbmenu { width: 360px; overflow-y: auto; overscroll-behavior: contain; } .lbmenu button { min-height: 46px; padding-block: 5px; }
-.lbmenu button > code { flex: none; width: 30px; text-align: center; font: 600 14px var(--mono); } .lbmenu button > span { display: grid; min-width: 0; } .ddmenu.lbmenu button > i, .ddmenu.lbmenu button > .ic { width: 30px; height: 17px; }
-.lbmenu b { font-weight: 550; } .lbmenu small { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lbmenu button > code { flex: none; width: 30px; text-align: center; font: 600 var(--t-medium) var(--mono); } .lbmenu button > span { display: grid; min-width: 0; } .ddmenu.lbmenu button > i, .ddmenu.lbmenu button > .ic { width: 30px; height: 17px; }
+.lbmenu b { font-weight: 550; } .lbmenu small { color: var(--muted); font-size: var(--t-small); font-weight: 400; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* (it stays in sight at the end of the strip, however many lists there are) */
 .tabs.sub .lbmore { position: sticky; right: 0; z-index: 1; flex: none; width: 46px; background: var(--bg); color: var(--muted); box-shadow: 8px 0 0 var(--bg), -10px 0 8px -4px var(--bg); } .lbmore:hover, .lbmore[aria-expanded="true"] { color: var(--ink); } .lbmore .ic { width: 14px; height: 14px; }
 #lblist > .empty .btn { margin-top: 14px; } .lblit { animation: lmeblink .8s ease-in-out 3; }
 @media (prefers-reduced-motion: reduce) { .lblit { animation: none; background: color-mix(in srgb, var(--yellow) 45%, transparent); } }
-@media (max-width: 690px), (hover: none) { .lbin input { font-size: 16px; } }      /* (a smaller one makes a phone zoom in on it) */
+@media (max-width: 690px), (hover: none) { .lbin input { font-size: var(--t-body); } }      /* (a smaller one makes a phone zoom in on it) */
 /* what opens under the mark of a search box: the searches that were kept (apps/3898679.page.views.js) */
 .kvm { width: 340px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; } .kvm .hint { margin: 0; padding: 8px 12px; }
-.kvr { display: flex; align-items: center; gap: 2px; } .kvr > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 5px 12px; border-radius: 9px; color: inherit; text-decoration: none; } .kvr > a:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
-.kvr > a > :first-child { flex: none; width: 15px; height: 15px; font-size: 15px; color: var(--muted); } .kvr > a[aria-current] > :first-child { color: var(--green); } .kvr > a > span { display: grid; min-width: 0; } .kvr b { font-weight: 550; } .kvr :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kvr small { color: var(--muted); font-size: 13px; }
-.ddmenu.kvm .kvr > button { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; color: var(--muted); } .ddmenu.kvm .kvr > button > * { width: 14px; height: 14px; font-size: 14px; }
-.kvnow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14.5px; cursor: pointer; } .kvnow .kvsays { flex: 1 1 100%; }
-.kvsays { display: flex; flex-wrap: wrap; gap: 6px; } .kvsays > span { padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; line-height: 1.4; }
+.kvr { display: flex; align-items: center; gap: 2px; } .kvr > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 5px 12px; border-radius: var(--r-small); color: inherit; text-decoration: none; } .kvr > a:is(:hover, :focus-visible) { background: var(--hover); outline: none; }
+.kvr > a > :first-child { flex: none; width: 15px; height: 15px; font-size: var(--t-normal); color: var(--muted); } .kvr > a[aria-current] > :first-child { color: var(--green); } .kvr > a > span { display: grid; min-width: 0; } .kvr b { font-weight: 550; } .kvr :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kvr small { color: var(--muted); font-size: var(--t-small); }
+.ddmenu.kvm .kvr > button { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; color: var(--muted); } .ddmenu.kvm .kvr > button > * { width: 14px; height: 14px; font-size: var(--t-medium); }
+.kvnow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--t-medium); cursor: pointer; } .kvnow .kvsays { flex: 1 1 100%; }
+.kvsays { display: flex; flex-wrap: wrap; gap: 6px; } .kvsays > span { padding: 4px 11px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-medium); line-height: 1.4; }

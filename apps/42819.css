@@ -1,8 +1,8 @@
 /* The window that makes a new app: its fields, a line for each (apps/42819.page.app.js) */
 .narows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .narows + .narows:not(:empty) { margin-top: 8px; } .narows + .btn { justify-self: start; margin-top: 8px; }
-.narow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 32px; align-items: center; gap: 6px 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; } .narow > .dim { font-size: 13px; }
-.nax { width: 32px; height: 32px; border-radius: 999px; color: var(--muted); font-size: 20px; line-height: 1; } .nax:hover { background: var(--soft); color: var(--ink); }
-.nawide { grid-column: 1 / -1; } .nahow { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.narow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 32px; align-items: center; gap: 6px 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-row); } .narow > .dim { font-size: var(--t-small); }
+.nax { width: 32px; height: 32px; border-radius: var(--r-button); color: var(--muted); font-size: var(--t-title); line-height: 1; } .nax:hover { background: var(--soft); color: var(--ink); }
+.nawide { grid-column: 1 / -1; } .nahow { display: flex; align-items: center; gap: 7px; font-size: var(--t-small); color: var(--muted); cursor: pointer; }
 @media (max-width: 640px) { .narow { grid-template-columns: minmax(0, 1fr) 32px; } .narow select { grid-column: 1 / -1; grid-row: 2; } .narow > .dim { grid-column: 1 / -1; } }
 .nashows { display: flex; flex-wrap: wrap; gap: 6px 18px; } .nashows label, .nacols label { display: inline-flex; align-items: center; gap: 7px; font-weight: 400; }
 .nacols { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; }

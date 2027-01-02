@@ -1,26 +1,26 @@
-.apkl { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+.apkl { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); }
 .apkl li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .apkl li:first-child { border-top: 0; }
 .apkl li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.apkl small, .apcs small, .apkgo small { color: var(--muted); font-size: 13px; }
+.apkl small, .apcs small, .apkgo small { color: var(--muted); font-size: var(--t-small); }
 .apkf { display: grid; gap: 10px; max-width: 580px; }
 .apkf h3 { margin: 6px 0 0; }
 .apkgo { display: flex; align-items: center; gap: 12px; margin: 0; }
-.apknew { border: 1px solid var(--green); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; }
+.apknew { border: 1px solid var(--green); border-radius: var(--r-card); padding: 12px 14px; margin: 0 0 14px; }
 .apknew .warn { margin: 0 0 8px; }
 .apkval { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
-.apkval code { font: 500 13px var(--mono); background: var(--soft); padding: 7px 9px; border-radius: 8px; overflow-wrap: anywhere; user-select: all; }
+.apkval code { font: 500 var(--t-small) var(--mono); background: var(--soft); padding: 7px 9px; border-radius: var(--r-small); overflow-wrap: anywhere; user-select: all; }
 .aph { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-.aph code, .aparg code, .apkl code, .apb p code { font: 500 13px var(--mono); background: var(--soft); padding: 1px 5px; border-radius: 5px; }
-pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-radius: 12px; font: 400 12.5px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+.aph code, .aparg code, .apkl code, .apb p code { font: 500 var(--t-small) var(--mono); background: var(--soft); padding: 1px 5px; border-radius: var(--r-mark); }
+pre.apc { margin: 8px 0 0; padding: 12px 14px; background: var(--soft); border-radius: var(--r-field); font: 400 var(--t-fine)/1.55 var(--mono); overflow-x: auto; white-space: pre; }
 pre.apc a { color: var(--blue); }
 pre.apc a:hover { text-decoration: underline; }
-.ape { border: 1px solid var(--line); border-radius: 12px; margin: 6px 0; }
+.ape { border: 1px solid var(--line); border-radius: var(--r-field); margin: 6px 0; }
 .ape summary { display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; flex-wrap: wrap; }
 .ape summary::-webkit-details-marker { display: none; }
-.ape summary code { font: 500 13px var(--mono); overflow-wrap: anywhere; }
-.ape .apt { margin-left: auto; color: var(--muted); font-size: 14px; text-align: right; }
-.apm { font: 600 11px var(--mono); padding: 2px 6px; border-radius: 6px; color: #fff; background: var(--muted); }
+.ape summary code { font: 500 var(--t-small) var(--mono); overflow-wrap: anywhere; }
+.ape .apt { margin-left: auto; color: var(--muted); font-size: var(--t-medium); text-align: right; }
+.apm { font: 600 var(--t-label) var(--mono); padding: 2px 6px; border-radius: var(--r-mark); color: #fff; background: var(--muted); }
 .apm.GET { background: var(--green); }
 .apm.INTENT { background: var(--blue); }
 .apm.PATCH, .apm.PUT { background: var(--warn); }
@@ -28,14 +28,14 @@ pre.apc a:hover { text-decoration: underline; }
 .apb { padding: 0 12px 12px; }
 .apb p { margin: 0 0 6px; }
 .apb .apneed { color: var(--muted); }
-.apb h4 { margin: 12px 0 0; font-size: 13px; color: var(--muted); font-weight: 500; }
+.apb h4 { margin: 12px 0 0; font-size: var(--t-small); color: var(--muted); font-weight: 500; }
 .aparg { margin: 6px 0 0; display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 14px; }
 .aparg dt { display: flex; flex-direction: column; align-items: flex-start; }
-.aparg dt small { color: var(--muted); font-size: 12px; }
+.aparg dt small { color: var(--muted); font-size: var(--t-fine); }
 .aparg dd { margin: 0; }
 .apcs { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .apcs li { display: flex; gap: 12px; }
-.apcs .apci { width: 28px; flex: none; text-align: center; font-size: 18px; color: var(--muted); }
+.apcs .apci { width: 28px; flex: none; text-align: center; font-size: var(--t-name); color: var(--muted); }
 .apcs li > span:last-child { display: flex; flex-direction: column; }
 .apcs a { color: inherit; }
 .apmd { margin: 0; overflow-wrap: anywhere; }

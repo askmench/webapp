@@ -1,9 +1,9 @@
 /* ---------- Mench: its numbers, and for administrators every interaction ---------- */
 .hssum { padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
 .hssum .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.hssum .tiles a { display: grid; gap: 2px; color: var(--muted); font-size: 13px; }
+.hssum .tiles a { display: grid; gap: 2px; color: var(--muted); font-size: var(--t-small); }
 .hssum .tiles a:hover { color: var(--ink); }
-.hssum .tiles b { width: fit-content; border-radius: 5px; color: var(--ink); font: 700 clamp(19px, 4.6vw, 26px)/1.15 "Bodoni Moda", Georgia, serif; font-variant-numeric: tabular-nums; }
+.hssum .tiles b { width: fit-content; border-radius: var(--r-mark); color: var(--ink); font: 700 clamp(19px, 4.6vw, 26px)/1.15 "Bodoni Moda", Georgia, serif; font-variant-numeric: tabular-nums; }
 .hssum .hint { margin: 10px 0 0; }
 /* the bar over the list: what an interaction is as chips, a filter for each field behind one button, and what is on as chips that can be taken off */
 .hsf .chips { border-bottom: 0; padding-bottom: 8px; }
@@ -12,15 +12,15 @@
 .hsf .chips.on a { background: var(--soft); }
 .hsf .chips.on i { margin-left: 3px; opacity: 1; }
 .hsbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 2px 16px 10px; }
-.hsbar .btn .cnt { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 500; font-size: 12px; line-height: 20px; text-align: center; }
-.hsbar .ord { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.hsbar .btn .cnt { min-width: 20px; padding: 0 6px; border-radius: var(--r-button); background: var(--ink); color: var(--bg); font-weight: 500; font-size: var(--t-fine); line-height: 20px; text-align: center; }
+.hsbar .ord { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--t-medium); }
 .hsbar .ord span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.hsbar .field { width: auto; min-width: 0; padding: 6px 10px; border-radius: 10px; font-size: 14px; }
+.hsbar .field { width: auto; min-width: 0; padding: 6px 10px; border-radius: var(--r-row); font-size: var(--t-medium); }
 .hspanel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px 16px 14px; background: var(--soft); border-top: 1px solid var(--line); }
-.hspanel label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px; }
+.hspanel label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: var(--t-small); }
 .hspanel label span, .cbody dt { display: flex; align-items: center; gap: 6px; }
 .hspanel .ic, .hsbar .ord .ic, .cbody dt .ic { width: .95em; height: .95em; }
-.hspanel .field { min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 15px; }
+.hspanel .field { min-width: 0; padding: 8px 10px; border-radius: var(--r-row); font-size: var(--t-normal); }
 .hspanel .row { grid-column: 1 / -1; display: flex; gap: 8px; }
 .hsnote { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: 1px solid var(--line); }
 .hsnote b { color: var(--ink); font-weight: 500; white-space: nowrap; }
@@ -31,7 +31,7 @@
 .interaction > summary:hover, .interaction[open] > summary { background: var(--soft); }
 .interaction .who { margin-bottom: 3px; }
 .interaction .who b { flex: 1 1 auto; max-width: none; white-space: normal; overflow-wrap: anywhere; font-weight: 500; }
-.interaction .who > span { flex: none; font-size: 14px; }
+.interaction .who > span { flex: none; font-size: var(--t-medium); }
 .interaction .who .tt { color: var(--ink); }
 .interaction .who .nm, .interaction .who .tt + a { margin-left: 8px; font-weight: 400; color: var(--muted); }
 .interaction .to { margin: 0 7px; font-style: normal; font-weight: 400; color: var(--muted); }
@@ -39,18 +39,18 @@
 .interaction a.at:hover, .interaction a.tag:hover, .interaction a.cid:hover { text-decoration: underline; }
 .interaction a.cid { font-family: var(--mono); font-size: .92em; }
 .interaction .gone { color: var(--muted); }
-.interaction em { padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
+.interaction em { padding: 1px 8px; border-radius: var(--r-button); font-style: normal; font-size: var(--t-fine); color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
 .interaction em.out { color: var(--muted); background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .interaction summary .val { margin-top: 3px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .cbody { padding: 6px 16px 16px 68px; background: var(--soft); }
 .cbody:empty { display: none; }
-.cbody dl { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); gap: 7px 14px; margin: 0; font-size: 14px; }
+.cbody dl { display: grid; grid-template-columns: fit-content(42%) minmax(0, 1fr); gap: 7px 14px; margin: 0; font-size: var(--t-medium); }
 .cbody dt { color: var(--muted); align-self: start; min-height: 21px; }
 .cbody dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.cbody dd > .sub { display: block; color: var(--muted); font-size: 13px; }
-.cbody code { font: 400 12.5px/1.5 var(--mono); }
-.cbody pre { margin: 0 0 2px; padding: 10px 12px; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; font: 400 12.5px/1.55 var(--mono); }
-.cbody .btn.small { min-height: 26px; margin-left: 8px; padding: 0 10px; font-size: 12.5px; }
+.cbody dd > .sub { display: block; color: var(--muted); font-size: var(--t-small); }
+.cbody code { font: 400 var(--t-fine)/1.5 var(--mono); }
+.cbody pre { margin: 0 0 2px; padding: 10px 12px; max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-row); font: 400 var(--t-fine)/1.55 var(--mono); }
+.cbody .btn.small { min-height: 26px; margin-left: 8px; padding: 0 10px; font-size: var(--t-fine); }
 @media (prefers-reduced-motion: no-preference) { .interaction.new > summary { animation: bump 1.4s ease-out; } }
 @media (max-width: 690px) { .cbody { padding-left: 16px; } }
 @media (max-width: 520px) { .hssum .tiles { grid-template-columns: 1fr 1fr; gap: 12px 10px; } .hspanel { grid-template-columns: 1fr; } .hsnote { display: block; } .hsnote b { display: block; margin-top: 2px; } }

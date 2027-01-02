@@ -1,44 +1,44 @@
 .ys .yswhen { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 14px 0 0; }
-.ys .yswhen dt { color: var(--muted); font-size: 13px; }
-.ys .yswhen dd { margin: 0; font-size: 16px; }
+.ys .yswhen dt { color: var(--muted); font-size: var(--t-small); }
+.ys .yswhen dd { margin: 0; font-size: var(--t-body); }
 .ys .yswhen b { font-weight: 600; }
-.ys .yswhen small { display: block; color: var(--muted); font-size: 14px; }
+.ys .yswhen small { display: block; color: var(--muted); font-size: var(--t-medium); }
 .ys .ysfact { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: 2px 16px; padding: 8px 0; }
-.ys .ysfact b { color: var(--muted); font-size: 14px; font-weight: 500; }
-.ys .ysfact p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; font-size: 15.5px; }
-.ys .ysin { padding: 6px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.ys .ysfact b { color: var(--muted); font-size: var(--t-medium); font-weight: 500; }
+.ys .ysfact p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.5; font-size: var(--t-normal); }
+.ys .ysin { padding: 6px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
 .ys .ysfact a { color: var(--blue); text-decoration: underline; }
-.ys .ysseen { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 9px 14px; border-radius: 12px; background: var(--soft); color: var(--muted); font-size: 14px; }
+.ys .ysseen { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 9px 14px; border-radius: var(--r-field); background: var(--soft); color: var(--muted); font-size: var(--t-medium); }
 .ys .yssteps { margin: 0; padding: 0; list-style: none; }
 .ys .yssteps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding: 12px 0; }
 .ys .yssteps li + li { border-top: 1px solid var(--line); }
 .ys .yssteps li > i { display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border: 2px solid var(--line); border-radius: 50%; color: #fff; }
 .ys .yssteps li.ysok > i { border-color: var(--green); background: var(--green); }
-.ys .yssteps li > i .ic { width: 13px; height: 13px; font-size: 13px; }
+.ys .yssteps li > i .ic { width: 13px; height: 13px; font-size: var(--t-small); }
 .ys .yssteps li > div { display: grid; justify-items: start; gap: 7px; min-width: 0; }
-.ys .yssteps b { font-size: 16px; font-weight: 600; }
-.ys .yssteps small { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.ys .yssteps b { font-size: var(--t-body); font-weight: 600; }
+.ys .yssteps small { color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 .ys .yssteps small b { font-size: inherit; }
 .ys .yssteps details { width: 100%; padding: 0; }
-.ys .ysread p { max-height: 320px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; overflow: auto; font-size: 14.5px; }
+.ys .ysread p { max-height: 320px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field); overflow: auto; font-size: var(--t-medium); }
 .ys .yssteps form { width: 100%; }
 .ys .ysline select { width: auto; min-width: 180px; }
 .ys .yschips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
-.ys .yschips li { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14.5px; }
+.ys .yschips li { padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-medium); }
 .ys .yssteps .ysterms { grid-column: 1 / -1; }
-.ys .ysterms summary { color: var(--muted); font-size: 13.5px; }
-.ys .ysterms p { font-size: 13.5px; }
-.ys .ysagree { grid-column: 1 / -1; display: flex; gap: 10px; font-size: 14px; line-height: 1.45; }
+.ys .ysterms summary { color: var(--muted); font-size: var(--t-small); }
+.ys .ysterms p { font-size: var(--t-small); }
+.ys .ysagree { grid-column: 1 / -1; display: flex; gap: 10px; font-size: var(--t-medium); line-height: 1.45; }
 .ys .ysagree input { flex: none; width: 20px; height: 20px; margin: 0; }
 .ys .yspick { cursor: pointer; }
-.ys .ysadd { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; color: var(--blue); font-size: 14.5px; }
+.ys .ysadd { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; color: var(--blue); font-size: var(--t-medium); }
 .ys .ysfixes { margin: 0 0 12px; padding: 0; list-style: none; }
 .ys .ysfixes li { display: flex; gap: 10px; padding: 8px 0; }
-.ys .ysfixes small { display: block; color: var(--muted); font-size: 13.5px; }
+.ys .ysfixes small { display: block; color: var(--muted); font-size: var(--t-small); }
 @media (max-width: 560px) { .ys .ysfact { grid-template-columns: 1fr; } .ys .yswhen { gap: 12px 24px; } }
 .gyo .gyag { display: block; max-width: 340px; margin-top: 6px; }
 .gyo .gywait b { color: var(--warn); }
 .upsf .gywhy { flex: 1 1 240px; }
 .upsf .gywhy .field { flex: 1; min-width: 0; }
-.gychs { margin: 0 0 8px; padding: 0; list-style: none; font-size: 14px; }
+.gychs { margin: 0 0 8px; padding: 0; list-style: none; font-size: var(--t-medium); }
 .gychs li { padding: 3px 0; }

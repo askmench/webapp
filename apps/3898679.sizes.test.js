@@ -36,4 +36,11 @@ test('a minimized menu holds its icons in its middle, whatever its width, and th
   assert.match(bare, /body\.folded #nav a \{ width: 100%; padding-left: calc\(var\(--slim\) \/ 2 - 16px\); \}/); assert.match(bare, /body\.railover \.rail \{[^}]*padding-inline: calc\(var\(--rail-x, 0px\) \+ var\(--slim\) \/ 2 - 22px\) 14px;/);
   const slim = 76; assert.deepStrictEqual([slim / 2 - 16, slim / 2 + 4.5, slim / 2 - 22, slim / 2 - 32], [22, 42.5, 16, 6], 'at the width it had, all stand where they stood');
 });
+test('a size of text and a corner go by a name in every sheet, and each name is a number on Mench', () => {
+  const { bare: inPixels, named, sheets } = require('../tools/sizes'); for (const f of sheets()) assert.deepStrictEqual(inPixels(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).map(x => f + ':' + x.line + '  ' + x.now.trim().slice(0, 120)), [], 'a size in pixels: node tools/sizes.js --fix puts its name there');
+  for (const [, name] of own.matchAll(/var\((--[tr]-[a-z]+)\)/g)) assert.ok(Object.values(sizes.OF).includes(name), name + ' is no size Mench says');
+  assert.strictEqual(named('.a { font-size: 12.5px; border-radius: 18px 18px 6px 0; } .b { font: 600 13px/1.3 var(--mono); border-radius: 50%; } .c { font-size: clamp(20px, 3vw, 40px); border-top-left-radius: 3px; } /* 14px: border-radius: 4px; */ .d{font-size:14px!important;border-radius:999px 0 0 999px}'),
+    '.a { font-size: var(--t-fine); border-radius: var(--r-window) var(--r-window) var(--r-mark) 0; } .b { font: 600 var(--t-small)/1.3 var(--mono); border-radius: 50%; } .c { font-size: clamp(20px, 3vw, 40px); border-top-left-radius: var(--r-line); } /* 14px: border-radius: 4px; */ .d{font-size:var(--t-medium)!important;border-radius:var(--r-button) 0 0 var(--r-button)}');
+  with$({ SizeOfSmallText: 13.46, SizeOfBodyText: 4, CornerOfAButton: 0, CornerOfACard: 7.6 }, () => { const at = said(sizes.dress(bare)); assert.deepStrictEqual(['--t-small', '--t-body', '--r-button', '--r-card', '--t-fine'].map(k => at[k]), ['13.5px', '8px', '0px', '8px', '12px'], 'text no smaller than half of what it was, and a corner whatever Mench says'); });
+});
 console.log('sizes: ' + passed + ' tests passed');

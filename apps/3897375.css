@@ -3,12 +3,12 @@
 /* --at: where a title begins. Left of it stand the checks of the tasks and nothing else, one for each; all the rest of the list begins there: the search, the name of a space, a running clock, the days, and what is said where nothing fits */
 .tmain { --at: 62px; min-width: 0; container-type: inline-size; }
 .tmain .tfind, .tmain .nofit { margin-left: var(--at); } .tmain > .hint.pad { padding-left: var(--at); }
-.twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px var(--at); font-size: 18px; font-weight: 700; }
+.twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px var(--at); font-size: var(--t-name); font-weight: 700; }
 .twshead > a:hover { text-decoration: underline; }
 .twshead .btn { font-weight: 500; }
 .twshead .btn i { font-style: normal; color: var(--muted); }
-.twstabs { display: inline-flex; gap: 2px; margin-right: auto; font-size: 13px; font-weight: 500; }
-.twstabs a { padding: 4px 10px; border-radius: 999px; color: var(--muted); }
+.twstabs { display: inline-flex; gap: 2px; margin-right: auto; font-size: var(--t-small); font-weight: 500; }
+.twstabs a { padding: 4px 10px; border-radius: var(--r-button); color: var(--muted); }
 .twstabs a:hover { background: var(--hover); }
 .twstabs a[aria-current] { background: var(--soft); color: var(--ink); font-weight: 700; }
 
@@ -16,17 +16,17 @@
 .tstog { display: none; }
 
 /* the window of a new task: what is to be done, in a box that grows with its lines; under it what is still to be said, as in the window of a task */
-.tin { display: block; min-height: 62px; max-height: 320px; font-size: 16px; line-height: 1.4; resize: none; overflow-y: auto; }
+.tin { display: block; min-height: 62px; max-height: 320px; font-size: var(--t-body); line-height: 1.4; resize: none; overflow-y: auto; }
 .tmeta.taddrow { grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
-.taddws { width: auto; max-width: 100%; padding: 6px 10px; font-size: 14px; }
-.taddin { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.taddws { width: auto; max-width: 100%; padding: 6px 10px; font-size: var(--t-medium); }
+.taddin { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-medium); }
 .taddppl { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.tchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.tchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-small); }
 .tchip:hover { background: var(--hover); }
 .tcell.taddread { white-space: normal; } .tcell.taddread > span { overflow: visible; } .taddread[aria-pressed="false"] { color: var(--muted); }
-.taddnone { justify-self: start; font-size: 13px; color: var(--muted); }
+.taddnone { justify-self: start; font-size: var(--t-small); color: var(--muted); }
 .trow { display: grid; grid-template-columns: 30px minmax(0, 1fr) 124px 72px 96px 112px 76px 116px; gap: 10px; align-items: center; padding: 0 16px; }
-.tgroup h2 { margin: 0; padding: 16px 16px 6px; font-size: 15px; }
+.tgroup h2 { margin: 0; padding: 16px 16px 6px; font-size: var(--t-normal); }
 .tgroup h2 span { margin-left: 4px; font-weight: 400; color: var(--muted); }
 .g-past h2 { color: var(--red); }
 .tlist { list-style: none; margin: 0; padding: 0; }
@@ -40,19 +40,19 @@
 .tline { display: flex; flex: 1 1 0; align-items: baseline; gap: 6px; min-width: 0; }
 .tname { min-width: 0; overflow-wrap: anywhere; }
 .tt > .tprog { flex: none; align-self: flex-start; margin-left: auto; line-height: 22px; }
-.tpen { display: inline-grid; place-items: center; flex: none; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
-.tpen svg, .tpen i { width: 13px; height: 13px; font-size: 13px; }
+.tpen { display: inline-grid; place-items: center; flex: none; width: 24px; height: 20px; padding: 0; border: 0; border-radius: var(--r-mark); background: none; color: var(--muted); cursor: pointer; }
+.tpen svg, .tpen i { width: 13px; height: 13px; font-size: var(--t-small); }
 .tpen:hover { background: var(--hover); color: var(--ink); }
 .trow .tpen { align-self: center; opacity: 0; }
 .trow:hover .tpen, .trow .tpen:focus-visible { opacity: 1; }
 @media (hover: none) { .trow .tpen { display: none; } }
-.tlock, .tprog { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 12px var(--mono); }
-.tlock svg, .tlock i, .tprog svg, .tprog i { width: 12px; height: 12px; font-size: 12px; }
+.tlock, .tprog { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font: 500 var(--t-fine) var(--mono); }
+.tlock svg, .tlock i, .tprog svg, .tprog i { width: 12px; height: 12px; font-size: var(--t-fine); }
 .tprog.all { color: var(--green); }
-.tpar { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.tpar { flex-basis: 100%; font-size: var(--t-fine); color: var(--muted); }
 .tsub { display: none; }
 /* a field of a task: a press on it opens what changes it */
-.tcell { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; margin-left: -6px; padding: 2px 6px; border-radius: 8px; font-size: 14px; color: inherit; text-align: left; white-space: nowrap; }
+.tcell { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; margin-left: -6px; padding: 2px 6px; border-radius: var(--r-small); font-size: var(--t-medium); color: inherit; text-align: left; white-space: nowrap; }
 button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover); }
 .tcell > span:not(.tppl):not(.tfolk):not(.wsi) { overflow: hidden; text-overflow: ellipsis; }
 .tcell.f-space { color: var(--muted); }
@@ -63,68 +63,68 @@ button.tcell:hover, button.tcell[aria-expanded="true"] { background: var(--hover
 @media (hover: none) { .tcell.none { opacity: .5; } }
 .tcell.tadddue.none { opacity: 1; }
 .tcell.wide { flex-wrap: wrap; white-space: normal; }
-.tcell.wide small { font-size: 13px; }
+.tcell.wide small { font-size: var(--t-small); }
 /* a space's own picture: an emoji or a photo, the folder until it has one */
-.wsi { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; object-fit: cover; font-size: 15px; line-height: 1; }
-.wsi.ic svg, .wsi.ic i { width: 15px; height: 15px; font-size: 15px; }
-.twshead .wsi { width: 28px; height: 28px; border-radius: 8px; font-size: 24px; }
-.twshead .wsi.ic svg, .twshead .wsi.ic i { width: 22px; height: 22px; font-size: 22px; }
+.wsi { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: var(--r-mark); object-fit: cover; font-size: var(--t-normal); line-height: 1; }
+.wsi.ic svg, .wsi.ic i { width: 15px; height: 15px; font-size: var(--t-normal); }
+.twshead .wsi { width: 28px; height: 28px; border-radius: var(--r-small); font-size: var(--t-large); }
+.twshead .wsi.ic svg, .twshead .wsi.ic i { width: 22px; height: 22px; font-size: var(--t-headline); }
 /* who a task is given to: the first face whole, the second and the third half behind the one before. What stands in a half, a
    letter or the plus of "more than three", stands in the half that is seen */
 .tppl { position: relative; display: inline-flex; isolation: isolate; }
-.teye { position: absolute; right: -5px; bottom: -4px; z-index: 3; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--row, var(--bg)); color: var(--muted); font-size: 8.5px; }      /* everybody it is given to has opened it */
-.tppl .av { position: relative; z-index: 2; width: 22px; height: 22px; font-size: 9px; box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--row, var(--bg)); }      /* parted by a ring of the line's own colour */
+.teye { position: absolute; right: -5px; bottom: -4px; z-index: 3; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--row, var(--bg)); color: var(--muted); font-size: var(--t-smallest); }      /* everybody it is given to has opened it */
+.tppl .av { position: relative; z-index: 2; width: 22px; height: 22px; font-size: var(--t-smallest); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--row, var(--bg)); }      /* parted by a ring of the line's own colour */
 .tppl .av + .av { z-index: 1; margin-left: -11px; }
 .tppl .av + .av + .av { z-index: 0; }
 .tppl .av + .av:not(:has(img)) { padding-left: 13px; }
-.tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid transparent; border-radius: 999px; background: var(--st, var(--muted)); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.tstate svg, .tstate i { width: 14px; height: 14px; font-size: 14px; }
+.tstate { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 11px 4px 8px; border: 1px solid transparent; border-radius: var(--r-button); background: var(--st, var(--muted)); color: var(--bg); font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+.tstate svg, .tstate i { width: 14px; height: 14px; font-size: var(--t-medium); }
 .tstate[disabled] { cursor: default; }
 .tstate.ttake { --st: var(--ink); }
 .tstate.ttake:hover { background: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
-.tfree { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--muted); font-size: 14px; }
+.tfree { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--muted); font-size: var(--t-medium); }
 .tfree > svg { width: 15px; height: 15px; fill: currentColor; }
 button:hover > .tfree { color: var(--ink); }
 .p-people [data-tpbody] { max-height: min(60vh, 420px); overflow-y: auto; }
 .tlock { display: block; margin-top: 4px; }
-.tleave { margin-left: 6px; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+.tleave { margin-left: 6px; font-size: var(--t-small); color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .tleave:hover { color: var(--ink); }
 .tchip[aria-pressed="true"] { border-color: currentColor; background: var(--hover); font-weight: 600; }
 
 .tstate:not([disabled]):hover { background: color-mix(in srgb, var(--st, var(--muted)) 86%, var(--ink)); }
 .tsmenu { min-width: 210px; z-index: 61; }      /* over the line that says what was just done (.toast.way) */
 .tsmenu button > span { display: grid; line-height: 1.25; }
-.tsmenu button small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.tsmenu button small { font-size: var(--t-label); font-weight: 400; color: var(--muted); }
 .tsmenu button > :last-child:not(span) { margin-left: auto; }
 :is(.tsmenu, .tmws) button[class*="s-"] > :first-child { color: var(--st); }
 /* time: what a task took, and a clock that is running. The dot beats while it runs, in the color of what is being worked on. */
-.ttime { display: inline-flex; align-items: center; gap: 5px; font: 500 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.ttime { display: inline-flex; align-items: center; gap: 5px; font: 500 var(--t-fine) var(--mono); color: var(--muted); white-space: nowrap; }
 .ttime.live { color: var(--orange); }
 .ttime.live.tmine { font-weight: 700; }
 .tdot, .tstate i.tdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tbeat 1.4s ease-in-out infinite; }
 .tnow > .tdot { background: var(--orange); }
 @media (prefers-reduced-motion: reduce) { .tdot, .tstate i.tdot { animation: none; } }
-.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0 var(--at); padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--orange) 7%, var(--bg)); font-size: 14px; }
+.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0 var(--at); padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--bg)); border-radius: var(--r-field); background: color-mix(in srgb, var(--orange) 7%, var(--bg)); font-size: var(--t-medium); }
 .tnow > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tnow a { font-weight: 700; }
 .tnow a:hover { text-decoration: underline; }
-.tpoph { margin: 8px 6px 4px; font-size: 12px; color: var(--muted); }
+.tpoph { margin: 8px 6px 4px; font-size: var(--t-fine); color: var(--muted); }
 .p-people { width: 304px; }
 .p-people > .field { padding: 8px 12px; }
 .tpl { list-style: none; margin: 0; padding: 0; }
 .tpl li { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 6px; }
 .tpl .tpw { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-align: left; }
-.tpl button.tpw { min-height: 42px; margin: 0 -6px; padding: 0 6px; border-radius: 9px; }
+.tpl button.tpw { min-height: 42px; margin: 0 -6px; padding: 0 6px; border-radius: var(--r-small); }
 .tpl button.tpw:hover, .tpl button.tpw:focus-visible { background: var(--hover); outline: none; }
 .tpl .tpw > span:not(.av) { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
 .tpl .tpw b, .tpl .tpw small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tpl small { font-size: 12px; color: var(--muted); }
+.tpl small { font-size: var(--t-fine); color: var(--muted); }
 .tpl button.tpw > svg, .tpl button.tpw > i { flex: none; width: 16px; color: var(--blue); }
 .tpl .ins, .tentry .ins { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); }
 .tpl .ins:hover, .tentry .ins:hover { background: var(--hover); color: var(--red); }
 .p-start { width: 288px; }
 .tdlg .wrhead .tpen { width: 36px; height: 36px; border-radius: 50%; }
-.tdlg .wrhead .tpen :is(svg, i) { width: 15px; height: 15px; font-size: 15px; }
+.tdlg .wrhead .tpen :is(svg, i) { width: 15px; height: 15px; font-size: var(--t-normal); }
 .tends { display: inline-flex; align-items: center; gap: 4px; }
 .tload { padding: 28px 20px; margin: 0; }
 .tload.long { min-height: min(56vh, 480px); }      /* its checklist is on its way: the window opens at about the size it will have */
@@ -133,35 +133,35 @@ button:hover > .tfree { color: var(--ink); }
 .tmeta .tcell { font-size: inherit; }
 .thome { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-width: 0; padding: 5px 0 2px; }
 .thome a { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.thome :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: 14px; line-height: 1; border-radius: 3px; }
+.thome :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: var(--t-medium); line-height: 1; border-radius: var(--r-line); }
 .thome small { flex-basis: 100%; }
-.treads { font-size: 14px; color: var(--muted); }
+.treads { font-size: var(--t-medium); color: var(--muted); }
 .treads .ic { width: 12px; height: 12px; }
 .tfolk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .tfolk > span { display: inline-flex; align-items: center; gap: 6px; }
 .tmeta .tnot { color: var(--muted); }
 .tabout { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
-.tabout a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 500; }
+.tabout a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-medium); font-weight: 500; }
 .tabout a:hover { background: var(--hover); }
-.tabout :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: 14px; border-radius: 3px; }
+.tabout :is(svg, i, img, .cve) { flex: none; width: 15px; height: 15px; font-size: var(--t-medium); border-radius: var(--r-line); }
 /* its tabs stay in sight while a long checklist goes by, and so does what comes next, at the foot */
 .ttabs { position: sticky; top: var(--headh, 61px); z-index: 2; display: flex; gap: 2px; margin: 10px -20px 0; padding: 0 12px; overflow-x: auto; scrollbar-width: none; background: var(--bg); border-block: 1px solid var(--line); }
-.ttabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 13px 10px 10px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ttabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 13px 10px 10px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--t-normal); font-weight: 500; white-space: nowrap; cursor: pointer; }
 .ttabs button:hover { color: var(--ink); }
 .ttabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-color: var(--yellow); }
-.ttabs :is(svg, i) { width: 14px; height: 14px; font-size: 14px; }
-.ttabs small { font-size: 13px; font-weight: 400; color: var(--muted); }
-.ttabs small .ttime { font: 500 12.5px var(--mono); }
+.ttabs :is(svg, i) { width: 14px; height: 14px; font-size: var(--t-medium); }
+.ttabs small { font-size: var(--t-small); font-weight: 400; color: var(--muted); }
+.ttabs small .ttime { font: 500 var(--t-fine) var(--mono); }
 .ttabp { min-height: 160px; padding: 14px 0 24px; }
 .tfoot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 -20px; padding: 12px 20px; background: var(--bg); border-top: 1px solid var(--line); }
-.tfoot p { margin: 0; font-size: 14.5px; line-height: 1.35; }
+.tfoot p { margin: 0; font-size: var(--t-medium); line-height: 1.35; }
 .tfoot .btn { flex: none; }
 .tfoot .btn.s-finished { background: var(--green); border-color: var(--green); color: #fff; }
 .tfoot .btn :is(svg, i) { fill: currentColor; color: inherit; }
 .ribbons { position: fixed; inset: 0; z-index: 999; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; pointer-events: none; }
 .tsec { padding: 14px 0 8px; border-top: 1px solid var(--line); }
-.tsec h3 { margin: 0 0 10px; font-size: 16px; }
-.tsec h3 span { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.tsec h3 { margin: 0 0 10px; font-size: var(--t-body); }
+.tsec h3 span { margin-left: 6px; font-size: var(--t-medium); font-weight: 400; color: var(--muted); }
 .tsteps, .tcoms, .thist { list-style: none; margin: 0; padding: 0; }
 .tstep { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; align-items: start; padding: 3px 0 3px calc(var(--d, 0) * 24px); }
 .tstep > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 4px; }
@@ -169,55 +169,55 @@ button:hover > .tfree { color: var(--ink); }
 .tstep > div > a:hover { text-decoration: underline; }
 .tstep.sub > div > a { font-weight: 700; }
 .tstep.area > div > a { font-weight: 700; }
-.tstep.next { background: color-mix(in srgb, var(--sky) 9%, transparent); border-radius: 8px; }
-.tnext { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; background: var(--sky); color: #fff; font: 600 11px/18px var(--mono); }
+.tstep.next { background: color-mix(in srgb, var(--sky) 9%, transparent); border-radius: var(--r-small); }
+.tnext { display: inline-flex; align-items: center; padding: 0 7px; border-radius: var(--r-button); background: var(--sky); color: #fff; font: 600 var(--t-label)/18px var(--mono); }
 .tterm { display: inline-flex; align-items: center; gap: 5px; }
-.tterm .ic, .tterm i, .tterm .cve { width: 13px; height: 13px; font-size: 13px; line-height: 1; }
+.tterm .ic, .tterm i, .tterm .cve { width: 13px; height: 13px; font-size: var(--t-small); line-height: 1; }
 dd .tterm b { font-weight: 600; }
 .tlive { flex: 1 1 100%; min-width: 0; align-items: baseline; }
 .tlive a { min-width: 0; overflow-wrap: anywhere; }
 .tstep small.late { color: var(--red); }
-.tbar { height: 6px; margin: -2px 0 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+.tbar { height: 6px; margin: -2px 0 10px; border-radius: var(--r-button); background: var(--soft); overflow: hidden; }
 .tbar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s; }
 .tsec > .hint { margin: 0 0 8px; }
 .tdlg form.ttimeform { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
 .ttimeform .err { flex-basis: 100%; margin: 0; }
 .ttimeform .err:empty { display: none; }
-.ttimeform label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
-.ttimeform .field { width: auto; padding: 6px 8px; font-size: 14px; }
+.ttimeform label { display: grid; gap: 3px; font-size: var(--t-fine); color: var(--muted); }
+.ttimeform .field { width: auto; padding: 6px 8px; font-size: var(--t-medium); }
 .ttimeform .btn { margin-left: auto; }
 .ttabp .hint { margin: 0 0 10px; }
-.ttabp .hint .ttime { font-size: 13px; vertical-align: middle; }
+.ttabp .hint .ttime { font-size: var(--t-small); vertical-align: middle; }
 .tentries, .twho { list-style: none; margin: 0; padding: 0; }
 .tentries { display: grid; gap: 8px; }
-.tentry { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 10px; align-items: center; min-height: 38px; font-size: 14px; }
-.tentry:has(> form) { display: block; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.tentry { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 10px; align-items: center; min-height: 38px; font-size: var(--t-medium); }
+.tentry:has(> form) { display: block; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: var(--r-field); }
 .tentry form.ttimeform { margin: 0; }
 .tentry .tends { justify-content: flex-end; }
 .tentry .who { display: grid; line-height: 1.3; }
-.tentry .who small { font-size: 12px; }
+.tentry .who small { font-size: var(--t-fine); }
 .twho { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 12px; }
-.twho li { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.twho li { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-medium); }
 .tstep.on > div > a, .tstep.off > div > a { color: var(--muted); text-decoration: line-through; }
-.tstep small { font-size: 12px; }
+.tstep small { font-size: var(--t-fine); }
 .tcoms { display: grid; gap: 14px; margin-bottom: 12px; }
 .tcom { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
 .tcom .text { margin-top: 2px; }
 .tcom .who .skb { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin: -5px -6px -5px auto; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-.tcom .who .skb:hover { background: var(--hover); color: var(--ink); } .tcom .who .skb.on { color: var(--green); } .tcom .who .skb :is(svg, i) { width: 14px; height: 14px; font-size: 14px; }
+.tcom .who .skb:hover { background: var(--hover); color: var(--ink); } .tcom .who .skb.on { color: var(--green); } .tcom .who .skb :is(svg, i) { width: 14px; height: 14px; font-size: var(--t-medium); }
 /* what is good to know at the home of a task */
 .tknows ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.tknows li { padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--yellow) 14%, transparent); font-size: 14.5px; line-height: 1.4; }
+.tknows li { padding: 9px 12px; border-radius: var(--r-row); background: color-mix(in srgb, var(--yellow) 14%, transparent); font-size: var(--t-medium); line-height: 1.4; }
 .tknows li > a { color: var(--ink); font-weight: 600; text-decoration: none; } .tknows li > a:hover { text-decoration: underline; }
 .tknows li p { margin: 3px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
-.tknows summary { padding: 8px 2px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.tknows summary { padding: 8px 2px; color: var(--muted); font-size: var(--t-medium); cursor: pointer; }
 .tcomform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .tcomform .hint, .tcomform .err, .tcomform .meant { grid-column: 1 / -1; margin: 0; }
 .tcomform .err:empty { display: none; }
 .thist { display: grid; gap: 10px; }
-.thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: 14px; line-height: 1.45; }
+.thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: var(--t-medium); line-height: 1.45; }
 .thist li > span { padding-top: 2px; overflow-wrap: anywhere; }
-.thist li > time { padding-top: 3px; font-size: 12.5px; white-space: nowrap; }
+.thist li > time { padding-top: 3px; font-size: var(--t-fine); white-space: nowrap; }
 .thist a { font-weight: 500; }
 .thist a:hover { text-decoration: underline; }
 
@@ -227,20 +227,20 @@ dd .tterm b { font-weight: 600; }
 @container (max-width: 790px) {
   .trow { grid-template-columns: 30px minmax(0, 1fr) 72px 112px 76px 116px; }
   .thead .tw, .trow .tw { display: none; }
-  .tsub { display: inline-flex; align-items: center; gap: 5px; flex-basis: 100%; font-size: 12px; color: var(--muted); }
+  .tsub { display: inline-flex; align-items: center; gap: 5px; flex-basis: 100%; font-size: var(--t-fine); color: var(--muted); }
   .tsub:empty { display: none; }
-  .tsub .wsi { width: 14px; height: 14px; font-size: 12px; }
-  .tsub svg, .tsub i { width: 12px; height: 12px; font-size: 12px; }
+  .tsub .wsi { width: 14px; height: 14px; font-size: var(--t-fine); }
+  .tsub svg, .tsub i { width: 12px; height: 12px; font-size: var(--t-fine); }
 }
 @container (max-width: 680px) { .trow { grid-template-columns: 30px minmax(0, 1fr) 112px 76px 116px; } .thead .tp, .trow .tp { display: none; } }
 @container (max-width: 580px) { .trow { grid-template-columns: 30px minmax(0, 1fr) 112px 116px; } .thead .tti, .trow .tti { display: none; } }
 @media (max-width: 600px) {
   .trow { grid-template-columns: 30px minmax(0, 1fr) auto; row-gap: 0; padding-block: 8px; }
   .trow .tp, .trow .tsa, .trow .tw, .trow .tti { display: none; }
-  .trow .td { grid-column: 2; grid-row: 2; font-size: 13px; }
+  .trow .td { grid-column: 2; grid-row: 2; font-size: var(--t-small); }
   .trow .td .tcell.none { display: none; }      /* no date yet: it is set in the task's window */
   .trow .ts { grid-column: 3; grid-row: 1 / span 2; }
-  .tstate { padding: 4px 9px 4px 7px; font-size: 12px; }
+  .tstate { padding: 4px 9px 4px 7px; font-size: var(--t-fine); }
   .tentry { grid-template-columns: 28px minmax(0, 1fr) auto; } .tentry > .tends { grid-column: 1 / -1; } .ttabs { margin-inline: -16px; padding-inline: 6px; } .ttabs button > :is(svg, i) { display: none; } .tfoot { margin-inline: -16px; padding-inline: 16px; }
 }
 .tdescsec .tdesc { white-space: normal; }
@@ -258,16 +258,16 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow > .tt { grid-area: t; min-width: 0; }
 .tmain .trow > .trdots { grid-area: m; position: static; margin: 0; }
 .tmain .trow .tsub { display: none; }
-.tmain .trow > .tinfo { grid-area: i; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; font-size: 13.5px; color: var(--muted); }
+.tmain .trow > .tinfo { grid-area: i; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; font-size: var(--t-small); color: var(--muted); }
 .tmain .trow > .tinfo > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; grid-column: auto; grid-row: auto; }
-.tmain .trow > .tinfo .tcell { display: inline-flex; align-items: center; gap: 5px; width: auto; max-width: 240px; padding: 2px 6px; margin-left: -6px; border-radius: 7px; }
+.tmain .trow > .tinfo .tcell { display: inline-flex; align-items: center; gap: 5px; width: auto; max-width: 240px; padding: 2px 6px; margin-left: -6px; border-radius: var(--r-mark); }
 .tmain .trow > .tinfo > span:has(> .tcell.none) { display: none; }      /* a field with nothing in it is set in the task's window, or its ⋯ */
 .tmain .trow > .tinfo .tcell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tmain .trow > .tinfo .tlab { font-size: 12.5px; }
+.tmain .trow > .tinfo .tlab { font-size: var(--t-fine); }
 .tmain .trow > .tinfo .tkey { color: var(--muted); }
-.tmain .trow > .tinfo .tkey .ic, .tmain .trow > .tinfo .tkey i { width: 12px; height: 12px; font-size: 12px; }
+.tmain .trow > .tinfo .tkey .ic, .tmain .trow > .tinfo .tkey i { width: 12px; height: 12px; font-size: var(--t-fine); }
 .tmain .trow > .tinfo .late { color: var(--red); }
-.tmain .trow > .tinfo .tstate { padding: 3px 9px 3px 7px; font-size: 12px; }
+.tmain .trow > .tinfo .tstate { padding: 3px 9px 3px 7px; font-size: var(--t-fine); }
 .tmain .trow > .tinfo > span.show:has(> .tcell) { display: inline-flex; }
 
 /* The second line of a task in fixed columns: status, due date, each the same width on every row whatever it
@@ -281,18 +281,18 @@ dd .tterm b { font-weight: 600; }
 @container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-s: 104px; --tcol-d: 100px; } }
 .tgroup h2 { padding: 0; }
 .tgroup h2 button { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; padding: 14px 8px 6px var(--at); border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }      /* its arrow stands behind its number, so the day itself is in line with the titles */
-.tgroup h2 button svg, .tgroup h2 button i { width: 11px; height: 11px; font-size: 11px; color: var(--muted); transition: transform .12s; }
+.tgroup h2 button svg, .tgroup h2 button i { width: 11px; height: 11px; font-size: var(--t-label); color: var(--muted); transition: transform .12s; }
 .tgroup.shut h2 button svg, .tgroup.shut h2 button i { transform: rotate(-90deg); }
 .tgroup.shut h2 button { padding-bottom: 12px; }
 .tlist > li { contain-intrinsic-block-size: auto 86px; }
 .sifts .tlist > li { content-visibility: auto; }      /* (a row out of sight while the box above is searched: as high as it last was) */
-.tmain .trow > .tinfo { flex-wrap: nowrap; gap: 4px 6px; font-size: 12.5px; overflow: hidden; }
+.tmain .trow > .tinfo { flex-wrap: nowrap; gap: 4px 6px; font-size: var(--t-fine); overflow: hidden; }
 .tmain .trow > .tinfo > span { gap: 3px; }
 .tmain .trow > .tinfo > span.ts { width: var(--tcol-s, 88px); }
 .tmain .trow > .tinfo > span.td { width: var(--tcol-d, 104px); }      /* room for the hour too: "Dec 15, 11a" */
 .tmain .trow > .tinfo > span.tw { flex: 0 1 auto; min-width: 0; }
 .tmain .trow > .tinfo .tcell { max-width: 150px; padding: 1px 4px; margin-left: -4px; gap: 3px; }
-.tmain .trow > .tinfo .tstate { padding: 2px 7px 2px 5px; font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmain .trow > .tinfo .tstate { padding: 2px 7px 2px 5px; font-size: var(--t-label); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trow { min-height: 46px; padding-block: 4px; }
 @container (max-width: 420px) { .tmain .trow > .tinfo { gap: 4px 5px; --tcol-s: 84px; --tcol-d: 94px; } }
 
@@ -303,7 +303,7 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow:not(.fin):not(.off) > .tinfo > span.td:has(> .tcell.f-due.none), .tmain .trow:not(.fin):not(.off) > .tinfo > span.td:not(.show):has(> .tcell.f-due.none) { display: inline-flex; visibility: visible; }
 .tmain .trow:not(.fin):not(.off) > .tinfo > span.td > .tcell.f-due.none { display: inline-flex; opacity: 1; color: var(--muted); }
 .tmain .trow > .tinfo > span.td > .tcell.f-due.none:hover, .tmain .trow > .tinfo > span.td > .tcell.f-due.none[aria-expanded="true"] { color: var(--ink); }
-.tmain .trow > .tinfo > span.td > .tcell.f-due.none .ic, .tmain .trow > .tinfo > span.td > .tcell.f-due.none i { width: 15px; height: 15px; font-size: 15px; }
+.tmain .trow > .tinfo > span.td > .tcell.f-due.none .ic, .tmain .trow > .tinfo > span.td > .tcell.f-due.none i { width: 15px; height: 15px; font-size: var(--t-normal); }
 .tmain .trow > .tinfo > span.tsa:has(time) { flex: none; width: var(--tcol-d, 104px); }
 .tmain .trow > .tinfo > span.tsa .tcell { max-width: none; white-space: nowrap; }
 .tform { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 8px; }
@@ -314,22 +314,22 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow.sel, .tmain .trow.sel:hover { --row: color-mix(in srgb, var(--blue) 13%, var(--bg)); background: var(--row); box-shadow: inset 3px 0 0 var(--blue); }
 .tselw input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .tmain .tgroup h2 { display: flex; align-items: flex-start; }
-.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; margin-top: 7px; border-radius: 9px; cursor: pointer; }      /* behind the name of the group, in line with its words: a folded heading is taller below, and the check does not move */
+.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; margin-top: 7px; border-radius: var(--r-small); cursor: pointer; }      /* behind the name of the group, in line with its words: a folded heading is taller below, and the check does not move */
 .tmain .tgroup h2 > .tgsel:hover { background: var(--hover); }
-.tmb .wsi { flex: none; width: 15px; height: 15px; font-size: 15px; color: inherit; }
-.tmb.tmall { margin-left: 6px; border-left: 1px solid color-mix(in srgb, var(--bg) 25%, transparent); border-radius: 0 11px 11px 0; padding-left: 14px; }
-.tmpanel { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; min-width: 260px; max-width: calc(100vw - 16px); max-height: min(60dvh, 460px); overflow: auto; padding: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
+.tmb .wsi { flex: none; width: 15px; height: 15px; font-size: var(--t-normal); color: inherit; }
+.tmb.tmall { margin-left: 6px; border-left: 1px solid color-mix(in srgb, var(--bg) 25%, transparent); border-radius: 0 var(--r-row) var(--r-row) 0; padding-left: 14px; }
+.tmpanel { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; min-width: 260px; max-width: calc(100vw - 16px); max-height: min(60dvh, 460px); overflow: auto; padding: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
 .tmpanel .tpoph:first-child { margin-top: 0; }
 .tmpanel .tmdue { display: flex; gap: 8px; }
 .tmpanel .tmdue .field { min-width: 0; }
 .tmpanel .tmws { position: static; display: block; min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; }
 .tmpanel .tmws button > :last-child:not(span) { margin-left: auto; color: var(--green); }
-.tmws small{margin-left:8px;font-size:12px;color:var(--muted)}
+.tmws small{margin-left:8px;font-size:var(--t-fine);color:var(--muted)}
 .tmws button:disabled{cursor:default;opacity:.6}
-.tmpanel .tpl small.dim { flex: none; font-size: 12px; white-space: nowrap; }
+.tmpanel .tpl small.dim { flex: none; font-size: var(--t-fine); white-space: nowrap; }
 .tmpanel .tcalb { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .tmain:has(> #tmass:not([hidden])) { padding-bottom: 84px; }
-@media (max-width: 690px) { .tmb.tmall { font-size: 13px; }
+@media (max-width: 690px) { .tmb.tmall { font-size: var(--t-small); }
 }
 
 /* ---------- a task's two lines ----------
@@ -338,11 +338,11 @@ dd .tterm b { font-weight: 600; }
    all that follows it is gray: an overdue date, a running clock, and a space's own picture drawn in gray tones. */
 .tmain .tlist .trow { grid-template-columns: 36px auto minmax(0, 1fr) 30px; grid-template-areas: "c t t m" "c p i i"; cursor: pointer; }
 .tmain .trow > .tselw { grid-area: c; align-self: stretch; display: flex; align-items: flex-start; justify-content: center; margin: -10px -10px -10px -16px; padding: 18px 14px 0 0; cursor: pointer; }
-.tmain .trow > .tselw:hover > input { border-radius: 3px; box-shadow: 0 0 0 6px var(--hover); }
+.tmain .trow > .tselw:hover > input { border-radius: var(--r-line); box-shadow: 0 0 0 6px var(--hover); }
 .tmain .tlist .trow > .tt { align-self: start; padding: 3px 0; }      /* the first line of a long title stays beside its check */
 .tmain .tlist .trow > .trdots { align-self: start; }
 .tmain .tlist .trow > .tp { grid-area: p; display: flex; min-width: 0; }
-.tmain .tlist .trow > .tp > .tcell { max-width: none; min-height: 0; margin: 0; padding: 0; border-radius: 11px; }
+.tmain .tlist .trow > .tp > .tcell { max-width: none; min-height: 0; margin: 0; padding: 0; border-radius: var(--r-row); }
 .tmain .tlist .trow > .tp .tfree { width: 22px; height: 22px; }
 .tmain .tlist .trow > .tinfo { grid-area: i; }
 .tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo > :not(.ts), .tmain .tlist .trow > .tinfo > :not(.ts) * { color: var(--muted); }
@@ -360,37 +360,37 @@ dd .tterm b { font-weight: 600; }
 .tmain .tlist .trow > .tinfo > span.tw > .tcell > .wsi { flex: none; }
 /* A task's steps as a checklist: a box, the title and the step's own words, photos and videos, and when it was checked at the
    far right; a press anywhere on the line checks it */
-.tstep.tck { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 6px); border-radius: 10px; }
+.tstep.tck { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 4px; padding: 8px 8px 8px calc(var(--d, 0) * 24px + 6px); border-radius: var(--r-row); }
 .tstep.tck.can { cursor: pointer; }
 /* A step that asks something, answered in the checklist: its photos, its choices with the words a choice asks for, and
    Send; once sent, who answered and the way to the comment that holds it */
-.tans, .dlg.tdlg form.tans { flex-basis: 100%; display: grid; gap: 10px; margin: 8px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, transparent); cursor: default; }
+.tans, .dlg.tdlg form.tans { flex-basis: 100%; display: grid; gap: 10px; margin: 8px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--card, transparent); cursor: default; }
 .tansfiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tansfiles .btn { cursor: pointer; }
 .tansthumbs { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
 .tansthumbs:empty { display: none; }
-.tansthumbs img, .tansfile { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; }
+.tansthumbs img, .tansfile { width: 56px; height: 56px; object-fit: cover; border-radius: var(--r-small); border: 1px solid var(--line); display: grid; place-items: center; }
 .tansopts { display: grid; gap: 6px; }
 .tansopt { display: flex; align-items: center; gap: 8px; cursor: pointer; line-height: 1.3; }
 .tansopt input { width: 18px; height: 18px; margin: 0; accent-color: var(--sky); flex: none; }
-.tansdet, .tansval { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; resize: vertical; }
+.tansdet, .tansval { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-small); background: transparent; color: inherit; resize: vertical; }
 .tansdet { margin: -2px 0 4px 26px; width: calc(100% - 26px); }
 .tansfoot { display: flex; align-items: center; gap: 10px; }
 .tansfoot .err:empty { display: none; }
 .tansfoot .err.soon { color: var(--muted); }
-.tansd { flex-basis: 100%; margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.tansd { flex-basis: 100%; margin: 4px 0 0; font-size: var(--t-medium); color: var(--muted); }
 .tansd svg.ic, .tansd i { color: var(--green); }
 .tstep.tck.can:hover { background: var(--hover); }
 .tstep.tck.next:hover { background: color-mix(in srgb, var(--sky) 14%, transparent); }
 .tstep.tck + .tstep.tck { margin-top: 2px; }
 .tckbox { width: 20px; height: 20px; margin: 0; accent-color: var(--green); cursor: pointer; }
 .tckbox:disabled { cursor: default; opacity: .75; }
-.tckat { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding-left: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.tckat { display: inline-flex; align-items: center; gap: 6px; min-height: 20px; padding-left: 8px; font-size: var(--t-fine); color: var(--muted); white-space: nowrap; }
 .tstep.tck > .tckmain { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-top: 0; min-width: 0; }
-.tcktitle { font-weight: 600; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.tcktitle { font-weight: 600; font-size: var(--t-normal); line-height: 1.35; overflow-wrap: anywhere; }
 .tstep.tck.area .tcktitle { font-weight: 700; }
 .tstep.tck.on .tcktitle, .tstep.tck.off .tcktitle { color: var(--muted); text-decoration: line-through; }
-.tckbody { flex: 1 1 100%; min-width: 0; margin-top: 2px; font-size: 14px; color: var(--ink); }
+.tckbody { flex: 1 1 100%; min-width: 0; margin-top: 2px; font-size: var(--t-medium); color: var(--ink); }
 .tstep.tck.on .tckbody { color: var(--muted); }
 .tckbody p { margin: 0 0 6px; }
 .tckbody p:last-child { margin-bottom: 0; }
@@ -404,20 +404,20 @@ dd .tterm b { font-weight: 600; }
 .ttells { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .ttells .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 1 auto; }
 .tslists { display: grid; gap: 2px; }
-.tslists a { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; font-size: 15px; }
+.tslists a { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: var(--r-row); font-size: var(--t-normal); }
 .tslists a:hover { background: var(--hover); }
 .tslists a[aria-current] { background: var(--soft); font-weight: 700; }
 .tslists a > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tslists a > b { flex: none; padding-right: 2px; color: var(--muted); font: 500 12px var(--mono); }
+.tslists a > b { flex: none; padding-right: 2px; color: var(--muted); font: 500 var(--t-fine) var(--mono); }
 .twshd { display: flex; align-items: center; justify-content: space-between; margin: 16px 10px 4px; }
-.twshd h2 { margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; }
+.twshd h2 { margin: 0; color: var(--muted); font-size: var(--t-small); font-weight: 500; }
 .twshd h2 a:hover { color: var(--ink); text-decoration: underline; }
-.twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.twsplus { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--r-button); color: var(--muted); font-size: var(--t-fine); font-weight: 700; letter-spacing: .02em; }
 .twsplus:hover { background: var(--hover); color: var(--ink); }
 .twsplus .ic { width: 11px; height: 11px; }
 .tsrow { position: relative; display: flex; align-items: center; }
 .tsrow > .tsgo { flex: 1; }
-.tstree .tsrow { gap: 0; min-height: 0; padding: 0 0 0 calc(var(--d, 0) * var(--step)); border-radius: 10px; }
+.tstree .tsrow { gap: 0; min-height: 0; padding: 0 0 0 calc(var(--d, 0) * var(--step)); border-radius: var(--r-row); }
 .tsrow .tdots { position: absolute; right: 3px; width: 26px; height: 26px; opacity: 0; }
 .tsrow:hover .tdots, .tsrow .tdots:focus-visible, .tsrow .tdots[aria-expanded="true"] { opacity: 1; }
 .tsrow:has(.tdots):hover .tsgo > b, .tsrow:has(.tdots[aria-expanded="true"], .tdots:focus-visible) .tsgo > b { visibility: hidden; }
@@ -425,15 +425,15 @@ dd .tterm b { font-weight: 600; }
 @media (min-width: 861px) {
   .f2 .tslists a, .f2 .tsrow > .tsgo { position: relative; justify-content: center; padding: 9px 6px; }
   .f2 .tslists a > span, .f2 > .tside .twshd > *, .f2 .tsrow > :not(.tsgo) { display: none; }
-  .f2 .tslists a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); font-size: 10.5px; line-height: 15px; text-align: center; visibility: visible !important; }
+  .f2 .tslists a > b { position: absolute; right: -4px; top: 0; min-width: 17px; padding: 0 4px; border: 1px solid var(--line); border-radius: var(--r-small); background: var(--soft); font-size: var(--t-tiny); line-height: 15px; text-align: center; visibility: visible !important; }
   .f2 > .tside .twshd { margin: 10px 0 8px; border-top: 1px solid var(--line); } .f2 .tstree .tsrow { padding: 0; } .f2 .tsgo > .wsi { translate: calc(var(--d, 0) * var(--step)) 0; scale: calc(1 - var(--d, 0) * .11); }
 }
 /* a narrow window, such as a phone: the search and the button before it share one line, the lists and the spaces open under that button, and what is over the tasks of a space is its three lists alone */
 @media (max-width: 860px) {
   .tfindrow { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px var(--at); } .tfindrow > .tfind { flex: 1 1 0; min-width: 0; margin: 0; }
-  .tstog { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 54%; min-height: 37px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; }
-  .tstog > span:not(.wsi) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .tstog > :is(svg, i) { flex: none; width: 14px; height: 14px; font-size: 14px; }
-  .tstog > :last-child { width: 10px; height: 10px; font-size: 10px; } .tstog[aria-expanded="true"] { background: var(--hover); } .tstog[aria-expanded="true"] > :last-child { rotate: 180deg; }
+  .tstog { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 54%; min-height: 37px; padding: 5px 12px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-medium); font-weight: 600; }
+  .tstog > span:not(.wsi) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .tstog > :is(svg, i) { flex: none; width: 14px; height: 14px; font-size: var(--t-medium); }
+  .tstog > :last-child { width: 10px; height: 10px; font-size: var(--t-tiny); } .tstog[aria-expanded="true"] { background: var(--hover); } .tstog[aria-expanded="true"] > :last-child { rotate: 180deg; }
   .twshead { padding: 2px 10px 4px var(--at); } .twshead > :not(.twstabs) { display: none; }
   .tslists a { min-height: 42px; } .twshd { margin-top: 8px; }
   .tstree .tsrow { min-height: 42px; padding-right: 32px; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
@@ -447,18 +447,18 @@ dd .tterm b { font-weight: 600; }
   .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .td.tspan { grid-column: 2 / span 2; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }
 }
 /* a task that repeats: a small sign beside its due date, and in its window a press on how often, with the ones before and after it */
-.trep { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); } .trep :is(svg, i) { width: 11px; height: 11px; font-size: 11px; }
-.trepb { max-width: 100%; } .tmeta .u[data-topen] { margin-left: 8px; font-size: 13.5px; color: var(--muted); text-decoration: underline; }
+.trep { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); } .trep :is(svg, i) { width: 11px; height: 11px; font-size: var(--t-label); }
+.trepb { max-width: 100%; } .tmeta .u[data-topen] { margin-left: 8px; font-size: var(--t-small); color: var(--muted); text-decoration: underline; }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
-.toff { color: var(--red); font-size: 12.5px; }
+.toff { color: var(--red); font-size: var(--t-fine); }
 td .toff, dd .toff { display: block; margin-top: 2px; }
 /* what the tasks of a space go by (3897375.page.rules.js) */
 /* what makes tasks by itself, and where its tasks go: the window behind the gear (3897375.page.makers.js) */
 .tmakers ul { margin: 0; padding: 0; list-style: none; } .tmakers li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); } .tmakers li:first-child { border-top: 0; }
-.tmwho { display: flex; align-items: flex-start; gap: 10px; min-width: 0; } .tmwho > span { display: grid; gap: 2px; min-width: 0; } .tmwho a { color: inherit; } .tmwho small, .tmakers li > small { color: var(--muted); font-size: 13px; } .tmwho small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.tmto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .tmto .field { flex: 1 1 200px; max-width: 320px; } .tmto small { flex: 1 1 100%; color: var(--muted); font-size: 13px; }
+.tmwho { display: flex; align-items: flex-start; gap: 10px; min-width: 0; } .tmwho > span { display: grid; gap: 2px; min-width: 0; } .tmwho a { color: inherit; } .tmwho small, .tmakers li > small { color: var(--muted); font-size: var(--t-small); } .tmwho small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tmto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .tmto .field { flex: 1 1 200px; max-width: 320px; } .tmto small { flex: 1 1 100%; color: var(--muted); font-size: var(--t-small); }
 .tmin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 4px; } .tmin .field { flex: 1 1 200px; max-width: 360px; }
 .tcog { margin-left: 8px; }
 .trules ul { margin: 0; padding: 0; list-style: none; } .trules li { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); } .trules li:first-child { border-top: 0; padding-top: 4px; }
-.trules li > div { display: grid; flex: 1; gap: 6px; min-width: 0; } .trules li > div > a { font-weight: 600; color: inherit; } .trules li.off > div > a { color: var(--muted); } .trules small { color: var(--muted); font-size: 13.5px; line-height: 1.45; } .trules .lmesw { margin-top: 2px; }
-.trules label { display: flex; align-items: center; gap: 10px; font-size: 14px; } .trules label .field { width: 84px; } .trules small .u { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.trules li > div { display: grid; flex: 1; gap: 6px; min-width: 0; } .trules li > div > a { font-weight: 600; color: inherit; } .trules li.off > div > a { color: var(--muted); } .trules small { color: var(--muted); font-size: var(--t-small); line-height: 1.45; } .trules .lmesw { margin-top: 2px; }
+.trules label { display: flex; align-items: center; gap: 10px; font-size: var(--t-medium); } .trules label .field { width: 84px; } .trules small .u { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

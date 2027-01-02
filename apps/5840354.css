@@ -6,15 +6,15 @@
 .vlist li { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .vlist .vmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .vlist .vmain b, .vlist .vmain .dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vlist .vmain .dim { font-size: 13px; }
-.vlist .vsecret { margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--soft); font: 500 13.5px/1.4 var(--mono); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.vlist .vmain .dim { font-size: var(--t-small); }
+.vlist .vsecret { margin-top: 4px; padding: 6px 8px; border-radius: var(--r-mark); background: var(--soft); font: 500 var(--t-small)/1.4 var(--mono); white-space: pre-wrap; word-break: break-all; user-select: all; }
 .vlist .btn { flex: none; }
-.vlock { display: flex; gap: 18px; align-items: flex-start; margin: 4px 16px 18px; padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); }
-.vlock .vart { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: 24px; }
-.vlock h2 { margin: 0 0 4px; font-size: 20px; }
+.vlock { display: flex; gap: 18px; align-items: flex-start; margin: 4px 16px 18px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-window); background: var(--soft); }
+.vlock .vart { flex: none; width: 56px; height: 56px; border-radius: var(--r-card); display: grid; place-items: center; background: var(--ink); color: var(--bg); font-size: var(--t-large); }
+.vlock h2 { margin: 0 0 4px; font-size: var(--t-title); }
 .vlock p { margin: 0 0 14px; color: var(--muted); max-width: 60ch; }
 .vways { margin: 0 16px 40px; }
-.vways h3 { margin: 0 0 10px; font-size: 16px; }
+.vways h3 { margin: 0 0 10px; font-size: var(--t-body); }
 .vways li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
 .vways li + li { border-top: 1px solid var(--line); }
 @media (max-width: 560px) { .vlist li { flex-wrap: wrap; } .vlist .vmain { flex-basis: 100%; } }

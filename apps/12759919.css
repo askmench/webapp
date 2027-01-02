@@ -4,24 +4,24 @@
 .awfind { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin: 12px 0; }
 .awhead { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; min-width: 0; }
 .awhead > div { flex: 1; min-width: 0; }
-.awhead h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.awhead h2 { margin: 0; font-size: var(--t-title); overflow-wrap: anywhere; }
 .awhead p { margin: 2px 0 0; }
 .awdays { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
 .awscroll { overflow-x: auto; }
-.awt { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.awt { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--t-medium); }
 .awt th, .awt td { padding: 10px 10px 10px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-line; }
 .awt thead th { border-top: 0; color: var(--muted); font-weight: 500; }
 .awt th:first-child { width: 24%; font-weight: 500; }
 .awt del, .awtext del { text-decoration-color: var(--red); text-decoration-thickness: 1.5px; }
-.awt ins, .awtext ins { text-decoration: none; background: color-mix(in srgb, var(--blue) 20%, transparent); border-radius: 3px; }
+.awt ins, .awtext ins { text-decoration: none; background: color-mix(in srgb, var(--blue) 20%, transparent); border-radius: var(--r-line); }
 .awone { display: block; white-space: pre-line; }
 .awpics { display: flex; flex-wrap: wrap; gap: 6px; }
-.awpic { width: 72px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
-.awd { display: grid; grid-template-columns: minmax(110px, 24%) minmax(0, 1fr); margin: 0; font-size: 14px; }
+.awpic { width: 72px; height: 54px; object-fit: cover; border-radius: var(--r-small); border: 1px solid var(--line); display: block; }
+.awd { display: grid; grid-template-columns: minmax(110px, 24%) minmax(0, 1fr); margin: 0; font-size: var(--t-medium); }
 .awd dt, .awd dd { margin: 0; padding: 8px 10px 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .awd dt { font-weight: 500; }
 .awps { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.awp { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; color: inherit; }
+.awp { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-button); font-size: var(--t-small); color: inherit; }
 .awps .over .awp { text-decoration: line-through; border-color: var(--red); }
 .awps .new .awp { border-color: var(--blue); }
 .awin { margin: 12px 0 0; }
@@ -31,5 +31,5 @@
   .awfind { grid-template-columns: minmax(0, 1fr) auto; } .awfind [name="of"] { grid-column: 1 / -1; }
   .awhead { flex-wrap: wrap; } .awtwo { grid-template-columns: minmax(0, 1fr); }
   .awt thead { display: none; } .awt, .awt tbody, .awt tr, .awt th, .awt td { display: block; width: auto; } .awt th:first-child { width: auto; padding-bottom: 2px; } .awt td { border-top: 0; padding-top: 0; }
-  .awt td::before { content: attr(data-l); display: block; color: var(--muted); font-size: 12px; }
+  .awt td::before { content: attr(data-l); display: block; color: var(--muted); font-size: var(--t-fine); }
 }

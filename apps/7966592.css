@@ -1,17 +1,17 @@
 .rp .rphead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 16px 12px; }
-.rp .rphead b { min-width: 172px; font-size: 20px; font-weight: 700; text-align: center; }
-.rp .rphead small { color: var(--muted); font-size: 13px; }
-.rp .rpgo { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); font-size: 13px; }
+.rp .rphead b { min-width: 172px; font-size: var(--t-title); font-weight: 700; text-align: center; }
+.rp .rphead small { color: var(--muted); font-size: var(--t-small); }
+.rp .rpgo { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); font-size: var(--t-small); }
 .rp .rpgo:hover { background: var(--hover); }
 .rp .rpgo svg { width: 13px; height: 13px; fill: currentColor; }
 .rp .rpof { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .rp .rpch { font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp .rpch.up { color: var(--green); }
 .rp .rpch.down { color: var(--red); }
-.rppaid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 12px 16px; font-size: 13.5px; }
+.rppaid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 12px 16px; font-size: var(--t-small); }
 .rppaid > span:first-child { margin-right: 4px; color: var(--muted); }
 .rppaid > span:first-child a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
-.rppaid .pfchip::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--green); }
+.rppaid .pfchip::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-line); background: var(--green); }
 .rppaid .pay-late::before { background: var(--red); }
 .rppaid .pay-now::before { background: var(--amber); }
 .rppaid .pay-wait::before { background: var(--chart7); }
@@ -21,7 +21,7 @@
 .rp .rptable .rp-income { font-weight: 600; }
 .rpfull { display: inline-grid; grid-template-columns: 38px minmax(60px, 110px); align-items: center; gap: 8px; }
 .rpfull .pcb { margin: 0; }
-.rpleft h2 { margin: 0; padding: 18px 16px 6px; font-size: 16px; font-weight: 700; }
+.rpleft h2 { margin: 0; padding: 18px 16px 6px; font-size: var(--t-body); font-weight: 700; }
 .rpleft .hint .u { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .rp .rptable .rp-left { font-weight: 600; }
 .rp .rptable .rpless { color: var(--red); }

@@ -4,15 +4,15 @@
    the days and the totals stay in sight */
 .tm .tmhead { margin: 0; padding: 14px 16px 0; line-height: 1.5; }
 .tmlook { color: var(--warn); font-style: normal; }
-.tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+.tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: var(--t-fine); }
 .tmkey > span { display: inline-flex; align-items: center; gap: 5px; }
 .tmkey .tmk { cursor: default; }
 /* what else follows a stay: each kind with what it comes to, and the press that begins it. In the calendar it is its picture alone */
 #tmworks:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px; padding: 0 16px 12px; }
-.tmwork { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; line-height: 1.45; }
+.tmwork { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); font-size: var(--t-small); line-height: 1.45; }
 .tmwork > i, .tmwork > img { flex: none; margin-top: 3px; color: var(--muted); }
 .tmwork > div { flex: 1 1 auto; min-width: 0; }
-.tmwork p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.tmwork p { margin: 2px 0 0; color: var(--muted); font-size: var(--t-fine); }
 .tmwork .btn { flex: none; }
 .tmk.tmw { min-width: 0; }
 .tm { --tmn: 141px; --tm-intents: 173px; --tm-entities: 212px; --tmd: 50px; --tmt: 40px; }
@@ -27,7 +27,7 @@
 /* (what room is left goes to the names there, and to the days everywhere else) */
 .tmtight .tmcal .tmcd { width: var(--tmd); }
 .tmtight .tmcal .tmcn { width: auto; }
-.tmcal th, .tmcal td { height: 24px; padding: 2px 0; border-bottom: 1px solid var(--line); background: var(--bg); font-size: 11.5px; font-weight: 400; line-height: 1.2; text-align: center; white-space: nowrap; }
+.tmcal th, .tmcal td { height: 24px; padding: 2px 0; border-bottom: 1px solid var(--line); background: var(--bg); font-size: var(--t-label); font-weight: 400; line-height: 1.2; text-align: center; white-space: nowrap; }
 .tmcal .we { background: color-mix(in srgb, var(--muted) 7%, var(--bg)); }
 .tmcal .tmt { font-weight: 600; }
 .tmcal .tmz { color: var(--muted); font-weight: 400; }
@@ -38,15 +38,15 @@
 .tmcal .tmf div { flex-wrap: wrap; gap: 1px 6px; }
 .tmcal .tmn button, .tmcal .tmf a { display: flex; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .tmcal .tmn button { font-weight: 600; }
-.tmcal .tmf div > * { max-width: 100%; box-sizing: border-box; font-size: 10.5px; }
+.tmcal .tmf div > * { max-width: 100%; box-sizing: border-box; font-size: var(--t-tiny); }
 /* a name with no room is cut in its middle, then from its left: its end says which it is */
 .tmcal .tmn button > *, .tmcal .tmf a > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .tmcal .tmn button b, .tmcal .tmf a b { flex: none; font-weight: inherit; direction: rtl; text-align: left; }
 .tmcal .tmn button:hover, .tmcal .tmf a:hover { color: var(--blue); text-decoration: underline; }
-.tmcal .tmn small { color: var(--muted); font-size: 10.5px; }
+.tmcal .tmn small { color: var(--muted); font-size: var(--t-tiny); }
 .tmcal .tmoff .tmn button { color: var(--muted); font-weight: 500; }
-.tmcal thead th { position: sticky; top: var(--tmtop, 0px); z-index: 2; height: 38px; font-weight: 600; font-size: 11px; line-height: 1.25; }
-.tmcal thead th small { display: block; color: var(--muted); font-size: 10.5px; font-weight: 500; }
+.tmcal thead th { position: sticky; top: var(--tmtop, 0px); z-index: 2; height: 38px; font-weight: 600; font-size: var(--t-label); line-height: 1.25; }
+.tmcal thead th small { display: block; color: var(--muted); font-size: var(--t-tiny); font-weight: 500; }
 .tmcal thead .today, .tmcal thead .today small { color: var(--blue); }
 .tmcal thead .tmn small { display: inline; }
 .tmcal .tmend th, .tmcal .tmend td { position: sticky; bottom: var(--tmend, 0px); z-index: 2; height: 30px; border-top: 1px solid var(--line); background: var(--soft); font-weight: 600; }
@@ -59,7 +59,7 @@
 .tmtwo .tmcal tr { display: flex; flex-wrap: wrap; }
 .tmtwo .tmcal tr > * { position: static; box-sizing: border-box; flex: 1 1 var(--tmd); min-width: 0; height: auto; min-height: 23px; }
 .tmtwo .tmcal tr > .tmn, .tmtwo .tmcal tr > .tmf { min-height: 18px; padding-top: 4px; border-bottom: 0; }
-.tmtwo .tmcal tr > .tmn { flex: 0 0 37%; font-size: 11px; }
+.tmtwo .tmcal tr > .tmn { flex: 0 0 37%; font-size: var(--t-label); }
 .tmtwo .tmcal tr > .tmf { flex: 0 0 calc(63% / var(--tmsays)); }
 .tmtwo .tmcal tr > .tmt { flex: 0 0 var(--tmt); line-height: 19px; }
 .tmtwo .tmcal thead, .tmtwo .tmcal .tmend { position: sticky; top: var(--tmtop, 0px); z-index: 3; }
@@ -67,9 +67,9 @@
 .tmtwo .tmcal .tmend tr > .tmf { display: none; }
 .tmtwo .tmcal .tmend tr > .tmn { flex-basis: 100%; }
 /* a task in its day; two of one day stand one under the other */
-.tmk { display: flex; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; width: max-content; min-width: 40px; height: 19px; margin: 0 auto; padding: 0 2px; border: 0; border-radius: 5px; background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.tmk { display: flex; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; width: max-content; min-width: 40px; height: 19px; margin: 0 auto; padding: 0 2px; border: 0; border-radius: var(--r-mark); background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); font: 600 var(--t-label)/1 var(--font); font-variant-numeric: tabular-nums; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .tmk + .tmk { margin-top: 2px; }
-.tmk :is(.ic, i) { flex: none; width: 8px; height: 8px; font-size: 8px; line-height: 1; fill: currentColor; }
+.tmk :is(.ic, i) { flex: none; width: 8px; height: 8px; font-size: var(--t-smallest); line-height: 1; fill: currentColor; }
 .tmk.working { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
 .tmk.finished { background: color-mix(in srgb, var(--green) 13%, transparent); color: var(--green); }
 .tmk.cancelled { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); text-decoration: line-through; }
@@ -80,23 +80,23 @@
 .tmk b, .tmcal thead b { display: none; font-weight: inherit; }
 .tmshort .tmk b, .tmshort .tmcal thead b { display: inline; }
 .tmshort .tmk span, .tmshort .tmcal thead th:not(.tmn) span { display: none; }
-.tmtight .tmcal thead th { font-size: 10px; }
-.tmtight .tmcal thead :is(.tmn, .tmf, .tmt) { font-size: 11px; }
-.tmtight .tmcal .tmk { min-width: 35px; padding: 0; font-size: 10.5px; letter-spacing: -.01em; }
+.tmtight .tmcal thead th { font-size: var(--t-tiny); }
+.tmtight .tmcal thead :is(.tmn, .tmf, .tmt) { font-size: var(--t-label); }
+.tmtight .tmcal .tmk { min-width: 35px; padding: 0; font-size: var(--t-tiny); letter-spacing: -.01em; }
 .tmtight .tmcal .tmk:not(.shut, .moved) :is(.ic, i), .tmtight .tmcal .tmk.moved span { display: none; }
 .tmtight .tmcal .tmk.moved b { display: inline; }
-.tmshort .tmk { min-width: 16px; padding: 0 1px; font-size: 10.5px; }
+.tmshort .tmk { min-width: 16px; padding: 0 1px; font-size: var(--t-tiny); }
 .tmshort .tmcal .tmk:not(.shut, .moved) :is(.ic, i), .tmshort .tmcal .tmk.moved b { display: none; }
 /* what one of them says, whole */
 .tmcard > p { margin: 0; overflow-wrap: anywhere; }
 .tmcard > p + p { margin-top: 8px; }
-.tmcard small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.tmcard small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--t-fine); }
 .tmcard small i { color: var(--st); font-style: normal; font-weight: 600; }
 .tmcard a, .tmcard button { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer; }
 .tmcard a:hover, .tmcard button:hover { text-decoration: underline; }
 .tmcard .ic { width: 12px; height: 12px; fill: currentColor; }
 @media (max-width: 640px) {
-  .tmcal thead th:not(.tmn) small { font-size: 9.5px; }
+  .tmcal thead th:not(.tmn) small { font-size: var(--t-smallest); }
   /* (a name is said whole, on as many lines as it takes) */
   .tmtwo .tmcal .tmf a { display: block; white-space: normal; overflow-wrap: anywhere; }
   .tmtwo .tmcal .tmf a > * { white-space: inherit; }

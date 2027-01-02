@@ -1,9 +1,9 @@
-.refl { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.refl { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .refl li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 8px 12px; }
 .refl li + li { border-top: 1px solid var(--line); }
 .refl a:hover b { text-decoration: underline; }
-.mk { display: block; min-width: 34px; padding: 3px 0; text-align: center; border-radius: 7px; background: var(--soft); font: 500 14px/1.2 var(--mono); }
-.refl em { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 12px; color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
+.mk { display: block; min-width: 34px; padding: 3px 0; text-align: center; border-radius: var(--r-mark); background: var(--soft); font: 500 var(--t-medium)/1.2 var(--mono); }
+.refl em { margin-left: 8px; padding: 1px 8px; border-radius: var(--r-button); font-style: normal; font-size: var(--t-fine); color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
 .refl em.out { color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
 .refl .gone b { color: var(--muted); text-decoration: line-through; }
 .refs { margin: 14px 16px; }
@@ -14,74 +14,74 @@
 .refs .li { align-items: start; }
 .uppre { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .uppre:empty { display: none; }
-.uppre figure { position: relative; margin: 0; width: 112px; height: 112px; border-radius: 10px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
+.uppre figure { position: relative; margin: 0; width: 112px; height: 112px; border-radius: var(--r-row); overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
 .uppre img, .uppre video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .uppre button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .68); color: #fff; cursor: pointer; }
-.uppre button svg, .uppre button i { width: 11px; height: 11px; font-size: 11px; }
+.uppre button svg, .uppre button i { width: 11px; height: 11px; font-size: var(--t-label); }
 .uppre button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.write .reto { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 14px; color: var(--muted); }
-.write .reto svg, .write .reto i { width: 13px; height: 13px; font-size: 13px; }
-.tagsay { margin: 6px 2px 0; font-size: 13px; font-weight: 600; color: var(--muted); min-height: 18px; overflow-wrap: anywhere; }
+.write .reto { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--t-medium); color: var(--muted); }
+.write .reto svg, .write .reto i { width: 13px; height: 13px; font-size: var(--t-small); }
+.tagsay { margin: 6px 2px 0; font-size: var(--t-small); font-weight: 600; color: var(--muted); min-height: 18px; overflow-wrap: anywhere; }
 .tagsay.yes { color: var(--green); }
 .tagsay.no { color: var(--red); }
 /* under the hashtag of an intent being named: what its writer's AI suggests for it, and the other hashtag one press away */
 .tagai .hint { margin: 6px 0 4px; }
 .tagby { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.tagby > i, .tagby > .ic { color: var(--muted); font-size: 12px; }
+.tagby > i, .tagby > .ic { color: var(--muted); font-size: var(--t-fine); }
 .tagby .tagwhy { color: var(--muted); }
 .tagby .linkish { text-align: left; overflow-wrap: anywhere; }
 
 /* an AI app's versions: in the reference guide, and in its window */
-.gcount { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px 0 10px; border-radius: 999px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.gcount { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px 0 10px; border-radius: var(--r-button); color: var(--muted); font-size: var(--t-small); white-space: nowrap; }
 .gcount:hover { background: var(--hover); color: var(--ink); }
-.gcount svg, .gcount i { width: 11px; height: 11px; font-size: 11px; transition: transform .15s; }
+.gcount svg, .gcount i { width: 11px; height: 11px; font-size: var(--t-label); transition: transform .15s; }
 .gcount[aria-expanded="true"] { color: var(--ink); }
 .gcount[aria-expanded="true"] svg, .gcount[aria-expanded="true"] i { transform: rotate(180deg); }
 .gsub { margin: 0 0 6px 14px; padding-left: 8px; border-left: 2px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .gcount svg, .gcount i { transition: none; } }
 
 /* The composer: a poll's options and the intents of a thread */
-.pollset { min-width: 0; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
-.pollset legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 13px; color: var(--muted); }
+.pollset { min-width: 0; margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); }
+.pollset legend { display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: var(--t-small); color: var(--muted); }
 .pollset .popt { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-.pollset .popt input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
-.pollset .pollrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; }
+.pollset .popt input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-small); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-normal); }
+.pollset .pollrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: var(--t-small); }
 .uppre figure.voice audio { display: block; width: 100%; max-width: 420px; height: 40px; }
 .uppre figure.voice { width: 100%; max-width: 460px; height: auto; display: flex; align-items: center; gap: 8px; background: none; }
 .uppre figure.voice button { position: static; flex: none; }
 
 /* The four reference menus of the writing bar: one short list right under its button */
-.wdrop { width: min(300px, 100%); max-height: min(340px, 46vh); overflow-y: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
-.wdrop [role^="menuitem"], .wsets [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.wdrop { width: min(300px, 100%); max-height: min(340px, 46vh); overflow-y: auto; margin-top: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
+.wdrop [role^="menuitem"], .wsets [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--r-small); background: none; color: inherit; font: inherit; font-size: var(--t-medium); text-align: left; cursor: pointer; }
 .wdrop [role^="menuitem"]:hover, .wdrop [role^="menuitem"]:focus-visible, .wsets [role="menuitem"]:hover, .wsets [role="menuitem"]:focus-visible { background: var(--hover); }
 .wdrop [role^="menuitem"] > span:not(.wic) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wdrop code { flex: none; min-width: 30px; text-align: center; font: 500 14px/1.2 var(--mono); color: var(--muted); }
+.wdrop code { flex: none; min-width: 30px; text-align: center; font: 500 var(--t-medium)/1.2 var(--mono); color: var(--muted); }
 .wdrop .wic { flex: none; width: 22px; height: 22px; display: inline-grid; place-items: center; color: var(--muted); }
-.wdrop .wic svg, .wdrop .wic i { width: 17px; height: 17px; font-size: 16px; }
+.wdrop .wic svg, .wdrop .wic i { width: 17px; height: 17px; font-size: var(--t-body); }
 .wdrop .wic img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
-.wdrop .wic .cve { font-size: 16px; line-height: 1; }
-.wdrop small, .wsets small { flex: none; color: var(--muted); font-size: 12px; }
+.wdrop .wic .cve { font-size: var(--t-body); line-height: 1; }
+.wdrop small, .wsets small { flex: none; color: var(--muted); font-size: var(--t-fine); }
 .wdrop .wai { display: flex; align-items: center; gap: 2px; }
 .wdrop .wai > [role^="menuitem"] { flex: 1; min-width: 0; }
 .wdrop .gsub { margin: 0 0 4px 18px; }
-.wsets { margin-top: 8px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.wsets { margin-top: 8px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
 .wsets .wslist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.wsets .wslist [role="menuitem"] { width: auto; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 13.5px; gap: 6px; }
+.wsets .wslist [role="menuitem"] { width: auto; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); font-size: var(--t-small); gap: 6px; }
 
 /* ---------- an intent read before it is published: the things it names, each an entity to reference ---------- */
 .refs:empty { display: none; }
-.refs h3 { margin: 12px 0 2px; font-size: 14.5px; }
+.refs h3 { margin: 12px 0 2px; font-size: var(--t-medium); }
 .refs .hint { margin: 0 0 8px; }
 .refwait { display: flex; align-items: center; gap: 8px; margin: 10px 0 !important; }
 .refwait .pagespin { width: 14px; height: 14px; border-width: 2px; margin: 0; flex: none; }
 .reflist { display: grid; gap: 2px; margin-bottom: 10px; }
-.refrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.refrow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 8px; border-radius: var(--r-small); cursor: pointer; }
 .refrow:hover { background: var(--hover); }
 .refrow input { margin: 3px 0 0; accent-color: var(--ink); }
 .refwho { display: grid; min-width: 0; }
-.refwho b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.refwho span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.refrow i { font-style: normal; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.refwho b { font-weight: 600; font-size: var(--t-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refwho span { color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
+.refrow i { font-style: normal; font-size: var(--t-fine); padding: 2px 8px; border-radius: var(--r-button); white-space: nowrap; }
 .refrow i.refon { color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line)); }
 .refrow i.refnew { color: var(--muted); border: 1px dashed var(--line); }
 .refintents label { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
@@ -98,7 +98,7 @@
 .wline:hover .winfo { opacity: .85; }
 /* The AI commands, under the AI apps of the menu: the list's own name heads them, with its information button */
 .wdrop .whead { min-height: 30px; padding: 0 0 0 10px; }
-.wdrop .whead .wht { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: .01em; }
+.wdrop .whead .wht { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--t-fine); font-weight: 600; letter-spacing: .01em; }
 .wdrop .whead .wht > span:not(.wic) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The writing window's menu: the info icon stands at the far right of every line, and a line's count of versions, where it
@@ -109,33 +109,33 @@
 .wdrop .wai > .wline > .winfo { order: 2; }
 
 /* New Intent, the models of an AI app: how long each has been out, on the left of its information icon */
-.wdrop .wline > .wage { flex: none; min-width: 34px; padding: 2px 6px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: .02em; cursor: default; }
+.wdrop .wline > .wage { flex: none; min-width: 34px; padding: 2px 6px; border-radius: var(--r-button); background: var(--soft); color: var(--muted); font-size: var(--t-label); font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: .02em; cursor: default; }
 .wdrop .wline > .wage:hover, .wdrop .wline > .wage:focus-visible { color: var(--ink); outline: none; box-shadow: 0 0 0 1.5px var(--line); }
 
 /* New Intent, the AI menu: what the intent references is ticked in green, and unticked when it leaves the words */
 .wdrop [role^="menuitem"] > span.wsel { flex: none; display: inline-flex; align-items: center; overflow: visible; margin-left: -2px; margin-right: auto; color: var(--green); }
 .wdrop [data-insline].on > span:not(.wic):not(.wsel) { flex: 0 1 auto; }      /* the name takes its own width, so the tick sits right beside it */
-.wdrop [data-insline] .wsel svg, .wdrop [data-insline] .wsel i { width: 16px; height: 16px; font-size: 15px; }
+.wdrop [data-insline] .wsel svg, .wdrop [data-insline] .wsel i { width: 16px; height: 16px; font-size: var(--t-normal); }
 .wdrop [data-insline].on > span:not(.wsel):not(.wic) { font-weight: 600; }
-.wdrop .gcount.has { color: var(--green); box-shadow: inset 0 0 0 1.5px var(--green); border-radius: 999px; }
-.wdrop .wnote { margin: 2px 6px 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--ink); font-size: 13px; line-height: 1.4; }
+.wdrop .gcount.has { color: var(--green); box-shadow: inset 0 0 0 1.5px var(--green); border-radius: var(--r-button); }
+.wdrop .wnote { margin: 2px 6px 8px; padding: 8px 10px; border-radius: var(--r-row); background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--ink); font-size: var(--t-small); line-height: 1.4; }
 
 /* New Intent, a form's settings: ticked while the intent references them, with the value where one was given; a value is asked for in
 the panel before the setting is added */
 .wsets [data-wset] .wsel { flex: none; display: inline-flex; align-items: center; margin-left: -2px; color: var(--green); }
-.wsets [data-wset] .wsel svg, .wsets [data-wset] .wsel i { width: 14px; height: 14px; font-size: 13px; }
+.wsets [data-wset] .wsel svg, .wsets [data-wset] .wsel i { width: 14px; height: 14px; font-size: var(--t-small); }
 .wsets [data-wset].on > span:not(.wsel) { font-weight: 600; }
 .wsets [data-wset] small.val { color: var(--ink); font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wsets .wsval { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
-.wsets .wsval label { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
-.wsets .wsval label .dim { font-size: 13px; }
+.wsets .wsval { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); background: var(--bg); }
+.wsets .wsval label { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-medium); }
+.wsets .wsval label .dim { font-size: var(--t-small); }
 .wsets .wsval .wsrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 0; border: 0; }
-.wsets .wsval input, .wsets .wsval select { flex: 1 1 160px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; }
+.wsets .wsval input, .wsets .wsval select { flex: 1 1 160px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-small); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-normal); }
 .wsets .wsval input:focus, .wsets .wsval select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
-.wsets .wsval .err { margin: 8px 0 0; font-size: 13px; color: var(--red); }
+.wsets .wsval .err { margin: 8px 0 0; font-size: var(--t-small); color: var(--red); }
 
 /* the forms menu says when the PayPal forms are not offered on this domain */
-.wdrop .wnote.wpp { margin: 6px 0 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.wdrop .wnote.wpp { margin: 6px 0 0; padding: 8px 12px; border-top: 1px solid var(--line); font-size: var(--t-fine); color: var(--muted); }
 .wdrop .wnote.wpp a { color: var(--blue); }
 /* The AI menu of the writing window, across its whole width in two columns: the AI apps on the left and the AI commands on
    the right, in compact rows. Where the window is narrower than two columns need (a phone), the commands stand under the
@@ -148,80 +148,80 @@ the panel before the setting is added */
   .wdrop .wcols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .wdrop .wcol + .wcol { padding-top: 0; border-top: 0; padding-left: 14px; border-left: 1px solid var(--line); }
 }
-.wdrop.wide [role^="menuitem"] { min-height: 30px; padding: 4px 8px; gap: 8px; font-size: 13.5px; }
+.wdrop.wide [role^="menuitem"] { min-height: 30px; padding: 4px 8px; gap: 8px; font-size: var(--t-small); }
 .wdrop.wide .wic { width: 18px; height: 18px; }
-.wdrop.wide .wic svg, .wdrop.wide .wic i { width: 14px; height: 14px; font-size: 13px; }
+.wdrop.wide .wic svg, .wdrop.wide .wic i { width: 14px; height: 14px; font-size: var(--t-small); }
 .wdrop.wide .wic img { width: 18px; height: 18px; }
 .wdrop.wide .winfo { width: 24px; height: 24px; }
-.wdrop.wide .winfo svg, .wdrop.wide .winfo i { width: 12px; height: 12px; font-size: 12px; }
-.wdrop.wide .gcount { height: 26px; padding: 0 6px 0 8px; font-size: 12px; }
+.wdrop.wide .winfo svg, .wdrop.wide .winfo i { width: 12px; height: 12px; font-size: var(--t-fine); }
+.wdrop.wide .gcount { height: 26px; padding: 0 6px 0 8px; font-size: var(--t-fine); }
 .wdrop.wide .whead { min-height: 26px; padding-left: 8px; }
-.wdrop.wide .whead .wht { gap: 8px; font-size: 12px; }
+.wdrop.wide .whead .wht { gap: 8px; font-size: var(--t-fine); }
 .wdrop.wide .gsub { margin: 0 0 4px 12px; padding-left: 6px; }
-.wdrop.wide .wline > .wage { min-width: 30px; padding: 1px 5px; font-size: 10.5px; }
-.wdrop.wide [data-insline] .wsel svg, .wdrop.wide [data-insline] .wsel i { width: 14px; height: 14px; font-size: 13px; }
+.wdrop.wide .wline > .wage { min-width: 30px; padding: 1px 5px; font-size: var(--t-tiny); }
+.wdrop.wide [data-insline] .wsel svg, .wdrop.wide [data-insline] .wsel i { width: 14px; height: 14px; font-size: var(--t-small); }
 .wdrop.wide .wnote { margin: 2px 2px 8px; }
 
 /* The bar of the writing window: a plus that holds what is added to an intent, then Reply and Space, each saying what is
    chosen beside a downwards arrow. */
 .compose .row .ins.wplus { display: inline-grid; place-items: center; width: 36px; min-width: 36px; padding: 0; border: 1px solid var(--line); color: var(--ink); }
-.compose .row .ins.wplus svg, .compose .row .ins.wplus i { width: 15px; height: 15px; font-size: 15px; transition: transform .15s; }
+.compose .row .ins.wplus svg, .compose .row .ins.wplus i { width: 15px; height: 15px; font-size: var(--t-normal); transition: transform .15s; }
 .compose .row .ins.wplus[aria-expanded="true"] { background: var(--hover); }
 .compose .row .ins.wplus[aria-expanded="true"] svg, .compose .row .ins.wplus[aria-expanded="true"] i { transform: rotate(45deg); }
 .compose .row .wbar { display: flex; align-items: center; gap: 4px; flex: 1 1 240px; min-width: 0; }
-.compose .row .wpick { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 58px; max-width: 100%; height: 36px; padding: 0 10px 0 12px; border-radius: 999px; color: var(--muted); font: 500 14.5px/1 var(--font); white-space: nowrap; }
+.compose .row .wpick { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 58px; max-width: 100%; height: 36px; padding: 0 10px 0 12px; border-radius: var(--r-button); color: var(--muted); font: 500 var(--t-medium)/1 var(--font); white-space: nowrap; }
 .compose .row .wpick:hover, .compose .row .wpick[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 .compose .row .wpick.has { color: var(--ink); font-weight: 600; }
 .compose .row .wpick .wpl { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .compose .row .wpick[data-wdrop="reply"] { flex-shrink: 4; }      /* where the two do not fit whole, the replies give way first: a space's name is one name */
-.compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: 10px; opacity: .75; transition: transform .15s; }
+.compose .row .wpick > svg, .compose .row .wpick > i { flex: none; width: 10px; height: 10px; font-size: var(--t-tiny); opacity: .75; transition: transform .15s; }
 .compose .row .wpick[aria-expanded="true"] > svg, .compose .row .wpick[aria-expanded="true"] > i { transform: rotate(180deg); }
 /* the plus menu: its lines, and the second level of To an entity and To an intent, beside them where there is room (.side) and under their own line where there is not */
 .wdrop.fit { width: max-content; max-width: 100%; }
 .wdrop .wadd { display: grid; grid-template-columns: minmax(0, 1fr); min-width: min(204px, 100%); }
-.wdrop .wadd.side > .wsub { position: fixed; z-index: 6; width: 236px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
+.wdrop .wadd.side > .wsub { position: fixed; z-index: 6; width: 236px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
 .wdrop .wadd:not(.side) > .wsub { margin: 0 0 4px 18px; padding-left: 8px; border-left: 2px solid var(--line); }
 .wdrop [role^="menuitem"] > span.wmore { flex: none; display: inline-flex; color: var(--muted); }
-.wdrop .wmore svg, .wdrop .wmore i { width: 10px; height: 10px; font-size: 10px; transition: transform .15s; }
+.wdrop .wmore svg, .wdrop .wmore i { width: 10px; height: 10px; font-size: var(--t-tiny); transition: transform .15s; }
 .wdrop .wadd:not(.side) [data-wsub][aria-expanded="true"] .wmore svg, .wdrop .wadd:not(.side) [data-wsub][aria-expanded="true"] .wmore i { transform: rotate(90deg); }
 .wdrop [data-wsub][aria-expanded="true"] { background: var(--hover); }
 /* the two panels above the bar: a form's settings, and the options of an AI reply, whose entries wear their own pictures */
 .wsets + .wsets { margin-top: 6px; }
 .wsets .wslist .wic { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .wsets .wslist .wic:empty { display: none; }
-.wsets .wslist .wic svg, .wsets .wslist .wic i { width: 13px; height: 13px; font-size: 13px; }
+.wsets .wslist .wic svg, .wsets .wslist .wic i { width: 13px; height: 13px; font-size: var(--t-small); }
 .wsets .wslist .wic img { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; }
-.wsets .wslist .wic .cve { font-size: 13px; line-height: 1; }
+.wsets .wslist .wic .cve { font-size: var(--t-small); line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .compose .row .ins.wplus svg, .compose .row .ins.wplus i, .compose .row .wpick > svg, .compose .row .wpick > i, .wdrop .wmore svg, .wdrop .wmore i { transition: none; } }
 
 /* Every menu of the writing window's bar, more compact: a line is 28px (it was 36), in smaller letters, with smaller
    pictures and information buttons; the Reply menu's lines are 26px; a panel's entries 26px. */
-.wdrop { padding: 4px; border-radius: 12px; }
-.wdrop [role^="menuitem"] { min-height: 28px; padding: 3px 8px; gap: 8px; font-size: 13px; border-radius: 7px; }
-.wdrop code { min-width: 24px; font-size: 12.5px; }
+.wdrop { padding: 4px; border-radius: var(--r-field); }
+.wdrop [role^="menuitem"] { min-height: 28px; padding: 3px 8px; gap: 8px; font-size: var(--t-small); border-radius: var(--r-mark); }
+.wdrop code { min-width: 24px; font-size: var(--t-fine); }
 .wdrop .wic { width: 18px; height: 18px; }
-.wdrop .wic svg, .wdrop .wic i { width: 14px; height: 14px; font-size: 13px; }
+.wdrop .wic svg, .wdrop .wic i { width: 14px; height: 14px; font-size: var(--t-small); }
 .wdrop .wic img { width: 18px; height: 18px; }
-.wdrop .wic .cve { font-size: 13px; }
+.wdrop .wic .cve { font-size: var(--t-small); }
 .wdrop .winfo { width: 22px; height: 22px; }
-.wdrop .winfo svg, .wdrop .winfo i { width: 11px; height: 11px; font-size: 11px; }
+.wdrop .winfo svg, .wdrop .winfo i { width: 11px; height: 11px; font-size: var(--t-label); }
 .wdrop .whead { min-height: 24px; padding-left: 8px; }
-.wdrop .whead .wht { gap: 8px; font-size: 11.5px; }
-.wdrop .gcount { height: 24px; padding: 0 5px 0 7px; font-size: 11.5px; }
-.wdrop [role^="menuitem"] .wsel svg, .wdrop [role^="menuitem"] .wsel i { width: 13px; height: 13px; font-size: 12px; }
+.wdrop .whead .wht { gap: 8px; font-size: var(--t-label); }
+.wdrop .gcount { height: 24px; padding: 0 5px 0 7px; font-size: var(--t-label); }
+.wdrop [role^="menuitem"] .wsel svg, .wdrop [role^="menuitem"] .wsel i { width: 13px; height: 13px; font-size: var(--t-fine); }
 .wdrop .wadd { min-width: min(176px, 100%); }
-.wdrop .wadd.side > .wsub { padding: 4px; border-radius: 12px; }
+.wdrop .wadd.side > .wsub { padding: 4px; border-radius: var(--r-field); }
 .wdrop.wide { padding: 4px 6px; }
-.wdrop.wide [role^="menuitem"] { min-height: 26px; padding: 2px 7px; font-size: 13px; }
+.wdrop.wide [role^="menuitem"] { min-height: 26px; padding: 2px 7px; font-size: var(--t-small); }
 .wdrop.wide .winfo { width: 22px; height: 22px; }
 .wdrop.wide .gcount { height: 22px; }
 .wdrop.wide .whead { min-height: 24px; }
-.wdrop .wnote { padding: 6px 8px; font-size: 12.5px; }
-.wsets { padding: 6px 8px 8px; border-radius: 12px; }
+.wdrop .wnote { padding: 6px 8px; font-size: var(--t-fine); }
+.wsets { padding: 6px 8px 8px; border-radius: var(--r-field); }
 .wsets .wslist { gap: 4px; margin-top: 6px; }
-.wsets .wslist [role="menuitem"] { min-height: 26px; padding: 2px 10px; font-size: 12.5px; }
+.wsets .wslist [role="menuitem"] { min-height: 26px; padding: 2px 10px; font-size: var(--t-fine); }
 .wsets .winfo { width: 22px; height: 22px; }
-.wsets .winfo svg, .wsets .winfo i { width: 11px; height: 11px; font-size: 11px; }
+.wsets .winfo svg, .wsets .winfo i { width: 11px; height: 11px; font-size: var(--t-label); }
 
 /* The Reply menu's two lists stand side by side at every width, a phone too. Where the menu is narrow the lines give up
    their spare room: smaller gaps, no information button on a line (the headlines keep theirs), and a name that is still
@@ -234,19 +234,19 @@ the panel before the setting is added */
 @container (max-width: 459px) {
   .wdrop .wcols > .wcol:first-child:not(:last-child) { padding-right: 4px; }
   .wdrop .wcol + .wcol { padding-left: 4px; }
-  .wdrop.wide [role^="menuitem"] { padding: 2px 4px; gap: 5px; font-size: 12.5px; }
+  .wdrop.wide [role^="menuitem"] { padding: 2px 4px; gap: 5px; font-size: var(--t-fine); }
   .wdrop.wide .whead { padding-left: 4px; }
-  .wdrop.wide .whead .wht { gap: 5px; font-size: 11px; }
+  .wdrop.wide .whead .wht { gap: 5px; font-size: var(--t-label); }
   .wdrop.wide .wline:not(.whead) > .winfo { display: none; }      /* a name is worth more than its information button here: the two headlines keep theirs */
   .wdrop.wide .winfo { width: 18px; }
   .wdrop.wide .gcount { padding: 0 2px 0 4px; }
   .wdrop.wide .gsub { margin-left: 6px; padding-left: 4px; }
   .wdrop.wide .wline > .wage { display: none; }
-  .wdrop .wcols .wnote.wpp { font-size: 11.5px; }
+  .wdrop .wcols .wnote.wpp { font-size: var(--t-label); }
 }
 /* The spaces, searched (the same message: more than 13 of them are searched from a field above the list). The field
    stays at the top of the menu while the list scrolls under it. */
-.wdrop .wtop { position: sticky; top: -4px; z-index: 1; margin: -4px -4px 4px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: 12px 12px 0 0; }      /* what stands above the lines of a page of the menu: the way back, and the field that finds a space */
+.wdrop .wtop { position: sticky; top: -4px; z-index: 1; margin: -4px -4px 4px; border-bottom: 1px solid var(--line); background: var(--bg); border-radius: var(--r-field) var(--r-field) 0 0; }      /* what stands above the lines of a page of the menu: the way back, and the field that finds a space */
 .wdrop .wtop:has(input:focus) { border-bottom-color: var(--blue); }
 .wdrop .wtop > .wback { width: calc(100% - 8px); margin: 4px; font-weight: 600; }
 .wdrop .wback + .wfind { border-top: 1px solid var(--line); }
@@ -264,38 +264,38 @@ the panel before the setting is added */
 /* who answers a reply (writing.js, hearsSync): a button for each AI of the conversation, the ones ticked answer; under them the same in words */
 .write .rewho { margin: 0 0 8px; }
 .rews { display: flex; flex-wrap: wrap; gap: 5px; }
-.rew { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.rew { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; }
 .rew > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rew > svg, .rew > i, .rew > img { flex: none; width: 15px; height: 15px; font-size: 13px; }
-.rew > :first-child:not(:only-child) { display: none; width: 11px; height: 11px; font-size: 11px; color: var(--green); }
+.rew > svg, .rew > i, .rew > img { flex: none; width: 15px; height: 15px; font-size: var(--t-small); }
+.rew > :first-child:not(:only-child) { display: none; width: 11px; height: 11px; font-size: var(--t-label); color: var(--green); }
 .rew.on > :first-child:not(:only-child) { display: inline-block; }
 .rew.on { border-color: var(--green); color: var(--ink); font-weight: 600; }
 .rew.all { padding: 3px 11px; }
 .rew:hover, .rew:focus-visible { background: var(--hover); }
-.rewsay { margin: 5px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
-.rewsay .linkish { font-size: 12.5px; }
+.rewsay { margin: 5px 0 0; font-size: var(--t-fine); line-height: 1.4; color: var(--muted); }
+.rewsay .linkish { font-size: var(--t-fine); }
 #rehow:empty { display: none; }
 #rehow > .wsets.wsin { display: block; margin-top: 6px; padding: 6px 10px 8px; }
 #rehow .wslist, #rehow .wsval { width: 100%; box-sizing: border-box; }
 @media (max-width: 690px) { .rew { min-height: 34px; padding: 4px 12px 4px 10px; } }
 /* how the AI an intent asks is to answer it, inside that AI's line (writing.js, aiAsked): a small button for each group, and the open one's commands with what each does */
-.wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.wsaib .wsaih { margin: 4px 0 0; color: var(--muted); font-size: var(--t-fine); }
 .wsaib .wsgs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.wsaib .wsg { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
-.wsaib .wsg > svg, .wsaib .wsg > i, .wsaib .wsg > img { flex: none; width: 12px; height: 12px; font-size: 12px; color: var(--muted); }
+.wsaib .wsg { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 28px; padding: 3px 10px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-fine); cursor: pointer; }
+.wsaib .wsg > svg, .wsaib .wsg > i, .wsaib .wsg > img { flex: none; width: 12px; height: 12px; font-size: var(--t-fine); color: var(--muted); }
 .wsaib .wsg > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--green); font-weight: 600; }
 .wsaib .wsg:hover, .wsaib .wsg:focus-visible, .wsaib .wsg[aria-expanded="true"] { background: var(--hover); }
 .wsaib .wsg[aria-expanded="true"] { border-color: var(--ink); }
 .wsaib .wsg.has { border-color: var(--green); }
 .wsaib .wslist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr)); gap: 2px 8px; margin-top: 6px; padding: 0; }
-.wsaib .wslist .wsrw { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.wsaib .wslist .wsrw { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 0; padding: 6px 8px; border: 0; border-radius: var(--r-small); background: none; color: inherit; font: inherit; font-size: var(--t-small); text-align: left; cursor: pointer; }
 .wsaib .wslist .wsrw:hover, .wsaib .wslist .wsrw:focus-visible { background: var(--hover); }
 .wsaib .wsrw .wic { margin-top: 1px; }
 .wsaib .wsrw .wsn { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.35; }
 .wsaib .wsrw .wsn > b { color: var(--ink); font-weight: 500; }
 .wsaib .wsrw.on .wsn > b { font-weight: 600; }
-.wsaib .wsrw .wsn > span { color: var(--muted); font-size: 12px; font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.wsaib .wsrw > small { margin-top: 2px; font-size: 11.5px; }
+.wsaib .wsrw .wsn > span { color: var(--muted); font-size: var(--t-fine); font-weight: 400; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wsaib .wsrw > small { margin-top: 2px; font-size: var(--t-label); }
 .wsaib .wsrw .wsel { margin: 2px 0 0; }
 @media (max-width: 690px) { .refl li > .wsets.wsaib { grid-column: 1 / -1; } .wsaib .wsg { min-height: 32px; padding: 4px 11px; } .wsaib .wslist .wsrw { padding: 8px; } }
 
@@ -307,50 +307,50 @@ the panel before the setting is added */
 .wdrop :is([data-who], .wopen).on > span:not(.wic):not(.wsel):not(.wmore) { font-weight: 600; flex: 0 1 auto; }
 @media (max-width: 690px) {      /* a phone: four in the row, so each is as narrow as its word */
   .compose .row .wbar { gap: 0; flex-basis: 100%; }
-  .compose .row .wpick { gap: 3px; min-width: 44px; padding: 0 6px 0 8px; font-size: 14px; }
+  .compose .row .wpick { gap: 3px; min-width: 44px; padding: 0 6px 0 8px; font-size: var(--t-medium); }
   .compose .row .wpick[data-wdrop="reply"], .compose .row .wpick[data-wdrop="space"] { min-width: 62px; }
   .compose .row .wpick[data-wdrop="who"] { min-width: 56px; flex-shrink: 6; }      /* a long space's name gives way before Reply and Space lose their word */
 }
 /* who can read an intent: a space's box adds it to the ones chosen, the rest of its line keeps the intent to it alone; its number is of
    everyone who can open the intent. Under the bar, a line says who they are, and stands out where most are in none of the spaces chosen */
 .wdrop .wai > .wtick { flex: none; width: 26px; padding: 0; justify-content: center; }
-.wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: 4px; }
+.wdrop .wtick::before { content: ""; position: absolute; width: 14px; height: 14px; border: 1.5px solid color-mix(in srgb, var(--muted) 65%, transparent); border-radius: var(--r-line); }
 .wdrop .wtick { position: relative; }
 .wdrop .wtick:hover::before { border-color: var(--ink); }
-.wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: 10px; color: var(--bg); opacity: 0; }
+.wdrop .wtick .ic, .wdrop .wtick i { position: relative; width: 10px; height: 10px; font-size: var(--t-tiny); color: var(--bg); opacity: 0; }
 .wdrop .wspace.on > .wtick::before { border-color: var(--blue); background: var(--blue); }
 .wdrop .wspace.on > .wtick .ic, .wdrop .wspace.on > .wtick i { color: #fff; opacity: 1; }
 .wdrop .wspace > .wtick + [role^="menuitem"] { padding-left: 4px; }
 .wdrop .wspace.on > [data-who] > span:not(.wic) { font-weight: 600; }
-.wdrop .wspace [data-who] small { color: var(--muted); font-size: 11.5px; font-weight: 400; }
-.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.wdrop .wspace [data-who] small { color: var(--muted); font-size: var(--t-label); font-weight: 400; }
+.wdrop .wgh { margin: 8px 8px 2px; color: var(--muted); font-size: var(--t-label); font-weight: 600; }
 .wdrop .wspace .gcount { font-variant-numeric: tabular-nums; }
 .compose .row .wpick .wpn { flex: none; margin-left: -1px; font-variant-numeric: tabular-nums; }
 .compose .row .wpick .wpn:empty { display: none; }
-.wreach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.wreach { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 0 0; color: var(--muted); font-size: var(--t-small); line-height: 1.4; }
 .wreach .pfchip { background: var(--bg); display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; cursor: pointer; }
-.wreach .pfchip svg, .wreach .pfchip i { width: 10px; height: 10px; font-size: 10px; }
-.wreach.much { padding: 7px 11px; border-radius: 11px; background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--ink); }
+.wreach .pfchip svg, .wreach .pfchip i { width: 10px; height: 10px; font-size: var(--t-tiny); }
+.wreach.much { padding: 7px 11px; border-radius: var(--r-row); background: color-mix(in srgb, var(--yellow) 22%, transparent); color: var(--ink); }
 @media (hover: none) { .wdrop .wspace > [role^="menuitem"], .wdrop .wspace > .gcount { min-height: 36px; } .wdrop .wai > .wtick { width: 32px; } .wdrop .wspace > .gcount { height: 36px; padding: 0 10px; } }
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the intent a reply answers, beside Same as the intent */
 .wdrop .wopen.on > span:not(.wic):not(.wsel):not(.wmore) { flex-shrink: 0; }
 .wdrop .wopen .wwho { flex: 1 1 0; max-width: none; text-align: right; }      /* the spaces a public intent is for, as far as the line has room beside its name */
 /* how the files that are on their way stand */
-.upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-small); background: var(--soft); font-size: var(--t-medium); font-variant-numeric: tabular-nums; }
 .upbar.bad { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
 /* naming an intent at the first press of Publish */
 .naming { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .naming .tagin { margin-top: 0; }
-.wkeptsay { margin: 0 10px 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.wkeptsay { margin: 0 10px 0 auto; font-size: var(--t-small); color: var(--muted); white-space: nowrap; }
 .wkeptsay + .wrx { margin-left: 0; }
-.wkept { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
-.wkept p { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.wkept { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-field); }
+.wkept p { margin: 0 0 2px; font-size: var(--t-small); color: var(--muted); }
 .wkept ul { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; }
 .wkept li { display: flex; align-items: center; gap: 4px; }
-.wkept [data-kpgo], .wkept [data-kptree] { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; border-radius: 8px; text-align: left; }
+.wkept [data-kpgo], .wkept [data-kptree] { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; border-radius: var(--r-small); text-align: left; }
 .wkept [data-kpgo]:hover, .wkept [data-kptree]:hover { background: var(--hover); }
 .wkept b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
-.wkept small { flex: none; font-size: 13px; color: var(--muted); }
+.wkept small { flex: none; font-size: var(--t-small); color: var(--muted); }
 .wkept .ins { color: var(--muted); }
 .wkicon { flex: none; align-self: center; width: 16px; height: 16px; overflow: hidden; }
-.wkept .ins .ic, .wkept .ins i { width: 13px; height: 13px; font-size: 13px; }
+.wkept .ins .ic, .wkept .ins i { width: 13px; height: 13px; font-size: var(--t-small); }

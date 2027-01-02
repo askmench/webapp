@@ -1,28 +1,28 @@
 /* ---------- calendar: the app @calendar, a month and the chosen day ---------- */
 .cstep .btn { font-weight: 500; }
-.ctitle { margin: 0; padding: 14px 16px 10px; font-size: 22px; }
+.ctitle { margin: 0; padding: 14px 16px 10px; font-size: var(--t-headline); }
 .cgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
-.chead { padding: 6px 8px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.chead { padding: 6px 8px; font-size: var(--t-fine); color: var(--muted); border-bottom: 1px solid var(--line); }
 .cday { min-height: 112px; padding: 4px 4px 6px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cday:nth-child(7n + 7) { border-right: 0; }
 .cday.out { background: var(--soft); }
 .cday.out .cnum { color: var(--muted); }
-.cnum { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+.cnum { align-self: flex-start; min-width: 26px; height: 26px; padding: 0 6px; border-radius: var(--r-field); display: inline-flex; align-items: center; justify-content: center; font-size: var(--t-small); font-weight: 500; }
 .cnum:hover { background: var(--hover); }
 .cday.today .cnum { background: var(--yellow); color: #000; }      /* today and the line of now are in the yellow under the open tab, and the line is as thick */
 .cday.on { box-shadow: inset 0 0 0 2px var(--ink); }
-.cchip { display: block; padding: 1px 6px; border-radius: 5px; font-size: 12px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.cchip { display: block; padding: 1px 6px; border-radius: var(--r-mark); font-size: var(--t-fine); line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: color-mix(in srgb, var(--blue) 14%, transparent); }
 .cchip.task { background: color-mix(in srgb, var(--green) 16%, transparent); }
 .cchip b { font-weight: 600; margin-right: 4px; }
 .cchip:hover { filter: brightness(.95); }
-.cmore, .cposted { font-size: 11.5px; color: var(--muted); padding: 0 6px; }
+.cmore, .cposted { font-size: var(--t-label); color: var(--muted); padding: 0 6px; }
 .cposted { margin-top: auto; }
 .cagenda { padding: 14px 16px; border-top: 1px solid var(--line); }
-.cagenda h2 { margin: 0 0 10px; font-size: 17px; }
+.cagenda h2 { margin: 0 0 10px; font-size: var(--t-lead); }
 .cagenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .cagenda li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; align-items: start; }
-.cagenda .ctime { font-size: 12.5px; color: var(--muted); padding-top: 9px; }
-.cagenda li a { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: 10px; }
+.cagenda .ctime { font-size: var(--t-fine); color: var(--muted); padding-top: 9px; }
+.cagenda li a { display: flex; gap: 10px; align-items: flex-start; padding: 7px 8px; border-radius: var(--r-row); }
 .cagenda li a:hover { background: var(--hover); }
 .cagenda li a .ic { margin-top: 3px; color: var(--muted); }
 .cagenda li a span { display: grid; min-width: 0; }
@@ -49,7 +49,7 @@
 .cgrid:not([style*="--wk"]) { grid-template-columns: repeat(var(--cols, 7), minmax(0, 1fr)); }
 .cday:nth-child(7n + 7) { border-right: 1px solid var(--line); }
 .cday.last { border-right: 0; }
-.cwn { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--soft); }
+.cwn { display: flex; align-items: flex-start; justify-content: center; padding-top: 8px; font-size: var(--t-label); color: var(--muted); border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--soft); }
 .chead.cwn { padding: 6px 0; }
 .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px 10px; }
 .cbar .ctitle { padding: 0; margin: 0; }
@@ -65,11 +65,11 @@
 .ctgrid.cdayv { grid-template-columns: 64px minmax(0, 1fr); }
 .ctcorner, .cthead { position: sticky; top: 57px; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); }      /* (they stay in sight under the head of the page, which is a little higher in one typeface than in another: from where the lowest ends) */
 .cthead { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-left: 1px solid var(--line); }
-.cthead small { color: var(--muted); font-size: 12px; }
-.cthead b { font-size: 18px; min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
+.cthead small { color: var(--muted); font-size: var(--t-fine); }
+.cthead b { font-size: var(--t-name); min-width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 50%; }
 .cthead:hover b { background: var(--hover); }
 .cthead.today b { background: var(--yellow); color: #000; }
-.cthour { padding: 4px 8px 0 4px; font-size: 11.5px; color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
+.cthour { padding: 4px 8px 0 4px; font-size: var(--t-label); color: var(--muted); text-align: right; border-bottom: 1px solid var(--line); }
 .ctcell { min-height: 44px; padding: 3px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
 .ctcell.callday { min-height: 34px; background: var(--soft); }
 .ctcell.now { position: relative; }
@@ -78,7 +78,7 @@
 /* what has a start and an end is one block over its hours, whose rows are quarters of an hour; what is at the same time stands beside it, from lane --k of --of on, --w of them wide; --l: the lines of its title there is room for */
 .ctgrid { grid-auto-rows: minmax(11px, auto); isolation: isolate; }
 .ctcell[style*="--of"] { padding-left: calc(100% / var(--of) * var(--k) + 3px); padding-right: calc(100% / var(--of) * (var(--of) - var(--k) - var(--w)) + 3px); }
-.cblock { position: relative; display: flex; flex-direction: column; contain: size; width: calc(100% / var(--of, 1) * var(--w, 1) - 4px); min-width: 0; margin: 1px 0 2px calc(100% / var(--of, 1) * var(--k, 0) + 2px); padding: 2px 6px 2px 5px; overflow: hidden; border-left: 3px solid var(--blue); border-radius: 5px; font-size: 12px; line-height: 16px; }
+.cblock { position: relative; display: flex; flex-direction: column; contain: size; width: calc(100% / var(--of, 1) * var(--w, 1) - 4px); min-width: 0; margin: 1px 0 2px calc(100% / var(--of, 1) * var(--k, 0) + 2px); padding: 2px 6px 2px 5px; overflow: hidden; border-left: 3px solid var(--blue); border-radius: var(--r-mark); font-size: var(--t-fine); line-height: 16px; }
 .cblock::before { content: ''; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
 .cblock.task { border-color: color-mix(in srgb, var(--green) 65%, var(--bg)); }
 .cblock.task::before { background: color-mix(in srgb, var(--green) 16%, var(--bg)); }
@@ -98,44 +98,44 @@ a.cblock:hover { filter: brightness(.95); }
 .cbh:hover b { text-decoration: underline; }
 .cblock.gone { opacity: .42; filter: grayscale(1); }
 .cblock.many > .gone { opacity: 1; filter: none; }
-.cdayv .cblock, .cdayv .cblock .cchip { font-size: 14px; line-height: 18px; }
+.cdayv .cblock, .cdayv .cblock .cchip { font-size: var(--t-medium); line-height: 18px; }
 .cdayv .cblock { padding-inline: 8px; }
 .cdayv .cblock .cchip { line-height: 24px; }
-.cchip > :is(svg, i, img) { width: 11px; height: 11px; margin-right: 4px; font-size: 11px; vertical-align: -1px; }
-.cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: 8px; background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: 14px; }
+.cchip > :is(svg, i, img) { width: 11px; height: 11px; margin-right: 4px; font-size: var(--t-label); vertical-align: -1px; }
+.cline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 8px; border-radius: var(--r-small); background: color-mix(in srgb, var(--blue) 12%, transparent); font-size: var(--t-medium); }
 .cline.task { background: color-mix(in srgb, var(--green) 14%, transparent); }
-.cline b { font-size: 12.5px; font-weight: 600; }
+.cline b { font-size: var(--t-fine); font-weight: 600; }
 .cline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cline small { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.cstep .btn svg, .cstep .btn i { width: 13px; height: 13px; font-size: 13px; }
-.csets { margin: 10px 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
-.csets h2 { margin: 0 0 10px; font-size: 15px; }
+.cline small { color: var(--muted); font-size: var(--t-fine); white-space: nowrap; }
+.cstep .btn svg, .cstep .btn i { width: 13px; height: 13px; font-size: var(--t-small); }
+.csets { margin: 10px 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
+.csets h2 { margin: 0 0 10px; font-size: var(--t-normal); }
 .csetgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 16px; }
-.csetgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-.csetgrid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; }
+.csetgrid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-small); color: var(--muted); }
+.csetgrid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-small); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-medium); }
 .csets .hint { margin: 10px 0 0; }
 @media (max-width: 700px) {
   .cday:has(.cchip.gone):not(:has(.cchip:not(.gone)))::after { background: var(--muted); opacity: .5; }
   .cday:has(.cchip.late)::after { background: var(--red); }
-  .cwn { padding-top: 4px; font-size: 10px; }
+  .cwn { padding-top: 4px; font-size: var(--t-tiny); }
   .ctgrid { grid-template-columns: 40px repeat(var(--cols, 7), minmax(0, 1fr)); }
-  .cthead { padding: 4px 0; } .cthead b { font-size: 15px; min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: 10px; }
+  .cthead { padding: 4px 0; } .cthead b { font-size: var(--t-normal); min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: var(--t-tiny); }
   .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
   /* what stands over the days takes two short lines: the days and what is still to come, then the way to other days and the three views */
-  .cbar { gap: 4px 8px; padding: 6px 12px; } .cbar .ctitle { flex: 1 1 150px; min-width: 0; overflow: hidden; font-size: 17px; white-space: nowrap; text-overflow: ellipsis; }
-  .cbar .pfsum { order: 1; font-size: 12.5px; } .cbar .cnav { order: 2; } .cbar .cstep { order: 3; } .cbar .cviews { order: 4; } .cbar :is(.btn.small, .pfchip) { height: 30px; min-height: 0; padding: 0 10px; } .cbar :is(.cstep, .cviews.pfchips) { gap: 4px; }
+  .cbar { gap: 4px 8px; padding: 6px 12px; } .cbar .ctitle { flex: 1 1 150px; min-width: 0; overflow: hidden; font-size: var(--t-lead); white-space: nowrap; text-overflow: ellipsis; }
+  .cbar .pfsum { order: 1; font-size: var(--t-fine); } .cbar .cnav { order: 2; } .cbar .cstep { order: 3; } .cbar .cviews { order: 4; } .cbar :is(.btn.small, .pfchip) { height: 30px; min-height: 0; padding: 0 10px; } .cbar :is(.cstep, .cviews.pfchips) { gap: 4px; }
   /* the whole week on the screen (calFit in 44349.page.js): the grid is as high as what is over it (--from) and the bar at the foot leave it, and the skills in play stand under it */
   #main:has(> .cfit) { display: flex; flex-direction: column; } #main:has(> .cfit) > .skbar { order: 1; } .main:has(> #main > .cfit) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .ctgrid.cfit { flex: none; grid-template-columns: 27px repeat(var(--cols, 7), minmax(0, 1fr)); height: calc(100vh - var(--from, 184px) - 57px); height: calc(100svh - var(--from, 184px) - 57px - env(safe-area-inset-bottom)); min-height: 420px; }
-  .cfit .cthead { flex-direction: row; justify-content: center; gap: 2px; padding: 2px 0; } .cfit .cthead small { font-size: 10px; } .cfit .cthead b { min-width: 21px; height: 21px; font-size: 12.5px; }
-  .cfit .cthour { padding: 2px 3px 0 0; font-size: 9.5px; line-height: 1; } .cfit .ctcell { gap: 1px; min-height: 0; padding: 1px; overflow: hidden; } .cfit .ctcell.now::after { height: 2px; }
-  .cfit .cchip, .cfit .cblock > span { display: -webkit-box; flex: none; padding: 0 2px; border-radius: 3px; font-size: 9.5px; line-height: 1.16; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 2); }
-  .cfit .cchip > *, .cfit .cposted { display: none; } .cfit .cmore { flex: none; padding: 0 2px; font-size: 10px; line-height: 1.1; }
-  .cfit .cblock { margin: 0 0 1px calc(100% / var(--of, 1) * var(--k, 0) + 1px); width: calc(100% / var(--of, 1) * var(--w, 1) - 2px); padding: 1px 0 0 1px; border-left-width: 2px; border-radius: 3px; } .cfit .cblock b { font-size: 9px; line-height: 1.22; } .cfit .cthin:not(.many) b, .cfit .cthin .cbh b { display: none; }
+  .cfit .cthead { flex-direction: row; justify-content: center; gap: 2px; padding: 2px 0; } .cfit .cthead small { font-size: var(--t-tiny); } .cfit .cthead b { min-width: 21px; height: 21px; font-size: var(--t-fine); }
+  .cfit .cthour { padding: 2px 3px 0 0; font-size: var(--t-smallest); line-height: 1; } .cfit .ctcell { gap: 1px; min-height: 0; padding: 1px; overflow: hidden; } .cfit .ctcell.now::after { height: 2px; }
+  .cfit .cchip, .cfit .cblock > span { display: -webkit-box; flex: none; padding: 0 2px; border-radius: var(--r-line); font-size: var(--t-smallest); line-height: 1.16; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 2); }
+  .cfit .cchip > *, .cfit .cposted { display: none; } .cfit .cmore { flex: none; padding: 0 2px; font-size: var(--t-tiny); line-height: 1.1; }
+  .cfit .cblock { margin: 0 0 1px calc(100% / var(--of, 1) * var(--k, 0) + 1px); width: calc(100% / var(--of, 1) * var(--w, 1) - 2px); padding: 1px 0 0 1px; border-left-width: 2px; border-radius: var(--r-line); } .cfit .cblock b { font-size: var(--t-smallest); line-height: 1.22; } .cfit .cthin:not(.many) b, .cfit .cthin .cbh b { display: none; }
   /* written downwards: as far as the block is high, and in two lines where it is wide enough */
   .cfit .cup > :is(span, .cchip) { display: block; width: 2.32em; max-width: 100%; padding: 1px 0; writing-mode: vertical-rl; } .cfit .cup > span { flex: 1 1 0; min-height: 0; }
   /* several of the very same hours: side by side under their number, as many as fit. Each is narrower than a finger, so a press anywhere in there leads to the day */
-  .cfit .many { flex-flow: row wrap; align-content: flex-start; } .cfit .cbh { position: static; z-index: 4; flex: 0 0 100%; justify-content: flex-start; gap: 3px; font-size: 9px; line-height: 1.22; } .cfit .cbh::after { content: ''; position: absolute; inset: 0; }
+  .cfit .many { flex-flow: row wrap; align-content: flex-start; } .cfit .cbh { position: static; z-index: 4; flex: 0 0 100%; justify-content: flex-start; gap: 3px; font-size: var(--t-smallest); line-height: 1.22; } .cfit .cbh::after { content: ''; position: absolute; inset: 0; }
   .cfit .many > .cchip { flex: 1 1 100%; margin: 0; padding-inline: 1px; } .cfit .many.cup > .cchip { flex: 1 1 1.16em; width: auto; max-width: 2.32em; height: calc(100% - 1.3em); margin-bottom: 1em; }
 }
 

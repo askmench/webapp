@@ -1,41 +1,41 @@
 /* a loop on its intent's own page */
-.loop.lpat { margin: 14px 0 6px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: 14px; }
-.lpat .lwhen > .ic, .lpat .lwhen > i { width: 14px; height: 14px; font-size: 14px; color: var(--muted); }
+.loop.lpat { margin: 14px 0 6px; padding: 4px 14px 12px; border: 1px solid var(--line); border-radius: var(--r-card); }
+.lpat .lwhen > .ic, .lpat .lwhen > i { width: 14px; height: 14px; font-size: var(--t-medium); color: var(--muted); }
 .loop .lwhen .lstart { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
 .loop .lwhen .lstart i, .loop .lwhen .lstart svg { font-size: .9em; width: 1em; height: 1em; color: var(--muted); }
-.loop .lasks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; font-size: 13.5px; }
-.loop .lask { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; color: inherit; }
-.loop .lask .av { width: 20px; height: 20px; font-size: 10px; }
+.loop .lasks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; font-size: var(--t-small); }
+.loop .lask { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: var(--r-button); color: inherit; }
+.loop .lask .av { width: 20px; height: 20px; font-size: var(--t-tiny); }
 .loop .lvf { display: flex; gap: 6px; margin: 10px 0 0; overflow-x: auto; scrollbar-width: none; }
 .loop .lvf::-webkit-scrollbar { display: none; }
-.loop .lvf button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.loop .lvf button { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border: 1px solid var(--line); border-radius: var(--r-button); background: none; color: var(--muted); font: inherit; font-size: var(--t-small); cursor: pointer; white-space: nowrap; }
 .loop .lvf button:hover:not(:disabled) { background: var(--hover); }
 .loop .lvf button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); background: var(--bg); font-weight: 600; }
 .loop .lvf button:disabled { opacity: .5; cursor: default; }
 .loop .lvf i { font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
-.lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 14px; }
+.lbook { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: var(--t-medium); }
 .lbook > span { flex: 1 1 220px; min-width: 0; color: var(--muted); }
 /* how often a new loop runs, chosen under its words */
 .lwhow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .lwhow .field { width: auto; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 /* when one ends by itself: what it works toward, and the most it may cost */
-.lends { margin: 8px 0; font-size: 14px; }
+.lends { margin: 8px 0; font-size: var(--t-medium); }
 .lends p { margin: 0 0 8px; }
 .lends form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .lends .field { width: 110px; flex: none; }
-.loop .llate { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; }
-.loop .lsaid { margin: 8px 0 0; font-size: 14px; }
-.loop .llate > :is(i, svg, img) { flex: none; width: 14px; height: 14px; font-size: 14px; color: var(--muted); }/* what a loop says, in its four rows (apps/3904406.lines.js), and the look that waits for a yes */
-.loop .lrows { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 12px; margin: 10px 0 0; font-size: 14px;}
+.loop .llate { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: var(--t-medium); }
+.loop .lsaid { margin: 8px 0 0; font-size: var(--t-medium); }
+.loop .llate > :is(i, svg, img) { flex: none; width: 14px; height: 14px; font-size: var(--t-medium); color: var(--muted); }/* what a loop says, in its four rows (apps/3904406.lines.js), and the look that waits for a yes */
+.loop .lrows { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 12px; margin: 10px 0 0; font-size: var(--t-medium);}
 .loop .lrows dt { color: var(--muted);}
 .loop .lrows dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-width: 0; margin: 0;}
 .loop .lrows dd > p { margin: 0;}
 .loop .lrows .bad { flex: 1 0 100%; color: var(--red);}
 .loop .lsay { display: inline-flex; align-items: center; gap: 8px;}
-.loop .lsay .field { width: auto; min-width: 0; margin: 0; padding: 4px 8px; font-size: 14px;}
+.loop .lsay .field { width: auto; min-width: 0; margin: 0; padding: 4px 8px; font-size: var(--t-medium);}
 .loop .lsay input.field { width: 68px;}
 .loop .lif { display: inline-flex; align-items: center; gap: 6px; color: var(--muted);}
 .loop .lif input { color: var(--ink);}
-.loop .lyes { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 14px;}
+.loop .lyes { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r-row); background: var(--soft); font-size: var(--t-medium);}
 .loop .lyes p { margin: 0;}
 .loop .lyes .lbtns { margin-top: 8px;}

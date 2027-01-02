@@ -1,18 +1,18 @@
 /* AI Chats: its box in the left menu and its page */
 .aichats h2 .acplus { opacity: 1; }
-.aichats .acnone { margin: 0; padding: 4px; font-size: 13.5px; }
+.aichats .acnone { margin: 0; padding: 4px; font-size: var(--t-small); }
 .rclist { list-style: none; margin: 0; padding: 0; }
 .rclist li { border-bottom: 1px solid var(--line); }
 .rclist a { display: flex; align-items: center; gap: 10px; padding: 9px 16px; color: inherit; min-width: 0; }
 .rclist a:hover { background: var(--soft); }
 .rclist a span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rclist .av { width: 24px; height: 24px; font-size: 11px; flex: none; }
-.rclist time { flex: none; font-size: 13px; }
+.rclist .av { width: 24px; height: 24px; font-size: var(--t-label); flex: none; }
+.rclist time { flex: none; font-size: var(--t-small); }
 .aclist a .acl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aclist a .acw { flex: none; display: inline-flex; align-items: center; gap: 2px; overflow: visible; }
 .aclist a .acw .acav { display: inline-flex; flex: none; }
-.aclist a .acw .av { width: 22px; height: 22px; font-size: 10px; }
+.aclist a .acw .av { width: 22px; height: 22px; font-size: var(--t-tiny); }
 .aclist a b { flex: none; min-width: 2ch; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
-.aclist a time { flex: none; min-width: 3.5ch; text-align: right; font-size: 13px; }
+.aclist a time { flex: none; min-width: 3.5ch; text-align: right; font-size: var(--t-small); }
 .aclist .acin { font-style: normal; color: var(--muted); margin-left: 4px; }
-.aclist .acin svg, .aclist .acin i { width: 11px; height: 11px; font-size: 11px; }
+.aclist .acin svg, .aclist .acin i { width: 11px; height: 11px; font-size: var(--t-label); }

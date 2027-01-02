@@ -1,7 +1,7 @@
 .fve.busy { opacity: .5; pointer-events: none; }
 .fve { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; margin: 0; padding: 0; }
-.fve .field { flex: 1 1 170px; width: auto; min-width: 0; padding: 5px 12px; font-size: 16px; }
+.fve .field { flex: 1 1 170px; width: auto; min-width: 0; padding: 5px 12px; font-size: var(--t-body); }
 .fveb { display: flex; gap: 6px; }
-.fve .err { flex-basis: 100%; margin: 2px 0 0; font-size: 14px; }
+.fve .err { flex-basis: 100%; margin: 2px 0 0; font-size: var(--t-medium); }
 .fvm { max-height: min(60vh, 420px); overflow: auto; }
 .fvm button > :last-child:not(span) { margin-left: auto; }

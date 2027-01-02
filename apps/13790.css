@@ -2,32 +2,32 @@
    Drawn by the sheet of an intent and by the Editor of Listings. Over the sheet stands the field that says all the chosen cell holds, as high as --edb; the head and the first column stay in sight, and what is chosen is drawn over the
    cells. --edw, --edh and --edr: how wide the first column is, how high the head and a line are */
 .edfx { grid-area: bar; position: relative; display: grid; grid-template-columns: minmax(150px, 250px) minmax(0, 1fr) 34px; height: var(--edb, 68px); border-block: 1px solid var(--line); }
-.edname { padding: 5px 12px; overflow: hidden; border-right: 1px solid var(--line); font-size: 12.5px; line-height: 1.3; }
+.edname { padding: 5px 12px; overflow: hidden; border-right: 1px solid var(--line); font-size: var(--t-fine); line-height: 1.3; }
 .edname b, .edname span, .edname small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edname span { color: var(--muted); }
-.edname small { color: var(--muted); font-size: 11.5px; }
+.edname small { color: var(--muted); font-size: var(--t-label); }
 .edname small.bad { color: var(--red); }
-.edfx textarea { width: 100%; height: 100%; padding: 6px 12px; border: 0; border-radius: 0; background: var(--bg); color: var(--ink); font: 13.5px/1.4 var(--font); resize: none; }
+.edfx textarea { width: 100%; height: 100%; padding: 6px 12px; border: 0; border-radius: 0; background: var(--bg); color: var(--ink); font: var(--t-small)/1.4 var(--font); resize: none; }
 .edfx textarea:focus { outline: 2px solid var(--blue); outline-offset: -2px; }
 .edfx textarea:read-only { color: var(--muted); }
-.edbig { align-self: start; justify-self: center; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 5px; border-radius: 7px; color: var(--muted); }
+.edbig { align-self: start; justify-self: center; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 5px; border-radius: var(--r-mark); color: var(--muted); }
 .edbig:hover { background: var(--hover); color: var(--ink); }
 .edbig .ic { width: 12px; height: 12px; fill: currentColor; }
 .edpull { position: absolute; left: 0; right: 0; bottom: -5px; z-index: 8; height: 9px; cursor: ns-resize; touch-action: none; }
-.edpull::after { content: ''; position: absolute; left: 50%; top: 2px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
+.edpull::after { content: ''; position: absolute; left: 50%; top: 2px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-line); background: var(--line); }
 .edpull:hover::after { background: var(--blue); }
-.edfx.large textarea { padding: 12px 16px; font-size: 15px; line-height: 1.55; }
+.edfx.large textarea { padding: 12px 16px; font-size: var(--t-normal); line-height: 1.55; }
 .edfx.large .edname { padding-top: 11px; }
 .edfx.large .edname :is(b, span, small) { white-space: normal; }
-.edfx.large .edname small { margin-top: 6px; font-size: 12.5px; }
+.edfx.large .edname small { margin-top: 6px; font-size: var(--t-fine); }
 .edfx.none, .edfx.ticks { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 34px; }
 .edfx:is(.none, .ticks) :is(textarea, .edbig, .edpull) { display: none; }
 .edfx.none .edname { border: 0; padding-block: 8px; }
-.edfx.none small { font-size: 13px; white-space: normal; }
-.edfx.ticks .edname { display: flex; gap: 10px; align-items: center; border: 0; font-size: 13px; }
+.edfx.none small { font-size: var(--t-small); white-space: normal; }
+.edfx.ticks .edname { display: flex; gap: 10px; align-items: center; border: 0; font-size: var(--t-small); }
 .edbox { grid-area: box; position: relative; overflow: auto; overscroll-behavior: contain; background: var(--soft); touch-action: pan-x pan-y; }
-.edcan { position: relative; background: var(--bg); font-size: 13px; line-height: 1.3; user-select: none; -webkit-user-select: none; }
-.edhd { position: sticky; top: 0; z-index: 5; height: var(--edh); background: var(--soft); border-bottom: 1px solid var(--line); font-weight: 600; font-size: 12.5px; }
+.edcan { position: relative; background: var(--bg); font-size: var(--t-small); line-height: 1.3; user-select: none; -webkit-user-select: none; }
+.edhd { position: sticky; top: 0; z-index: 5; height: var(--edh); background: var(--soft); border-bottom: 1px solid var(--line); font-weight: 600; font-size: var(--t-fine); }
 .edths { position: absolute; inset: 0 0 0 var(--edw); }
 .edth { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; padding: 4px 18px 4px 8px; border-right: 1px solid var(--line); cursor: pointer; }
 .edth > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -36,7 +36,7 @@
 .edhd > .edl { display: flex; flex-direction: column; justify-content: center; height: 100%; background: var(--soft); }
 .edhd > .edl:has(.field) { justify-content: flex-end; padding-bottom: 6px; }
 .edhd > .edl small { color: var(--muted); font-weight: 500; }
-.edhd > .edl .field { width: 100%; margin-bottom: 8px; padding: 5px 10px; font-size: 13px; font-weight: 400; }
+.edhd > .edl .field { width: 100%; margin-bottom: 8px; padding: 5px 10px; font-size: var(--t-small); font-weight: 400; }
 .edl { position: sticky; left: 0; z-index: 4; width: var(--edw); padding: 0 8px; border-right: 2px solid var(--line); background: var(--bg); font-weight: 600; }
 .edrows { position: absolute; inset: var(--edh) 0 0 0; }
 .edr { position: absolute; left: 0; right: 0; height: var(--edr); }
@@ -46,9 +46,9 @@
 .unit > .edl { padding-left: 20px; font-weight: 500; }
 .edc { position: absolute; top: 0; height: var(--edr); padding: 0 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; background: var(--bg); line-height: calc(var(--edr) - 1px); text-overflow: ellipsis; white-space: nowrap; cursor: cell; }
 .edth.edv { flex-direction: column; justify-content: flex-end; padding: 6px 0 20px; }
-.edth.edv > span { display: block; max-height: calc(var(--edh) - 30px); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 500; }
+.edth.edv > span { display: block; max-height: calc(var(--edh) - 30px); writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-fine); font-weight: 500; }
 .edth.tag { background: color-mix(in srgb, var(--blue) 10%, var(--soft)); }
-.edm { position: absolute; right: 1px; top: 50%; width: 17px; height: 22px; margin-top: -11px; border-radius: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.edm { position: absolute; right: 1px; top: 50%; width: 17px; height: 22px; margin-top: -11px; border-radius: var(--r-mark); color: var(--muted); font-size: var(--t-fine); font-weight: 700; }
 .edm .ic { width: 9px; height: 9px; fill: currentColor; }
 .edm:hover { background: var(--hover); color: var(--ink); }
 .edv .edm { right: 0; top: auto; bottom: 1px; width: 100%; height: 18px; margin: 0; }
@@ -64,7 +64,7 @@
 .edc.edoff { background: color-mix(in srgb, var(--red) 16%, var(--bg)); }
 .edc.ednew { animation: ednew 2.6s ease-out; }      /* somebody else changed it just now */
 @keyframes ednew { from { background: color-mix(in srgb, var(--blue) 42%, var(--bg)); } }
-.edk { position: relative; display: inline-block; width: 16px; height: 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: 4px; vertical-align: middle; cursor: pointer; }
+.edk { position: relative; display: inline-block; width: 16px; height: 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: var(--r-line); vertical-align: middle; cursor: pointer; }
 .edk::before { content: ''; position: absolute; inset: -7px -9px; }
 .edk.on { border-color: var(--blue); background: var(--blue); }
 .edk.on::after { content: ''; position: absolute; left: 4px; top: .5px; width: 3.5px; height: 8px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -76,38 +76,38 @@
 .edsel > i { position: absolute; right: -4px; bottom: -4px; width: 8px; height: 8px; z-index: 4; border: 1px solid var(--bg); background: var(--blue); pointer-events: auto; cursor: crosshair; touch-action: none; }
 .edsel > i::before { content: ''; position: absolute; inset: -5px; }
 .edsel.shut > i { display: none; }
-#edin { position: absolute; z-index: 3; margin: 0; padding: 5px 7px; border: 0; border-radius: 0; opacity: 0; pointer-events: none; background: var(--bg); color: var(--ink); font: 13px/1.4 var(--font); resize: none; overflow: hidden; outline: 0; }
+#edin { position: absolute; z-index: 3; margin: 0; padding: 5px 7px; border: 0; border-radius: 0; opacity: 0; pointer-events: none; background: var(--bg); color: var(--ink); font: var(--t-small)/1.4 var(--font); resize: none; overflow: hidden; outline: 0; }
 #edin.on { z-index: 7; opacity: 1; pointer-events: auto; overflow: auto; box-shadow: 0 0 0 2px var(--blue), 0 6px 22px rgba(0, 0, 0, .28); }
-.edib { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--ink); }
+.edib { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-small); color: var(--ink); }
 .edib:hover { background: var(--hover); }
 .edib:disabled { opacity: .3; background: none; }
 .edib .ic { width: 14px; height: 14px; fill: currentColor; }
 .edib.back .ic, .edib.back i { transform: scaleX(-1); }
 .edsorts { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (pointer: coarse) { #edin { font-size: 16px; } .edsel > i { width: 14px; height: 14px; right: -7px; bottom: -7px; border-radius: 50%; } }
+@media (pointer: coarse) { #edin { font-size: var(--t-body); } .edsel > i { width: 14px; height: 14px; right: -7px; bottom: -7px; border-radius: 50%; } }
 @media (max-width: 690px) {      /* large, the field has the width of the phone, with the name of its cell over it */
-  .edfx { grid-template-columns: 116px minmax(0, 1fr) 32px; } .edname { padding-inline: 10px; } .edfx textarea { font-size: 16px; }
-  .edfx.large { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 34px; } .edfx.large .edname { padding: 7px 10px; border: 0; } .edfx.large textarea { grid-area: 2 / 1 / 3 / 3; padding: 8px 12px 14px; font-size: 16px; } .edfx.large .edbig { grid-area: 1 / 2; } .edfx.large .edname :is(b, span) { display: inline; margin-right: 6px; } .edfx.large .edname small { margin-top: 2px; }
+  .edfx { grid-template-columns: 116px minmax(0, 1fr) 32px; } .edname { padding-inline: 10px; } .edfx textarea { font-size: var(--t-body); }
+  .edfx.large { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 34px; } .edfx.large .edname { padding: 7px 10px; border: 0; } .edfx.large textarea { grid-area: 2 / 1 / 3 / 3; padding: 8px 12px 14px; font-size: var(--t-body); } .edfx.large .edbig { grid-area: 1 / 2; } .edfx.large .edname :is(b, span) { display: inline; margin-right: 6px; } .edfx.large .edname small { margin-top: 2px; }
 }
 /* ---------- the sheet of an intent (13790.page.js) ---------- */
 /* its title and the rule it lists by, the search and what may be done with it, over the field and the sheet */
 .shg { display: grid; grid-template: "top find save" auto "bar bar bar" auto "box box box" minmax(0, 1fr) / minmax(0, 1fr) 210px auto; }
 .shg > .empty { grid-area: box; }
 .shtop { grid-area: top; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; min-width: 0; padding: 8px 12px 8px 16px; }
-.shtop h2 { margin: 0; font-size: 17px; line-height: 1.3; }
-.shtop details { flex: 1 1 260px; min-width: 0; color: var(--muted); font-size: 13.5px; }
+.shtop h2 { margin: 0; font-size: var(--t-lead); line-height: 1.3; }
+.shtop details { flex: 1 1 260px; min-width: 0; color: var(--muted); font-size: var(--t-small); }
 .shtop summary { cursor: pointer; }
 .shtop details p { margin: 6px 0; max-width: 80ch; }
 .shtop details .ic { width: 11px; height: 11px; }
 .shg > .tfind { grid-area: find; align-self: center; margin: 0; }
-.shg > .tfind .field { padding-block: 5px; font-size: 13.5px; }
+.shg > .tfind .field { padding-block: 5px; font-size: var(--t-small); }
 .shsave { grid-area: save; display: flex; align-items: center; gap: 6px; padding: 6px 12px; }
-.shsave > span { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.shsave > span { font-size: var(--t-small); color: var(--muted); white-space: nowrap; }
 .shsave > span .ic { width: 12px; height: 12px; fill: var(--green); }
 .edr > .edl > a { display: flex; align-items: center; gap: 7px; }
 .edl > a > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .edl > a > .av { flex: none; }
 .shpicks { display: grid; gap: 2px; max-height: 50vh; overflow: auto; margin: 8px 0; }
-.shpicks label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.shpicks label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: var(--r-small); cursor: pointer; }
 .shpicks label:hover { background: var(--hover); }
 @media (max-width: 690px) { .shg { grid-template: "top save" auto "find find" auto "bar bar" auto "box box" minmax(0, 1fr) / minmax(0, 1fr) auto; } .shg > .tfind { margin: 0 10px 6px; } .shtop { padding: 8px 10px; } }

@@ -1,18 +1,18 @@
 /* Forms: a form's page, its first step, the way in and its steps as they stand */
 .formpg { padding: 4px 16px 24px; }
-.formpg .fmh { margin: 8px 0 6px; font-size: 24px; line-height: 1.25; }
-.formpg .fmmeta { margin: 10px 0 0; font-size: 14px; }
+.formpg .fmh { margin: 8px 0 6px; font-size: var(--t-large); line-height: 1.25; }
+.formpg .fmmeta { margin: 10px 0 0; font-size: var(--t-medium); }
 .formpg .fmgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 6px; }
 .formpg .fmgo .btn { display: inline-flex; align-items: center; gap: 8px; }
-.formpg h3.sec { margin: 22px 0 0; padding: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); font-size: 16px; }
+.formpg h3.sec { margin: 22px 0 0; padding: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
 .formpg h3.sec b { color: var(--muted); font-weight: 500; }
 .fmsteps { list-style: none; margin: 0; padding: 0; counter-reset: fm; }
 .fmsteps li { counter-increment: fm; display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-.fmsteps li::before { content: counter(fm); flex: none; width: 2ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.fmsteps li::before { content: counter(fm); flex: none; width: 2ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--t-medium); }
 .fmsteps .fmk { flex: none; width: 16px; color: var(--blue); }
-.fmsteps .fmk svg, .fmsteps .fmk i { width: 13px; height: 13px; font-size: 12px; }
+.fmsteps .fmk svg, .fmsteps .fmk i { width: 13px; height: 13px; font-size: var(--t-fine); }
 .fmsteps .fmt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fmsteps small { flex: none; font-size: 13px; }
+.fmsteps small { flex: none; font-size: var(--t-small); }
 .fmlist { list-style: none; margin: 0; padding: 0; }
 .fmlist li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .fmlist li > a:first-child { display: grid; gap: 2px; min-width: 0; color: inherit; }

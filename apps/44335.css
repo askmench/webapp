@@ -2,19 +2,19 @@
 .tn { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
 .tn a { font-weight: 500; overflow-wrap: anywhere; }
 .tn a:hover { text-decoration: underline; }
-.tn .dim { font-size: 13px; }
-.tchoose { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--yellow) 35%, transparent); color: inherit; }
+.tn .dim { font-size: var(--t-small); }
+.tchoose { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-fine); font-weight: 600; padding: 1px 8px; border-radius: var(--r-button); background: color-mix(in srgb, var(--yellow) 35%, transparent); color: inherit; }
 /* The builder: the tree as an outline, one intent under another, only the open path shown */
 .tbdbtns { flex-wrap: wrap; }
 .tbd, .tbdchecks { list-style: none; margin: 0; padding: 0; }
 .tbdrow { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
 .tbdopen { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tbdopen b { font-weight: 500; overflow-wrap: anywhere; }
-.tbdopen .dim { font-size: 13px; }
+.tbdopen .dim { font-size: var(--t-small); }
 .tbdform { align-self: center; display: inline-flex; }
 .tbdform .cvi { width: 18px; height: 18px; object-fit: cover; }
 .tbdmove { display: inline-flex; flex: none; }
-.tbdb { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.tbdb { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-button); background: none; color: var(--muted); cursor: pointer; }
 .tbdb:hover, .tbdb:focus-visible { background: var(--hover); color: var(--ink); }
 .tbdbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 0 10px 5px; padding-left: 12px; border-left: 2px solid var(--line); }
 .tbdbody.flat { margin-left: 0; padding-left: 0; border-left: 0; }

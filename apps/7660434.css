@@ -1,56 +1,56 @@
 .agrbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; }
-.agrchip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
-.agrchip svg, .agrchip i { width: 15px; height: 15px; font-size: 14px; }
+.agrchip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r-button); color: var(--ink); font-size: var(--t-medium); text-decoration: none; }
+.agrchip svg, .agrchip i { width: 15px; height: 15px; font-size: var(--t-medium); }
 .agrchip.on { border-color: var(--blue); color: var(--blue); font-weight: 600; }
 .agrchip.link:hover { border-color: var(--blue); color: var(--blue); }
 .agrsigs { list-style: none; margin: 0; padding: 0; }
 .agrhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.agrhead a b { font-size: 16px; }
-.agrhead small { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.agrhead a b { font-size: var(--t-body); }
+.agrhead small { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: var(--t-small); }
 .agrhead .btn { flex: none; align-self: center; }
-.agrnone { margin: 8px 0 0; font-size: 14px; }
+.agrnone { margin: 8px 0 0; font-size: var(--t-medium); }
 .agrline { display: flex; align-items: center; gap: 12px; padding: 10px 0 0; margin-top: 10px; border-top: 1px dashed var(--line); min-width: 0; }
 .agrwho { display: flex; align-items: center; gap: 8px; flex: 0 1 200px; min-width: 0; color: var(--ink); text-decoration: none; }
 .agrwho span { display: flex; flex-direction: column; min-width: 0; }
 .agrwho b, .agrwho small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agrwho small { font-size: 13px; }
+.agrwho small { font-size: var(--t-small); }
 .agrink { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
-.agrink small { font-size: 12px; overflow-wrap: anywhere; }
-.agrat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; font-size: 13px; text-align: right; }
-.agrold { color: var(--red); font-size: 12px; }
-.agrold svg, .agrold i { width: 12px; height: 12px; font-size: 11px; }
+.agrink small { font-size: var(--t-fine); overflow-wrap: anywhere; }
+.agrat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; font-size: var(--t-small); text-align: right; }
+.agrold { color: var(--red); font-size: var(--t-fine); }
+.agrold svg, .agrold i { width: 12px; height: 12px; font-size: var(--t-label); }
 .agrline .btn { flex: none; display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .agrline { flex-wrap: wrap; } .agrwho { flex-basis: 100%; } .agrat { align-items: flex-start; text-align: left; flex: 1; } }
 /* One agreement, whole: the intent that asks for the signature and the tree after it, as its signer went through it */
 .agrchip.done { background: var(--blue); border-color: var(--blue); color: #fff; }
 .agrchip.on:hover { filter: brightness(1.05); }
-.agrstate { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); text-decoration: underline; }
+.agrstate { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-fine); color: var(--muted); text-decoration: underline; }
 .agrstate.done { color: var(--green); font-weight: 600; text-decoration: none; }
-.agrstate svg, .agrstate i { width: 12px; height: 12px; font-size: 11px; }
-.agrback { margin: 0; padding: 0 16px 8px; font-size: 14px; }
+.agrstate svg, .agrstate i { width: 12px; height: 12px; font-size: var(--t-label); }
+.agrback { margin: 0; padding: 0 16px 8px; font-size: var(--t-medium); }
 .agrback a { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; }
 .agrdoc { padding: 4px 16px 28px; }
 .agrdoc header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.agrdoc h1 { margin: 6px 0 10px; font-size: 26px; line-height: 1.2; }
+.agrdoc h1 { margin: 6px 0 10px; font-size: var(--t-large); line-height: 1.2; }
 .agrdoc h1 a { color: inherit; text-decoration: none; }
 .agrdoc header .btn { flex: none; margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; }
-.agrstand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 15px; line-height: 1.45; }
+.agrstand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--soft); font-size: var(--t-normal); line-height: 1.45; }
 .agrstand > span { flex: 1; min-width: 200px; }
 .agrstand svg, .agrstand i { flex: none; width: 16px; height: 16px; }
 .agrstand.done { background: color-mix(in srgb, var(--green) 12%, transparent); }
 .agrstand.done > svg, .agrstand.done > i { color: var(--green); }
 .agrstand.old { color: var(--red); }
 .agrstep { padding: 16px 0; border-top: 1px solid var(--line); }
-.agrstep h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 18px; }
+.agrstep h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: var(--t-name); }
 .agrstep h2 a { color: inherit; text-decoration: none; }
-.agrno { flex: none; min-width: 22px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.agrans { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--soft); border-radius: 0 10px 10px 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agrno { flex: none; min-width: 22px; color: var(--muted); font-size: var(--t-small); font-weight: 500; font-variant-numeric: tabular-nums; }
+.agrans { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--soft); border-radius: 0 var(--r-row) var(--r-row) 0; font-size: var(--t-normal); white-space: pre-wrap; overflow-wrap: anywhere; }
 .agrans svg, .agrans i { flex: none; width: 14px; height: 14px; margin-top: 3px; }
-.agrsigned { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; width: fit-content; max-width: 100%; }
+.agrsigned { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 0; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r-field); width: fit-content; max-width: 100%; }
 .agrsigned .agrsig.drawn, .agrfoot .agrsig.drawn { width: 240px; }
-.agrfoot .agrsig.hand { font-size: 36px; }
+.agrfoot .agrsig.hand { font-size: var(--t-huge); }
 .agrfoot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; margin-top: 8px; padding-top: 18px; border-top: 2px solid var(--ink); }
-.agrfoot p { margin: 0; font-size: 14px; line-height: 1.5; }
+.agrfoot p { margin: 0; font-size: var(--t-medium); line-height: 1.5; }
 @media print { .agrback, [data-agrprint], .agrstand .btn { display: none !important; } .agrstep { break-inside: avoid; } }
 .agrstand > span { display: block; text-align: left; }
 .agrstand b { display: inline; font: inherit; font-weight: 700; }

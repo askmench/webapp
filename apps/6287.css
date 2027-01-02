@@ -1,21 +1,21 @@
 a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
-.appic { width: 68px; height: 68px; border-radius: 20px; display: grid; place-items: center; font-size: 30px; line-height: 1; background: linear-gradient(160deg, var(--soft), var(--hover)); border: 1px solid var(--line); transition: transform .18s; overflow: hidden; }
+.appic { width: 68px; height: 68px; border-radius: var(--r-window); display: grid; place-items: center; font-size: var(--t-large); line-height: 1; background: linear-gradient(160deg, var(--soft), var(--hover)); border: 1px solid var(--line); transition: transform .18s; overflow: hidden; }
 .appic img { width: 100%; height: 100%; object-fit: cover; }
-.appic .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: 28px; font-weight: 700; }
+.appic .av { width: 100%; height: 100%; border-radius: 0; background: none; color: inherit; font-size: var(--t-large); font-weight: 700; }
 .appic svg.ic { width: 30px; height: 30px; }
-@media (max-width: 520px) { .appic { width: 60px; height: 60px; font-size: 26px; border-radius: 18px; } }
+@media (max-width: 520px) { .appic { width: 60px; height: 60px; font-size: var(--t-large); border-radius: var(--r-window); } }
 /* the button behind the search, which adds one more of what the tab holds: on a phone its sign alone */
-.stadd { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 18px; border-radius: 999px; }
-.stadd .ic, .stadd i { width: 14px; height: 14px; font-size: 14px; }
+.stadd { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 18px; border-radius: var(--r-button); }
+.stadd .ic, .stadd i { width: 14px; height: 14px; font-size: var(--t-medium); }
 @media (max-width: 560px) { .stadd { width: 44px; padding: 0; justify-content: center; } .stadd span { display: none; } }
 /* a square of Marketplace: under its name how many skills it has, in the corner of its picture how it stands, and the small i that leads to its page (of an agent, the sign that writes to it), there where the pointer is, and always where nothing can point */
 .appx { position: relative; min-width: 0; display: grid; }
-.appbd { position: absolute; top: 8px; left: calc(50% + 20px); display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border: 2px solid var(--bg); border-radius: 999px; background: var(--muted); color: var(--bg); font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.appbd { position: absolute; top: 8px; left: calc(50% + 20px); display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border: 2px solid var(--bg); border-radius: var(--r-button); background: var(--muted); color: var(--bg); font-size: var(--t-label); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .appbd.yes { background: var(--green); }
 .appbd.no { background: var(--red); }
-.appbd .ic, .appbd i { width: 9px; height: 9px; font-size: 9px; }
-.appi { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: var(--muted); opacity: 0; transition: opacity .15s; }
-.appi .ic, .appi i { width: 15px; height: 15px; font-size: 15px; }
+.appbd .ic, .appbd i { width: 9px; height: 9px; font-size: var(--t-smallest); }
+.appi { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-button); color: var(--muted); opacity: 0; transition: opacity .15s; }
+.appi .ic, .appi i { width: 15px; height: 15px; font-size: var(--t-normal); }
 .appx:hover .appi, .appi:focus-visible { opacity: 1; }
 .appi:hover { color: var(--ink); background: var(--hover); }
 @media (hover: none) { .appi { display: none; } .appi.on { display: grid; opacity: .55; } }
@@ -27,14 +27,14 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .apxh { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 20px 16px 12px; }
 .apxh .appic { flex: none; }
 .apxh > div { flex: 1 1 220px; min-width: 0; }
-.apxh h1 { margin: 0; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.apxh h1 { margin: 0; font-size: var(--t-large); line-height: 1.2; overflow-wrap: anywhere; }
 .apxc { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; }
-.apxc a { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 13px; }
+.apxc a { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: var(--r-button); color: var(--muted); font-size: var(--t-small); }
 .apxc a:hover { background: var(--hover); color: var(--ink); }
-.apxc span { align-self: center; padding-left: 4px; color: var(--muted); font-size: 13px; }
+.apxc span { align-self: center; padding-left: 4px; color: var(--muted); font-size: var(--t-small); }
 .apxgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .apxgo .btn { display: inline-flex; align-items: center; gap: 7px; }
-.apxgo .btn .ic, .apxgo .btn i { width: 13px; height: 13px; font-size: 13px; }
+.apxgo .btn .ic, .apxgo .btn i { width: 13px; height: 13px; font-size: var(--t-small); }
 .apxa { padding: 0 16px 6px; max-width: 70ch; line-height: 1.5; }
 .apxa p { margin: 0 0 8px; }
 .apxt { margin: 0; padding: 2px 16px 8px; max-width: 74ch; line-height: 1.55; overflow-wrap: anywhere; }
@@ -42,57 +42,57 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .apxs .aghow { margin-inline: 16px; }
 .apxs .empty { border: 0; }
 .apxl { margin: 0; padding: 0 16px; }
-.apxl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.apxl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--t-medium); }
 .apxl dt { color: var(--muted); }
 .apxl dd { margin: 0; overflow-wrap: anywhere; }
 .apxu { list-style: none; margin: 0; padding: 0 16px; }
-.apxu li:not([hidden]) { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.apxu li:not([hidden]) { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--t-medium); }
 .apxu a { overflow-wrap: anywhere; }
 .apxu a:hover { text-decoration: underline; }
-.apxu time { flex: none; font-size: 13px; }
+.apxu time { flex: none; font-size: var(--t-small); }
 .apxm { margin: 4px 0 0; padding: 0 16px; }
-@media (max-width: 520px) { .appbd { left: calc(50% + 16px); } .apxh h1 { font-size: 21px; } .apxgo { flex: 1 1 100%; } .apxgo .btn { flex: 1 1 auto; justify-content: center; } .apxl > div { grid-template-columns: 118px minmax(0, 1fr); } }
+@media (max-width: 520px) { .appbd { left: calc(50% + 16px); } .apxh h1 { font-size: var(--t-title); } .apxgo { flex: 1 1 100%; } .apxgo .btn { flex: 1 1 auto; justify-content: center; } .apxl > div { grid-template-columns: 118px minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .appic { transition: none; } a.app:hover .appic { transform: none; } }
 /* what an app asks for before it opens */
 .ainf { margin: 10px 0 4px; }
 .ainres { display: grid; gap: 2px; margin-top: 6px; max-height: 232px; overflow: auto; }
-.ainres button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer; min-width: 0; }
+.ainres button { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; border-radius: var(--r-row); cursor: pointer; min-width: 0; }
 .ainres button:hover, .ainres button:focus-visible { background: var(--soft); }
 .ainres button span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .ainres button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ainres small { color: var(--muted); font-size: 12.5px; }
+.ainres small { color: var(--muted); font-size: var(--t-fine); }
 .ainres .av { flex: none; }
 .ainok { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 2px 0; }
-.instl { display: flex; align-items: center; gap: 10px 12px; margin: 14px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }      /* the site kept on a phone as an app (page/install.js) */
-.instl > .ic, .instl > i { flex: none; width: 18px; height: 18px; font-size: 17px; }
+.instl { display: flex; align-items: center; gap: 10px 12px; margin: 14px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); }      /* the site kept on a phone as an app (page/install.js) */
+.instl > .ic, .instl > i { flex: none; width: 18px; height: 18px; font-size: var(--t-lead); }
 .instl > span { flex: 1; min-width: 0; }
 .instl .btn { min-height: 34px; padding: 0 14px; }
 .cnpicks { display: flex; flex: none; gap: 8px; min-width: 0; }
 .cnpicks:empty { display: none; }
-.cnpick { position: relative; display: flex; align-items: center; min-width: 0; height: 44px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
+.cnpick { position: relative; display: flex; align-items: center; min-width: 0; height: 44px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); color: var(--muted); }
 .cnpick:hover { border-color: var(--muted); }
 .cnpick:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
-.cnpick select { appearance: none; -webkit-appearance: none; width: 236px; height: 42px; padding: 0 34px 0 16px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; outline: 0; cursor: pointer; }
+.cnpick select { appearance: none; -webkit-appearance: none; width: 236px; height: 42px; padding: 0 34px 0 16px; border: 0; border-radius: var(--r-button); background: none; color: var(--ink); font: inherit; font-size: var(--t-body); font-weight: 600; text-overflow: ellipsis; outline: 0; cursor: pointer; }
 .cnpick select[data-stpick=status] { width: 172px; }
 .cnpick select :is(option, optgroup) { color: #000; background: #fff; }
 .cnpick select option { font-weight: 400; }
-.cnpick > .ic, .cnpick > i { position: absolute; right: 13px; width: 12px; height: 12px; font-size: 12px; pointer-events: none; }
+.cnpick > .ic, .cnpick > i { position: absolute; right: 13px; width: 12px; height: 12px; font-size: var(--t-fine); pointer-events: none; }
 /* on a phone it is one line all the same: a long choice is cut short, and the box has the whole line while it is typed in */
 @media (max-width: 560px) { .cnpicks { gap: 6px; } .cnpick select { width: 35vw; padding: 0 27px 0 13px; } .cnpick select[data-stpick=status] { width: 27vw; } @supports (field-sizing: content) { .cnpick select { field-sizing: content; width: auto; max-width: 37vw; } .cnpick select[data-stpick=status] { width: auto; max-width: 29vw; } } .cnpick > .ic, .cnpick > i { right: 10px; } .cnbar:has(input:focus) .cnpicks { display: none; } }
 /* an agent on a line, and whatever else stands on one with a picture, its name and what is said of it: the lists of agents, and what one works with */
 .agxs { list-style: none; margin: 0; padding: 0 8px; }
-.agx { display: flex; align-items: center; gap: 8px; border-radius: 14px; }
+.agx { display: flex; align-items: center; gap: 8px; border-radius: var(--r-card); }
 .agx:hover { background: var(--hover); }
 .agxa { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 9px 8px; color: inherit; }
-.agxa .appic { flex: none; width: 42px; height: 42px; border-radius: 12px; font-size: 19px; }
+.agxa .appic { flex: none; width: 42px; height: 42px; border-radius: var(--r-field); font-size: var(--t-title); }
 .agxa .appic svg.ic { width: 20px; height: 20px; }
-.agxa .appic .av { font-size: 18px; }
+.agxa .appic .av { font-size: var(--t-name); }
 .agxt { min-width: 0; display: grid; gap: 1px; }
 .agxt b { overflow-wrap: anywhere; }
-.agxt small { color: var(--muted); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.agxt small { color: var(--muted); font-size: var(--t-medium); line-height: 1.35; overflow-wrap: anywhere; }
 .agx > .tdots, .agx > .btn { flex: none; margin-right: 8px; }
 /* what somebody wants in their own words, over what a window asks for, or under the words of an intent, and the press that has it written out (apps/6287.page.adds.js) */
-.adsay { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.adsay { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
 .adsay .fl { margin: 0; }
 .adsay textarea { resize: vertical; min-height: 62px; line-height: 1.45; }
 .sortform > .adsay { margin: 4px 16px 6px; }
@@ -104,6 +104,6 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .adgo .hint { flex: 1 1 220px; margin: 0; }
 /* what somebody added, read before it is approved */
 .adcard h3 a { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.adcard .appic { flex: none; width: 44px; height: 44px; border-radius: 13px; font-size: 20px; }
+.adcard .appic { flex: none; width: 44px; height: 44px; border-radius: var(--r-field); font-size: var(--t-title); }
 .adcard .appic svg.ic { width: 20px; height: 20px; }
 .adcard .skgo select { max-width: 260px; }

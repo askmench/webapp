@@ -1,74 +1,74 @@
 .ga .gawhere { display: grid; gap: 8px; padding: 12px 16px 6px; max-width: 640px; }
 .ga .gachats { border-bottom: 0; padding-top: 4px; }
-.ga .gaknown { font-size: 13px; }
+.ga .gaknown { font-size: var(--t-small); }
 .ga .gaknown summary { cursor: pointer; color: var(--muted); width: fit-content; }
 .ga .gaknown summary:hover { color: var(--ink); }
-.ga .gaknown pre { margin: 8px 0 0; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
+.ga .gaknown pre { margin: 8px 0 0; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; background: var(--soft); border: 1px solid var(--line); border-radius: var(--r-row); }
 .ga .gachats a { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .ga .gathread { display: grid; gap: 14px; padding: 12px 16px; min-height: 180px; align-content: start; }
-.ga .gaintro { display: grid; gap: 4px; padding: 26px 8px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.ga .gaintro b { color: var(--ink); font-size: 18px; }
+.ga .gaintro { display: grid; gap: 4px; padding: 26px 8px; text-align: center; color: var(--muted); font-size: var(--t-medium); line-height: 1.5; }
+.ga .gaintro b { color: var(--ink); font-size: var(--t-name); }
 .ga .gaturn { display: grid; gap: 8px; scroll-margin-bottom: 120px; }      /* the newest turn comes to rest above the box that asks */
 .ga .gaask { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: flex-end; gap: 8px; padding: 10px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 .ga .gaask textarea { resize: none; min-height: 44px; max-height: 160px; }
 @media (max-width: 690px) { .ga .gaask { bottom: calc(56px + env(safe-area-inset-bottom)); } .ga .gaturn { scroll-margin-bottom: 190px; } }      /* above the bar at the foot */
 .ga .gaask .btn { flex: none; }
-.ga .ganote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0 16px 12px; font-size: 12.5px; color: var(--muted); }
+.ga .ganote { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0 16px 12px; font-size: var(--t-fine); color: var(--muted); }
 .ga .ganote .bad, .ga .gawgo .bad { color: var(--red); }
 .ga .galist { margin: 0; padding: 0; list-style: none; }
 .ga .gaeach { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ga .gatask { margin-top: 6px; }
 .ga .gawait { display: grid; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
-.ga .gawait .gamsg.in { justify-self: start; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; border-bottom-left-radius: 5px; }
+.ga .gawait .gamsg.in { justify-self: start; background: var(--soft); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-card); border-bottom-left-radius: var(--r-mark); }
 .ga .gawait textarea { resize: vertical; line-height: 1.45; }
 .ga .gawgo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; }
 .ga .gawgo .exsay { margin-right: auto; }
 .ga .gawants { padding: 6px 16px 24px; }
-.ga .gawsays { margin: 8px 0; max-width: 660px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ga .gawsays { margin: 8px 0; max-width: 660px; font-size: var(--t-medium); line-height: 1.5; color: var(--muted); }
 .ga .gawsays b { color: var(--ink); }
 .ga .gawtree { list-style: none; margin: 10px 0 0; padding: 0; }
 .ga .gawrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; align-items: start; padding: 9px 0 9px calc(var(--at) * 18px); border-top: 1px solid var(--line); }
 .ga .gawrow.top { border-top: 0; padding-top: 18px; }
-.ga .gawrow.top .gawish a { font-weight: 650; font-size: 15px; }
+.ga .gawrow.top .gawish a { font-weight: 650; font-size: var(--t-normal); }
 .ga .gawish { display: grid; gap: 2px; min-width: 0; }
-.ga .gawish a { color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.35; }
+.ga .gawish a { color: var(--ink); text-decoration: none; font-size: var(--t-medium); line-height: 1.35; }
 .ga .gawish a:hover { text-decoration: underline; }
-.ga .gawish small, .ga .gawdoes small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.ga .gawish small, .ga .gawdoes small { color: var(--muted); font-size: var(--t-fine); line-height: 1.4; }
 .ga .gawdoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
-.ga .gawdoes .linkish { font-size: 13px; }
-.ga .gawdoes select.field { width: auto; max-width: 190px; padding: 4px 8px; font-size: 13px; }
+.ga .gawdoes .linkish { font-size: var(--t-small); }
+.ga .gawdoes select.field { width: auto; max-width: 190px; padding: 4px 8px; font-size: var(--t-small); }
 .ga .gawby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .ga .gawby a.skchip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .ga .gafacts { margin-top: 26px; }
-.ga .gafacts h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
-.ga .gafacts > p { margin: 0 0 8px; max-width: 660px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ga .gafacts h3 { margin: 0 0 6px; font-size: var(--t-normal); font-weight: 650; }
+.ga .gafacts > p { margin: 0 0 8px; max-width: 660px; font-size: var(--t-medium); line-height: 1.5; color: var(--muted); }
 .ga .gafacts .gatells li { flex-wrap: wrap; }
 .ga .gafacts li > input.field { width: 220px; max-width: 45vw; }
 @media (max-width: 640px) { .ga .gawrow { grid-template-columns: minmax(0, 1fr); } }
 .ga .gahow { display: grid; gap: 6px; padding: 6px 16px 20px; max-width: 660px; }
 .ga .gahow section { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .ga .gahow section:last-child { border-bottom: 0; }
-.ga .gahow h3 { margin: 0 0 6px; font-size: 15px; font-weight: 650; }
-.ga .gahow p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.ga .gahow h3 { margin: 0 0 6px; font-size: var(--t-normal); font-weight: 650; }
+.ga .gahow p { margin: 0 0 8px; font-size: var(--t-medium); line-height: 1.5; }
 .ga .gahow a { color: var(--blue); }
-.ga .gasure { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px 24px; font-size: 14px; }
-.ga .gatells { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 12px; }
+.ga .gasure { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px 24px; font-size: var(--t-medium); }
+.ga .gatells { margin: 6px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-field); }
 .ga .gatells li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .ga .gatells li:last-child { border-bottom: 0; }
 .ga .gatells li > span { flex: 1 1 auto; min-width: 0; display: grid; }
-.ga .gatells b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.ga .gatells small { color: var(--muted); font-size: 12.5px; }
-.ga .gatells select.field { flex: none; width: auto; max-width: 260px; height: 36px; padding-block: 0; font-size: 13.5px; }
-.ga .gafree { margin-top: 16px; font-size: 14px; }
+.ga .gatells b { font-size: var(--t-medium); font-weight: 600; overflow-wrap: anywhere; }
+.ga .gatells small { color: var(--muted); font-size: var(--t-fine); }
+.ga .gatells select.field { flex: none; width: auto; max-width: 260px; height: 36px; padding-block: 0; font-size: var(--t-small); }
+.ga .gafree { margin-top: 16px; font-size: var(--t-medium); }
 .ga .gafree summary { cursor: pointer; color: var(--muted); }
 .ga .gafree ul { margin: 6px 0 0; padding: 0; list-style: none; }
 .ga .gafree li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.ga .gahomes { flex: 1 1 100%; font-size: 13.5px; }
+.ga .gahomes { flex: 1 1 100%; font-size: var(--t-small); }
 .ga .gahomes summary { cursor: pointer; color: var(--muted); }
 .ga .gahomes p { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
 .ga .gahomes p > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-.ga .gahomes .field { flex: 1 1 0; min-width: 0; height: 34px; padding-block: 0; font-size: 13.5px; }
-.ga .garules { margin: 0 0 10px; padding-left: 22px; font-size: 14px; line-height: 1.5; }
+.ga .gahomes .field { flex: 1 1 0; min-width: 0; height: 34px; padding-block: 0; font-size: var(--t-small); }
+.ga .garules { margin: 0 0 10px; padding-left: 22px; font-size: var(--t-medium); line-height: 1.5; }
 .ga .garules li { margin-bottom: 4px; }
 @media (max-width: 560px) { .ga .gatells li { flex-wrap: wrap; } .ga .gatells select.field { width: 100%; max-width: none; } }
 .ga .gasure input { width: 84px; }
@@ -78,15 +78,15 @@
 .ga .galearn { background: var(--soft); }
 .ga .galearn .gawait > p { margin: 0; }
 .ga .galearn .gawait > p > a { color: var(--blue); }
-.ga .galearn label:not(.gasure) { display: grid; gap: 4px; font-size: 14px; }
-.ga .galearn label b { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.ga .galearn label:not(.gasure) { display: grid; gap: 4px; font-size: var(--t-medium); }
+.ga .galearn label b { color: var(--muted); font-size: var(--t-fine); font-weight: 600; }
 .ga .galearn .gasure { margin-left: 0; }
 .ga .galearn .field { background: var(--bg); }
-.ga .galearn details { font-size: 14px; }
+.ga .galearn details { font-size: var(--t-medium); }
 .ga .galearn summary { color: var(--blue); cursor: pointer; }
 .ga .galearn details > p { margin: 8px 0 0; }
 .ga .galearn .galtext { line-height: 1.5; overflow-wrap: anywhere; }
 .ga .galearn .galcase { display: grid; gap: 6px; margin-top: 12px; }
 .ga .galearn .galcase .gamsg { max-width: min(620px, 92%); }
 .ga .galearn .galcase .gamsg.in { justify-self: start; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
-.ga .galearn .galcase .gamsg.out { justify-self: end; background: var(--ink); color: var(--bg); border: 0; border-bottom-left-radius: 16px; border-bottom-right-radius: 5px; }
+.ga .galearn .galcase .gamsg.out { justify-self: end; background: var(--ink); color: var(--bg); border: 0; border-bottom-left-radius: var(--r-card); border-bottom-right-radius: var(--r-mark); }

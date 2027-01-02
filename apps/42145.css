@@ -1,11 +1,11 @@
 .dp > summary .dpt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .dp > summary .dpt .ic, .dp > summary .dpt > i { width: 18px; text-align: center; }
-.dp > summary .dpv { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; color: var(--muted); font-size: 12px; justify-content: flex-end; min-width: 0; }
-.dph { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.dp > summary .dpv { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-left: auto; color: var(--muted); font-size: var(--t-fine); justify-content: flex-end; min-width: 0; }
+.dph { display: flex; align-items: center; gap: 8px; font-size: var(--t-medium); }
 .dph .dpn { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .dph .dpn b { font-weight: 500; }
 /* a site's left menu, in its settings: what it holds, and the button that opens its window */
 .dpmenu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
 .dpmenu .btn { white-space: nowrap; }
-.dph .dpm { color: var(--muted); font-size: 11px; display: inline-flex; }
+.dph .dpm { color: var(--muted); font-size: var(--t-label); display: inline-flex; }
 .dph .dpm .ic { width: 11px; height: 11px; }

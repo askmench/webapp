@@ -1,7 +1,7 @@
 .pfnum .ic { width: 13px; height: 13px; fill: currentColor; flex: none; }
 .pfps { list-style: none; margin: 0; padding: 0; }
 .pftags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
-.pftag { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; }
+.pftag { padding: 1px 8px; border: 1px solid var(--line); border-radius: var(--r-button); background: none; color: var(--muted); font: inherit; font-size: var(--t-fine); }
 .pfp { display: grid; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .pfp:hover { background: var(--hover); }
 .pfp:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
@@ -16,29 +16,29 @@
 .pfopen:focus-visible { outline: none; } .pfopen:focus-visible::after { outline: 2px solid var(--blue); outline-offset: -2px; }
 .pfp .at, .pfpen { position: relative; z-index: 1; }
 .pfm small:has(> .pfpen) { margin-block: -7px; padding-block: 7px; }      /* (room for a finger, which the line would cut off) */
-.pfpen { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -1px -2px 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); vertical-align: middle; cursor: pointer; }
+.pfpen { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -1px -2px 2px; padding: 0; border: 0; border-radius: var(--r-mark); background: none; color: var(--muted); vertical-align: middle; cursor: pointer; }
 .pfpen::after { content: ''; position: absolute; inset: -6px -8px; }
 .pfpen:hover { background: var(--line); color: var(--ink); } .pfpen:focus-visible { outline: 2px solid var(--blue); }
-.pfpen :is(svg, i) { width: 13px; height: 13px; font-size: 13px; line-height: 13px; fill: currentColor; }
+.pfpen :is(svg, i) { width: 13px; height: 13px; font-size: var(--t-small); line-height: 13px; fill: currentColor; }
 .pfpl > .pfsw, .pfpl > .pfgen { flex: none; width: 92px; margin-right: 12px; }
-.pfgen { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
+.pfgen { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--t-small); }
 .pfgen.on { color: var(--ink); }
 .pfgen .ic { width: 13px; height: 13px; fill: var(--green); }
 .pfm .pfties { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; white-space: normal; }
-.pfm .pfties .pftag { font-size: 11.5px; padding: 0 6px; }
+.pfm .pfties .pftag { font-size: var(--t-label); padding: 0 6px; }
 .pfview { display: inline-flex; gap: 6px; }
 .pfpbulk { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pfthere { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
 .pfthere i { font-style: normal; font-weight: 400; opacity: .62; }
 .pfgline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
 /* the window of somebody: what a teammate logs in with, their spaces, and the rest of a long list */
-.pflock { color: var(--muted); font-size: 12px; margin-inline-end: 4px; }
+.pflock { color: var(--muted); font-size: var(--t-fine); margin-inline-end: 4px; }
 .pfplace { display: block; }
 .pffold { margin-top: 8px; }
-.pffold summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: 14px; }
+.pffold summary { width: fit-content; cursor: pointer; color: var(--muted); font-size: var(--t-medium); }
 .pffold[open] summary { margin-bottom: 8px; }
 @media (max-width: 560px) { .pfpl > .pfsw, .pfpl > .pfgen { width: auto; margin-right: 14px; } .pfpl > .pfgen:empty, .pfpl > .pfsw span, .pfpl .pfnum { display: none; } .pfpl .pfp { padding-right: 10px; } }      /* the switch without its word, as on Listings; the number of stays is said under the name */
-.pfnum { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pfnum { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .pfrs.mini .pfr { grid-template-columns: 128px minmax(0, 1fr) auto 100px; padding: 8px 0; }
 @media (max-width: 640px) {
   .pfrs.mini .pfr { grid-template-columns: minmax(0, 1fr) auto; }
@@ -49,52 +49,52 @@
 }
 /* Leads (apps/5699101.page.leads.js): nobody in it yet, one in the list, one in its window, and a list that is brought in */
 .plstart { display: grid; gap: 6px; max-width: 760px; padding: 28px 16px 40px; }
-.plstart h2 { margin: 0; font-size: 22px; }
+.plstart h2 { margin: 0; font-size: var(--t-headline); }
 .plstart p { margin: 0; color: var(--muted); line-height: 1.5; }
 .plways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; margin-top: 14px; }
-.plway { display: grid; gap: 4px; justify-items: start; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.plway { display: grid; gap: 4px; justify-items: start; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .plway:hover { border-color: var(--ink); background: var(--soft); }
 .plway:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.plway :is(.ic, i) { width: 22px; height: 22px; margin-bottom: 6px; fill: currentColor; font-size: 20px; }
-.plway b { font-size: 16px; }
-.plway small { color: var(--muted); font-size: 14px; line-height: 1.45; }
-.plnext { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.plway :is(.ic, i) { width: 22px; height: 22px; margin-bottom: 6px; fill: currentColor; font-size: var(--t-title); }
+.plway b { font-size: var(--t-body); }
+.plway small { color: var(--muted); font-size: var(--t-medium); line-height: 1.45; }
+.plnext { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--t-small); white-space: nowrap; }
 .plnext .ic { width: 13px; height: 13px; fill: currentColor; }
 .plnext.due { color: var(--red); font-weight: 600; }
-.plstage { flex: none; width: 138px; margin-right: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.plstage { flex: none; width: 138px; margin-right: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r-button); background: var(--bg); color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; }
 .plstage:hover { border-color: var(--ink); }
 .plform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
 .plform .fl:has(textarea) { grid-column: 1 / -1; }
 .plform .field { width: 100%; min-width: 0; box-sizing: border-box; }
-.plfoot { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.plfoot { margin: 0; color: var(--muted); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
 .pldoes { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: -8px; }
 .plform:focus { outline: none; }
-.plwhy { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 30vh; overflow: auto; color: var(--muted); font-size: 14px; }
+.plwhy { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 30vh; overflow: auto; color: var(--muted); font-size: var(--t-medium); }
 @media (max-width: 640px) { .plform { grid-template-columns: minmax(0, 1fr); } .pfpl:has(.plstage) { flex-wrap: wrap; padding-bottom: 10px; } .pfpl:has(.plstage) .pfp { flex: 1 1 100%; padding-bottom: 4px; } .plstage { margin: 0 0 0 68px; } .pfpl .plnext { align-self: start; margin-top: 3px; } }
 /* The agents that find leads, whom they found, and the window that shows them */
 .plask { align-items: center; margin: 0; padding: 12px 16px 4px; }
 @media (min-width: 700px) { .plask { flex-wrap: wrap; overflow: visible; } }
-.plasks { flex: none; color: var(--muted); font-size: 13px; }
+.plasks { flex: none; color: var(--muted); font-size: var(--t-small); }
 .plask .pfchip { display: inline-flex; align-items: center; gap: 6px; }
-.plask .pfchip :is(.ic, i) { width: 14px; height: 14px; fill: currentColor; font-size: 13px; }
+.plask .pfchip :is(.ic, i) { width: 14px; height: 14px; fill: currentColor; font-size: var(--t-small); }
 .plag { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--soft); }
-.plag :is(.ic, i) { width: 18px; height: 18px; fill: currentColor; font-size: 17px; }
+.plag :is(.ic, i) { width: 18px; height: 18px; fill: currentColor; font-size: var(--t-lead); }
 .plcrew { display: grid; gap: 8px; max-width: 1000px; padding: 8px 16px 48px; }
-.plcrew h2 { margin: 0; font-size: 20px; }
-.plcrew h3 { margin: 16px 0 2px; color: var(--muted); font-size: 14px; }
+.plcrew h2 { margin: 0; font-size: var(--t-title); }
+.plcrew h3 { margin: 16px 0 2px; color: var(--muted); font-size: var(--t-medium); }
 .plcrew p { margin: 0; color: var(--muted); line-height: 1.5; }
 .plcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
-.plcard { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.plcard { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .plcard:hover { border-color: var(--ink); background: var(--soft); }
 .plcard:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .plcard > span:last-child { display: grid; gap: 3px; min-width: 0; }
-.plcard small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.plcard small { color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 .plfound { display: grid; gap: 8px; margin: 0; padding: 14px 16px 2px; list-style: none; }
-.plfound li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.plfound li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
 .plfound li > span:nth-child(2) { display: grid; flex: 1; min-width: 170px; }
 .plfound small { color: var(--muted); }
 .plolder { padding: 6px 16px 2px; }
-.plolder summary { color: var(--muted); font-size: 14px; cursor: pointer; }
+.plolder summary { color: var(--muted); font-size: var(--t-medium); cursor: pointer; }
 .plolder .plfound { padding: 8px 0 0; }
 .plrows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .plrows li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -110,84 +110,84 @@
 .lp > header { margin: 0 0 40px; font-weight: 600; }
 .lp > header, .lp > header a { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .lp h1 { margin: 0; font-size: clamp(28px, 7vw, 38px); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
-.lp h2 { margin: 0; font-size: 21px; line-height: 1.25; text-wrap: balance; }
-.lp .lpsays { margin: 12px 0 30px; color: var(--muted); font-size: 18px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.lp h2 { margin: 0; font-size: var(--t-title); line-height: 1.25; text-wrap: balance; }
+.lp .lpsays { margin: 12px 0 30px; color: var(--muted); font-size: var(--t-name); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 .lp .lpform { display: grid; gap: 18px; }
 .lp .fl { margin: 0; }
 .lp .lptwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
 .lp .lppick { display: flex; flex-wrap: wrap; gap: 8px; }
-.lp .lppick button { flex: 1 1 auto; min-width: 48px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.lp .lppick button { flex: 1 1 auto; min-width: 48px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-field); background: none; color: var(--ink); font: inherit; cursor: pointer; }
 .lp .lppick button:hover { border-color: var(--ink); }
 .lp .lppick button:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 600; }
 .lp .lppick button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .lp .lpdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .lp .lpdays button { min-width: 0; padding: 0; }
 #lpset:focus { outline: none; }
-.lp .btn.big { justify-content: center; width: 100%; min-height: 50px; font-size: 16px; }
-.lp .lpyes { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; line-height: 1.45; cursor: pointer; }
+.lp .btn.big { justify-content: center; width: 100%; min-height: 50px; font-size: var(--t-body); }
+.lp .lpyes { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); line-height: 1.45; cursor: pointer; }
 .lp .lpyes input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ink); }
 .lp .lphid { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.lp .lpgot { margin: 26px 0 34px; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--soft); }
+.lp .lpgot { margin: 26px 0 34px; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: var(--r-window); background: var(--soft); }
 .lp .lpgot p { margin: 0; line-height: 1.55; }
-.lp .lpgot small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.lp .lpgot small { color: var(--muted); font-size: var(--t-small); line-height: 1.5; }
 .lp .lpsum { display: grid; gap: 2px; margin: 0 0 14px; }
 .lp .lpsum span { color: var(--muted); }
 .lp .lpsum b { font-size: clamp(28px, 8vw, 40px); line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .lp .lpfacts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0; padding: 0; list-style: none; color: var(--muted); }
-.lp .lpfacts b { margin-right: 6px; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
-.lp > footer { margin: 40px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.lp .lpfacts b { margin-right: 6px; color: var(--ink); font-size: var(--t-name); font-variant-numeric: tabular-nums; }
+.lp > footer { margin: 40px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-small); line-height: 1.5; }
 .lp > footer p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .lp > footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .lpdone { padding: 24px 0 12px; }
-.lpdone > :is(.ic, i) { width: 44px; height: 44px; margin: 0 0 18px; color: var(--green); fill: var(--green); font-size: 44px; }
-.lpdone p { margin: 12px 0 0; color: var(--muted); font-size: 18px; line-height: 1.5; }
+.lpdone > :is(.ic, i) { width: 44px; height: 44px; margin: 0 0 18px; color: var(--green); fill: var(--green); font-size: var(--t-largest); }
+.lpdone p { margin: 12px 0 0; color: var(--muted); font-size: var(--t-name); line-height: 1.5; }
 .lpor { display: grid; gap: 10px; padding: 18px 0 0; border-top: 1px solid var(--line); }
-.lpor small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-.lptalk { margin: 24px 0 0; padding: 18px; border: 1px solid var(--line); border-radius: 20px; }
+.lpor small { color: var(--muted); font-size: var(--t-small); line-height: 1.5; }
+.lptalk { margin: 24px 0 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-window); }
 .lpwho { display: flex; align-items: center; gap: 12px; }
 .lpwho > span:last-child { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
-.lpwho small { color: var(--muted); font-size: 13.5px; }
+.lpwho small { color: var(--muted); font-size: var(--t-small); }
 .lpsaid { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; padding: 0; list-style: none; }
-.lpsaid li { max-width: 84%; padding: 10px 14px; border-radius: 18px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lpsaid .lpit { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--soft); }
-.lpsaid .lpme { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--ink); color: var(--bg); }
+.lpsaid li { max-width: 84%; padding: 10px 14px; border-radius: var(--r-window); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lpsaid .lpit { align-self: flex-start; border-bottom-left-radius: var(--r-mark); background: var(--soft); }
+.lpsaid .lpme { align-self: flex-end; border-bottom-right-radius: var(--r-mark); background: var(--ink); color: var(--bg); }
 .lpwait { display: flex; gap: 5px; align-items: center; min-height: 24px; }
 .lpwait i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: lpwait 1.2s infinite ease-in-out; }
 .lpwait i:nth-child(2) { animation-delay: .15s; }
 .lpwait i:nth-child(3) { animation-delay: .3s; }
 @keyframes lpwait { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lpwait i { animation: none; } }
-.lprest { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.lprest { margin: 0 0 14px; color: var(--muted); font-size: var(--t-medium); line-height: 1.5; }
 .lptalk > .lprest:last-child { margin-bottom: 0; }
 .lpsay { display: flex; align-items: flex-end; gap: 8px; }
 .lpsay textarea { flex: 1; min-width: 0; min-height: 46px; max-height: 180px; resize: none; }
 .lpsay .btn { flex: none; justify-content: center; width: 46px; height: 46px; padding: 0; border-radius: 50%; }
 .lpagain { margin: 16px 0 0; }
 .pltalk { display: grid; gap: 10px; margin: 0 0 16px; }
-.plcame { padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.plcame { padding: 12px 14px; border-radius: var(--r-card); background: var(--soft); }
 .plcame p { margin: 4px 0 0; color: var(--muted); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pltalk summary { color: var(--blue); cursor: pointer; }
 .pltalk .lpsaid { max-height: 46vh; overflow: auto; margin: 12px 0 0; }
-.lpsaid .lpnoted { align-self: stretch; max-width: none; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 14px; }
-.lpset .lpagent { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
-.lpset .lpagent p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.lpsaid .lpnoted { align-self: stretch; max-width: none; border: 1px dashed var(--line); border-radius: var(--r-field); color: var(--muted); font-size: var(--t-medium); }
+.lpset .lpagent { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-card); background: var(--soft); }
+.lpset .lpagent p { margin: 0; color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 @media (max-width: 480px) { .lp { padding-top: 20px; } .lp > header { margin-bottom: 28px; } .lp .lptwo { grid-template-columns: minmax(0, 1fr); } .lp .lppick button { min-width: 40px; padding: 0 6px; } }
 /* and the window that turns them on */
 .lpset { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .lpset > li { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
 .lpset .lpone { display: flex; align-items: flex-start; gap: 16px; }
 .lpset .lpone > span { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.lpset .lpone small { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.lpset .lpone small { color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 .lpset .lmesw { margin-top: 3px; }
-.lptells summary { color: var(--blue); font-size: 14px; cursor: pointer; }
+.lptells summary { color: var(--blue); font-size: var(--t-medium); cursor: pointer; }
 .lptells ul { margin: 8px 0; padding: 0; list-style: none; }
-.lptells li { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.lptells li { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--t-medium); }
 .lptells li:first-child { border-top: 0; }
-.lptells li small { grid-column: 2; color: var(--muted); font-size: 12.5px; text-align: right; }
-.lptells p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.lptells li small { grid-column: 2; color: var(--muted); font-size: var(--t-fine); text-align: right; }
+.lptells p { margin: 6px 0 0; color: var(--muted); font-size: var(--t-small); line-height: 1.45; }
 .lplink { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
 .lplink a { min-width: 0; color: var(--blue); overflow-wrap: anywhere; }
 .plcomes { display: flex; align-items: flex-start; gap: 9px; margin: 14px 0 4px; cursor: pointer; }
 .plcomes input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; }
 .plasksay { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.plasksay .pfchip { white-space: normal; text-align: left; border-radius: 14px; }
+.plasksay .pfchip { white-space: normal; text-align: left; border-radius: var(--r-card); }

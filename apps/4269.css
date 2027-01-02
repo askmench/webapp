@@ -1,6 +1,6 @@
 .signin [data-step2] { display: grid; gap: 10px; }
-.powered { margin: 0; padding: 18px 16px; color: var(--muted); font-size: 14px; }
+.powered { margin: 0; padding: 18px 16px; color: var(--muted); font-size: var(--t-medium); }
 .powered a { text-decoration: underline; text-underline-offset: 2px; }
 .signin.solo [data-step1], .signin.solo [data-step2] { display: grid; gap: 12px; width: 100%; text-align: left; }
 .lonely .powered { margin-top: 28px; }
-.invby { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; }
+.invby { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); font-size: var(--t-medium); }

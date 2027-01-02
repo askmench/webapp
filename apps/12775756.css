@@ -3,22 +3,22 @@
 .dbpage .sec { padding-inline: 0; }
 .dbhead { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; min-width: 0; }
 .dbhead > div { flex: 1; min-width: 0; }
-.dbhead h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.dbhead h2 { margin: 0; font-size: var(--t-title); overflow-wrap: anywhere; }
 .dbhead p { margin: 2px 0 0; }
 .dbhead .field { width: auto; }
 .dbl { list-style: none; margin: 0; padding: 0; }
-.dbl li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
-.dbl li > .dim { white-space: nowrap; font-size: 13px; line-height: 20px; }
+.dbl li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--t-medium); line-height: 1.45; }
+.dbl li > .dim { white-space: nowrap; font-size: var(--t-small); line-height: 20px; }
 .dbl a { color: inherit; font-weight: 500; overflow-wrap: anywhere; }
-.dbl small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.dbl small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: var(--t-small); overflow-wrap: anywhere; }
 .dbsay { display: inline-block; min-width: 30px; }
 .dbsay.yes { color: var(--green); }
 .dbsay.no { color: var(--red); }
-.dbmore summary { padding: 9px 0; border-top: 1px solid var(--line); color: var(--blue); font-size: 14px; cursor: pointer; }
+.dbmore summary { padding: 9px 0; border-top: 1px solid var(--line); color: var(--blue); font-size: var(--t-medium); cursor: pointer; }
 .dbpart[data-dbpart="waits"] .notes { margin-inline: -16px; }
 .dbspans.pfchips { margin: 4px 0 10px; }
 .dbpage.dbwide .dbl li { grid-template-columns: 116px minmax(0, 1fr); }
-.dbnew { margin: 6px 0 0; font-size: 13px; }
+.dbnew { margin: 6px 0 0; font-size: var(--t-small); }
 .dbdays li > a { white-space: nowrap; }
-.dbdays li > div { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13px; }
+.dbdays li > div { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: var(--t-small); }
 @media (max-width: 620px) { .dbhead { flex-wrap: wrap; } .dbhead .field { flex: 1 0 100%; } .dbl li, .dbpage.dbwide .dbl li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

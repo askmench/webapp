@@ -1,17 +1,17 @@
 /* What they are told (apps/7724804.page.js): the row under the words of the writing window, and what it opens */
-.spvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 13.5px; }
+.spvrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: var(--t-small); }
 .spvrow .linkish { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .spvrow .linkish .ic { width: 11px; height: 11px; }
 .spvs { display: contents; }
-.spvs .ctxu { min-height: 26px; padding: 1px 10px; font-size: 13px; }
+.spvs .ctxu { min-height: 26px; padding: 1px 10px; font-size: var(--t-small); }
 .spvs .spvu { gap: 2px; padding-right: 2px; }
 .spvu a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: inherit; text-decoration: none; }
 .spvu button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .spvu button:hover { background: var(--hover); color: var(--ink); }
-.spvu .ic, .spvu i, .spvgone .ic, .spvgone i { width: 11px; height: 11px; font-size: 11px; }
+.spvu .ic, .spvu i, .spvgone .ic, .spvgone i { width: 11px; height: 11px; font-size: var(--t-label); }
 .spvgone { border-style: dashed; background: none; color: var(--muted); font-family: inherit; cursor: pointer; }
-.spvd { width: auto; max-width: 170px; min-height: 28px; padding: 2px 26px 2px 10px; font-size: 13px; }
-.spvmore { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.spvd { width: auto; max-width: 170px; min-height: 28px; padding: 2px 26px 2px 10px; font-size: var(--t-small); }
+.spvmore { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); font-size: var(--t-medium); }
 .spvl, .spvp, .spvh { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
 .spvm { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
 .spvm.off { opacity: .85; }
@@ -21,5 +21,5 @@
 .spvp li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; border-top: 1px solid var(--line); }
 .spvp li small { display: block; }
 .spvh li { font-size: .92em; }
-@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } .spvd { font-size: 16px; } }
-.spvwas { margin: 0 0 8px; font-size: 14px; }
+@media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } .spvd { font-size: var(--t-body); } }
+.spvwas { margin: 0 0 8px; font-size: var(--t-medium); }

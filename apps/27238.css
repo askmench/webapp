@@ -8,8 +8,8 @@
 .lawho b, .lawho small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lawho:hover b { text-decoration: underline; }
 /* the accounts a link opens, above whom one may sign in as */
-.lalinks { margin: 0 16px 18px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; }
-.lalinks h2 { margin: 0 0 4px; font-size: 17px; }
+.lalinks { margin: 0 16px 18px; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r-card); }
+.lalinks h2 { margin: 0 0 4px; font-size: var(--t-lead); }
 .lalinks > p { margin: 0 0 10px; }
 .lalinks > .lalist { margin: 0 0 12px; }
 .lalinks .larow { flex-wrap: wrap; }
@@ -18,11 +18,11 @@
 .lalinks .lawho small { white-space: normal; }
 .dlg .tickline { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; cursor: pointer; }
 /* signed in as someone else: the line their profile begins with, in the ink of the page turned over, so it is never taken for part of what they see; Back to me on its right */
-.asbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.35; }
+.asbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: var(--t-medium); line-height: 1.35; }
 .asbar-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .asbar-who > span { min-width: 0; overflow-wrap: anywhere; }
-.asbar-who svg, .asbar-who i, .asbar-who img { flex: none; width: 15px; height: 15px; font-size: 15px; }
-.asbar-back { flex: none; padding: 5px 12px; border: 1px solid currentColor; border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.asbar-who svg, .asbar-who i, .asbar-who img { flex: none; width: 15px; height: 15px; font-size: var(--t-normal); }
+.asbar-back { flex: none; padding: 5px 12px; border: 1px solid currentColor; border-radius: var(--r-button); background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .asbar-back:hover { background: var(--bg); color: var(--ink); }
 .asbar-back:focus-visible { outline: 2px solid var(--bg); outline-offset: 2px; }
 .asbar-back:disabled { opacity: .6; cursor: default; }

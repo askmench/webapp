@@ -1,11 +1,11 @@
 .ex .examt { display: flex; align-items: center; gap: 8px; }
-.ex .examt b { font-size: 14px; color: var(--ink); min-width: 34px; }
-.ex .examt input { max-width: 180px; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
+.ex .examt b { font-size: var(--t-medium); color: var(--ink); min-width: 34px; }
+.ex .examt input { max-width: 180px; color: var(--ink); font-size: var(--t-name); font-variant-numeric: tabular-nums; }
 #exto:empty { display: none; }
 #exto > .hint { margin: 0; padding: 0; }
 #exto { display: grid; gap: 14px; margin-top: -4px; }
-.ex .exfixed { display: flex; align-items: center; gap: 7px; min-height: 38px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex .exfixed { display: flex; align-items: center; gap: 7px; min-height: 38px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-row); background: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex .exfixed .ic { width: 12px; height: 12px; flex: none; fill: var(--muted); }
 .ex .examt .btn { min-width: 38px; justify-content: center; }
-.ex .exdoes { margin: -4px 0 0; padding: 9px 12px; border-radius: 10px; background: var(--soft); font-size: 13.5px; line-height: 1.45; }
+.ex .exdoes { margin: -4px 0 0; padding: 9px 12px; border-radius: var(--r-row); background: var(--soft); font-size: var(--t-small); line-height: 1.45; }
 .ex .exdoes:empty { display: none; }

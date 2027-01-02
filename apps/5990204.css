@@ -1,42 +1,42 @@
 .drvnew { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0 16px 6px; }
-.drvnew label { font-size: 14px; color: var(--muted); white-space: nowrap; flex: none; }
+.drvnew label { font-size: var(--t-medium); color: var(--muted); white-space: nowrap; flex: none; }
 .drvnew .field { flex: 1 1 140px; min-width: 0; max-width: 260px; }
 .drvnew select.field { flex: 0 1 190px; }
 @media (max-width: 560px) { .drvnew { flex-wrap: wrap; } .drvnew label { flex-basis: 100%; } }
 .drvnew .btn { display: inline-flex; align-items: center; gap: 6px; }
-.drvnew .btn svg, .drvnew .btn i { width: 14px; height: 14px; font-size: 13px; }
+.drvnew .btn svg, .drvnew .btn i { width: 14px; height: 14px; font-size: var(--t-small); }
 .drvup { margin-left: auto; flex: none; }
 .drvup .btn { white-space: nowrap; }
-.drvsay { margin: 0; padding: 0 16px 8px; min-height: 0; font-size: 13.5px; }
+.drvsay { margin: 0; padding: 0 16px 8px; min-height: 0; font-size: var(--t-small); }
 .drvsay:empty { display: none; }
 .drvlist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .drvlist li { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--line); min-width: 0; }
 .drvmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-.drvth { flex: none; width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 8px; background: var(--soft); color: var(--muted); object-fit: cover; }
-.drvth svg, .drvth i { width: 18px; height: 18px; font-size: 17px; }
+.drvth { flex: none; width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: var(--r-small); background: var(--soft); color: var(--muted); object-fit: cover; }
+.drvth svg, .drvth i { width: 18px; height: 18px; font-size: var(--t-lead); }
 .drvn { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .drvn b, .drvn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.drvn small { font-size: 13px; }
-.drvlist time { flex: none; font-size: 13px; }
+.drvn small { font-size: var(--t-small); }
+.drvlist time { flex: none; font-size: var(--t-small); }
 .drvlist .btn { flex: none; display: inline-flex; align-items: center; }
 .drvadd { margin-left: auto; flex: none; width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); background: transparent; }
 .drvadd:hover, .drvadd:focus-visible, .drvadd[aria-expanded="true"] { background: var(--hover); outline: none; }
-.drvadd svg, .drvadd i { width: 16px; height: 16px; font-size: 16px; }
+.drvadd svg, .drvadd i { width: 16px; height: 16px; font-size: var(--t-body); }
 .drvmenu { max-height: calc(100vh - 16px); overflow-y: auto; }
 .drvmenu button > svg, .drvmenu button > .cvi, .drvmenu button > .cve { flex: none; width: 18px; height: 18px; color: var(--muted); object-fit: contain; }
 .drvkinds { padding-top: 2px; }
 .drvkinds .drvtab > .cvi, .drvkinds .drvtab > .cve { width: 14px; height: 14px; object-fit: contain; }
 .drvfolds { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 12px 16px 14px; }
-.drvfold { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; }
-.drvfold .drvfn { display: block; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.drvfold { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-field); color: inherit; text-decoration: none; }
+.drvfold .drvfn { display: block; font-size: var(--t-medium); line-height: 1.3; overflow-wrap: anywhere; }
 .drvfold .drvfc { display: flex; align-items: center; gap: 8px; }
-.drvfold .drvfc small { font-size: 13.5px; }
+.drvfold .drvfc small { font-size: var(--t-small); }
 .drvfold .drvfi { width: 28px; height: 28px; place-items: center start; }
-.drvfold .drvfi > svg, .drvfold .drvfi > i, .drvfold .drvfi > .cve { width: 22px; height: 22px; font-size: 20px; }
-.drvfold .drvfi > img { width: 26px; height: 26px; border-radius: 6px; }
+.drvfold .drvfi > svg, .drvfold .drvfi > i, .drvfold .drvfi > .cve { width: 22px; height: 22px; font-size: var(--t-title); }
+.drvfold .drvfi > img { width: 26px; height: 26px; border-radius: var(--r-mark); }
 .drvfold:hover, .drvfold:focus-visible { border-color: var(--blue); }
 .drvfi { flex: none; width: 40px; height: 40px; display: inline-grid; place-items: center; color: var(--muted); }
-.drvfi > svg, .drvfi > i, .drvfi > .cve { width: 28px; height: 28px; font-size: 26px; }
-.drvfi > img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.drvfi > svg, .drvfi > i, .drvfi > .cve { width: 28px; height: 28px; font-size: var(--t-large); }
+.drvfi > img { width: 34px; height: 34px; border-radius: var(--r-small); object-fit: cover; }
 .drvlist li.dentity .drvth { border-radius: 50%; overflow: hidden; }
 .drvlist li.dentity .drvth img { width: 40px; height: 40px; }

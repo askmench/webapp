@@ -1,5 +1,5 @@
-.lk { margin: 2px 0 0; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 12px; min-width: 0; }
-.lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
+.lk { margin: 2px 0 0; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-card); display: grid; gap: 12px; min-width: 0; }
+.lkhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: var(--t-medium); }
 .lkhead span { color: var(--muted); }
 .lkhead b { overflow-wrap: anywhere; }
-.write .lnum { position: absolute; top: -3px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--bg); font: 600 10px/15px var(--sans, inherit); text-align: center; }
+.write .lnum { position: absolute; top: -3px; right: -5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--r-small); background: var(--ink); color: var(--bg); font: 600 var(--t-tiny)/15px var(--sans, inherit); text-align: center; }

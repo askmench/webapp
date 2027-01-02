@@ -1,10 +1,10 @@
-.fsay { margin: 10px 0 14px; font-size: 17px; }
-.fstep { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.fsay { margin: 10px 0 14px; font-size: var(--t-lead); }
+.fstep { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); }
 .fstep.ok { background: var(--soft); }
-.fstep h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 2px; font-size: 17px; }
+.fstep h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 2px; font-size: var(--t-lead); }
 .fstep .fck { display: inline-grid; color: var(--muted); }
 .fstep .fck.on { color: var(--green); }
-.fstep .fck .ic, .fstep .fck i { width: 20px; height: 20px; font-size: 20px; }
+.fstep .fck .ic, .fstep .fck i { width: 20px; height: 20px; font-size: var(--t-title); }
 .fstep > p { margin: 4px 0 10px; }
 .fstep.ok .fgrid, .fstep.ok .ftags { display: none; }
 .fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
@@ -12,12 +12,12 @@
 .frow a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .frow a span { display: flex; flex-direction: column; min-width: 0; }
 .frow a b, .frow a small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.frow a small { color: var(--muted); font-size: 12.5px; }
+.frow a small { color: var(--muted); font-size: var(--t-fine); }
 .ftags { display: flex; flex-wrap: wrap; gap: 8px; }
-.ftag { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.ftag { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: var(--r-button); }
 .ftag .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ftag .btn { flex: none; }
 .fend { margin-top: 18px; text-align: center; }
 @media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
-.hostnext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.hostnext { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--soft); }
 .hostnext b { flex: 1; min-width: 180px; }

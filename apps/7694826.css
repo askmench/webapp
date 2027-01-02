@@ -1,4 +1,4 @@
-.agl { flex: none; width: 104px; color: var(--muted); font-size: 13px; }
+.agl { flex: none; width: 104px; color: var(--muted); font-size: var(--t-small); }
 .agr .agsum { width: 104px; }
 .agspend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .agr .agspace { width: auto; max-width: 240px; }
@@ -14,17 +14,17 @@
 .agtry { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 16px 8px; }
 .agtry .btn { white-space: normal; text-align: left; height: auto; }
 /* how the connection to something it works with stands */
-.agst { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: var(--muted); font-size: 13px; }
+.agst { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 8px; color: var(--muted); font-size: var(--t-small); }
 .agst.yes .ic { color: var(--green); }
 .agst.no { color: var(--red); }
 .agst .ic { width: 12px; height: 12px; }
 /* Whose version of an agent is shown, and whether it was adopted; and the original of a part beside what stands in its place */
-.agmade { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; padding: 0 16px; font-size: 14px; }
+.agmade { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; padding: 0 16px; font-size: var(--t-medium); }
 .agmade .field { width: auto; max-width: 260px; }
 .agboth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 4px 16px 16px; }
-.agboth h3 { margin: 0 0 6px; font-size: 14px; }
+.agboth h3 { margin: 0 0 6px; font-size: var(--t-medium); }
 .agcmp em { font-style: normal; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.agcmp { margin: 0 0 10px; padding: 10px 12px; max-height: 46vh; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agcmp { margin: 0 0 10px; padding: 10px 12px; max-height: 46vh; overflow: auto; border-radius: var(--r-field); background: var(--soft); font: inherit; font-size: var(--t-medium); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 620px) { .agboth { grid-template-columns: minmax(0, 1fr); } .agcmp { max-height: 28vh; } }
 /* how far an agent may go, a choice for each app it can change something in */
 .agf { align-items: flex-start; }
@@ -34,7 +34,7 @@
 .agfx > span { min-width: 0; }
 .agfx .field { width: auto; }
 /* what disagrees among the rules and skills of an agent */
-.agdis { margin: 0; padding: 0 18px 0 38px; max-height: 60vh; overflow: auto; font-size: 14px; }
+.agdis { margin: 0; padding: 0 18px 0 38px; max-height: 60vh; overflow: auto; font-size: var(--t-medium); }
 .agdis li { padding: 10px 0; }
 .agdis li + li { border-top: 1px solid var(--line); }
 .agdis ~ .hint { padding-bottom: 16px; }
@@ -48,9 +48,9 @@
 /* what came of an agent, in numbers */
 .agres { list-style: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 28px; margin: 0; padding: 0 16px; }
 .agres li { display: grid; max-width: 220px; }
-.agres b { font-size: 22px; line-height: 1.25; }
-.agres span { color: var(--muted); font-size: 13px; }
+.agres b { font-size: var(--t-headline); line-height: 1.25; }
+.agres span { color: var(--muted); font-size: var(--t-small); }
 .agpx { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; align-items: start; }
-.agpay { font-size: 22px; margin: 0 0 6px; }
+.agpay { font-size: var(--t-headline); margin: 0 0 6px; }
 .agpts { margin: 0 0 10px; padding-left: 20px; } .agpts li { margin: 4px 0; }
 .agterms { color: var(--blue); }

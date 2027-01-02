@@ -86,12 +86,13 @@ function scaleOf(value) {
 }
 
 /* ---------- the stylesheet ---------- */
-// The stylesheet as it is sent: every size of text it sets in pixels is multiplied by --fs, which is 1 unless a size
-// was chosen. The file itself stays as it is written (font-size: 14px), so nothing in it has to remember the size:
-// this is done to whatever it holds, once for each version of the file. A size that follows the window (clamp, min)
-// and one set against its surroundings (em, %) are left as they are.
+// The stylesheet as it is sent: every size of text is multiplied by --fs, which is 1 unless a size was chosen. Each has a name
+// (font-size: var(--t-medium)), which the head of the sheet gives its pixels, and that is where it is multiplied; one that is
+// written in pixels somewhere is multiplied there. A size that follows the window (clamp, min) and one set against its
+// surroundings (em, %) are left as they are.
 function scaled(css) {
   return String(css)
+    .replace(/(--t-[a-z]+:\s*)(\d+(?:\.\d+)?px)(?=\s*;)/g, (all, a, px) => a + 'calc(' + px + ' * var(--fs))')
     .replace(/(font-size:\s*)(\d+(?:\.\d+)?px)(?=\s*(?:!important\s*)?[;}])/g, (all, a, px) => a + 'calc(' + px + ' * var(--fs))')
     .replace(/((?:^|[;{\s])font:\s*(?:[a-z0-9-]+\s+)*?)(\d+(?:\.\d+)?px)(?=[\s/])/g, (all, a, px) => a + 'calc(' + px + ' * var(--fs))');
 }

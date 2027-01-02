@@ -2,39 +2,39 @@
    late. A line of who comes or goes: the time they said, the guest, the home, and under them what is to be known of it */
 .tdy { container-type: inline-size; }
 .tdhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; padding: 16px 16px 14px; }
-.tdhead b { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.tdhead b { font-size: var(--t-title); font-weight: 700; letter-spacing: -.01em; }
 .tdhead .field { width: auto; }
 .tdhead .tdto { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
-.tdhead span { color: var(--muted); font-size: 14px; }
+.tdhead span { color: var(--muted); font-size: var(--t-medium); }
 .tdgrid { border-top: 1px solid var(--line); overflow: hidden; }
 .tdpart { min-width: 0; padding: 0 0 20px; box-shadow: 0 -1px 0 var(--line); }
-.tdpart h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 8px; font-size: 15.5px; font-weight: 700; }
+.tdpart h3 { display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 14px 16px 8px; font-size: var(--t-normal); font-weight: 700; }
 .tdpart h3 i { color: var(--muted); font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; }
-.tdpart h3 small { color: var(--muted); font-size: 13px; font-weight: 400; }
-.tdall { margin-left: auto; color: var(--muted); font-size: 13.5px; font-weight: 500; text-align: right; }
+.tdpart h3 small { color: var(--muted); font-size: var(--t-small); font-weight: 400; }
+.tdall { margin-left: auto; color: var(--muted); font-size: var(--t-small); font-weight: 500; text-align: right; }
 .tdall:hover { color: var(--ink); text-decoration: underline; }
 .tdpart > :is(ul, .tdnone) + .tdnone { padding-top: 8px; }
 .tdneeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr)); gap: 10px; padding: 2px 16px 0; }
-.tdneed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); }
+.tdneed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-card); color: var(--ink); }
 .tdneed:hover { background: var(--hover); }
-.tdneed b { font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.tdneed span { font-size: 13.5px; line-height: 1.3; }
-.tdneed > :is(svg, i, img) { order: 3; width: 18px; height: 18px; font-size: 18px; color: var(--muted); fill: currentColor; text-align: center; }
+.tdneed b { font-size: var(--t-large); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tdneed span { font-size: var(--t-small); line-height: 1.3; }
+.tdneed > :is(svg, i, img) { order: 3; width: 18px; height: 18px; font-size: var(--t-name); color: var(--muted); fill: currentColor; text-align: center; }
 .tdpart ul { margin: 0; padding: 0; list-style: none; }
 .tdpart li { padding: 9px 16px; border-top: 1px solid var(--line); }
 .tdpart li:first-child { border-top: 0; }
 .tdpart li :is(button, a:not(.tdchip)) { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tdpart li :is(button, a) :is(b, small) { display: block; overflow-wrap: anywhere; }
-.tdpart li b { font-size: 14.5px; font-weight: 600; line-height: 1.35; }
-.tdpart li small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.tdpart li b { font-size: var(--t-medium); font-weight: 600; line-height: 1.35; }
+.tdpart li small { color: var(--muted); font-size: var(--t-small); line-height: 1.35; }
 .tdpart li :is(button, a:not(.tdchip)):hover b { text-decoration: underline; }
 .tdrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 0 14px; }
-.tdat { display: none; font-size: 13.5px; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tdat { display: none; font-size: var(--t-small); font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; white-space: nowrap; }
 ul:has(.tdat:not(:empty)) > .tdrow { grid-template-columns: 66px minmax(0, 1fr) minmax(0, 1fr); }
 ul:has(.tdat:not(:empty)) .tdat { display: block; }
 ul:has(.tdat:not(:empty)) .tdsays { grid-column: 2 / -1; }
 .tdsays { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .tdline { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .tdpart .tdline > :is(a, button) { flex: 1 1 0; }
-.tdline p { flex: 1 1 100%; display: -webkit-box; margin: 2px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.tdend { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tdline p { flex: 1 1 100%; display: -webkit-box; margin: 2px 0 0; color: var(--muted); font-size: var(--t-small); line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tdend { flex: none; font-size: var(--t-medium); font-weight: 600; font-variant-numeric: tabular-nums; }

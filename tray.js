@@ -49,6 +49,32 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how large text is, and how round the corners of a box are, on every page (apps/3898679.sizes.js)
+    { handle: 'TextSizes', name: 'Text Sizes', cover: 'far fa-text-size', under: [['NumbersThatDecide', 21]], bio: 'How large each kind of text is on every page of {Mench}, in pixels, the smallest first. Change one, and all text of that kind is as large in every {app} a moment later. Whoever chose larger letters for themselves sees each larger by as much. None goes below half of what it was, or over twice as much.' },
+    { handle: 'CornerSizes', name: 'Corners', cover: 'far fa-square-dashed', under: [['NumbersThatDecide', 22]], bio: 'How round the corners of each kind of box are on every page of {Mench}, in pixels. The larger the number, the rounder. Change one, and every box of that kind has it in every {app} a moment later. 0 is no round corner at all.' },
+    { handle: 'SizeOfTheSmallestText', name: 'Size of the Smallest Text', cover: 'far fa-text-size', under: [['TextSizes', 1, '9']], bio: 'The letter in a tiny picture, and how a value begins in the narrow cells of a wide table.' },
+    { handle: 'SizeOfTinyText', name: 'Size of Tiny Text', cover: 'far fa-text-size', under: [['TextSizes', 2, '10']], bio: 'A number on an icon, and the letters in a small round picture.' },
+    { handle: 'SizeOfALabel', name: 'Size of a Label', cover: 'far fa-text-size', under: [['TextSizes', 3, '11']], bio: 'A word on a mark, a number beside a name in a menu, and a line under a small name.' },
+    { handle: 'SizeOfFinePrint', name: 'Size of Fine Print', cover: 'far fa-text-size', under: [['TextSizes', 4, '12']], bio: 'The heads of a table, a badge, and what stands in small under something else.' },
+    { handle: 'SizeOfSmallText', name: 'Size of Small Text', cover: 'far fa-text-size', under: [['TextSizes', 5, '13']], bio: 'A hint under a field, the time of {a message}, the words of a small button.' },
+    { handle: 'SizeOfMediumText', name: 'Size of Medium Text', cover: 'far fa-text-size', under: [['TextSizes', 6, '14']], bio: 'The cells of a table, tabs, and the button of a row.' },
+    { handle: 'SizeOfNormalText', name: 'Size of Normal Text', cover: 'far fa-text-size', under: [['TextSizes', 7, '15']], bio: 'The lines of a list, a large button, and what a window says.' },
+    { handle: 'SizeOfBodyText', name: 'Size of Body Text', cover: 'far fa-text-size', under: [['TextSizes', 8, '16']], bio: 'What an {intent} says, the {left menu}, and what somebody types. Below 16 a phone zooms in on a box as soon as somebody types in it.' },
+    { handle: 'SizeOfALeadingLine', name: 'Size of a Leading Line', cover: 'far fa-text-size', under: [['TextSizes', 9, '17']], bio: 'A short {intent} that is shown large, and the head of a part of a page.' },
+    { handle: 'SizeOfAName', name: 'Size of a Name', cover: 'far fa-text-size', under: [['TextSizes', 10, '18']], bio: 'The icons of the {left menu}, and the name of something on a page of its own.' },
+    { handle: 'SizeOfATitle', name: 'Size of a Title', cover: 'far fa-text-size', under: [['TextSizes', 11, '20']], bio: 'The name of a page at its top, and the title of a window.' },
+    { handle: 'SizeOfAHeadline', name: 'Size of a Headline', cover: 'far fa-text-size', under: [['TextSizes', 12, '22']], bio: 'The first line of an {intent} on its own page, and the head of a page for signing in.' },
+    { handle: 'SizeOfLargeText', name: 'Size of Large Text', cover: 'far fa-text-size', under: [['TextSizes', 13, '26']], bio: 'A number that is looked at first, and the name of a site.' },
+    { handle: 'SizeOfHugeText', name: 'Size of Huge Text', cover: 'far fa-text-size', under: [['TextSizes', 14, '34']], bio: 'The line over a home page, and the percent of a page that has one.' },
+    { handle: 'SizeOfTheLargestText', name: 'Size of the Largest Text', cover: 'far fa-text-size', under: [['TextSizes', 15, '44']], bio: 'The percent over {Channels} and {Licenses}, and an emoji that is a picture of its own.' },
+    { handle: 'CornerOfALine', name: 'Corner of a Line', cover: 'far fa-square', under: [['CornerSizes', 1, '3']], bio: 'A bar in a chart, and a word that is marked.' },
+    { handle: 'CornerOfAMark', name: 'Corner of a Mark', cover: 'far fa-square', under: [['CornerSizes', 2, '6']], bio: 'A tick box, a badge with words, and the ring around what the keyboard is on.' },
+    { handle: 'CornerOfASmallBox', name: 'Corner of a Small Box', cover: 'far fa-square', under: [['CornerSizes', 3, '8']], bio: 'A button in a row, and a small photo.' },
+    { handle: 'CornerOfARow', name: 'Corner of a Row', cover: 'far fa-square', under: [['CornerSizes', 4, '10']], bio: 'A line that is chosen in a list, and the square picture of a company.' },
+    { handle: 'CornerOfAField', name: 'Corner of a Field', cover: 'far fa-square', under: [['CornerSizes', 5, '12']], bio: 'A box somebody types in, and a card inside a page.' },
+    { handle: 'CornerOfACard', name: 'Corner of a Card', cover: 'far fa-square', under: [['CornerSizes', 6, '14']], bio: 'A photo in an {intent}, a menu that opens, and a card on a page.' },
+    { handle: 'CornerOfAWindow', name: 'Corner of a Window', cover: 'far fa-square', under: [['CornerSizes', 7, '20']], bio: 'A window over the page, and a picture over a page.' },
+    { handle: 'CornerOfAButton', name: 'Corner of a Button', cover: 'far fa-square', under: [['CornerSizes', 8, '999']], bio: 'A button, and a choice that is round at its ends. Anything above half its height makes the ends round.' },
     // Licenses can be put in the order they expire in (apps/7676676.page.js)
     { handle: 'LicensesColumnsExpires', name: 'Expires', cover: 'far fa-calendar-xmark', under: [['LicensesColumns', 4]], bio: 'A column of {Licenses}: the day the {license} of {a listing} ends, as the city says it, or as its {PMS} does.' },
     // a list that is an app, and has more columns than a page is wide for (salTight, apps/7938657.page.list.js)
@@ -371,6 +397,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // the sizes of text and the corners go by a name, as colors do (apps/3898679.sizes.js)
+    { intent: 'DrawInAColorOfMench', by: '', was: '- On the server, where there is no sheet (an email)', now: '- How large text is and how round a corner goes the same way: `font-size: var(--t-small)` is the size under @TextSizes that is called so, `border-radius: var(--r-card)` the corner under @CornerSizes, and no sheet writes either in pixels. `node tools/sizes.js --fix` puts the nearest name where one does.\n- On the server, where there is no sheet (an email)' },
     // Licenses is put in the order of any of its columns (apps/7676676.page.js)
     { intent: 'KeepEveryLicenseRight', was: '- See at one press what has no license, what expires soon, what has expired, and what guests cannot see.', now: '- See at one press what has no {license}, what expires soon, what has expired, and what {guests} cannot see.\n- Press the head of a column to put the {listings} in its order: pressed once, Expires shows first what ended or ends soonest.' },
     // (said again, in the words it reads in today)

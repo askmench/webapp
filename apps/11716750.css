@@ -11,14 +11,14 @@
 .lkmbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .lkml { stroke: var(--tone); stroke-width: 1.5; opacity: .55; }
 .lkmt { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: .5; }
-.lkmn { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 116px; transform: translate(-50%, -50%); color: var(--ink); text-decoration: none; text-align: center; font-size: 12px; line-height: 1.25; }
+.lkmn { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 116px; transform: translate(-50%, -50%); color: var(--ink); text-decoration: none; text-align: center; font-size: var(--t-fine); line-height: 1.25; }
 .lkmn > :first-child { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--tone); }
-.lkmn b { max-width: 100%; margin-top: 5px; padding: 0 4px; border-radius: 5px; background: var(--bg); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.lkmn small { max-width: 100%; padding: 0 4px; border-radius: 5px; background: var(--bg); color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lkmn b { max-width: 100%; margin-top: 5px; padding: 0 4px; border-radius: var(--r-mark); background: var(--bg); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lkmn small { max-width: 100%; padding: 0 4px; border-radius: var(--r-mark); background: var(--bg); color: var(--muted); font-size: var(--t-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lkmn:hover b, .lkmn:focus-visible b { text-decoration: underline; }
-.lkmi { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(var(--soft), var(--soft)) var(--bg); color: var(--muted); font-size: 16px; font-weight: 700; }
-.lkmi :is(i, svg) { width: 14px; height: 14px; font-size: 14px; }
-.lkmmid { z-index: 2; width: 150px; font-size: 14px; }
+.lkmi { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-small); background: linear-gradient(var(--soft), var(--soft)) var(--bg); color: var(--muted); font-size: var(--t-body); font-weight: 700; }
+.lkmi :is(i, svg) { width: 14px; height: 14px; font-size: var(--t-medium); }
+.lkmmid { z-index: 2; width: 150px; font-size: var(--t-medium); }
 .lkmmid > :first-child { transform: scale(1.35); margin-bottom: 6px; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
 .lkmlit .lkmn[data-lkmk]:not(.on), .lkmlit line:not(.on) { opacity: .25; }
 .lkmlit line.on { opacity: 1; stroke-width: 2.5; }
@@ -28,4 +28,4 @@
 .lkmlist li a:not(.ins) { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .lkmlist li a:not(.ins):hover { text-decoration: underline; }
 .lkmlist small { display: block; overflow-wrap: anywhere; }
-@media (max-width: 620px) { .lkmn { width: 82px; font-size: 11px; } .lkmn small { font-size: 10px; } .lkmmid { width: 104px; font-size: 12px; } }
+@media (max-width: 620px) { .lkmn { width: 82px; font-size: var(--t-label); } .lkmn small { font-size: var(--t-tiny); } .lkmmid { width: 104px; font-size: var(--t-fine); } }
