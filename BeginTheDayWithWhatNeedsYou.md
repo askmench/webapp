@@ -7,7 +7,7 @@ One page to read every morning, for whoever looks after homes: Today says what t
 - Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
 - The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that are overdue, as many as Payout Monitor says.
 - Press a guest for their reservation, a home for all that is known about it, and a cleaning for its task.
-- Look at tomorrow the same way, the evening before.
+- Look at tomorrow the same way, the evening before, or at any other day: over the page stand the day before, the day after and a calendar. A day that is over says what was: who came and who left, who cleaned, who stayed on, what was reported and what was fixed, and what was spent. Genie can be asked about it too.
 
 Each home has the day it is where it stands. No AI model is asked anything for this page.
 

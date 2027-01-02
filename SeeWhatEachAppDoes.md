@@ -652,6 +652,8 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Starting a loop is for members who were given it, as Superpowers says.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
+- Its page says in four rows what it does: when, only if, do, ask first. Change them there, and the words of the loop change with them. The loop that keeps the cleanings takes how many days ahead it looks, when a cleaning starts and is due, and after which stays it wants none.
+- One that asks first only looks at its times, and says what it would do. It does it once you say yes.
 - Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
 - What starts a loop is told to it only where everybody who reads the loop may read it too, so keep one to yourself for what is yours alone. Name a project, a person or a listing in it, and only what is of theirs starts it. One that is started too often within an hour is paused, and waits for your word.
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @HoldsUntil, and it runs until then. You are told when it ends, and why.
@@ -1230,7 +1232,7 @@ Some reservations name a building with several units and none of its units. Othe
 - A loop looks every hour, and asks your booking system again before it says anything.
 - For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
 - Once the reservation has a home, or is cancelled, it leaves the list.
-- Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts.
+- Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts. They are counted as homes nowhere, and nobody is offered one.
 
 - @Guesty where a reservation is moved to a home
 - @Reservations those that have no home yet
@@ -1282,6 +1284,8 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - A message that nobody read as it came is found within ten minutes, and read. A text to a number of yours is read too, where no assistant answers it and its writer is known from a reservation.
 - A review of a guest is read as well. It is answered in public, where it stands, so what Genie drafts is for you to copy.
 - Whoever runs the project, or was given it, as Superpowers says, can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- It learns from you. Where you answered otherwise than it wrote, or several guests asked for something no skill answers, it suggests a better skill or a new one. You read it, change it where you like, and approve it.
+- Once it was right about one thing often enough, it asks whether it may answer that alone. Until you say yes, everything waits for you. If too many of its latest answers were wrong, it asks you again.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
 
@@ -1739,6 +1743,7 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - By channel it says what each one really leaves: what guests pay, less what the channel keeps, the cleaning, and the rent, hydro and staff of the home, shared out by the nights. By lease it says the same of each home you rent, and how many nights have to be sold to pay for it. Press the pen beside a home to say what it costs. How it is worked out is a skill that stands over the numbers, and a change there holds for every month.
 - What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
+- A reservation that has no home yet stands on a line of its own, after every home. Once it is over without having got one it counts for nothing, and under the lines stands how many those were and what they said.
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
 - It is for whoever connected the listings, whoever runs a project they are shared with, and members who were given that, as Superpowers says.
 
@@ -2119,7 +2124,7 @@ One page to read every morning, for whoever looks after homes: Today says what t
 - Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
 - The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that are overdue, as many as Payout Monitor says.
 - Press a guest for their reservation, a home for all that is known about it, and a cleaning for its task.
-- Look at tomorrow the same way, the evening before.
+- Look at tomorrow the same way, the evening before, or at any other day: over the page stand the day before, the day after and a calendar. A day that is over says what was: who came and who left, who cleaned, who stayed on, what was reported and what was fixed, and what was spent. Genie can be asked about it too.
 
 Each home has the day it is where it stands. No AI model is asked anything for this page.
 
@@ -3177,6 +3182,14 @@ A message of a guest is read by Genie as it comes. One that came while the serve
 - @Loops 600
 
 #ReadEveryGuestMessageThatWasMissed @JobGenieCatchUp
+
+#### Learn from what guests were answered
+
+A few times a day the server looks at what people of each project answered guests in place of what Genie AI wrote, as far back as @DaysGenieLearnsFrom says. Where a skill turned out to say something else, or none answers what several asked for, the AI model that reads for them writes one, and it waits for the yes of whoever runs the project. It looks as well at what Genie AI was right about often enough to answer alone, and asks them. Nothing is sent to a guest by that.
+
+- @Loops 10800
+
+#LearnFromWhatGuestsWereAnswered @JobGenieLearns
 
 ### Look at what was reported
 

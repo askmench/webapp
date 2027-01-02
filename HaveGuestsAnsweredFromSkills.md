@@ -12,6 +12,8 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - A message that nobody read as it came is found within ten minutes, and read. A text to a number of yours is read too, where no assistant answers it and its writer is known from a reservation.
 - A review of a guest is read as well. It is answered in public, where it stands, so what Genie drafts is for you to copy.
 - Whoever runs the project, or was given it, as Superpowers says, can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- It learns from you. Where you answered otherwise than it wrote, or several guests asked for something no skill answers, it suggests a better skill or a new one. You read it, change it where you like, and approve it.
+- Once it was right about one thing often enough, it asks whether it may answer that alone. Until you say yes, everything waits for you. If too many of its latest answers were wrong, it asks you again.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
 
