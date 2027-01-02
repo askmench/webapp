@@ -1,4 +1,10 @@
 {
+  "LinesShownOfAStatement": 4,
+  "DaysAheadInDayPlan": 7,
+  "QuestionsShownAgainInAHome": 10,
+  "AnswersThatFoundPeople": 30,
+  "AnswersToChooseFrom": 20,
+  "DaysATaskSaysWhatSomebodyDoes": 60,
   "LinesOfAMonthInGuestCare": 8,
   "DaysAheadOfNightPrices": 90,
   "DaysPickupLooksBack": 30,

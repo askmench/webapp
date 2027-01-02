@@ -21,7 +21,7 @@
    Whom it could answer nothing, since no AI model answers them as this agent and they may connect none of their own (@MayConnectAIModels, rights.js), it says nothing to. It does once one of these is so. */
 const mench = require('../interactions'), born = require('../born'), skills = require('../skills'), spaces = require('../spaces'), { holds } = require('../rights'), { made } = require('../memory');
 const { INCLUDE, MENTION, INCLUDES_ANY, PIN_ENTITY: PIN } = require('../ids');
-const N = Number, FIELD = 'AgentThatWelcomes', WORDS = 'FirstWordsOfAnAgent', ASK = 'YouCouldAsk', ARE = ['runs', 'cleans', 'works', 'owns', 'stays', 'new'], MARK = '\u0004', LAST = 60, PLACED = [INCLUDE, PIN];      // (LAST: how many days a task that is done still says what somebody does here)
+const N = Number, FIELD = 'AgentThatWelcomes', WORDS = 'FirstWordsOfAnAgent', ASK = 'YouCouldAsk', ARE = ['runs', 'cleans', 'works', 'owns', 'stays', 'new'], MARK = '\u0004', DID = require('../numbers')({ days: 'DaysATaskSaysWhatSomebodyDoes' }), PLACED = [INCLUDE, PIN];
 const one = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 /** The first of somebody's names, as they are spoken to. An account that is called by one word is spoken to by it @param {string} name */
 const called = name => one(name).split(' ')[0] || one(name);
@@ -56,7 +56,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
 
   /* Who somebody is here, by what stands on Mench and by nothing else: the blanks above */
   async function who(site, me, agent) {
-    const p = await spaces.now(), how = await spaces.of(me), here = p.byId.has(N(site.id)) ? new Set([N(site.id), ...spaces.under(p, N(site.id))]) : new Set(), own = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => here.has(b.id) - here.has(a.id)), day = new Date(now() - LAST * 86400000).toISOString();
+    const p = await spaces.now(), how = await spaces.of(me), here = p.byId.has(N(site.id)) ? new Set([N(site.id), ...spaces.under(p, N(site.id))]) : new Set(), own = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => here.has(b.id) - here.has(a.id)), day = new Date(now() - DID.days * 86400000).toISOString();
     const all = (await tasks(site, me).catch(e => { log('the tasks of member ' + me.id + ' could not be read: ' + e.message); return []; })).filter(t => t.forMe), mine = all.filter(t => !t.done || String(t.stateAt ? new Date(t.stateAt).toISOString() : '') > day), open = all.filter(t => !t.done && !t.under).sort((a, b) => String(a.due || a.start || '9').localeCompare(String(b.due || b.start || '9')));
     const at = await born.idsOf(q, ['Reservations', 'Listings', 'HomeOwners', 'Guests']), of = h => N(at[h.toLowerCase()]) || 0, stands = async list => !!list && (await mench.links(q, { entity_in: list, entity_out: me.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
     const about = list => `EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_links o ON o.entity_out = r.entity_in AND o.entity_in = ${list} AND o.entity_type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE r.intent_in = p.id AND r.entity_type = ${MENTION} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;

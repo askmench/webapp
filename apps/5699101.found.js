@@ -17,7 +17,7 @@ const skill = require('../skills').reads({ HandOverTheLeadsYouFind: { needs: 'mo
 const Sx = require('../say');
 const { MENTION, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^#/, '').trim(), HOW = 'HandOverTheLeadsYouFind', COMES_IN = 'FoundLeadsComeIn';
-const MOST = require('../numbers')({ rows: 'LeadsOfAnAnswer' }), LISTS = 30;      // how many answers wait on the page at the most
+const MOST = require('../numbers')({ rows: 'LeadsOfAnAnswer', lists: 'AnswersThatFoundPeople' });
 
 /* `agents`: the ones this tab shows, each with the kind it looks for; `tell`: a member hears of leads that came in by themselves (what follows @WhenALeadComesIn), with the path of a page and the site it is on (`pathOf`, `siteOf`); the rest is of the leads themselves (apps/5699101.leads.js) */
 module.exports = ({ q, pool, pub, born, ids, load, bring, read, finder, phone = v => v, agents = async () => [], tell = async () => {}, pathOf = async () => '', siteOf = async () => null, log = () => {} }) => {
@@ -56,7 +56,7 @@ module.exports = ({ q, pool, pub, born, ids, load, bring, read, finder, phone = 
     for (const r of await mench.links(q, { with: { p: 'intent_in', c: 'id' }, entity_type: LISTED, entity_out: t.of('LeadsFound'), entity_in: mench.SOME, entity_creator: N(me.id), ...(answers ? { intent_in: answers.map(N) } : {}) },
       `l.entity_in, l.intent_in, l.value, p.hashtag, c.time, EXISTS (SELECT 1 FROM mench.active_links w WHERE w.entity_in = l.entity_in AND w.entity_type = ${LISTED} AND w.entity_out = ${N(t.of('Leads'))}) AS came`, 'l.id')) {
       const x = all.get(N(r.intent_in)) || { answer: N(r.intent_in), h: r.hashtag, time: new Date(r.time).toISOString(), by: N(String(r.value || '').slice(1)) || 0, rows: [], many: 0 }; all.set(x.answer, x); if (r.came) x.many++; else x.rows.push({ who: N(r.entity_in) }); }
-    return [...all.values()].reverse().filter(x => answers || x.rows.length).slice(0, answers ? undefined : LISTS);
+    return [...all.values()].reverse().filter(x => answers || x.rows.length).slice(0, answers ? undefined : MOST.lists);
   }
   // who they are, of one answer
   const known = async (t, x) => { const them = await who.read(q, t, x.rows.map(r => r.who), who.ALL); return { ...x, rows: x.rows.map(r => ({ ...r, ...them.get(r.who), at: undefined })) }; };

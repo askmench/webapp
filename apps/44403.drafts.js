@@ -13,7 +13,7 @@
 const mench = require('../interactions'), together = require('../together'), born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
 const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
-const MAY = require('../numbers')({ drafts: 'DraftsOfAMember' }), N = Number, ANSWERS = 20;
+const MAY = require('../numbers')({ drafts: 'DraftsOfAMember', answers: 'AnswersToChooseFrom' }), N = Number;
 const LISTS = { new: 'Draft', reply: 'DraftOfAReply', right: 'DraftOfACorrection', edit: 'DraftOfAChange', answer: 'DraftAnswer' }, ABOUT = ['reply', 'right', 'edit'];
 
 module.exports = ({ pool, q, quiet = String }) => {
@@ -37,7 +37,7 @@ module.exports = ({ pool, q, quiet = String }) => {
   /** One kept, in place of what stood there (`id`), or put away (`remove`). body: { id, for, of: a hashtag, text, options } @param {{ id: number }} site @param {any} me @param {any} body */
   async function draftSave(site, me, body) {
     signedIn(me); const t = await lists(); if (!t.new) throw new pub.Say(Sx('SayDraftsAreNotSetUpOnThisMenchYet9eg6', "{Drafts} are not set up on this {Mench} yet"));
-    const id = /^\d{1,18}$/.test(String(body.id || '')) ? N(body.id) : 0, text = String(body.text ?? '').replace(/\r/g, '').slice(0, pub.MOST.text), options = t.answer ? (Array.isArray(body.options) ? body.options : []).slice(0, ANSWERS).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean) : [];
+    const id = /^\d{1,18}$/.test(String(body.id || '')) ? N(body.id) : 0, text = String(body.text ?? '').replace(/\r/g, '').slice(0, pub.MOST.text), options = t.answer ? (Array.isArray(body.options) ? body.options : []).slice(0, MAY.answers).map(o => String(o).replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean) : [];
     if (!body.remove && !text.trim() && !options.length) throw new pub.Say(Sx('SayWriteSomethingFirst', "Write something first"));
     let what = ABOUT.includes(String(body.for)) && t[body.for] && !body.remove ? String(body.for) : 'new', of = 0; if (what !== 'new') { const [p] = /^#?[A-Za-z0-9]{1,55}$/.test(String(body.of || '')) ? await mench.intents(q, { named: String(body.of).replace(/^#/, '') }, 'id') : []; if (p) of = N(p.id); else what = 'new'; }
     return together(pool, async run => {

@@ -13,7 +13,7 @@
 const bank = require('./7930782.words'), born = require('../born'), { dayNo, dayOf } = require('./7930787.pace');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const N = Number, line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), low = s => line(s).toLowerCase(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
-const MOST = require('../numbers')({ rows: 'RowsOfAStatementReadAtOnce' }), BORN = 'StatementFiles', AT_ONCE = 200, SHOWN = 4;
+const MOST = require('../numbers')({ rows: 'RowsOfAStatementReadAtOnce', shown: 'LinesShownOfAStatement' }), BORN = 'StatementFiles', AT_ONCE = 200;
 // the fields a column may be said to hold, in the order they are offered: each by the key the model calls it, which is its entity's own (apps/3900164.pmsmodel.js)
 const FIELDS = ['TransactionDate', 'TransactionAmount', 'TransactionText', 'TransactionReservation', 'Currency', 'TransactionDetails', 'TransactionAccount', 'TransactionCategory', 'TransactionProperty', 'CheckInDate', 'CheckOutDate', 'TransactionTags', 'TransactionID'];
 
@@ -90,7 +90,7 @@ module.exports = ({ q, pub, pms, mench = require('../interactions'), log = () =>
   const told = w => {
     const by = new Map(), paid = new Map(); for (const x of w.came) { by.set(x.cur, (by.get(x.cur) || 0) + x.cents); const p = bank.payer(x.text, x.details, x.category); if (p) paid.set(p.name, (paid.get(p.name) || 0) + 1); } const days = w.came.map(x => x.day).sort();
     return { n: w.came.length, sums: [...by].map(([cur, cents]) => ({ cur, cents })).sort((a, b) => b.cents - a.cents), from: days[0] || '', to: days[days.length - 1] || '', named: w.came.filter(x => x.stay).length, paid: [...paid].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n), out: w.out, odd: w.odd, twice: w.twice, already: w.from,
-      first: [...w.came].sort((a, b) => !!b.stay - !!a.stay).slice(0, SHOWN).map(x => ({ day: x.day, cents: x.cents, cur: x.cur, text: x.text, code: x.code, t: x.stay ? x.stay.l.t : undefined })) };
+      first: [...w.came].sort((a, b) => !!b.stay - !!a.stay).slice(0, MOST.shown).map(x => ({ day: x.day, cents: x.cents, cur: x.cur, text: x.text, code: x.code, t: x.stay ? x.stay.l.t : undefined })) };
   };
   /** POST /api/reconciliation { do: 'file' } @param {any} site @param {any} me @param {any} all what this member looks after (7930782.js) @param {any} held the spaces there are
       @param {{ name?: string, rows?: any[][], heads?: string[], map?: string[], payer?: string, space?: string, yes?: boolean }} body the first rows of the file alone (no `map`): which column is which. All of them, with the map: what came in. And `yes`: it is brought in, for that space,

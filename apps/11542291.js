@@ -16,8 +16,8 @@ const mench = require('../interactions'), crypto = require('crypto');
 const born = require('../born'), entities = require('../entities'), named = require('../named'), often = require('../often'), spaces = require('../spaces'), together = require('../together'), { packed } = require('./11542291.qr'), { letsIn } = require('./3541686.assistant');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids'), { within, inside, wrote, byThen, no } = require('../rights'), SETS = 'MaySetUpGuestPages', RENEWS = 'MayRenewQRCodes';
-const N = Number, LETTERS = 16, TRIES = 20, KEPT = 10, DAY = 864e5, FEATURE = 'GenieGuestReplies';      // LETTERS: of a signed word, 96 bits. TRIES: links that open nothing, an hour, from one address. KEPT: questions a page is shown again
-const SAYS = named({ anew: 'HomeCodeMadeAnew' }), MAY = require('../numbers')({ late: 'DaysATaskStandsOnTheWall', asks: 'QuestionsOfAGuestAnHour' });
+const N = Number, LETTERS = 16, DAY = 864e5, FEATURE = 'GenieGuestReplies';      // LETTERS: of a signed word, 96 bits
+const SAYS = named({ anew: 'HomeCodeMadeAnew' }), MAY = require('../numbers')({ late: 'DaysATaskStandsOnTheWall', asks: 'QuestionsOfAGuestAnHour', tries: 'LinksAGuestMayTry', again: 'QuestionsShownAgainInAHome' });
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const before = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') - n * DAY).toISOString().slice(0, 10);
 
@@ -27,7 +27,7 @@ const openly = text => String(text || '').split('\n').map(l => l.split(/(?<=[.!?
 /* visits  (apps/6016312.visits.js) keeper(listing): with whose rights it is read, and freeFor(home): the forms that need no account;  homes  apps/3900242.homes.js;  stays  (apps/7966811.js) keeperOf(connection): the space that looks after what it brings in,
    minds(me), ask, talk;  tasks.mapped;  reports(me, ids)  what can be reported of a home (apps/7938657.js);  siteOf(space)  the site a space has, or null;  host()  that of the home site;  path()  the address of this app */
 module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, stays, tasks, reports = async () => undefined, siteOf = async () => null, host = () => '', path = async () => '/homecodes', log = () => {}, moved = () => {}, now = Date.now, mark = () => crypto.randomBytes(6).toString('hex') }) => {
-  const Say = pub.Say, wrong = often(TRIES, { now }), asked = often(() => MAY.asks, { now });
+  const Say = pub.Say, wrong = often(() => MAY.tries, { now }), asked = often(() => MAY.asks, { now });
   const over = () => ({ ok: false, over: true, error: Sx('SayThisCodeOpensNothingAnyMoreAskWhoeverYouBook9r4h', "This code opens nothing any more. Ask whoever you booked with.") });
   const person = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
   const short = async (...of) => String(await sign(of.join('.'))).slice(0, LETTERS), wordOf = (id, is) => short('home code', id, is), proofOf = id => short('home question', id);
@@ -55,7 +55,7 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
     const home = got.rows.find(x => x.all.some(y => N(y.id) === N(id))), p = home ? await stays.keeperOf(me.conn) : null; return p ? { id: N(u.id), h: u.handle, me: { id: me.id, handle: me.handle }, home, p, conn: me.conn } : null;
   }
   async function opened(body, from) {
-    const id = N(body.home), word = String(body.word || ''); if (!Number.isSafeInteger(id) || id < 1 || word.length !== LETTERS || wrong.did(from).length >= TRIES) return null;
+    const id = N(body.home), word = String(body.word || ''); if (!Number.isSafeInteger(id) || id < 1 || word.length !== LETTERS || wrong.did(from).length >= MAY.tries) return null;
     const s = await homeAt(id); if (s === undefined) return undefined; if (s && same(await wordOf(id, (await marksOf([{ id, home: s.home }])).get(id) || ''), word)) return s; wrong(from); return null;
   }
   // whether Genie is asked by the codes of a space. Nobody can say so until Mench holds what says it
@@ -80,14 +80,14 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
   /* POST /api/homecodes { home, word, asked: what was asked on this page before, each "<number>.<word>" }: the page; with `text`, a question asked on it: the page again, with the answer or what it waits for. `from`: the address it comes from */
   async function guest(site, me, body = {}, from = '') {
     const s = await opened(body, from), x = s && await known(s); if (s === undefined || x === undefined) return { ok: true, loading: true }; if (!s || !x) return over();
-    const its = [].concat(body.asked || []).slice(-KEPT).map(String), good = []; for (const v of its) { const [id, word = ''] = v.split('.'); if (N(id) > 0 && word.length === LETTERS && same(await proofOf(N(id)), word)) good.push(N(id)); }
+    const its = [].concat(body.asked || []).slice(-MAY.again).map(String), good = []; for (const v of its) { const [id, word = ''] = v.split('.'); if (N(id) > 0 && word.length === LETTERS && same(await proofOf(N(id)), word)) good.push(N(id)); }
     const asks = (await asksOn(s.p, await asking())) && !!(await ai.featureBy(s.me, FEATURE)), at = { ...s, only: new Set(good), may: words => !letsIn(words) };
     if (body.text !== undefined) {
       if (!asks) throw new Say(Sx('SayNobodyReadsWhatIsAskedHereAtTheMomentWriteWh0avd', "Nobody reads what is asked here at the moment. Write where you booked."));
       if (!asked(from)) throw Object.assign(new Say(Sx('SayThoseWereManyQuestionsInOneHourTryAgainALitt4bdn', "Those were many questions in one hour. Try again a little later, or write where you booked.")), { status: 429 });
       await stays.ask(site, at, { facts: x.facts }, body.text); log('[homecodes] a question was asked by the code of entity ' + s.id);
     }
-    const l = x.facts.listing, kept = [...at.only].slice(-KEPT), work = await workAt(me, s, x.facts.today);
+    const l = x.facts.listing, kept = [...at.only].slice(-MAY.again), work = await workAt(me, s, x.facts.today);
     return { ok: true, space: { name: s.p.name, cover: s.p.cover || '' }, home: l.t, h: s.h, photo: l.photo || '', says: x.says, forms: work && work.reports ? [] : await visits.freeFor(s.home), asks, talk: kept.length ? await stays.talk(at) : [], asked: await Promise.all(kept.map(async id => id + '.' + await proofOf(id))),
       policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), work, signed: !!me || undefined };      // (whoever has the forms of Operations there needs none that is for everybody)
   }
