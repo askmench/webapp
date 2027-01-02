@@ -297,3 +297,9 @@ They ask again, ask if anybody is there, or say nobody answered.
 They only say thanks, OK, sent, done or goodbye, or that they have left, and ask for nothing.
 
 #SayThanks @GuestWants
+
+### Talk to a person
+
+They ask for a person, want to be called, or do not want to write with a machine.
+
+#TalkToAPerson @GuestWants @BringsAPerson

@@ -70,6 +70,7 @@ Each listing with its license, as your PMS holds it: who holds it, the local num
 
 - A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
 - See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
+- Press the head of a column to put the listings in its order: pressed once, Expires shows first what ended or ends soonest.
 - For a home in Vancouver, the city itself says whether its license stands, its last day and who holds it. Connect City of Vancouver Licenses in Connectors: there is nothing to paste.
 - Where your PMS does not say who holds one, it is whoever you tied to the home among License Holders, in People.
 - Change a number here, and it is sent to your PMS, where your connection may write. No number is kept here alone.
@@ -249,7 +250,8 @@ Order what a home needs: find the home by its nickname or its address, say when 
 One table of every listing Genie is on for and every field you added in your PMS, with the first letters of each value. What is empty is seen at a glance.
 
 - Press the head of a column to sort by it, and search by listing or by value.
-- A link on each line opens the fields of that listing in your PMS, where they are changed.
+- Rest the pointer on a value to read all of it and to see when it was written. Press it to change it: it goes to your PMS and is read back from there, as from Editor. A cell that is empty is filled in the same way.
+- A link on each line opens the fields of that listing in your PMS.
 - Fields no listing fills are left out until you ask for them.
 - You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
 
@@ -582,6 +584,12 @@ They ask again, ask if anybody is there, or say nobody answered.
 They only say thanks, OK, sent, done or goodbye, or that they have left, and ask for nothing.
 
 #SayThanks @GuestWants
+
+##### Talk to a person
+
+They ask for a person, want to be called, or do not want to write with a machine.
+
+#TalkToAPerson @GuestWants @BringsAPerson
 
 ### See how often Genie AI is right, and let a topic go out alone
 

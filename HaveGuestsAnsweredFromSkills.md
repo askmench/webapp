@@ -324,6 +324,12 @@ They only say thanks, OK, sent, done or goodbye, or that they have left, and ask
 
 #SayThanks @GuestWants
 
+#### Talk to a person
+
+They ask for a person, want to be called, or do not want to write with a machine.
+
+#TalkToAPerson @GuestWants @BringsAPerson
+
 ## See how often Genie AI is right, and let a topic go out alone
 
 Genie Scorecard, a tab of Genie AI, says how it did with what your guests wrote: how many messages it read, how many it answered by itself, how often it was right, and what that cost.

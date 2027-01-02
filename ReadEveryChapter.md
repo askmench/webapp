@@ -313,6 +313,7 @@ An answer says on its own intent what it took, by these measures, and what that 
 
 @AISettings:
 
+- **Sound Seconds** (@SoundSeconds): How many seconds of sound were put into words.
 - **Cut-Off Answer** (@AnswerCutShort): An answer that broke off before its end: too long for what it may take, or the line was lost. It goes on from its own last word, and says here that it did, or that it stands as far as it goes.
 - **Half Answer** (@HalfAnswer): An answer that broke off before its end and did not go on. Whoever it was written for reads it alone, and either publishes it as it is or drops it.
 - **Characters in a Token** (@CharactersPerToken): How many characters of a text an AI model counts as one token, about: the value of the link that lists a model here, or its maker for all of its models. Four where neither is listed. What an answer is taken to cost before a model is asked is worked out with it.
