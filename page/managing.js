@@ -97,7 +97,7 @@
     let d = $('dlg');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'dlg'; d.className = 'dlg'; document.body.appendChild(d);
-      d.addEventListener('close', () => { d.innerHTML = ''; delete d.dataset.app; });
+      d.addEventListener('close', () => { if (d.open) return; d.innerHTML = ''; delete d.dataset.app; });      // (a browser says it with the next picture it draws: where the next window is open by then, it is that one's words that stand in it)
       // A window with something to fill in (a new entity, the entity editor) is closed by its own buttons, not by a press beside it,
       // and asks first when something in it was changed. A window that only shows closes as before.
       const fills = () => !!d.querySelector('input:not([type=hidden]):not([type=checkbox][data-close]), textarea, select');
