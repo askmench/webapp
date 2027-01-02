@@ -698,14 +698,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   }
   /* For the work that keeps one unit of a license-exempt multi-unit on sale at a time (apps/3900264.oneopen.js): the multi-units Genie is on for that are active and listed, each with its units, the bookings that wait on it for one, and what its
      license says, read as Licenses reads it. rows: [{ id, h, t, keepers, day: today there, exempt: true where its PMS says it is exempt and holds no number, false where it says otherwise, null where its licenses are
-     not read, units: [{ id, h, t, active, keepers }] as they are listed, parked: [{ id, in, out }] the soonest first }]. units: of the listings asked about besides (`also`), Map(id → { id, h, t, active, keepers, day, multi:
+     not read, units: [{ id, h, t, active, keepers, tied: the listings it shares its nights with }] as they are listed, parked: [{ id, in, out }] the soonest first }]. units: of the listings asked about besides (`also`), Map(id → { id, h, t, active, keepers, day, multi:
      the multi-unit it is a unit of, 0 where of none }), one that is no listing any more left out. of(bookings): the multi-units among the rows that these stand on, by themselves or through a unit. null while it is still being read */
   async function multis(me, { wait = 8000, also = [] } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { rows: [], units: new Map(), of: () => [] };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
     const on = await genieOf(st), { props, units } = propertiesOf(st, on, await waitsAt()), some = props.filter(o => counts_(o) && (units.get(o.id) || []).length), days = await daysOf(r, st), today = await siteDay(), src = await licSources(me, some), nobody = { of: () => ({}) };
-    const unitOf = u => ({ id: u.id, h: u.handle, t: titleOf(u) || '@' + u.handle, active: !u.gone && yes(u.f.Active) !== false, keepers: [...u.keepers].map(N) });
+    // the listings a unit shares its nights with: those a rule of its PMS keeps its calendar in step with, and those a member says are the same home (apps/3900242.js). Only ones that take reservations: what is not active is closed anyway
+    const sells = o => !!o && o.kind === 'Listings' && !o.gone && yes(o.f.Active) !== false, tied = new Map(); for (const l of await joinsOf(r, st, ['CalendarSync', 'SameRentalUnit'])) for (const [x, y] of [[l.a, l.b], [l.b, l.a]]) if (x !== y && sells(st.objs.get(y))) tied.set(x, (tied.get(x) || new Set()).add(y));
+    const unitOf = u => ({ id: u.id, h: u.handle, t: titleOf(u) || '@' + u.handle, active: !u.gone && yes(u.f.Active) !== false, keepers: [...u.keepers].map(N), tied: [...(tied.get(u.id) || [])] });
     const rows = some.map(o => {
       const us = [...units.get(o.id)].sort((a, b) => listOrder.titles(titleOf(a) || a.handle, titleOf(b) || b.handle)), c = src.of.get(o.id) || null, reads = !!(c && c.perm !== 'none'), g = reads ? licPms(o, us) : null;
       return { id: o.id, h: o.handle, t: titleOf(o) || '@' + o.handle, keepers: [...o.keepers].map(N), day: days.at(o), exempt: reads ? licState(licOf(st, g, nobody), g, today) === 'exempt' : null, units: us.map(unitOf), parked: [] };

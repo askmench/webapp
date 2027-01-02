@@ -59,10 +59,11 @@ module.exports = ({ one, status, closed, booked, itself = () => false, enders = 
       return days.length ? out : null;
     },
     // Everything that holds a night of a listing at this moment, a line for each: where `taken` says one thing of a night, a night two things close has two lines here. { nights: how many its calendar gave, from: the first
-    // of them, to: the day after the last, list }; null where it gives none
+    // of them, to: the day after the last, list }; null where it gives none. `of`: the other listing a night is closed from, where a rule of Guesty's carried it over (a booking there, or a block somebody set there by hand)
     async holds(c, listing, from, to) {
       const days = await calendar(c, listing, from, to); if (!days) return null; const all = days.map(x => x.day).sort();
-      return { nights: days.length, from: all[0] || '', to: all.length ? new Date(Date.parse(all[all.length - 1] + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : '', list: days.flatMap(x => [...x.named.map(b => night(x.day, b.type, b)), ...x.bare.map(k => night(x.day, k, null))]) };
+      const source = b => { const w = b.reservation && typeof b.reservation === 'object' ? b.reservation : {}, id = String(first(w.listingId, pick(w, 'listing', '_id'), w.unitId, pick(b, 'scr', 'sourceListingId')) || ''); return closed(b.type) === 'linked' && id !== String(listing) ? id : ''; };
+      return { nights: days.length, from: all[0] || '', to: all.length ? new Date(Date.parse(all[all.length - 1] + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10) : '', list: days.flatMap(x => [...x.named.map(b => ({ ...night(x.day, b.type, b), of: source(b) })), ...x.bare.map(k => ({ ...night(x.day, k, null), of: '' }))]) };
     },
     // What a stay would cost there now. The nights and the rules are not asked about here (they were, by themselves): a stay is priced that this same booking already holds
     async price(c, w) {
