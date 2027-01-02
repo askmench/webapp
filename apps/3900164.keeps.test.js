@@ -58,6 +58,9 @@ const people = (inOps = { 51: 'admin', 55: 'member' }) => spaces.stub([{ id: 1, 
     const w = stand(), t = watch(w), a = conn(7, { signin: { some: false } }), b = conn(8), both = conn(9, { signin: { some: true } });
     t.wrong(a, no('pair', 'x')); t.wrong(both, no('pair', 'x')); assert.deepStrictEqual([t.says(a).how, t.says(both).how], ['signin', 'key']); t.wrong(both, no('pair', 'x', { signed: true })); assert.strictEqual(t.says(both).how, 'signin', 'where a key serves too, by what was refused');
     t.wrong(b, no('busy', 'Guesty is slow')); assert.strictEqual(t.says(b).how, 'wait'); w.t += 23 * 60 * MINUTE; assert.strictEqual(await t.look(at, [b]), 0); w.t += 2 * 60 * MINUTE; assert.strictEqual(await t.look(at, [b]), 1); assert.deepStrictEqual(w.asked, [[8, 'wait']]);
+    // what its app answers as its member comes back from signing in is repaired by a sign-in, whatever kind of answer it was; an app that did not answer then repairs itself
+    const c1 = conn(11), c2 = conn(12); t.wrong(c1, no('refused', 'The Gmail API has to be switched on'), true); t.wrong(c2, no('network', 'Google did not answer'), true);
+    assert.deepStrictEqual([t.says(c1).how, t.says(c1).says, t.says(c2).how], ['signin', 'The Gmail API has to be switched on', 'wait']); t.right(c1); assert.strictEqual(t.says(c1), undefined);
     t.wrong(conn(10), new Error('of our own')); assert.strictEqual(t.says(conn(10)), undefined, 'what went wrong here is no word of the app\'s');
   });
   await test('what asks is a task of the site\'s own, read by those it is given to, in which nothing an app answered is a reference; one at a time, and it is finished', async () => {

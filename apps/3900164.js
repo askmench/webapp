@@ -893,12 +893,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     let got, account;
     const creds = await credsOf(conn), kept = await heldOf(at, conn);
     try { got = await adapter.signin.exchange(creds, String(query.code).slice(0, 2000), returnTo(st.o), { waits: kept && kept.w, iss: String(query.iss || '').slice(0, 400) }); account = await adapter.account(adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: got.token, creds })); }
-    catch (e) { if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn); throw e; }
+    catch (e) { if (e instanceof PmsError) { trouble.wrong(conn, e, true); log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished (' + (e.kind || '') + (e.status ? ' ' + e.status : '') + '): ' + String(e.message).slice(0, 200)); } if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn); throw e; }
     // signed in again: it has to be the account this connection was made for, or two mailboxes would be written as one
     const wasId = await accountOf(conn);
+    if (wasId && wasId !== account.id) log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished: it was to another account than the one this connection reads');
     if (wasId && wasId !== account.id) return back(false, Sx('SayThisConnectionReadsAndTheSignInWasToSignInAs1nve', "This {connection} reads {}, and the sign-in was to {}. Sign in as {}, or connect the other one as {a connection} of its own", wasId, oneLine(account.name, 120), wasId), conn);
     const refresh = got.refresh || (kept && kept.r) || '';
     // (an app whose token does not run out gives none to renew it with: `lasts` says its sign-in is kept as it is, for as long as its maker takes it)
+    if (!refresh && !adapter.signin.lasts) log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished: its app gave nothing to renew it with');
     if (!refresh && !adapter.signin.lasts) return back(false, Sx('SayGaveNoWayToKeepReadingAfterThisSignInInYourG9b4m', "{} gave no way to keep reading after this sign-in. In your {Google} account, take this application's access away, then sign in again", conn.pms.name), conn);
     const k = await keys(), blind = sitekey.blind(k, at.pmsaccount, conn.pms.id + ':' + account.id);
     try {
@@ -914,8 +916,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         if (adapter.poll && at.pmswebhook && !(await mench.links(run, { entity_in: at.pmswebhook, entity_out: conn.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length)
           await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) });
       });
-    } catch (e) { if (e instanceof Say) return back(false, e.message, conn); throw e; }
-    accounts.delete(conn.id); moved();
+    } catch (e) { if (e instanceof Say) { log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished: that account is another connection of this member already'); return back(false, e.message, conn); } throw e; }
+    accounts.delete(conn.id); moved(); trouble.right(conn);
     log('[pms] member ' + me.id + ' signed connection ' + conn.id + ' in at @' + conn.pms.handle);
     // and what it holds since the day the member chose is brought in at once: that is what connecting a mailbox asks for
     // (one whose connector was just built, and never tried, is tried with this sign-in first, and what it holds is brought in after that)

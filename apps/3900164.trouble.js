@@ -3,6 +3,7 @@
 /* Every asking of an app ends well or not (`right`, `wrong`). What is wrong is shown on the connection at once, with the one thing that repairs it (REPAIR). Whoever keeps it, and whoever runs a
    space it serves, are asked to repair it by a task, once it has been wrong for so many minutes (@MinutesUntilTroubleIsTold): nobody is asked for what was over by then. An app that is slow or away
    repairs itself, so nobody is asked before it has been away for so many hours (@HoursUntilAnAppAwayIsTold). The task is finished by itself once the connection works.
+   What an app answers as its member comes back from signing in at it is said the same way, also of a connection that was never signed in to: only another sign-in repairs that.
 
      on Mench    @PMSTrouble leads to a connection somebody was asked about: the link names what repairs it and says what its app answered, and its number is since when (seconds since 1970). Written by
                       the site, and taken back once it works again, so that a new server knows of it too */
@@ -16,9 +17,10 @@ const REPAIR = require('../named')({ key: 'RepairedByANewKey', signin: 'Repaired
 module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {}, now = Date.now, log = () => {} }) => {
   const bad = new Map(), well = new Set();                   // connection id → { since, how, says, told }; and the ones that worked since this server started
   /** what an asking came to that did not end well. `e`: what the app answered (PmsError); anything else is no word of the app's */
-  function wrong(conn, e) {
+  function wrong(conn, e, signing = false) {
     const kind = e && e.kind; if (!['pair', 'refused', 'network', 'busy', 'error'].includes(kind)) return;
-    const adapter = (conn.pms || {}).adapter || {}, how = kind === 'pair' ? (adapter.signin && (!adapter.signin.some || e.signed) ? 'signin' : 'key') : 'wait', had = bad.get(conn.id);
+    // (signing: what its app answered as its member came back from signing in. Only another sign-in repairs that, whatever kind of answer it was, unless the app did not answer at all)
+    const adapter = (conn.pms || {}).adapter || {}, how = signing && kind !== 'network' ? 'signin' : kind === 'pair' ? (adapter.signin && (!adapter.signin.some || e.signed) ? 'signin' : 'key') : 'wait', had = bad.get(conn.id);
     if (had && had.how !== 'wait' && how === 'wait') return;      // (a key that was refused stays the reason, whatever else goes wrong)
     bad.set(conn.id, { since: had ? had.since : now(), how, says: String(e.message || '').slice(0, 240), told: had && had.how === how ? had.told : false }); well.delete(conn.id);
   }
