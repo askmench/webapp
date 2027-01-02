@@ -12,7 +12,7 @@ jobs:
   iphone:
     if: ${{ !contains(github.event.head_commit.message, 'Only on Android') }}
     concurrency:
-      group: apps-iphone${{ contains(github.event.head_commit.message, 'Only the walk: forTheStores') && '-stores' || '' }}      # (the pictures for the stores are made beside the other walks)
+      group: "apps-iphone${{ contains(github.event.head_commit.message, 'Only the walk: forTheStores') && '-stores' || '' }}"      # (the pictures for the stores are made beside the other walks)
       cancel-in-progress: true
     runs-on: macos-latest
     timeout-minutes: 60
@@ -26,7 +26,7 @@ jobs:
   android:
     if: ${{ !contains(github.event.head_commit.message, 'Only on the iPhone') }}
     concurrency:
-      group: apps-android${{ contains(github.event.head_commit.message, 'Only the walk: forTheStores') && '-stores' || '' }}
+      group: "apps-android${{ contains(github.event.head_commit.message, 'Only the walk: forTheStores') && '-stores' || '' }}"
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 60
