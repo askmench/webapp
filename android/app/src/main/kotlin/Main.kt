@@ -27,10 +27,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -99,6 +99,8 @@ class Main : ComponentActivity() {
     val owner = LocalLifecycleOwner.current; LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { Phone.listen() } }
     val w = Phone.world
     LaunchedEffect(Phone.signed) { if (Phone.signed) Way.pages.remove(Page.Enter) }
+    // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
+    val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
     LaunchedEffect(address, w) { if (address.isNotEmpty() && w != null) { if (address.startsWith("task:")) Way.open(Page.Todo(address.drop(5).toLong())) else Way.follow(address, w); followed() } }
     when {
         // (what the site has open for whoever has no account lies over it, or is what the app opens on)
@@ -132,8 +134,6 @@ class Main : ComponentActivity() {
     val made = listOf(w.held.key("tasks"), w.held.key("operations"), w.held.key("messages")); val menu = w.held.menu.filter { it in made || it in w.held.pages }; val more = menu.size > 5; val bar = if (more) menu.take(4) + Way.MORE else menu; if (menu.isNotEmpty() && Way.app !in menu && !(more && Way.app == Way.MORE)) Way.app = menu[0]
     val called = @Composable { id: Long -> if (id == Way.MORE) said("more") else w.name(id) }
     Asks()
-    // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
-    val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
     // (what Slide shows fills the screen down to the bar)
     val whole = Way.app !in made && Way.app != Way.MORE && full(Way.app.toString()); Bright(Way.pages.lastOrNull()?.let(::black) ?: whole)
     // (while somebody types, the keyboard has the room of the bar)

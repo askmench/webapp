@@ -5,11 +5,14 @@ package com.mench.phone
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -89,6 +92,8 @@ class WalkTest {
         press("to more"); press("app Today"); wait("row Guests waiting for an answer"); seen("today"); press("you"); wait("signout"); on("signout").performScrollTo().performClick(); press("sure"); wait("contact"); assertTrue(Phone.store.pages().isEmpty())
     }
 
+    /** a card is opened by its title: a press on its photo shows that alone */
+    private fun card(title: String) { wait("card $title"); on("card $title").performTouchInput { click(Offset(centerX, 62.dp.toPx())) }; rule.waitForIdle() }
     private fun tap(tag: String, ms: Long = 20000) { wait(tag, ms); find(tag); on(tag).performClick(); rule.waitForIdle() }
     private fun links(d: Obj) = d["links"].list().map { it.obj() }
     private fun there(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -128,7 +133,7 @@ class WalkTest {
     @Test fun menchsOwn() {
         shots = 140; anew("mench"); wait("slides", 40000); wait("slide A day in Vancouver"); seen("slide"); val up = { on("slides").performTouchInput { swipeUp() }; rule.waitForIdle() }
         up(); wait("slide The light before the rain"); Thread.sleep(3000); seen("slide-film"); up(); wait("slide Four things every kitchen needs"); seen("slide-words"); up(); wait("slide Green hills", 20000); on("across").performTouchInput { swipeLeft() }; seen("slide-across")
-        press("menu Feed"); wait("card Green hills"); seen("feed"); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); seen("search"); press("row Lena Fischer"); wait("card A day in Vancouver"); seen("an-entity"); press("card A day in Vancouver"); wait("does Start"); seen("an-intent")
+        press("menu Feed"); wait("card Green hills"); seen("feed"); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); seen("search"); press("row Lena Fischer"); wait("card A day in Vancouver"); seen("an-entity"); card("A day in Vancouver"); wait("does Start"); seen("an-intent")
 
         press("does Start"); wait("step A day in Vancouver"); seen("walk"); press("walk next"); wait("option With children"); assertTrue(rule.onAllNodes(hasTestTag("walk next") and isEnabled()).fetchSemanticsNodes().isEmpty()); seen("walk-choice"); press("option With children"); seen("walk-chosen"); press("walk next"); wait("step The aquarium"); press("walk back"); wait("option Just me"); press("option Just me"); press("walk next"); wait("step The seawall"); seen("walk-other-way")
         press("walk next"); wait("fill What may we call you?"); on("fill What may we call you?").performTextInput("Ana"); seen("walk-words"); press("walk next"); wait("step How was it?"); press("walk next"); wait("step Have a good day"); press("walk next"); wait("end"); seen("walk-end"); assertTrue(did().isEmpty()); press("walk done"); out()
@@ -141,6 +146,20 @@ class WalkTest {
         // a like, and a tree that is kept: it is there without a signal
         press("menu Feed"); wait("like 3485203"); press("like 3485203"); settled("the like is on the site") { did().any { it["type"].long() == k("like") && it["intent_out"].long() == 3485203L } }; seen("liked"); rule.runOnUiThread { Way.open(Page.Site("5736771?intent=ADayInVancouver")) }; press("save 3485200"); settled("it is kept") { did().any { it["type"].long() == k("save") } && Phone.waiting().isEmpty() }; out(); sync(); settled("the tree is on this phone") { Phone.store.pages().containsKey("44172?walk=ADayInVancouver") }
         ask("/trial/down?is=1"); rule.runOnUiThread { Way.open(Page.Site("44172?walk=ADayInVancouver")) }; wait("walk"); seen("walk-no-signal"); ask("/trial/down?is=0"); out(); dark(true); press("menu Feed"); wait("card Green hills"); seen("dark-feed"); dark(false)
+    }
+
+    /** What the stores show of each app, as large as the phone has it (apps/<name>/store). Only a commit that names this walk makes them: tools/android.sh */
+    @Test fun forTheStores() {
+        fun full(app: String, n: Int) { rule.runOnUiThread { (rule.activity.getSystemService(InputMethodManager::class.java)).hideSoftInputFromWindow(rule.activity.window.decorView.windowToken, 0) }; repeat(5) { rule.waitForIdle(); Thread.sleep(300) }; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }; inst.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { b -> File(dir, "store-$app-android-$n.jpeg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 93, it) } } }
+        anew("superhost"); enters(); wait("task 3.5h CLEAN LOFT-5", 30000); full("superhost", 1)
+        press("task 3.5h CLEAN LOFT-5"); press("begin"); wait("finish"); tap("check Wipe the counter, the stove and the sink"); tap("check Take out the garbage"); find("check Look under the bed"); full("superhost", 2); out(); press("also Day Plan"); wait("row LOFT-5"); full("superhost", 3)
+        press("menu Messages"); press("also Guests"); press("row Ida Brandt"); wait("write"); full("superhost", 4); out(); press("menu Tasks"); press("which mine"); ask("/trial/down?is=1"); sync(); wait("waits"); full("superhost", 5); ask("/trial/down?is=0")
+
+        anew("genie"); enters(); wait("menu Messages", 30000); press("menu Messages"); press("also Guests"); wait("row Ida Brandt"); full("genie", 1); press("row Ida Brandt"); wait("write"); full("genie", 2); out()
+        press("menu Tasks"); press("task 3.5h CLEAN LOFT-5"); wait("begin"); tap("ask"); press("does I agree"); wait("write"); on("write").performTextInput("What is the code of the door?"); press("say"); settled("Genie answers", 60000) { there("The sheets are in the closet by the door") }; full("genie", 3); out(); press("menu Today"); wait("row Ida Brandt"); full("genie", 4); press("menu Reservations"); press("row Ida Brandt"); wait("does Write to the guest"); full("genie", 5)
+
+        anew("mench"); wait("slide A day in Vancouver", 40000); Thread.sleep(1500); full("mench", 1); press("start"); wait("step A day in Vancouver"); press("walk next"); press("option With children"); Thread.sleep(800); full("mench", 2); press("walk close"); press("menu Feed"); wait("card Green hills"); full("mench", 3); press("menu Search"); wait("find"); on("find").performTextInput("sea"); wait("row Lena Fischer", 20000); full("mench", 4)
+        press("row Lena Fischer"); wait("card A day in Vancouver"); full("mench", 5)
     }
 
     @Test fun aDay() {

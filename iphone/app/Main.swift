@@ -21,7 +21,7 @@ struct Viewed: Identifiable { let url: String; var film = false; var id: String 
     /// an address that was pressed before the phone had read its copy
     var address = ""
     /// (the keyboard is put away first: it would come back with the page that is gone back to)
-    func open(_ p: Page) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); pages[app, default: []].append(p) }
+    func open(_ p: Page) { keysAway(); pages[app, default: []].append(p) }
     func back() { _ = pages[app]?.popLast() }
     /// the page behind the one in front
     var under: Page? { pages[app]?.dropLast().last }
@@ -79,7 +79,10 @@ struct Whole: View {
 private struct Filling: ViewModifier {
     let full: Bool, title: String
     func body(content: Content) -> some View {
-        if full { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(Color.black.opacity(0.01), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar) } else { content.navigationTitle(title) }
+        // (before iOS 26 what stands in the bar is white only where the bar has a ground of its own)
+        if full, #available(iOS 26, *) { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(.hidden, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }
+        else if full { content.navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbarBackground(Color.black.opacity(0.01), for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar, .tabBar) }
+        else { content.navigationTitle(title) }
     }
 }
 /// The apps that need no account, for whoever has not signed in
@@ -92,7 +95,7 @@ private struct Around: View {
                     .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(said("signin")) { way.enter = true }.fontWeight(.semibold).accessibilityIdentifier("enter") } }
                     .navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
             }.tabItem { Label { Text(a.name) } icon: { Image(uiImage: Icons.image(a.cover)) } }.tag(a.id)
-        } }.tint(ink("ink")).onAppear { if !open.contains(where: { $0.id == way.app }) { way.app = open[0].id } }
+        } }.tint(full(String(way.app)) ? .white : ink("ink")).onAppear { if !open.contains(where: { $0.id == way.app }) { way.app = open[0].id } }
             .sheet(isPresented: $way.enter) { NavigationStack { SignIn().background(ink("bg")).toolbar { ToolbarItem(placement: .topBarLeading) { Button { way.enter = false } label: { Icon("far fa-xmark", 18) }.accessibilityLabel(said("back")).accessibilityIdentifier("close") } } }.foregroundStyle(ink("ink")).tint(ink("blue")) }
     }
 }
@@ -128,14 +131,14 @@ private struct Frame: View {
     private func within(_ id: Int) -> Binding<[Page]> { Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } } }
     private func stack(_ id: Int) -> some View {
         NavigationStack(path: within(id)) {
-            part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }.background(ink("bg")).modifier(Filling(full: fills(id), title: called(id))).toolbar { head() }
+            part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }.background(ink("bg")).modifier(Filling(full: fills(id), title: called(id))).modifier(Typed()).toolbar { head() }
                 .navigationDestination(for: Page.self) { p in Group { page(p) }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
         }
     }
     private func sign(_ id: Int) -> UIImage { Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "") }
     var body: some View {
         TabView(selection: $way.app) { ForEach(bar, id: \.self) { id in stack(id).tabItem { Label { Text(called(id)) } icon: { Image(uiImage: sign(id)) } }.badge(waits(id)).tag(id) } }
-            .tint(ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
+            .tint(fills(way.app) ? .white : ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
             .sheet(isPresented: $way.you) { You(w: w) }
     }
 }

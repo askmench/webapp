@@ -118,6 +118,7 @@ import java.time.ZoneId
 /* ---------- one task ---------- */
 /** which tasks were opened here, and when: one that is opened again within half an hour was looked at once */
 private val looked = HashMap<Long, Long>()
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun TaskPage(w: World, id: Long) {
     val t = w.task(id); val p = w.intents[id]; if (t == null || p == null) { LaunchedEffect(id) { Way.back() }; return }
     val k = w.held::key; val can = "state" in (w.may[id] ?: emptySet()); val steps = remember(w, id) { w.steps(id) }
@@ -147,7 +148,7 @@ private val looked = HashMap<Long, Long>()
             if (steps.isNotEmpty()) Steps(w, t, steps, can) { s, to -> stand(to, s.id, if (s.task) s.id else s.within) }
             // what is reported of its home from here answers this task
             val forms = if (can && t.home != null) w.held.reports else emptyList()
-            if (forms.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp), Arrangement.spacedBy(10.dp)) { forms.forEach { app -> OutlinedButton({ val form = w.held.forms[app].orEmpty().firstOrNull(); Way.open(if (form != null) Page.Form(app, form, id) else Page.Site("$app?home=" + t.home!!.handle)) }, Modifier.heightIn(min = 46.dp).testTag("report ${w.name(app)}"), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { val c = w.entities[app]?.cover ?: ""; if (c.contains("fa-")) { Icon(c, 15.sp, ink("ink")); Spacer(Modifier.width(8.dp)) }; Text(w.name(app), color = ink("ink"), fontSize = 16.sp) } } }
+            if (forms.isNotEmpty()) FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), Arrangement.spacedBy(10.dp)) { forms.forEach { app -> OutlinedButton({ val form = w.held.forms[app].orEmpty().firstOrNull(); Way.open(if (form != null) Page.Form(app, form, id) else Page.Site("$app?home=" + t.home!!.handle)) }, Modifier.heightIn(min = 46.dp).testTag("report ${w.name(app)}"), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { val c = w.entities[app]?.cover ?: ""; if (c.contains("fa-")) { Icon(c, 15.sp, ink("ink")); Spacer(Modifier.width(8.dp)) }; Text(w.name(app), color = ink("ink"), fontSize = 16.sp) } } }
             Text(said("updates"), Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             w.answers[id]?.forEach { a -> key("u", a.id) { Said(w, a) } }
             Write(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { text, photos -> Phone.did(Did(0, "", k("tasks"), k("intent"), value = text, links = listOf(Link(0, k("reply"), intentOut = id)), photos = photos)) }

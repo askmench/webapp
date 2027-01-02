@@ -24,6 +24,11 @@ final class WalkTest: XCTestCase {
     /// the keyboard is put away, as somebody does who is done typing
     private func typed() { let b = on("typed"); if b.waitForExistence(timeout: 3) { b.tap() } }
     private func press(_ tag: String, find first: Bool = false) { if first { find(tag) } else { wait(tag) }; on(tag).tap() }
+    /// a card is opened by its title: a press on its photo shows that alone
+    private func card(_ title: String) {
+        let tag = "card " + title, e = on(tag); wait(tag); var n = 0
+        while e.frame.minY < 90 || e.frame.minY > app.frame.height - 190 { if n == 24 { no(tag) }; n += 1; drag(up: e.frame.minY < 90) }; e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 62)).tap()
+    }
     private func type(_ tag: String, _ text: String, find first: Bool = false) {
         press(tag, find: first); var n = 0      // (the page makes room for the keyboard before the cursor stands there)
         while on(tag).value(forKey: "hasKeyboardFocus") as? Bool != true { n += 1; if n == 24 { no("the cursor in " + tag) }; usleep(300_000); if n % 8 == 0 { on(tag).tap() } }
@@ -122,7 +127,7 @@ final class WalkTest: XCTestCase {
     /// Mench's own app: for whoever has no account it opens on Slide; a tree is gone through there, and goes with them as they sign in
     func testMenchsOwn() {
         shots = 140; anew("mench"); wait("slide A day in Vancouver", 40); sleep(2); seen("slide"); app.swipeUp(); settled("a film is next") { inFront("sound") }; sleep(3); seen("slide-film"); app.swipeUp(); settled("words are next") { holds("Four things every kitchen needs") }; sleep(1); seen("slide-words"); app.swipeUp(); wait("slide Green hills"); sleep(1); app.swipeLeft(); seen("slide-across")
-        menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card A day in Vancouver"); seen("an-entity"); press("card A day in Vancouver", find: true); wait("does Start"); seen("an-intent")
+        menu("Feed"); wait("card Green hills"); seen("feed"); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); seen("search"); on("row Lena Fischer").tap(); wait("card A day in Vancouver"); seen("an-entity"); card("A day in Vancouver"); wait("does Start"); seen("an-intent")
 
         on("does Start").tap(); wait("step A day in Vancouver"); sleep(1); seen("walk"); press("walk next"); wait("option With children"); sleep(1); XCTAssertFalse(on("walk next").isEnabled); seen("walk-choice"); on("option With children").tap(); sleep(1); seen("walk-chosen"); next("step The aquarium"); tap("walk back"); settled("the choice is in front again") { inFront("option Just me") }; on("option Just me").tap(); sleep(1); next("step The seawall"); seen("walk-other-way")
         next("fill What may we call you?"); type("fill What may we call you?", "Ana"); seen("walk-words"); next("step How was it?"); next("step Have a good day"); next("walk done"); seen("walk-end"); XCTAssertTrue(did().isEmpty); on("walk done").tap()
@@ -133,13 +138,27 @@ final class WalkTest: XCTestCase {
         let social = { self.moved()["social"] as? [[String: Any]] ?? [] }; menu("Search"); type("find", "sea"); press("row Lena Fischer"); press("does Follow"); wait("does Following"); seen("followed"); press("does Report"); type("fill reason", "She sells something here"); typed(); seen("report"); press("does Report"); settled("it is reported") { social().contains { $0["what"] as? String == "report" && $0["entity"] as? String == "Lena" && $0["reason"] as? String == "She sells something here" } }
         press("does Block"); let block = app.buttons.matching(NSPredicate(format: "label == 'Block' AND identifier != 'does Block'")).firstMatch; settled("it asks once more") { block.exists }; seen("block"); block.tap(); wait("does Unblock"); seen("blocked"); on("does Unblock").tap(); wait("does Block"); XCTAssertEqual(social().filter { $0["what"] as? String == "act" }.map { $0["verb"] as? String ?? "" }, ["follow", "block", "block"]); back()
         // a like, and a tree that is kept: it is there without a signal
-        menu("Feed"); press("like 3485203", find: true); settled("the like is on the site") { did().contains { id($0["type"]) == 42292 && id($0["intent_out"]) == 3485203 } }; seen("liked"); press("card A day in Vancouver", find: true); press("save 3485200", find: true); settled("it is kept") { did().contains { id($0["type"]) == 12896 && id($0["intent_in"]) == 3485200 } }; back()
+        menu("Feed"); press("like 3485203", find: true); settled("the like is on the site") { did().contains { id($0["type"]) == 42292 && id($0["intent_out"]) == 3485203 } }; seen("liked"); card("A day in Vancouver"); press("save 3485200", find: true); settled("it is kept") { did().contains { id($0["type"]) == 12896 && id($0["intent_in"]) == 3485200 } }; back()
         ask("/trial/down?is=1"); menu("Slide"); wait("start"); on("start").tap(); wait("step A day in Vancouver"); seen("walk-no-signal"); tap("walk close"); ask("/trial/down?is=0"); menu("Feed"); night(true); seen("dark-feed"); night(false)
     }
     /// (of the steps of a tree the one before and the one after are there as well: the button is that of the one in front)
     private func tap(_ tag: String) { settled(tag + " is in front") { all(tag).contains { $0.isHittable } }; all(tag).first { $0.isHittable }?.tap() }
     private func all(_ tag: String) -> [XCUIElement] { app.descendants(matching: .any).matching(identifier: tag).allElementsBoundByIndex }
     private func next(_ to: String) { tap("walk next"); settled(to + " comes") { all(to).contains { !$0.frame.isEmpty && $0.frame.midY > 0 && $0.frame.midY < app.frame.height } }; usleep(900_000) }
+
+    /// What the stores show of each app, as large as the phone has it (apps/<name>/store). Only a commit that names this walk makes them: tools/iphone.sh
+    func testForTheStores() {
+        let full = { (name: String, n: Int) in sleep(2); try? FileManager.default.createDirectory(atPath: "/tmp/seen", withIntermediateDirectories: true); try? XCUIScreen.main.screenshot().image.jpegData(compressionQuality: 0.93)?.write(to: URL(fileURLWithPath: "/tmp/seen/store-\(name)-iphone-\(n).jpeg")) }
+        anew("superhost"); enters(); wait("task 3.5h CLEAN LOFT-5", 40); allow(); full("superhost", 1)
+        on("task 3.5h CLEAN LOFT-5").tap(); press("begin"); wait("finish"); press("check Wipe the counter, the stove and the sink", find: true); press("check Take out the garbage", find: true); find("check Look under the bed"); full("superhost", 2); back(); press("also Day Plan"); wait("row LOFT-5"); full("superhost", 3)
+        menu("Messages"); press("also Guests"); press("row Ida Brandt"); wait("write"); full("superhost", 4); back(); menu("Tasks"); press("which mine"); ask("/trial/down?is=1"); settled("it says that there is no signal", 90) { on("waits").exists }; full("superhost", 5); ask("/trial/down?is=0")
+
+        anew("genie"); enters(); settled("the menu is there", 50) { app.tabBars.buttons["Messages"].exists }; allow(); menu("Messages"); press("also Guests"); wait("row Ida Brandt"); full("genie", 1); on("row Ida Brandt").tap(); wait("write"); full("genie", 2); back()
+        menu("Tasks"); press("task 3.5h CLEAN LOFT-5"); wait("begin"); press("ask", find: true); press("does I agree"); type("write", "What is the code of the door?"); on("say").tap(); settled("Genie answers", 60) { holds("The sheets are in the closet by the door") }; typed(); full("genie", 3); back(); back(); menu("Today"); wait("row Ida Brandt"); full("genie", 4); menu("Reservations"); press("row Ida Brandt"); wait("does Write to the guest"); full("genie", 5)
+
+        anew("mench"); wait("slide A day in Vancouver", 40); full("mench", 1); on("start").tap(); wait("step A day in Vancouver"); sleep(1); tap("walk next"); press("option With children"); full("mench", 2); tap("walk close"); menu("Feed"); wait("card Green hills"); full("mench", 3); menu("Search"); type("find", "sea"); wait("row Lena Fischer", 30); on("find").typeText("\n"); full("mench", 4)
+        on("row Lena Fischer").tap(); wait("card A day in Vancouver"); full("mench", 5)
+    }
 
     func testADay() {
         anew()

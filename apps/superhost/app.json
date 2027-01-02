@@ -1,1 +1,1 @@
-{ "site": "https://superhost.management", "called": "Superhost", "id": "management.superhost", "ground": "#ffffff" }
+{ "site": "https://superhost.management", "called": "Superhost", "id": "management.superhost", "ground": "#ffffff", "pictures": { "ground": "#ffc21a", "ink": "#000000" } }

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -197,7 +198,8 @@ private fun together(rows: List<Obj>): List<Obj> { val out = ArrayList<Obj>(); f
         val words = r["more"].text(); if (words.isNotEmpty()) Words(words, color = ink("muted"), size = 15.sp)
         if (w != null) { YesNo(w, now, title, Modifier.padding(top = 4.dp)) { what, back -> say(what, back, if (back) "" else adds) }
             // (why, in words of theirs, goes with what they said)
-            if (now != 0L) Row(verticalAlignment = Alignment.CenterVertically) { Filled("text", adds, said("inyourwords"), Modifier.weight(1f).testTag("words $title")) { adds = it }; if (adds.trim() != had) IconButton({ say(now, false, adds) }, Modifier.testTag("say $title").semantics { contentDescription = Phone.say("send") }) { Icon("fas fa-paper-plane", 20.sp, ink("blue")) } } }
+            val typing = LocalFocusManager.current
+            if (now != 0L) Row(verticalAlignment = Alignment.CenterVertically) { Filled("text", adds, said("inyourwords"), Modifier.weight(1f).testTag("words $title")) { adds = it }; if (adds.trim() != had) IconButton({ say(now, false, adds); typing.clearFocus() }, Modifier.testTag("say $title").semantics { contentDescription = Phone.say("send") }) { Icon("fas fa-paper-plane", 20.sp, ink("blue")) } } }
     } }
 @Composable private fun Entry(r: Obj, open: (String) -> Unit, puts: (String) -> Unit) { val at = r["at"].text(); val put = r["puts"].text(); val color = tone(r["tone"].text()); val fresh = r["fresh"] == true; val cover = r["cover"].text()
     Row(Modifier.fillMaxWidth().then(if (at.isEmpty() && put.isEmpty()) Modifier else Modifier.pressed { if (put.isNotEmpty()) puts(put) else open(at) }).padding(horizontal = 16.dp, vertical = 11.dp).semantics(true) {}.testTag("row ${r["title"].text()}"), verticalAlignment = Alignment.CenterVertically) {

@@ -127,7 +127,8 @@ struct TabOf: View {
 }
 /// tabs side by side, moved sideways where there are more than fit
 struct TabRowOf<Content: View>: View { @ViewBuilder let content: Content; var body: some View { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 20) { content }.padding(.horizontal, 16).padding(.vertical, 2) } } }
-struct Typed: ViewModifier { func body(content: Content) -> some View { content.toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } } }
+struct Typed: ViewModifier { func body(content: Content) -> some View { content.toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { keysAway() }.accessibilityIdentifier("typed") } } } }
+@MainActor func keysAway() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 /// a line of a list as it is, with nothing of the phone's around it
 extension View { func bare() -> some View { listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear) } }
 extension View { func rule() -> some View { overlay(alignment: .top) { ink("line").frame(height: 1) } } }

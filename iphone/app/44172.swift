@@ -7,6 +7,8 @@ import SwiftUI
 private let slide = 44172
 /// whether a page is one of those that fill the screen on black. Before it is there, its address says so
 @MainActor func full(_ at: String) -> Bool { if let p = Pages.shared.of(at) { return p["slides"] != nil || p["walk"] != nil }; return at.split(separator: "?").first.map(String.init) == String(slide) }
+/// what fills the screen has nothing of the phone laid over its edges: the newest iPhones would darken them under their bars
+private extension View { @ViewBuilder func bareEdges() -> some View { if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .all) } else { self } } }
 /// what the phone keeps free at the edges of its screen
 @MainActor private var edges: UIEdgeInsets { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets ?? .zero }
 /// whether the films of this phone are heard: it holds from one to the next. One that is not heard leaves the music of the phone alone
@@ -63,16 +65,19 @@ struct Slides: View {
     let w: World?, all: [Obj], open: (String) -> Void, more: () -> Void; @State private var at: Int? = 0
     private func shown(_ r: Obj) -> [(url: String, film: Bool)] { (r["photos"] as? [Any] ?? []).map { (url: text($0), film: false) } + (r["films"] as? [Any] ?? []).map { (url: text($0), film: true) } }
     var body: some View {
-        GeometryReader { g in
-            ScrollView(.vertical, showsIndicators: false) { LazyVStack(spacing: 0) { ForEach(all.indices, id: \.self) { i in one(i, g.size).frame(width: g.size.width, height: g.size.height) } }.scrollTargetLayout() }
-                .scrollTargetBehavior(.paging).scrollPosition(id: $at).accessibilityIdentifier("slides")
-        }.background(.black).ignoresSafeArea(.container, edges: .top).environment(\.colorScheme, .dark).onChange(of: at, initial: true) { if (at ?? 0) >= all.count - 4 { more() } }
+        // (a slide goes down to the very edge, and its words end over the bar: `bar` is what that covers)
+        GeometryReader { free in let bar = free.safeAreaInsets.bottom
+            GeometryReader { g in
+                ScrollView(.vertical, showsIndicators: false) { LazyVStack(spacing: 0) { ForEach(all.indices, id: \.self) { i in one(i, g.size, bar).frame(width: g.size.width, height: g.size.height) } }.scrollTargetLayout() }
+                    .scrollTargetBehavior(.paging).scrollPosition(id: $at).bareEdges().accessibilityIdentifier("slides")
+            }.ignoresSafeArea(.container, edges: .vertical)
+        }.background(.black).environment(\.colorScheme, .dark).onChange(of: at, initial: true) { if (at ?? 0) >= all.count - 4 { more() } }
     }
-    private func one(_ i: Int, _ size: CGSize) -> some View {
+    private func one(_ i: Int, _ size: CGSize, _ bar: CGFloat) -> some View {
         let r = all[i], walk = text(r["walk"]), who = text(r["who"])
         return ZStack {
             Behind(shows: shown(r), under: all.prefix(i).compactMap { shown($0).first { !$0.film }?.url }.last ?? "", front: (at ?? 0) == i, size: size)
-            Foot(bottom: 0) {
+            Foot(bottom: bar) {
                 if !who.isEmpty { Button { open(text(r["at"])) } label: { HStack(spacing: 10) { Cover(cover: text(r["face"]), name: who, 32, round: true); Text(who).fontWeight(.semibold); Text(text(r["when"])).font(.subheadline).foregroundStyle(.white.opacity(0.7)) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("by \(who)") }
                 Long(most: size.height * 0.5) { Says(title: text(r["card"]), words: text(r["text"])) }
                 HStack(spacing: 18) { if !walk.isEmpty { Button(said("start")) { open(walk) }.buttonStyle(White()).accessibilityIdentifier("start") }; Pressed(w: w, p: obj(r["press"]), color: .white) }
@@ -131,7 +136,7 @@ struct Walk: View {
     private func pages(_ t: Tree, _ size: CGSize) -> some View {
         let next = t.after(way, told), tags = own.map(\.tag) + (t.lacks(way.last!.tag, told).isEmpty ? [next?.last?.tag ?? "end"] : [])
         return ScrollView(.vertical, showsIndicators: false) { LazyVStack(spacing: 0) { ForEach(tags, id: \.self) { tag in Group { if tag == "end" { end(t, size) } else { one(t, tag, tags.firstIndex(of: tag) ?? 0, size) } }.frame(width: size.width, height: size.height) } }.scrollTargetLayout() }
-            .scrollTargetBehavior(.paging).scrollPosition(id: $at).scrollDismissesKeyboard(.immediately).accessibilityIdentifier("walk").onChange(of: at) { _, now in if let now { moved(t, now) } }
+            .scrollTargetBehavior(.paging).scrollPosition(id: $at).scrollDismissesKeyboard(.immediately).bareEdges().accessibilityIdentifier("walk").onChange(of: at) { _, now in if let now { moved(t, now) } }
     }
     private func under(_ t: Tree, _ i: Int) -> String { own.prefix(i).compactMap { t.stops[$0.tag]?.shows.first { !$0.film }?.url }.last ?? "" }
     private func end(_ t: Tree, _ size: CGSize) -> some View {
