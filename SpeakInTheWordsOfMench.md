@@ -25,7 +25,7 @@ Agreed with Shervin on 18 and 27 December 2026. No new text, handle or name uses
 
 Whenever the site acts on an intent.
 
-Nothing a member writes in plain words sets anything off: the word "rank" ranks nothing and the word "email" sends nothing. An entity the intent references does, such as AI Ranking or Email Answer. Words that come from an outside service, such as the statuses of a booking system, are turned into entities once, where they come in.
+Nothing a member writes in plain words sets anything off: the word "rank" ranks nothing and the word "email" sends nothing. An entity the intent references does, such as AI Ranking or Email Answer. Words that come from an outside service, such as the statuses of a PMS, are turned into entities once, where they come in.
 
 #LetAReferenceDecideAndNeverAWord @Skills @MENCH @AICommands
 

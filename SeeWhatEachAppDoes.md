@@ -1017,19 +1017,19 @@ Some things are so for a while: a price for the summer, a pool that is closed un
 
 ## Run homes, and look after their guests
 
-For whoever rents out homes for short stays. What these apps show comes from the booking system you connect, and stays in step with it.
+For whoever rents out homes for short stays. What these apps show comes from the PMS you connect, and stays in step with it.
 
 #RunHomesAndLookAfterGuests
 
 ### Keep every listing in one place
 
-Every listing your connections brought in, with its size, its price, where it is, and how it stands in your booking system.
+Every listing your connections brought in, with its size, its price, where it is, and how it stands in your PMS.
 
 - Narrow them by name, city, tag, connection, or whether Genie is on. Turn Genie on or off for one, or for all that are shown.
 - A building with several units is one line, with its units under it.
 - Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
-- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
+- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your PMS. It stays up to date by itself: what somebody else changes, here or in your PMS, shows about a second after it is on Mench.
 - Whoever made the connection changes its listings in Editor, and so does whoever runs a project it is shared with. Others can be given it, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
@@ -1083,13 +1083,13 @@ Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publi
 
 ### Keep every license right
 
-Each listing with its license, as your booking system holds it: who holds it, the local number, the provincial or federal number, and when it expires.
+Each listing with its license, as your PMS holds it: who holds it, the local number, the provincial or federal number, and when it expires.
 
 - A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
 - See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
 - For a home in Vancouver, the city itself says whether its license stands, its last day and who holds it. Connect City of Vancouver Licenses in Connectors: there is nothing to paste.
-- Where your booking system does not say who holds one, it is whoever you tied to the home among License Holders, in People.
-- Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
+- Where your PMS does not say who holds one, it is whoever you tied to the home among License Holders, in People.
+- Change a number here, and it is sent to your PMS, where your connection may write. No number is kept here alone.
 
 - @Guesty the license each home says
 - @VancouverLicenses what the city says of each license
@@ -1114,11 +1114,11 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 
 ### Know every guest, owner and colleague
 
-Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests. Landlords and license holders, whom no booking system names, have a tab each too. Your teammates who have an account on Mench stand beside the people who work in it, also those your booking system does not know.
+Everyone your PMS knows, with a tab for each kind: the people who work in it, homeowners and guests. Landlords and license holders, whom no PMS names, have a tab each too. Your teammates who have an account on Mench stand beside the people who work in it, also those your PMS does not know.
 
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
 - One search goes through every kind of people, and says how many fit in each.
-- Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
+- Somebody with an account shows with the photo and the name of their own entity, before what your PMS has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - How to reach a guest or a homeowner is shown to whoever made the connection they came with, to whoever runs a project it is shared with, and to members who were given that, as Superpowers says.
@@ -1136,7 +1136,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - New user, over Users, gives somebody an account and adds them to a project you run, in one window.
 - Payroll, the last tab, says what the people who work for you are paid. It is the same as in Reports and in Financials.
 
-- @Guesty guests, owners and team members, as the booking system has them
+- @Guesty guests, owners and team members, as the PMS has them
 
 #KnowEveryGuestAndOwner @People
 
@@ -1147,11 +1147,11 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - One press shows today's and tomorrow's check-ins, today's check-outs, or who is staying now. Or narrow them by any date, status, channel, listing, price, nights or number of guests.
 - Calendar shows them side by side: a row for each listing, a column for each day.
 - Unassigned holds the ones with no home yet: they name a building and none of its units, or stand on a listing that is no home. It is there only while there are any.
-- With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
+- With a connection that may write, make a reservation at your PMS from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
 - One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
 - Whoever made a connection makes and changes reservations through it, and so does whoever runs a project it is shared with. Somebody else makes, changes or cancels them, or blocks nights, in the projects they are in once they were given it in Superpowers, each of these by itself.
 - What a guest paid and how to reach them is shown to those two, and to members who were given that, as Superpowers says.
-- Your booking system decides. When it says no, you are told in its own words.
+- Your PMS decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
 - @Guesty the reservations and their guests, and where one is made or changed
@@ -1232,10 +1232,10 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 
 Some reservations name a building with several units and none of its units. Others stand on a listing that is no home, but where they wait for one. Reservations lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.
 
-- A loop looks every hour, and asks your booking system again before it says anything.
+- A loop looks every hour, and asks your PMS again before it says anything.
 - For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
 - Once the reservation has a home, or is cancelled, it leaves the list.
-- Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts. They are counted as homes nowhere, and nobody is offered one.
+- Which listings are no home is said under @WaitingListings: place one there, or a tag of your PMS, and every listing that wears the tag counts. They are counted as homes nowhere, and nobody is offered one.
 
 - @Guesty where a reservation is moved to a home
 - @Reservations those that have no home yet
@@ -1262,10 +1262,10 @@ Order what a home needs: find the home by its nickname or its address, say when 
 
 ### Compare the custom fields of every listing
 
-One table of every listing Genie is on for and every field you added in your booking system, with the first letters of each value. What is empty is seen at a glance.
+One table of every listing Genie is on for and every field you added in your PMS, with the first letters of each value. What is empty is seen at a glance.
 
 - Press the head of a column to sort by it, and search by listing or by value.
-- A link on each line opens the fields of that listing in your booking system, where they are changed.
+- A link on each line opens the fields of that listing in your PMS, where they are changed.
 - Fields no listing fills are left out until you ask for them.
 - You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
 
@@ -1275,7 +1275,7 @@ One table of every listing Genie is on for and every field you added in your boo
 
 ### Have guests answered from your own skills
 
-Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your booking system says of the listing and the stay.
+Genie AI reads a guest's message and writes the answer, from the skills of your project and from what your PMS says of the listing and the stay.
 
 - It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.
 - Where no skill fits, it answers from what is known of the listing and the stay, and of what is near: the closest grocery stores, pharmacy, station, airport and sights, with how far each is. It names what is left for a person.
@@ -1615,7 +1615,7 @@ Genie Scorecard, a tab of Genie AI, says how it did with what your guests wrote:
 A skill is an intent that references @Skills. Its first line says what it is for, the lines up to the first empty one when it applies, and the rest what to say or do.
 
 - It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
-- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
+- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your PMS.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - One that names a superpower on a line of its own, such as the one for answering guests, comes with it: the AI models of whoever holds that superpower go by it, and Genie AI does as it answers a guest for them, until it is taken back.
 - A skill can lead to others, and stands above them.
@@ -2165,7 +2165,7 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
 - @Listings what the Editor has a column for
-- @CustomFields the fields somebody added at the booking system
+- @CustomFields the fields somebody added at the PMS
 
 #KnowEverythingAboutAHome @HomeFile
 
@@ -2275,7 +2275,7 @@ A site can open on a page that shows what Genie does and lets a visitor try it, 
 
 - A visitor picks a request of a guest, or types one, and sees every step of it until nothing is left to do.
 - They try each app of the menu, choose a rule and see the answer change, look for the services they use, and see what Genie would cost them.
-- They sign up on the page: the name of their company, their email, the code that comes there, and their name. The company becomes their first project. Whoever was given it, as Superpowers says, goes on to connect their booking system.
+- They sign up on the page: the name of their company, their email, the code that comes there, and their name. The company becomes their first project. Whoever was given it, as Superpowers says, goes on to connect their PMS.
 - Change an intent of the tree and the page says it anew. Lead a part of it to another one and that one is on the page too.
 - To give a site this home, place it under @GenieHome. Taken out of there it has the one before.
 
@@ -2325,7 +2325,7 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 
 - Cleaners: each checkout has its cleaning, each cleaning its checkout, and every cleaner finds theirs in Tasks when they sign in. What a home earns is not shown to them.
 - Homeowners: each has a home, and is shown nobody else's.
-- Guests: no night is sold twice, every stay has its home, nobody waits long for an answer, and a stay is here what it is at your booking system.
+- Guests: no night is sold twice, every stay has its home, nobody waits long for an answer, and a stay is here what it is at your PMS.
 - Whoever works with you: they can sign in, what they use opens, every payroll adds up, and what runs by itself went well.
 - A test passes, fails, or waits for somebody: a stay with no home yet is nobody's fault, and somebody's to do.
 - @MenchTests stands below, so whoever opens it sees on one page whether all of it works.
@@ -2361,7 +2361,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ### Connect a service, and decide what Mench may do there
 
-Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by members who were given that, as Superpowers says, each with a key of their own.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: PMS, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by members who were given that, as Superpowers says, each with a key of their own.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
@@ -2609,7 +2609,7 @@ Connect your Google account and tick the calendars to bring in. Their events sta
 
 ### See and set prices with PriceLabs
 
-Connect PriceLabs, and what it says of a listing stands on the listing you have from your booking system. It never makes a second one.
+Connect PriceLabs, and what it says of a listing stands on the listing you have from your PMS. It never makes a second one.
 
 - See the base, the lowest and the highest price of a listing, and whether its prices are being sent.
 - Change them from here. You see the old beside the new before anything is sent, and Mench keeps who changed what.
@@ -2750,7 +2750,7 @@ Most of what can be done on Mench, every member can do. What not everybody may d
 - One can be given for less than everything. For one project: it holds there and in the projects under it, and whoever runs that project gives it to their own people. Or with a yes first: what they want to do waits in Messages, a yes carries it out, and a no ends it. Later you let them do it by themselves.
 - Whoever may not do a thing asks for it where they meet it, or presses Follow on the superpower, which asks for it as well. Whoever may say yes reads in Messages who asks and what for, and their yes gives it.
 - Write once how something is done here: a skill that names the superpower on a line of its own. The AI models of whoever holds it go by that, until it is taken back.
-- Whoever signs up with a company of their own where Genie is offered may connect a booking system and an AI model to it, for as long as they run it.
+- Whoever signs up with a company of their own where Genie is offered may connect a PMS and an AI model to it, for as long as they run it.
 - Every night, and after every change of the code, each superpower is tried on a new Mench, with it and without. A door that stands open and should be shut is told by email.
 - An administrator also chooses who may do each of the other things, such as create an account or open Tasks. It holds within seconds.
 - Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.

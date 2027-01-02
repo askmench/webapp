@@ -1,6 +1,6 @@
 # See and set prices with PriceLabs
 
-Connect PriceLabs, and what it says of a listing stands on the listing you have from your booking system. It never makes a second one.
+Connect PriceLabs, and what it says of a listing stands on the listing you have from your PMS. It never makes a second one.
 
 - See the base, the lowest and the highest price of a listing, and whether its prices are being sent.
 - Change them from here. You see the old beside the new before anything is sent, and Mench keeps who changed what.

@@ -304,7 +304,7 @@ Agreed with Shervin on 18 and 27 December 2026. No new text, handle or name uses
 
 Whenever the site acts on an intent.
 
-Nothing a member writes in plain words sets anything off: the word "rank" ranks nothing and the word "email" sends nothing. An entity the intent references does, such as AI Ranking or Email Answer. Words that come from an outside service, such as the statuses of a booking system, are turned into entities once, where they come in.
+Nothing a member writes in plain words sets anything off: the word "rank" ranks nothing and the word "email" sends nothing. An entity the intent references does, such as AI Ranking or Email Answer. Words that come from an outside service, such as the statuses of a PMS, are turned into entities once, where they come in.
 
 #LetAReferenceDecideAndNeverAWord @Skills @MENCH @AICommands
 
@@ -579,7 +579,7 @@ What somebody learned in one app holds in the next.
 - Every row of tabs looks like the first, in every app: the tab that is open is underlined in yellow.
 - What belongs to a tab stands below the row of tabs, and nothing of it above.
 - What narrows a list is one line: the filters first, and the search at its end.
-- Wherever homes are chosen, the list has a search and the same two filters: whether Genie is on, and whether the booking system keeps the home active.
+- Wherever homes are chosen, the list has a search and the same two filters: whether Genie is on, and whether the PMS keeps the home active.
 
 Decided by Shervin, 26 and 31 December 2026.
 

@@ -10,6 +10,6 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
 - @Listings what the Editor has a column for
-- @CustomFields the fields somebody added at the booking system
+- @CustomFields the fields somebody added at the PMS
 
 #KnowEverythingAboutAHome @HomeFile

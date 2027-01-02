@@ -3,7 +3,7 @@
 A skill is an intent that references @Skills. Its first line says what it is for, the lines up to the first empty one when it applies, and the rest what to say or do.
 
 - It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
-- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
+- Genie AI goes by what whoever runs the project wrote, and by the saved replies of your PMS.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - One that names a superpower on a line of its own, such as the one for answering guests, comes with it: the AI models of whoever holds that superpower go by it, and Genie AI does as it answers a guest for them, until it is taken back.
 - A skill can lead to others, and stands above them.
