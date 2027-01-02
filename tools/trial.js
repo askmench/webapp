@@ -15,8 +15,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), { execFile
 const git = (/** @type {string[]} */ ...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 }).trim(), node = (/** @type {string[]} */ ...a) => execFileSync(process.execPath, a, { encoding: 'utf8', maxBuffer: 1 << 28 });
 const TESTS = (process.env.TRIAL_TESTS || process.execPath + ' tools/test.js').split(' '), WHOLE = 12, ROUNDS = 3;      // (the most runs of every test, and how many of them because somebody pushed to main meanwhile)
 
-// Several of them add a line at one place of the tray: both lines stand then
-const UNION = path.join(os.tmpdir(), 'trial.attributes'); fs.writeFileSync(UNION, 'tray.js merge=union\n');
+// Several of them add a line at one place of the tray, or of the numbers the tests go by (apps/3904406.lays.js): both lines stand then
+const UNION = path.join(os.tmpdir(), 'trial.attributes'); fs.writeFileSync(UNION, 'tray.js merge=union\nnumbers.test.json merge=union\n');
 /** These commits on that one, each with the entities its new texts get (tools/words.js). false where one no longer fits there @param {string} on @param {string[]} list */
 function make(on, list) {
   git('checkout', '-q', '-f', '--detach', on);

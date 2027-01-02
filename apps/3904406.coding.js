@@ -6,7 +6,7 @@
 //   where     what it did goes on a branch of that run, a commit for each thing, with one pull request. Of the files there a model changes only those it was shown, and the tray, each by passages that stand in it
 //             once; it never reads or changes a test, the schema or what guards people (NEVER); a test it writes is a new one
 //   live      a loop that references @GoesLiveOnceTested puts them live by itself (settle, looked at every two minutes by JobCodeOnItsWay). Each change is looked at a second time first
-//             (#LookTwiceAtAChangeToTheCode), and one that touches who may see or do something is left to a person. GitHub runs every test on them (.github/workflows/trial.yml, tools/trial.js) and
+//             (#LookTwiceAtAChangeToTheCode), with where each name that is new to its file is made, and one that touches who may see or do something is left to a person. GitHub runs every test on them (.github/workflows/trial.yml, tools/trial.js) and
 //             leaves on the branch those with which all of them pass; these are merged. Where the tests of the live code fail then and did not before, all of it is taken back. Pause the loop, or take
 //             that reference out, and nothing more goes live
 //   or not    without that reference nothing reaches the branch the site runs until its writer merges it, and while a pull request waits no model is asked. One that failed its tests is closed
@@ -16,7 +16,7 @@ const mench = require('../interactions'), pub = require('../publish'), defaultBo
 const { INTENT, ENTITY, LISTED_INTENT: LISTED } = require('../ids');
 const { ANSWERS } = require('../readers');
 const { objectIn } = require('./5699954'), RT = require('./3900252.ratings'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), code = require('./6287.code');
 const Sx = require('../say');
 const skill = require('../skills').reads({ LookTwiceAtAChangeToTheCode: { needs: 'path, says', holds: ['"wrong"', '"change"', '"why"'] } });
 
@@ -60,7 +60,7 @@ function apply(held, changes) {
     if (at < 0 || at !== words.lastIndexOf(c.find)) return { why: Sx('SayNoChangeToAPassageToChangeDoesNotStandInItOn46de', "no change to {}: a passage to change does not stand in it once", c.path) };
     next.set(c.path, words.replace(c.find, () => c.replace));
   }
-  for (const c of changes) try { new vm.Script('(async function () {\n' + next.get(c.path) + '\n})'); }
+  for (const c of changes) try { if (/\.json$/.test(c.path)) JSON.parse(next.get(c.path)); else new vm.Script('(async function () {\n' + next.get(c.path) + '\n})'); }
     catch (e) { return { why: Sx('SayNoChangeToItWouldNoLongerRun0w55', "no change to {}: it would no longer run", c.path) }; }
   return { next };
 }
@@ -72,7 +72,20 @@ const beside = (changes, files) => changes.map((c, i) => { const n = (i + 1) + '
   const words = files.get(c.path) || '', at = words.indexOf(c.find), lines = (s, from, to) => s.split('\n').slice(from, to).join('\n');
   return n + '\nTHE LINES BEFORE IT:\n' + lines(words.slice(0, at), -8) + '\nTHE PASSAGE AS IT IS:\n' + c.find + '\nTHE PASSAGE AS IT WOULD BE:\n' + c.replace + '\nTHE LINES AFTER IT:\n' + lines(words.slice(at + c.find.length), 0, 8); }).join('\n\n');
 
-module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now = Date.now, types = () => pub.types(q) }) => {
+// The names these changes bring into a file that did not have them: those the code gives things, without the words in a text, what every JavaScript has, and the fields of something (a number of ids.js is one: ID.NAME)
+function newNames(changes, files) {
+  const bare$ = s => String(s).replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, ' ').replace(/\/\/[^\n]*/g, ' '), out = new Set();
+  for (const c of changes) { const had = (files.get(c.path) || '') + ' ', now$ = bare$(c.content ?? c.replace); for (const m of now$.matchAll(/(?<![.\w$])(ID\.[A-Z][A-Z0-9_]+|[A-Za-z_$][\w$]{2,})(?![\w$])(?!\s*:)/g)) if (!had.includes(m[1]) && !(m[1] in globalThis) && (/[A-Z_$]/.test(m[1].slice(1)) || now$[m.index + m[1].length] === '(')) out.add(m[1]); }
+  return [...out].slice(0, 12);
+}
+// Where each of these is made in the code as it runs here, as a line of its own: whoever looks at a change sees a few lines of it alone
+function madeAt(names, lines) {
+  const esc = s => s.replace(/[$.]/g, '\\$&'), left = new Map(names.map(n => [n, n.startsWith('ID.') ? new RegExp('\\b' + esc(n.slice(3)) + ': \\d') : new RegExp('(?:\\b(?:const|let|function|class)\\s+' + esc(n) + '|[,{]\\s*' + esc(n) + '\\s*=)(?![\\w$])|^\\s*(?:async\\s+)?' + esc(n) + '\\s*\\(.*\\{|[\\s,{]' + esc(n) + ':\\s*(?:async\\b|\\(|[\\w$]+\\s*=>)')])), out = [];
+  for (const [path, l] of lines) { for (const [n, re] of left) if (l.includes(n.replace('ID.', '')) && (!n.startsWith('ID.') || path === 'ids.js') && re.test(l)) { const at = l.search(re); out.push([n, path, l.slice(Math.max(0, at - 20), at + 180).trim()].join(' | ')); left.delete(n); } if (!left.size) break; }
+  return [...out, ...[...left.keys()].map(n => n + ' | ' + Sx('SayNowhereInTheCode6la5', "nowhere in the code"))];
+}
+
+module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now = Date.now, types = () => pub.types(q), here = code.lines }) => {
   // The repository a loop names and a way to ask GitHub for it, through the connection of its writer that reaches it
   async function repositoryOf(me, loop) {
     const c = (await acts.named(me, loop.intent)).find(x => (x.acts || []).some(a => a.key === 'commit_changes'));
@@ -117,7 +130,7 @@ module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now =
        client, full, tree, base   GitHub, the repository, its files as they are now, and the branch the site runs
        alone                      whether what passes every test goes live by itself
        rules()                    Mench's rules as text
-       ask(title, system, text, reshape)     an answer of the loop's model, written under the loop for its writer alone: { id, hashtag, by, cost }
+       ask(title, system, text, reshape, more)     an answer of the loop's model, written under the loop for its writer alone: { id, hashtag, by, cost }. more(): lines that reference something besides
        think(system, text)        one that nothing holds yet: { text, by, cost, lines: what it took }. note(title, words, by, took) writes what came of several under the loop, as the model, with what all of them took
        twice(path, says, changes, files, ask)     a second look at changes: what is wrong with them, [] where nothing is. ask(system, text, read): how it is asked
        commit(says, changes, by)  them on the branch, as a commit of their own, by the model `by`
@@ -133,13 +146,13 @@ module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now =
     const model = await modelOf(me, loop); if (!model) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
     const tree = await client.tree(full, await client.head(full, base)), reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [its] = await mench.entities(q, { id: about }, 'handle'), on = branch + new Date(since).toISOString().slice(0, 16).replace(/\D/g, '');
     // (as many answers as Mench lets a loop ask for, however many a member may ask for in an hour)
-    const ask = (title, system, text, reshape) => ai.aside(site, me, { app: model.app.handle, model: model.model || '', title, system, text, reshape, refs: [its.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [], may: () => true });
+    const ask = (title, system, text, reshape, more = () => []) => ai.aside(site, me, { app: model.app.handle, model: model.model || '', title, system, text, reshape, refs: [its.handle], limits: [';@' + me.id], more: said => [...more(said), ...(mark ? [mark + loop.hashtag] : [])], may: () => true });
     async function think(system, text) { const r = await ai.converse(site, me, { app: model.app.handle, model: model.model || '', work: loop.intent, system, text }); if (r.error) throw new pub.Say(r.error); return r; }
     async function note(title, words, by, took) {
       const [who] = await mench.entities(q, { id: me.id }, 'handle'), text = [inert(line(title, 140)), inert(words), '', '@' + its.handle, ...RT.addLines(took), ...(mark ? [mark + loop.hashtag] : []), ';@' + who.handle].join('\n');
       return pub.isLimited(await pub.parse(q, text)) ? pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text, trusted: true }) : null;      // (what went wrong is for the loop's writer alone to read)
     }
-    async function twice(path, says, changes, files, ask) { let wrong = null; await ask(skill('LookTwiceAtAChangeToTheCode', { path, says }), beside(changes, files), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); }); return wrong; }
+    async function twice(path, says, changes, files, ask) { let wrong = null; const names = newNames(changes, files); await ask(skill('LookTwiceAtAChangeToTheCode', { path, says }), beside(changes, files) + (names.length ? '\n\nWHERE THE NAMES THEY BRING IN ARE MADE:\n' + madeAt(names, here()).join('\n') : ''), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); }); return wrong; }
     const signed = by => ({ signs: ranBy(site, loop) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
     async function commit(says, changes, by) { const act = does('commit_changes'), planned = await act.plan(client, { repository: full, branch: on, from: base, says, changes }, signed((by && by.name) || model.name || model.handle)); await act.run(client, planned.with); }
     async function request(many, more = []) {
@@ -202,4 +215,4 @@ module.exports = ({ q, pool, ai, acts, pms, documents, born = defaultBorn, now =
   }
   return { work, settle, waiting, modelOf, modelsOf };
 };
-Object.assign(module.exports, { isRead, sum, cut, changesIn, mayChange, line, bare, wrongIn, apply, guards, beside });
+Object.assign(module.exports, { isRead, sum, cut, changesIn, mayChange, line, bare, wrongIn, apply, guards, beside, newNames, madeAt });

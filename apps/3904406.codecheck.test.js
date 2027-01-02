@@ -5,7 +5,7 @@ const check = require('./3904406.codecheck'), make = require('./3904406.coding')
 require('../skills').stub();
 const { codeOf, answerOf } = check, { cut, sum, wrongIn, apply, mayChange, guards } = make;
 
-const hex = n => String(n).padStart(40, '0'), NOW = Date.parse('2026-12-25T22:00:00Z');
+const N = Number, hex = n => String(n).padStart(40, '0'), NOW = Date.parse('2026-12-25T22:00:00Z'), ago = minutes => new Date(NOW - minutes * 60000).toISOString();
 // A stand-in for GitHub: one repository, what each commit and each branch of it holds, and everything it was sent
 function pretend(files) {
   const state = { branches: { main: hex(1) }, pulls: [], commits: [], sent: [], n: 10 }, blobs = new Map(), held = new Map([[hex(1), files]]);      // held: a commit or a tree → its files
@@ -43,22 +43,30 @@ function pretend(files) {
   return state;
 }
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
-// [file, what the part adds up to, minutes ago]; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
-function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [] } = {}) {
+// [file, what the part adds up to, minutes ago, what was written of it]; `still`: how many minutes ago there was @StillInTheCode, and the model was last told more, which replies hold it, and the words of each; `laying`: what lays a number; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
+function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [], still = null, laying = undefined } = {}) {
   const gh = pretend(files), asked = [], wrote = [], gone = [], puts = [], github$ = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(github$, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
   const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
     : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999, did = 0], i) => ({ id: 10 + i, num: String(num), value, did, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
-    : /^SELECT id FROM mench\.active_links/.test(sql) ? (live ? [{ id: 1 }] : []) : /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
+    : /^SELECT id FROM mench\.active_links/.test(sql) ? (live ? [{ id: 1 }] : []) : /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: N(args[0]) === 13 ? 'StillInTheCode' : 'CodeCheck' }]
+    : still && /^SELECT time FROM mench\.interactions/.test(sql) ? [{ time: ago(still.began) }] : still && /^SELECT c\.time FROM mench\.active_intents/.test(sql) ? [{ time: ago(still.told) }] : still && /^SELECT l\.intent_in FROM/.test(sql) ? still.holds.map(id => ({ intent_in: String(id) })) : still && /^SELECT id, body FROM/.test(sql) ? Object.entries(still.words).map(([id, body]) => ({ id, body })) : [];
   const ai = {
     resolveModel: async (me, typed) => typed === 'CodeCheck' ? null : { app: { handle: 'Claude' }, model: 'claude-x', name: 'Claude X', how: typed ? 'chosen' : 'default' },
     aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { id: 33, name: 'Claude X 2' } }; }
   };
-  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12 };
-  const base = { q, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])) }, now: () => NOW }, coding = make({ ...base, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
+  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12, ...(still ? { stillinthecode: 13 } : {}) };
+  const base = { q, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])), intentsOf: async (_, list) => new Map(list.map(h => [h.toLowerCase(), 14])) }, now: () => NOW }, coding = make({ ...base, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
     documents: { read: async () => null, markdown: () => '' }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) });
-  const it = check({ ...base, coding, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
+  const it = check({ ...base, coding, laying, asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } } }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
   return { gh, asked, wrote, gone, puts, run: () => it.loopRun(site, me, loop), waiting: coding.waiting, settle: (sha = '') => coding.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
 }
+test('a second look is told where each name is made that a change brings into its file, and which stands nowhere', () => {
+  const files = new Map([['apps/1.js', "use('Dropdown');\nfunction later() {}"]]), change = { path: 'apps/1.js', find: "'Dropdown'", replace: "ID.DROPDOWN, missing(later(1)), x.field, Sx('', \"Some Words here\"), { entity: 5 }, MAY.most, dayOf(x), Math.max(1)" }, names = make.newNames([change], files);
+  assert.deepStrictEqual(names, ['ID.DROPDOWN', 'missing', 'MAY', 'dayOf'], 'no field, no word of a text, nothing it had, and nothing every program has'); const lines = [['apps/2.js', "const MAY = require('../numbers')({ most: 'LinesOfADay' });"], ['apps/2.js', 'const ID = { DROPDOWN: 1 };'], ['ids.js', '  DROPDOWNS: 1, DROPDOWN: 11047,'], ['page/alike.js', '  const dayOf = d => d;']];
+  assert.deepStrictEqual(make.madeAt(names, lines), ["MAY | apps/2.js | const MAY = require('../numbers')({ most: 'LinesOfADay' });", 'ID.DROPDOWN | ids.js | DROPDOWNS: 1, DROPDOWN: 11047,', 'dayOf | page/alike.js | const dayOf = d => d;', 'missing | nowhere in the code']);
+  assert.deepStrictEqual(make.newNames([{ path: 'apps/1.js', find: 'x', replace: 'later(1)' }], files), []); assert.ok([...require('./6287.code').lines()].some(([f, l]) => f === 'ids.js' && /DROPDOWN: \d/.test(l)));
+});
+
 const nothing = { says: '', changes: [], found: [], asks: [] };
 const FILES = () => ({ 'a.js': "'use strict';\nconst STATES = ['open', 'done'];\nmodule.exports = STATES;\n", 'b.js': 'module.exports = 1;\n',
   'a.test.js': '// a test\n', 'tray.js': 'module.exports = {\n  entities: [\n  ]\n};\n', 'db/keep.js': '// the schema\n' });
@@ -89,7 +97,7 @@ test('the parts of a file hold every line of it once, none is longer than one qu
 
 test('an answer is read with or without a fence, and one that says no changes at all is not an answer', () => {
   assert.deepStrictEqual(answerOf('```json\n{"says":"x","changes":[{"path":"a.js","find":"1","replace":"2"},{"path":"b.js"}],"asks":[{"question":"Shall it?","means":"It does."},{"question":"And this?"},"y"]}\n```'),
-    { says: 'x', changes: [{ path: 'a.js', find: '1', replace: '2' }], found: [], asks: [{ title: 'Shall it?', text: 'It does.' }] }, 'one question of a part at the most');
+    { says: 'x', changes: [{ path: 'a.js', find: '1', replace: '2' }], lays: [], found: [], asks: [{ title: 'Shall it?', text: 'It does.' }] }, 'one question of a part at the most');
   assert.strictEqual(answerOf('I changed nothing.'), null);
   assert.strictEqual(answerOf('{"says":"x"}'), null);
 });
@@ -115,7 +123,7 @@ test('a run asks a model about each part, and puts its changes in a pull request
   const t = setUp(FILES(), o => o.title.includes('a.js') ? CHANGE : nothing);
   const out = await t.run();
   assert.deepStrictEqual(t.asked.map(o => o.title), ['The code check of a.js, part 1 of 1', 'The code check of b.js, part 1 of 1']);
-  assert.deepStrictEqual([t.asked[0].app, t.asked[0].limits, t.asked[0].more, t.asked[0].refs], ['Claude', [';@5'], ['##CheckTheCode'], ['CodeCheck']]);
+  assert.deepStrictEqual([t.asked[0].app, t.asked[0].limits, t.asked[0].more(''), t.asked[0].refs], ['Claude', [';@5'], ['##CheckTheCode'], ['CodeCheck']]);
   assert.deepStrictEqual(t.wrote, [{ entity_out: 9, intent_in: 100, intent_out: 701, num: sum(FILES()['a.js']), value: 'a.js' }, { entity_out: 9, intent_in: 100, intent_out: 702, num: sum(FILES()['b.js']), value: 'b.js' }], 'which part was read stands on Mench');
   assert.strictEqual(t.gh.branches.main, hex(1), 'main is where it was');
   assert.deepStrictEqual(Object.keys(t.gh.branches), ['main', 'loop/code-202612252200']);
@@ -128,6 +136,29 @@ test('a run asks a model about each part, and puts its changes in a pull request
   assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*asks you in At Work: Shall the names stay\?$/); assert.deepStrictEqual(t.puts, [{ by: 33, of: 100, under: 'part-1', title: 'Shall the names stay?', text: 'Yes: they stay. No: they go.' }], 'by the model that read the part, under what it wrote of it');
   assert.ok(!/Shall/.test(t.gh.pulls[0].body), 'what is asked of its writer does not stand at GitHub, where anybody reads it');
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
+});
+
+test('a number a part decides by is laid with the change that reads it from Mench, and where it cannot be laid nothing of that part is changed', async () => {
+  const moved = { says: 'How many rows stand there is read from Mench', changes: [{ path: 'a.js', find: 'const one', replace: 'const MAY = 1;\nconst one' }], lays: [{ handle: 'RowsOfA', name: 'Rows of A', about: 'How many rows.', list: 'AppLimits', value: '40' }], found: [], asks: [] };
+  const had = { 'a.js': 'const one = 1;\n', 'tray.js': 'module.exports = {};\n', 'numbers.test.json': '{\n  "A": 1\n}\n' }, lists = async () => [{ handle: 'AppLimits', name: 'App Limits', about: 'How much an app shows.', last: 3 }], seen = [];
+  const lays = why => ({ lists, changes: async (x, files, path, all) => { seen.push([x[0].handle, path, files.get('a.js').includes('MAY'), all.length]); return why ? { why } : { changes: [{ path: 'tray.js', find: '{}', replace: '{ rows: 40 }' }, { path: 'numbers.test.json', find: '"A": 1', replace: '"A": 1,\n  "RowsOfA": 40' }] }; } });
+  const t = setUp(had, o => o.title.includes('a.js') ? moved : nothing, { laying: lays('') }); await t.run();
+  const after = t.gh.of('loop/code-202612252200'); assert.deepStrictEqual([after['tray.js'], JSON.parse(after['numbers.test.json']).RowsOfA, /MAY/.test(after['a.js'])], ['module.exports = { rows: 40 };\n', 40, true]);
+  assert.deepStrictEqual(seen, [['RowsOfA', 'a.js', true, 1], ['RowsOfA', 'a.js', true, 1]], 'with the file as it would be, and once more as it is committed'); assert.match(t.asked[0].system, /- AppLimits: App Limits\. How much an app shows\./); assert.match(t.asked[0].reshape(JSON.stringify(moved)), /Numbers it would move onto Mench: Rows of A \(40\)/);
+  const u = setUp(had, o => o.title.includes('a.js') ? moved : nothing, { laying: lays('that name is taken') }), out = await u.run();
+  assert.deepStrictEqual([Object.keys(u.gh.branches), u.gh.commits.length], [['main'], 0]); assert.match(out.trouble.join(' '), /a\.js: its numbers were not moved onto Mench: that name is taken/);
+});
+
+test('what was left in the code is read again once the model is told more, with what was written of it, before what nobody has read, and no more than half a run', async () => {
+  const files = { 'a.js': 'const a = 1;\n', 'b.js': 'const b = 1;\n', 'c.js': 'const c = 1;\n', 'd.js': 'const d = 1;\n', 'e.js': 'const e = 1;\n', 'f.js': 'const f = 1;\n', 'tray.js': '', 'numbers.test.json': '{}' }, parts = t => t.asked.map(o => o.title.replace(/^The code check of (\S+), .*$/, '$1')), at = f => sum(files[f]);
+  // a: before there was such an entity; b: it holds nothing; c: it holds something; d: read since; e and f: nobody has read them
+  const read = [['a.js', at('a.js'), 900, 601], ['b.js', at('b.js'), 500, 602], ['c.js', at('c.js'), 400, 603], ['d.js', at('d.js'), 400, 604], ['d.js', at('d.js'), 50, 605]], still = { began: 600, told: 100, holds: [603, 604], words: { 601: 'The title\nStill held in the code: forty rows\n@Claude\n##CheckTheCode', 603: 'The title\nStill held in the code: 92 days\n@StillInTheCode 1' } };
+  const found = { ...nothing, found: ['forty rows'] }, t = setUp(files, o => o.title.includes('a.js') ? found : nothing, { read, still, line: '4' }); await t.run();
+  assert.deepStrictEqual(parts(t), ['a.js', 'c.js', 'e.js', 'f.js']);
+  const before = i => (/^before = (.*)$/m.exec(t.asked[i].system) || [])[1]; assert.deepStrictEqual([0, 1, 2].map(before), ['Still held in the code: forty rows', 'Still held in the code: 92 days', undefined], 'without the lines that only reference something');
+  assert.deepStrictEqual([t.asked[0].more(''), t.asked[2].more('')], [['@StillInTheCode 1', '##CheckTheCode'], ['##CheckTheCode']], 'what a part still holds is said by a reference, with how many things');
+  const few = setUp(files, () => nothing, { read, still, line: '2' }); await few.run(); assert.deepStrictEqual(parts(few), ['a.js', 'e.js']);
+  const told = setUp(files, () => nothing, { read, still: { ...still, told: 1000 }, line: '4' }); await told.run(); assert.deepStrictEqual(parts(told), ['e.js', 'f.js'], 'not again where nothing more is told since');
 });
 
 test('while a pull request of the loop waits, no model is asked', async () => {

@@ -135,11 +135,11 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     const rules = await w.rules(), held = new Map(); let n = 0;
     for (const e of some) {
       if (stopping() || spent.cost >= HOW.dollars) break; n++;
-      try { const r = await mend(at, w, me, loop, k, e, held, rules, spent); found.push(r.mended ? Sx('SayMends72ho', "mends “{}”: {}", called(e), r.says) : Sx('SayDidNotMend4xv7', "did not mend “{}”: {}", called(e), r.says) + (r.asked ? '. ' + Sx('SayAtWorkAsksWhetherThatIsFine7tbt', "{At Work} asks whether that is fine") : '')); }
+      try { const r = await mend(at, w, me, loop, k, e, held, rules, spent); (r.mended || r.asked ? found : trouble).push(r.mended ? Sx('SayMends72ho', "mends “{}”: {}", called(e), r.says) : Sx('SayDidNotMend4xv7', "did not mend “{}”: {}", called(e), r.says) + (r.asked ? '. ' + Sx('SayAtWorkAsksWhetherThatIsFine7tbt', "{At Work} asks whether that is fine") : '')); }
       catch (x) { const said = x instanceof pub.Say || x instanceof PmsError; if (!said) console.error('[loops] #' + loop.hashtag + ' did not mend an error: ' + String(x && x.message).slice(0, 200)); trouble.push(Sx('SayWasNotLookedAt5q9p', "“{}” was not looked at: {}", called(e), said ? x.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))); }
     }
     const live = await w.request(n => Sx('SayRepairsOfErrors1kaj', "{} repairs of errors", n)), left = some.length - n; if (live) found.push(live);
-    if (left) found.push(left === 1 ? Sx('Say1MoreWaitsForTheNextRun3f37', "1 more waits for the next run") : Sx('SayMoreWaitForTheNextRun3emh', "{} more wait for the next run", left));
+    if (left) (found.length || !trouble.length ? found : trouble).push(left === 1 ? Sx('Say1MoreWaitsForTheNextRun3f37', "1 more waits for the next run") : Sx('SayMoreWaitForTheNextRun3emh', "{} more wait for the next run", left));
     return { found, trouble };
   }
   return { loopRun, loop, log, notFine, gaveUp };

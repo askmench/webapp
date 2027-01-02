@@ -186,7 +186,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: apps/3467924.js, cutShort)
       // the work of some loops asks an AI itself, about one part of the code, a few rules of the law or a few photos at a time (WORKS): none is asked to answer the loop besides
-      const asks = Object.values(await born.idsOf(q, WORKS.filter(w => w[3]).map(w => w[0])).catch(() => ({}))).map(Number).filter(Boolean), byItself = asks.length > 0 && (await loopRefs(loop.intent)).some(id => asks.includes(id));
+      const byItself = await asksItself(await loopRefs(loop.intent));
       run.asked = byItself ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (apps/3467924.js, loopBack)
       run.stopped = !!run.asked.stopped;
       // a loop that asks for an email sends what its agent answered to the members its intent is limited to, where its writer has authority over each of them
@@ -239,6 +239,8 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   const followed = async (site, me, loop, work, ids = null) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) throw new pub.Say(refused()); return follows.loopRun(site, me, loop, work, ids && new Set(ids)); };
   // What a loop does by itself where its intent references one of these: [the entity, by its birth, what is done, what is said where it could not be, and whether the work asks an AI model itself]. Each
   // gives back { found, trouble }
+  // whether the work of a loop asks an AI model of its writer by itself: one it names, or the one that answers for them
+  const asksItself = async refs => { const asks = Object.values(await born.idsOf(q, WORKS.filter(w => w[3]).map(w => w[0])).catch(() => ({}))).map(Number).filter(Boolean); return asks.length > 0 && refs.some(id => asks.includes(Number(id))); };
   const WORKS = [
     ['PayrollNextPeriod', (site, me, loop, refs) => payroll.loopRun(site, me, loop, refs), () => Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")],      // the period that has begun, for each space its writer runs (apps/7687070.js)
     ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
@@ -569,7 +571,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
         cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: isSet(loop), says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: startsBy(events, refs, loop.starts), ends: end ? { towards: end.towards.map(({ id, ...t }) => t), most: end.most, spent: end.spent } : undefined,
         // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the agents
         // (apps/7694826.js), the AI apps, the connections, and New Models
-        asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count, lately: lately.get(loop.intent), asked,
+        asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), itself: (await asksItself(refs)) || undefined, views: seen.views, more: seen.more, count, lately: lately.get(loop.intent), asked,
         notebook: mine ? { on: books.has(loop.intent), books: ((books.get(loop.intent) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined };
     };
     // and what references @Loops without being a loop, so that the app shows every reference its entity counts

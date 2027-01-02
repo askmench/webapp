@@ -42,6 +42,8 @@ function files() {
 const of = id => files().get(String(id)) || [];
 /** the number one file says, by its path in the repository @param {string} file */
 const ofFile = file => says(file, f => fs.readFileSync(path.join(ROOT, f), 'utf8'));
+/** Every line of the programs as they run here, each with its file, for whoever looks for where something is made. Read as it is asked for @returns {Generator<[string, string]>} */
+function* lines() { for (const f of all()) if (/\.js$/.test(f) && !/\.test\.js$/.test(f)) for (const l of fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n')) yield [f, l]; }
 /** @param {string} file */
 const address = file => REPO + '/blob/main/' + file;
 /* Both ways, asked of Mench itself. `drawn`: the apps this code draws, by the handles they were born with. Gives how many files and entities there are, the files whose number is no entity in force
@@ -51,4 +53,4 @@ async function both(q, drawn) {
   const mine = files(), there = new Set((await mench.entities(q, { id: [...mine.keys()].map(Number) }, 'u.id')).map((/** @type {any} */ r) => String(r.id))), at = await born.idsOf(q, drawn);
   return { files: [...mine.values()].flat().length, entities: mine.size, strange: [...mine].filter(([id]) => !there.has(id)).flatMap(([, list]) => list), bare: drawn.filter(b => at[b] && !of(at[b]).length) };
 }
-module.exports = { REPO, all, whose, files, of, ofFile, address, both };
+module.exports = { REPO, all, whose, files, of, ofFile, lines, address, both };
