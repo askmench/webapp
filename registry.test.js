@@ -101,6 +101,12 @@ test('two that a change takes apart are parted once: where one was placed under 
   Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
   const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.active_links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.entity_type = ' + BLOCK)), 'a link of another type, where one is named');
 });
+test('one that was taken out of a list and merged into another that stands in it is taken out once: the other stays', async () => {
+  const at = { kept: 80, old: 81, slide: 82 }, w = world(at), links = { 81: [{ id: 900 }], 82: [{ id: 901 }] }, was = w.pool.query, asks = async (sql, args) => /^SELECT id FROM mench\.active_links/.test(sql) ? { rows: args[0] === 80 ? links[args[1]] || [] : [] } : /c\.replaces = ANY/.test(sql) ? { rows: [] } : /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: links[args[1]] || [] } : was(sql, args);
+  w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} }); const lays = { domain: 7, apart: [['Kept', 'Old']], merged: [['Old', 'Slide']] };
+  assert.strictEqual((await registry.write(w.pool, lays)).links, 1); assert.deepStrictEqual(w.wrote.at(-1).slice(-1), [900]); const n = w.wrote.length; w.held.old = 82; require('./born').forget();
+  assert.strictEqual((await registry.write(w.pool, lays)).links, 0, 'the other one was taken out at the next start'); assert.strictEqual(w.wrote.length, n);
+});
 test('an entity Mench holds is named after another once, by a Follow that says so', async () => {
   const FOLLOW = require('./ids').FOLLOW, w = world({ history: 80, orders: 81, namedafter: 82 }), was = w.pool.query, had = [], asks = async (sql, args) => /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: had.filter(x => args.includes(x[0]) && args.includes(x[1])).map(() => ({ id: 1 })) } : was(sql, args); w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} });
   const named = [['History', 'Orders'], ['History', 'NobodyKnows']]; assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, named }), { entities: 0, links: 1, changes: 0 });

@@ -134,7 +134,7 @@ module.exports = ({ q, pool, pub, rights, person, send, settled, titles, called 
   async function page(me) {
     const [mine$, kinds, p, how] = await Promise.all([mine(me).catch(() => []), entities.tree(q, 'SuperpowerGroups', 2), spaces.now(), spaces.of(me)]);
     return { asked: mine$.filter(a => a.kind === 'power').map(a => ({ power: a.of, space: (p.byId.get(a.space) || {}).handle })), groups: ((kinds && kinds.kids) || []).map(g => ({ handle: g.handle, name: g.name, cover: g.cover, about: g.about || '', has: (g.kids || []).map(k => N(k.id)) })),
-      spaces: spaces.order(p).map(id => p.byId.get(id)).filter(t => how.opens.has(t.id) || how.runs.has(t.id)).map(t => ({ handle: t.handle, name: t.name, deep: spaces.level(p, t.id), runs: how.runs.has(t.id) || undefined, in: how.opens.has(t.id) || undefined })) };
+      spaces: spaces.order(p).map(id => p.byId.get(id)).filter(t => (how.opens.has(t.id) || how.runs.has(t.id)) && ![t.id, ...spaces.above(p, t.id)].some(id => p.byId.get(id).archived)).map(t => ({ handle: t.handle, name: t.name, deep: spaces.level(p, t.id), runs: how.runs.has(t.id) || undefined, in: how.opens.has(t.id) || undefined })) };
   }
 
   const say = (/** @type {any} */ run, /** @type {any} */ site, /** @type {number} */ by, /** @type {any} */ at, /** @type {Ask} */ a, /** @type {string} */ how, /** @type {string} */ said = '') => mench.write(run, site.id, by, LISTED, { entity_out: at.stands, entity_in: a.of, intent_in: a.id, value: STANDS.say(how, said), ...(a.space ? { num: a.space } : {}) });
