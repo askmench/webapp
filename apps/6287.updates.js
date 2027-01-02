@@ -74,9 +74,10 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     return now.length ? now.length + (now.length === 1 ? ' update written' : ' updates written') : '';
   }
   /** What the last night said that tried something: { last: { at, ok, says, page } or null, since: the day of the oldest that was looked at, page: the newest }. A night speaks through the lines its tool leaves with the run (annotations that
-      name the tool's file): what did not work, each with its title, or that all of it does. One that left none tried nothing, and the one before it is asked @param {string} file its workflow @param {string} tool @param {number} [back] how many are looked at */
-  async function nights(file, tool, back = 10) {
-    const ask = await asker(), runs = ((await ask('/actions/workflows/' + file + '/runs?branch=main&event=schedule&status=completed&per_page=' + back)) || {}).workflow_runs || [];
+      name the tool's file): what did not work, each with its title, or that all of it does. One that left none tried nothing, and the one before it is asked. `events`: what started the runs that count: the clock, and for what is tried after
+      every push as well, 'push': the newest of them all speaks @param {string} file its workflow @param {string} tool @param {number} [back] how many are looked at @param {string[]} [events] */
+  async function nights(file, tool, back = 10, events = ['schedule']) {
+    const ask = await asker(), runs = (await Promise.all(events.map(e => ask('/actions/workflows/' + file + '/runs?branch=main&event=' + e + '&status=completed&per_page=' + back)))).flatMap(r => (r || {}).workflow_runs || []).sort((/** @type {any} */ a, /** @type {any} */ b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, back);
     for (const r of runs) for (const job of ((await ask('/actions/runs/' + r.id + '/jobs')) || {}).jobs || []) {
       const lines = ((await ask('/check-runs/' + job.id + '/annotations')) || []).filter((/** @type {any} */ a) => a.path === tool), wrong = lines.filter((/** @type {any} */ a) => a.annotation_level === 'failure'); if (!lines.length) continue;
       return { last: { at: r.created_at, ok: !wrong.length, page: r.html_url, says: (wrong.length ? wrong : lines).map((/** @type {any} */ a) => ((wrong.length ? a.title + ': ' : '') + a.message).replace(/\s+/g, ' ').slice(0, 200)).slice(0, 3).join('; ') }, since: runs[runs.length - 1].created_at, page: runs[0].html_url };

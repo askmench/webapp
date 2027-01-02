@@ -1,11 +1,13 @@
 # https://mench.com/@10957 Superpowers
-# Every night somebody made up tries every superpower: without it, with it, once it was taken back, for one project alone, and with a yes first (tools/superpowers.js). That is done on a new Mench, started from the file mench.com
-# gives out, with the code mench.com runs, beside a Guesty in which everything is made up. A door that stands open and should be shut, or is shut and should be open, is a line each of this run, which Mench Tests reads
-# (@TestEverySuperpower), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
+# Every night, and after every push, somebody made up tries every superpower: without it, with it, once it was taken back, for one project alone, and with a yes first (tools/superpowers.js). That is done on a new Mench, started from the file mench.com
+# gives out, beside a Guesty in which everything is made up: at night with the code mench.com runs, and after a push with the code that was pushed, so that a door a change opened or shut is found within a quarter of an hour and not the next night.
+# A door that stands open and should be shut, or is shut and should be open, is a line each of this run, which Mench Tests reads (@TestEverySuperpower), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
 name: superpowers
 on:
   schedule:
     - cron: '41 9 * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       here:
@@ -15,7 +17,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: superpowers
+  group: superpowers-${{ github.event_name }}          # one at a time of each kind: while one runs after a push the newest push waits, and those between are tried with it. A night waits for no push
 jobs:
   superpowers:
     runs-on: ubuntu-latest
@@ -38,12 +40,15 @@ jobs:
         with:
           node-version: 26          # the version the live site runs on
           cache: npm
-      - name: a new Mench, and a site on it beside a Guesty in which everything is made up      # (with the code mench.com runs, whose words that file is in, and with its own way to try each superpower)
+      - name: a new Mench, and a site on it beside a Guesty in which everything is made up      # (at night with the code mench.com runs, whose words that file is in, and with its own way to try each superpower)
         run: |
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
-          if [ -n "$BUILD" ] && [ "${{ inputs.here }}" != "true" ]; then git checkout -q "$BUILD"; fi
+          # After a push the code that was pushed is tried. Where somebody pushed again meanwhile and mench.com runs that code by now, its file is in words this one may not know yet: then the code it runs is tried, which holds this push too
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if [ -n "$BUILD" ] && [ "$BUILD" != "${GITHUB_SHA:0:${#BUILD}}" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$BUILD" 2>/dev/null; then git checkout -q "$BUILD"; echo "mench.com runs $BUILD by now, which holds this push too: that one is tried"; fi
+          elif [ -n "$BUILD" ] && [ "${{ inputs.here }}" != "true" ]; then git checkout -q "$BUILD"; fi
           npm ci --silent
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
           SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &

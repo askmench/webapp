@@ -37,7 +37,7 @@ const { needs, within, no } = require('../rights'), MAKES = 'MayMakeAdministrato
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'TeamDefaults', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
+const BORN = ['Workspaces', 'TeamDefaults', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', 'SettingsThatComeDown', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -137,18 +137,29 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), how = await spaces.of(me), want = only ? [p.byId.get(only)] : (await brief(me)).map(t => p.byId.get(t.id));
     if (!want.length) return [];
     const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
-    const set = new Map(); for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`,
-      [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
+    const set = await goesBy(want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean));      // (what each goes by: its own word, or that of the space above it where such a setting comes down)
     const code = await letters(), inIts = c => c ? { ...c, code: code.get(c.id) || '' } : null;      // a currency with its letters
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), opens: how.opens.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: inIts(set.get(N(at.projectcurrency) + ':' + t.id)), language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
       connections: conns.filter(c => (c.spaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
   }
-  // The currency each of these spaces says it works in: Map(space → { id, handle, name, code })
+  /* A setting that comes down: a space that does not say it goes by what the nearest space above it says, as every space does for its time zone (zones.js). Which settings do is the list @SettingsThatComeDown: a field of the settings of a
+     space that is placed there comes down, with no code. Where Mench holds no such list, each space goes by its own word alone */
+  const comesDown = () => memory.made('the settings that come down', async () => { const at = await ids(); return new Set(at.settingsthatcomedown ? (await entities.under(q, N(at.settingsthatcomedown))).map(f => N(f.id)) : []); });
+  /** What each of these spaces goes by for each of these settings: Map(field + ':' + space → { id, handle, name, cover, from }). `from`: the space above it whose word that is, 0 where it says so itself. Of two words of one space the newest stands
+      @param {any[]} list @param {any[]} fields */
+  async function goesBy(list, fields) {
+    const p = await spaces.now(), down = await comesDown(), line = new Map(list.map(id => [N(id), [N(id), ...spaces.above(p, N(id))]])), all = [...new Set([...line.values()].flat())], said = new Map(), out = new Map(); if (!all.length || !fields.length) return out;
+    for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`, [all, fields.map(N)]))
+      said.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
+    for (const [id, up] of line) for (const f of fields.map(N)) { const at = (down.has(f) ? up : [id]).find(x => said.has(f + ':' + x)); if (at) out.set(f + ':' + id, { ...said.get(f + ':' + at), from: at === id ? 0 : at }); }
+    return out;
+  }
+  // The currency each of these spaces works in, its own or that of the space above it: Map(space → { id, handle, name, code, from })
   async function money(list) {
-    const at = await ids(), code = await letters();
-    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: code.get(N(l.id)) || '' }]));
+    const at = await ids(), code = await letters(), cur = N(at.projectcurrency) || 0, by = cur && list.length ? await goesBy(list, [cur]) : new Map();
+    return new Map(list.map(N).filter(id => by.has(cur + ':' + id)).map(id => { const c = by.get(cur + ':' + id); return [id, { id: c.id, handle: c.handle, name: c.name, code: code.get(c.id) || '', from: c.from }]; }));
   }
   /* One space as whoever opens it sees it:
        members   placed in it, each with their role. `also`: a space above it they are in too; `places`: how many spaces under it
@@ -175,10 +186,13 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   const fixed = async (me, u) => { const t = (await spaces.now()).byId.get(N(u.id)); if (!t) return new Set(); const at = await ids(), how = await spaces.of(me), closes = (t.up || t.closed) && (t.people.get(me.id) === 'admin' || how.boss);
     return new Set([closes ? 0 : at.closedteams, how.runs.has(t.id) ? 0 : at.spacesthatshowtheirpeople].map(N).filter(Boolean)); };
   const wrong = async (u, field) => { const t = (await spaces.now()).byId.get(N(u.id)); return t && N(field) === N((await ids()).closedteams) && ![...t.people.values()].includes('admin') ? Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name) : ''; };
-  // what it goes by where it does not say: the time zone of the nearest space above it that says one, or that of the site. In words, by the field: Map(number → words)
+  // what it goes by where it does not say: the time zone of the nearest space above it that says one, or that of the site; and of every other setting that comes down (comesDown) what the nearest space above it says. In words, by the field: Map(number → words)
   async function unsaid(me, u) {
-    const p = await spaces.now(), t = p.byId.get(N(u.id)), at = t ? await ids() : {}, field = N(at[zones.FIELD.toLowerCase()]) || 0; if (!field) return new Map(); const z = await zones.now(q), from = z.from(t.up) ? p.byId.get(z.from(t.up)) : null, zone = z.of(t.up), name = (new Map(await zoneNames())).get(zone) || zone;
-    return new Map([[field, from ? Sx('SayAsHasIt64yf', "{}, as {} has it", name, from.name) : Sx('SayUntilYouChooseOne5fz2', "{}, until you choose one", name)]]);
+    const p = await spaces.now(), t = p.byId.get(N(u.id)), at = t ? await ids() : {}, field = N(at[zones.FIELD.toLowerCase()]) || 0, out = new Map(); if (!t) return out;
+    if (field) { const z = await zones.now(q), from = z.from(t.up) ? p.byId.get(z.from(t.up)) : null, zone = z.of(t.up), name = (new Map(await zoneNames())).get(zone) || zone; out.set(field, from ? Sx('SayAsHasIt64yf', "{}, as {} has it", name, from.name) : Sx('SayUntilYouChooseOne5fz2', "{}, until you choose one", name)); }
+    const down = [...await comesDown()].filter(f => f !== field), above = t.up && down.length ? await goesBy([t.up], down) : new Map();      // (as the space above it has it, by its own word or by one further up)
+    for (const f of down) { const c = above.get(f + ':' + N(t.up)), from = c && p.byId.get(c.from || N(t.up)); if (from) out.set(f, Sx('SayAsHasIt64yf', "{}, as {} has it", c.name, from.name)); }
+    return out;
   }
   // may this member change what a space is called and how it looks: whoever runs it, and whoever was given its settings there. The number of the one profile of it they change with that, or 0
   const changes = async (me, u) => { const p = await spaces.now(), t = u && p.byId.get(N(u.id)); if (!me || !t) return 0; const how = await spaces.of(me); return within(me, SETS, { id: t.id, runs: how.runs.has(t.id), opens: how.opens.has(t.id) }) ? settings(await ids()) : 0; };

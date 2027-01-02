@@ -34,10 +34,10 @@ const REPOSTED = l => `${l}.entity_type = ${TYPE.repost} AND ${l}.entity_creator
 const PUBLIC_REPLIES = [TYPE.reply, TYPE.notes];              // the replies everyone who can open an intent may read
 const N = Number;
 
-const { may, mayAll, needs } = require('../rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
+const { may, mayAll, needs, shutPower } = require('../rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
 const TYPED = require('../numbers')({ why: 'CharactersInADescription' });      // how long what is typed may be: its window says the same
 const HOUR = require('../numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' }), ONCE = require('../numbers')({ seen: 'MinutesAViewCountsOnce', listed: 'HoursAViewInAListCountsOnce' });
-module.exports = ({ powered = async () => false, ways = async () => [], pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // ways: a key action and the superpowers that give it (rights.js). FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
+module.exports = ({ powered = async () => false, asks = async () => 0, ways = async () => [], pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // asks: the number of this entity where it is a superpower somebody can ask for. ways: a key action and the superpowers that give it (rights.js). FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every interaction in one transaction, under the writer lock
     return together(pool, work);
@@ -149,9 +149,11 @@ module.exports = ({ powered = async () => false, ways = async () => [], pool, q,
         if ((verb === 'follow' || verb === 'subscribe') && (await mench.links(run, { entity_type: TYPE.block, entity_in: me.id, entity_out: u.id, if: between }, '1', '', 1)).length)
           throw new Refuse(Sx('SayIsNotOpenToYou00wn', "@{} is not open to you", u.handle));
         // A superpower is held, and a key action may be taken, by being placed under it, which an administrator does (rights.js). A member's own press must never give one:
-        // holding it opens what the site keeps for its holders
-        if ((verb === 'follow' || verb === 'subscribe') && !mayAll(me) && await powered(run, N(u.id)))
-          throw new Refuse(Sx('SayIsGivenByAnAdministratorSoItCannotBeFollowed418a', "@{} is given by {an administrator}, so it cannot be followed", u.handle));
+        // holding it opens what the site keeps for its holders. So nothing is written, and of a superpower the refusal says which one it is, so that whoever pressed Follow can ask for it (apps/10957.asks.js)
+        if ((verb === 'follow' || verb === 'subscribe') && !mayAll(me) && await powered(run, N(u.id))) {
+          const says = Sx('SayIsGivenByAnAdministratorSoItCannotBeFollowed418a', "@{} is given by {an administrator}, so it cannot be followed", u.handle), power = verb === 'follow' ? N(await asks(N(u.id))) || 0 : 0;
+          throw new Refuse(power ? shutPower(me, power, says) : says);
+        }
         await add(run, site, me, type, { entity_in: u.id, entity_out: me.id });
         if (verb === 'block')                               // blocking ends the following, both ways
           await removeAll(run, site, me, (await mench.links(run, { entity_type: [TYPE.follow, TYPE.subscribe], if: `((entity_in = :u AND entity_out = :me) OR (entity_in = :me AND entity_out = :u)) AND ${between}`, given: { u: u.id, me: me.id } }, 'id')).map(x => x.id));
@@ -182,6 +184,7 @@ module.exports = ({ powered = async () => false, ways = async () => [], pool, q,
       const rows = await mench.links(q, { entity_type: Object.values(ON_ENTITY), alone: true, if: '((entity_in = :entityId AND entity_out = :me) OR (entity_type = :block AND entity_in = :me AND entity_out = :entityId))', given: { entityId, me: me.id, block: TYPE.block } }, 'entity_type AS type, entity_in');
       const mineOn = t => rows.some(r => N(r.type) === t && N(r.entity_in) === N(entityId));
       out.rel = { follow: mineOn(TYPE.follow), subscribe: mineOn(TYPE.subscribe), mute: mineOn(TYPE.mute), block: mineOn(TYPE.block), blockedBy: rows.some(r => N(r.type) === TYPE.block && N(r.entity_in) === me.id) };
+      const power = mayAll(me) || me.viaKey || me.viaLoop ? 0 : N(await asks(N(entityId))) || 0; if (power) out.asks = power;      // (a superpower: its Follow asks for it)
     }
     return out;
   }

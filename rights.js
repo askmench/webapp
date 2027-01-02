@@ -26,6 +26,7 @@
      needs(me, action)  the same, or a refusal: refused(), which every such gate says; no(name), where whoever runs that space may too, and noKey(), where whoever made the connection may. theirs() is what is said of who was given what
      shut(me, action, at, text)  the refusal of a gate in words of its own, with what was missing said anew; isNo(text)   is this what a gate refused with
      shutApp(me, app)   the refusal of an app that only some open: what is missing is a superpower it stands under, or one that gives the action it stands under
+     shutPower(me, power, text)   the refusal of a member's own Follow of a superpower, which gives nothing: what is missing is that superpower itself, by its number, so that it can be asked for
      looking(me, only)  this press only shows what would be done: whoever has it with a yes first is answered as well
      letting(me, action, space, does)  does(...) with that member as somebody who may take this action, for just as long as it takes: what somebody said yes to. Whatever asks of them by their number there is answered so as well
      opens(me, app)     may they open this app, one that is under a superpower? By the handle it was born with
@@ -71,7 +72,7 @@ const TAKES = require('./numbers')({ yes: ['MinutesAYesTakes', 60000] });      /
 const N = Number, LENT = 'maykeeppasswords', GIVES = 'MayGiveSuperpowers', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', 'whatallmaydoonanewmench', 'heldwithinspaces', 'canwaitforayes', 'whatacompanymaydo', ...OPEN];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
-/** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[], first?: string[], at?: Record<string, Record<string, string>>, looks?: boolean, lacks?: { action: string, space: number, waits: boolean, app?: string } } | null | undefined} Me */
+/** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[], first?: string[], at?: Record<string, Record<string, string>>, looks?: boolean, lacks?: { action: string, space: number, waits: boolean, app?: string, power?: number } } | null | undefined} Me */
 // a space and those above it that reach into it: what was given for one of these holds in it
 const lineOf = (/** @type {any} */ id) => { const p = spaces.held(), out = []; for (let t = p.byId.get(N(id)); t; t = t.closed ? null : p.byId.get(t.up)) out.push(N(t.id)); return out.length ? out : [N(id)]; };
 /** how somebody has an action, in a space where one is asked about: 'one', by themselves, 'first', with a yes first, or '' @param {Me} me @param {string} action @param {any} [space] */
@@ -124,6 +125,8 @@ const shut = (me, action, at, text) => {
 };
 /** @param {Me} me @param {string} app by the handle it was born with @returns {string} */
 const shutApp = (me, app) => { if (me && !me.viaKey && !me.viaLoop) me.lacks = { action: '', space: 0, waits: false, app: low(app) }; return refused(); };
+/** @param {Me} me @param {any} power @param {string} text what the refusal says @returns {string} */
+const shutPower = (me, power, text) => { if (me && !me.viaKey && !me.viaLoop) me.lacks = { action: '', space: 0, waits: false, power: N(power) }; return no$(text); };
 /** A press that only shows what would be done, such as the first step of a window of two: it is answered to whoever may do it with a yes first, too. `only`: whether this one is that @param {Me} me @param {boolean} [only] @returns {any} */
 const looking = (me, only = true) => { if (me && only) me.looks = true; return me; };
 /* What somebody said yes to is done as whoever asked for it, who may take that action while it is, and nowhere but there. What is done then asks `me`, or asks by their number, and hears the same */
@@ -273,8 +276,8 @@ const rights = ({ q, admins, realPeople = async ids => ({ human: new Set(ids) })
     return { powers: all.map(p => ({ ...face(p), all: ideation(p) || undefined, give: free.has(p.id) || undefined, heads: (heads && !ideation(p) && whole$(p, within$)) || undefined, gives: gave.get(p.id) })), actions: acts.map(a => ({ ...face(a), from: all.filter(p => gives(p, a)).map(p => p.id) })) };
   }
   stands = { spans, who, can };
-  return { may, mayAll, needs, opens, refused, no, noKey, shut, shutApp, isNo, looking, letting, theirs, given, of, carried, ways, everyone, can, asks, canOpen, who, local, held, kept, mayGive, spacely, waits, yes, list, actions, powers, spans };
+  return { may, mayAll, needs, opens, refused, no, noKey, shut, shutApp, shutPower, isNo, looking, letting, theirs, given, of, carried, ways, everyone, can, asks, canOpen, who, local, held, kept, mayGive, spacely, waits, yes, list, actions, powers, spans };
 };
 /** In a test of another file: whom these key actions were given to, { mayapproveexpenses: [{ who, from, to: the interactions that gave it and took it back, at: the one space it was given for }] }; nobody anything, where it is left out @param {Record<string, Span[]>} [all] */
 const stub = all => { stands = all ? { spans: async a => all[low(a)] || [], who: async (a, space = 0) => (all[low(a)] || []).filter(x => !x.to && (!x.at || (!!space && lineOf(space).includes(N(x.at))))).map(x => N(x.who)), can: async (id, a) => (all[low(a)] || []).some(x => !x.to && !x.at && N(x.who) === N(id)) } : null; };
-module.exports = Object.assign(rights, { HOW, STANDS, IDEATION, may, mayAll, needs, opens, within, inside, through, holds, wrote, byThen, among, refused, no, noKey, shut, shutApp, looking, letting, somewhere, stance, isNo, theirs, stub });
+module.exports = Object.assign(rights, { HOW, STANDS, IDEATION, may, mayAll, needs, opens, within, inside, through, holds, wrote, byThen, among, refused, no, noKey, shut, shutApp, shutPower, looking, letting, somewhere, stance, isNo, theirs, stub });

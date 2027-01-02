@@ -258,6 +258,17 @@ async function whole(url) {
     await act('bo', { do: 'move', space: 'Yours', before: '' }); await act('bo', { do: 'move', space: 'Canada', before: 'Mine' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Canada 3', 'Mine 1', 'Yours 1']);
     is([(await a.brief(who.bo)).map(t => t.handle), (await a.order(who.bo)).length, await a.order(null)], [['Canada', 'Night', 'Mine', 'Yours'], 3, []], 'every other list of spaces stands in that order too, Tasks\' among them');
     is(await tree('ada'), 'Company 3\n  Canada 3\n    Night 2\n  USA 1', 'and nobody else\'s');
+    // a setting that comes down: a space that says no currency goes by that of the space above it, once the field stands on the list of those that do. Its own word comes first, and a setting that is not on the list stays with whoever says it
+    { const memory = require('../memory'), at = new Map((await a.brief(who.ada)).map(t => [t.handle, t.id])), cad = await entity('CAD', 1), usd = await entity('USD', 1), english = await entity('English', 1), says = (field, space, what) => add(who.ada.id, IN, { in: L[field], out: at.get(space), num: what });
+      await says('projectcurrency', 'Company', cad); await says('projectlanguage', 'Company', english); await says('projectcurrency', 'USA', usd); memory.forget();
+      const cur = async (...names) => { const m = await a.money(names.map(h => at.get(h))); return names.map(h => { const c = m.get(at.get(h)); return !c ? '' : c.name + (c.from ? ' of ' + [...at].find(([, id]) => id === c.from)[0] : ''); }); };
+      is(await cur('Company', 'Canada', 'Night', 'USA'), ['CAD', '', '', 'USD'], 'where Mench holds no list of what comes down, each space goes by its own word');
+      L.settingsthatcomedown = await entity('SettingsThatComeDown', 1); await add(1, IN, { in: L.settingsthatcomedown, out: L.projectcurrency }); memory.forget();
+      is(await cur('Company', 'Canada', 'Night', 'USA'), ['CAD', 'CAD of Company', 'CAD of Company', 'USD'], 'the currency comes down to the spaces that say none, and a space that says its own keeps it');
+      const mine = new Map((await a.mine(who.ada)).map(t => [t.handle, [t.currency && t.currency.name, t.language && t.language.name]]));
+      is(['Company', 'Canada', 'Night', 'USA'].map(h => mine.get(h)), [['CAD', 'English'], ['CAD', null], ['CAD', null], ['USD', null]], 'and a setting that is not on that list stays with whoever says it');
+      is([[...await a.unsaid(who.ada, { id: at.get('Night') })].map(([f, w]) => [f === L.projectcurrency, w]), [...await a.unsaid(who.ada, { id: at.get('Company') })], [...await a.unsaid(who.ada, { id: at.get('USA') })].map(([, w]) => w)], [[[true, 'CAD, as Company has it']], [], ['CAD, as Company has it']], 'its window says whose word it goes by, and the one at the top goes by nothing but its own');
+    }
     await act('bo', { do: 'new', name: 'Newest' }); is((await tree('bo')).split('\n').filter(l => !l.startsWith(' ')), ['Newest 1', 'Canada 3', 'Mine 1', 'Yours 1'], 'a new space stands first, in a list that was sorted too'); await act('bo', { do: 'delete', space: 'Newest', confirmed: true });
     // asking to join opens nothing until it is answered
     await act('di', { do: 'join', space: 'Night' }); is([await tree('di'), (await a.list(who.di)).asked.map(t => t.handle), (await a.list(who.bo)).list.find(w => w.handle === 'Night').asking], ['', ['Night'], 1]);
