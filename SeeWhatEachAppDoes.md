@@ -664,6 +664,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @HoldsUntil, and it runs until then. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
+- For whoever runs a Mench: a loop that references @SendingReport emails them how the emails and texts of the site arrived since its run before: how many went out, which addresses took no mail or reported an email as spam, how many texts did not arrive and why, and what to do about it. One that runs every Monday says it of the week before. It asks no AI model.
 - One that references @WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
 - One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and for a skill somebody else keeps in a project you run that contradicts what you wrote, and asks you in At Work which one holds.
 - One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
@@ -3247,6 +3248,14 @@ Some films are drawn by the code of Mench: each stands under @DrawnFilms. Such a
 - @Loops 3600
 
 #SeeWhichFilmsAreToBeDrawnAnew @JobDrawnFilms @tasks
+
+#### Say by a link which way each message went
+
+Whether the other side wrote a message, it went out to them or it is not for them stands in the first line of each one that a connection brought in. A link says it as well: the message stands on @MessagesThatCameIn, @MessagesThatWentOut or @LinesNotForTheOtherSide, so that a question finds what a guest wrote with no message opened. A connection says it of every message it brings in. Here the server says it of those that were brought in before, some conversations at each turn, and has nothing to do once all of them say it. It asks no AI model.
+
+- @Loops 10
+
+#SayWhichWayEachMessageWent @JobMessagesWays @Messages
 
 ### Look at what was reported
 
