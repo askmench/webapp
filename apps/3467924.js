@@ -1005,8 +1005,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       pictures: app.service.draws ? MEDIA.pictures : '', videos: app.service.films ? MEDIA.videos : '', 'least seconds': seconds || SECONDS.least, 'most seconds': seconds || SECONDS.most, 'usual seconds': seconds || SECONDS.usual });
   }
 
-  // An agent's notebook, where everybody who reads the answer may read each closed intent something in it came from. Otherwise it is neither told nor written
-  const notebookFor = async (p, me, agent, pays) => { const n = await agents.notebookOf(me, agent).catch(() => null); return n && await allMay(p, { beside: n.from, pays }) ? n : null; };
+  // An agent's notebook, where everybody who reads the answer may read each closed intent something in it came from. Otherwise it is neither told nor written.
+  // An intent that was taken back since says no more who may read it: what is left of it is told where the agent's member alone reads the answer and pays for it. Without that, an agent would forget all it knows with one question that is deleted
+  const notebookFor = async (p, me, agent, pays) => {
+    const n = await agents.notebookOf(me, agent).catch(() => null); if (!n || !n.from.length) return n;
+    const there = new Set((await mench.intents(q, { id: n.from }, 'id')).map(r => N(r.id))), from = n.from.filter(id => there.has(id));
+    if (from.length < n.from.length) { const them = await readers.everyone({ id: p.id, also: [pays].filter(Boolean) }); if (them.open || them.far || them.who.some(w => w !== N(me.id))) return null; }
+    return await allMay(p, { beside: from, pays }) ? { ...n, from } : null;
+  };
   // The whole tree an intent starts, however deep: what its writer means is in the whole of it (apps/7723776.context.js). What an AI is shown, its answer may
   // tell, so an intent that not everybody who reads the answer may read (`them`: readers.js) is named by its hashtag alone
   const treeOf = (me, p, them, more) => context.tree(me, p, them, more), TREE = require('./7723776.context').MOST;
@@ -1967,7 +1973,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, included, paidFor, paidForEach, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
+  return { notebooks: agents, notebookFor, included, paidFor, paidForEach, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; apps/7723776.context.js)
