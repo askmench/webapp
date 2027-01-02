@@ -153,6 +153,14 @@ async function whole(url) {
     p = await app.page(me, 'counts'); assert.deepStrictEqual([p.rows.map(cells), p.form.map(s => [s.kind, s.title, s.text, s.into])], [[['5', '5/1/'], ['3', '3/1/']], [['intro', 'A count', '', undefined], ['number', 'How many mops?', '', undefined]]]);
     shut.add(P.CountForm); await add(U.Boss, ID.INCLUDES_ANY, { ui: U.Crew, pi: P.CountForm }); p = await app.page(stranger, 'counts'); assert.deepStrictEqual([p.form, p.mayFill, (await app.page(me, 'counts')).mayFill], [undefined, false, true]); await refused(app.add(site, stranger, 'counts', all$), /no .* to fill in/);
 
+    // a form that picks no home, on a page that says to whom a task goes: it stays with the space it is written for, and whoever runs the first space of that list has it. With no list named, or where it is no task, nobody is given it
+    await entity('Asks', { under: ['Apps'], by: U.Boss }); await intent('AskMany', 'How many?\n@NumberAnswer\n@Required'); await intent('AskWhat', 'Which ones?\n@TextAnswer'); await intent('AskForm', 'Ask the buyers\n#AskMany\n#AskWhat'); const ask$ = { space: 'Crew', given: { AskMany: '3', AskWhat: 'Two beds\nOne sofa' } };
+    await intent('AskPage', 'Ask for something\n@AppPage @Asks\n@AppForm #AskForm\n@AppAdds @ToDo\n@AppGoesTo @SupplySpaces', U.Boss); await app.look(true);
+    { const sent = await app.add(site, me, 'asks', ask$), said = wrote.at(-1).text; assert.deepStrictEqual(sent.to, { name: 'Buyers' }); assert.match(said, /^Ask the buyers: Two beds \/ One sofa\n/); assert.match(said, /\n@ToDo\n/); assert.match(said, /\n\+@Ann\n/, 'given to whoever runs the first space of the list: ' + said); assert.match(said, /\n@OnlyThisSpace\n;@Crew$/, 'and kept to the space it was written for'); }
+    assert.strictEqual((await app.page(me, 'asks')).open, false, 'what is sent to somebody is never written for everyone'); await refused(app.add(site, me, 'asks', { given: ask$.given }), /Choose/);
+    await intent('AskPage2', 'Ask for something\n@AppPage @Asks\n@AppForm #AskForm\n@AppAdds @ToDo', U.Boss); await app.look(true); { const sent = await app.add(site, me, 'asks', ask$); assert.strictEqual(sent.to, undefined); assert.doesNotMatch(wrote.at(-1).text, /\+@/); }
+    await intent('AskPage3', 'Ask for something\n@AppPage @Asks\n@AppForm #AskForm\n@AppGoesTo @SupplySpaces', U.Boss); await app.look(true); { const sent = await app.add(site, me, 'asks', ask$); assert.strictEqual(sent.to, undefined); assert.doesNotMatch(wrote.at(-1).text, /\+@|@ToDo/); }
+
     // beside what references an entity, a page lists what its reader did something with, the last first and whole; what a line of a kind stands in, with what it names; and what its reader made. A name nobody has says nothing
     for (const h of ['Kept', 'Flags', 'Mine']) await entity(h, { under: ['Apps'], by: U.Boss }); await intent('KeptPage', 'What you saved\nThe last stands first\n@AppPage @Kept\n@AppLists @Save', U.Boss); await intent('MinePage', 'What you made\n@AppPage @Mine\n@AppLists @InteractionCreator\n@AppColumns @InteractionTime Made', U.Boss);
     await intent('FlagsPage', 'What was reported\n@AppPage @Flags\n@AppLists @ReportEntity @ReportIntent\n@AppColumns @ReportEntity About, @Nobody Else, @ReportIntent About, @InteractionCreator By', U.Boss); await app.look(true);
@@ -173,7 +181,7 @@ async function whole(url) {
 
     // one kept to some is theirs alone; one that is taken back is no app any more
     shut.add(P.RepairPage); await add(U.Ann, ID.INCLUDES_ANY, { ui: U.Crew, pi: P.RepairPage }); await app.look(true); assert.deepStrictEqual([(await app.page(stranger, 'repairs')).locked, await app.opens('repairs', stranger), await app.opens('repairs', me), (await app.page(me, 'repairs')).open, (await app.page(me, 'repairs')).spaces.map(s => s.handle)], [true, false, true, false, ['Crew']]);
-    for (const l of await q('SELECT id FROM mench.active_links WHERE intent_in = $1 AND entity_in = $2', [P.RepairPage, U.AppPage])) await add(U.Ann, ID.REMOVAL, { replaces: N(l.id) }); assert.strictEqual(await app.page(me, 'repairs'), null); assert.strictEqual(moved, 11);
+    for (const l of await q('SELECT id FROM mench.active_links WHERE intent_in = $1 AND entity_in = $2', [P.RepairPage, U.AppPage])) await add(U.Ann, ID.REMOVAL, { replaces: N(l.id) }); assert.strictEqual(await app.page(me, 'repairs'), null); assert.strictEqual(moved, 12);
   } finally { require('../spaces').stub(); require('../zones').stub(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 

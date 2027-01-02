@@ -18,6 +18,7 @@ const ROOT = 'GenieFinishesTheJob', N = Number, low = (/** @type {any} */ s) => 
   who: 'GenieHomeFor', start: 'GenieHomeStart', asks: 'GenieHomeQuestions', tree: 'GenieHomeTree', signup: 'GenieHomeSignUp' };
 /** @type {Record<string, string>} */ const MARKS = { signed: 'GenieHomeSigned', hears: 'GenieHomeHears', small: 'GenieHomeSmallWords', tries: 'GenieHomeTry', demo: 'GenieHomeDemo' };
 const MANAGER = 'TypicalPropertyManagerFee';      // what a manager takes, which the packages of Genie are shown beside
+const HOSTS = 'GeniePMS';                         // the app a company with no PMS of its own says its homes in: one that has no code (apps/7938657.js), so it is there where Mench says its page
 const LINE = /^[ \t]*@([A-Za-z0-9_.]+)(?:[ \t]+(\S.*))?$/, LEADS = /^\s*(?:#[A-Za-z0-9_]+\s*)*$/;      // (LEADS: a line that only says which intents come under this one, or nothing)
 
 /** The tree as the page draws it, from the document of it: each intent with its lines, [the entity a line opens with or '', its words], and what its branch is drawn as
@@ -44,9 +45,10 @@ function drawn(doc, now) {
  * models   the AI models (apps/3467947.js)
  * percent  a rate as Mench writes it, "15%", as a number (apps/5733853.billing.js)
  * packages the packages of Genie as Billing reads them today: what each takes, how many listings it begins at, and whether it is for a PMS of one's own (apps/5733853.js)
- * @param {{ q: Mench.Query, read: (site: any, tag: string, me: any) => Promise<any>, shelf: () => Promise<{ open?: boolean, groups: any[], list: any[] }>, models: () => Promise<any[]>, percent: (v: any) => number | null, packages?: () => Promise<any[]>, esc?: (s: any) => string }} at
+ * said     whether Mench says the page of an app that has no code, by the key its page has (apps/7938657.js)
+ * @param {{ q: Mench.Query, read: (site: any, tag: string, me: any) => Promise<any>, shelf: () => Promise<{ open?: boolean, groups: any[], list: any[] }>, models: () => Promise<any[]>, percent: (v: any) => number | null, packages?: () => Promise<any[]>, said?: (key: string) => boolean, esc?: (s: any) => string }} at
  */
-module.exports = ({ q, read, shelf, models, percent, packages = async () => [], esc = s => String(s) }) => {
+module.exports = ({ q, read, shelf, models, percent, packages = async () => [], said = () => false, esc = s => String(s) }) => {
   /** @type {{ of: any, said: any }} */ let kept = { of: null, said: null };
   /** the tree, as anybody reads it, or null where there is none @param {any} site */
   async function tree(site) {
@@ -71,7 +73,7 @@ module.exports = ({ q, read, shelf, models, percent, packages = async () => [], 
   async function page(site) {
     const t = await tree(site); if (!t) return { ok: true, intents: [] };
     const plug = t.intents.find((/** @type {any} */ p) => p.part === 'connects'), [paid, plugs] = await Promise.all([rates(), plug ? connects(plug.lines.filter((/** @type {any[]} */ l) => l[0] && !l[1]).map((/** @type {any[]} */ l) => l[0])) : null]);
-    return { ok: true, ...t, rates: paid, connects: plugs };
+    return { ok: true, ...t, rates: paid, connects: plugs, hosts: said(low(HOSTS)) ? low(HOSTS) : undefined };      // (hosts: the page a company with no PMS of its own goes on to, which the card it signs up on offers)
   }
   /** the pitch, for a link to the site that is pasted somewhere: { title, about }, or null @param {any} site */
   const pitch = async site => { const t = await tree(site), top = t && t.intents[0]; return top ? { title: top.title, about: top.lines.map((/** @type {any[]} */ l) => l[1]).join(' ') } : null; };
@@ -86,4 +88,4 @@ module.exports = ({ q, read, shelf, models, percent, packages = async () => [], 
   }
   return { page, pitch, filled };
 };
-Object.assign(module.exports, { ROOT, PARTS, MARKS, MANAGER, drawn });
+Object.assign(module.exports, { ROOT, PARTS, MARKS, MANAGER, HOSTS, drawn });

@@ -1448,7 +1448,7 @@ async function walkable(site, tag, me) {
 const documents = require('./apps/44348')({ q, tree: (site, tag, me, o) => api.tree(site, tag, me, o), idsOf: born.idsOf, apps: async (site, me) => (await api.apps(site, me)).apps, include: pub.INCLUDE, order: listOrder.UNDER('l'), leads: T.next, line: ON_A_LINE, seen: FILE_SEEN, pulse: contentPulse,
   cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`)) });
 // Genie Home (apps/7970506.js): what Genie does, as the home page of a site: a tree of intents, with what can be connected today and what it costs
-const genieHome = require('./apps/7970506')({ q, read: documents.read, shelf: () => pms.shelf(), models: () => agents.tiles(null), percent: require('./apps/5733853.billing').percentOf, packages: () => genieBilling.packages(), esc: s => esc(s) });
+const genieHome = require('./apps/7970506')({ q, read: documents.read, shelf: () => pms.shelf(), models: () => agents.tiles(null), percent: require('./apps/5733853.billing').percentOf, packages: () => genieBilling.packages(), said: key => saidApps.now().has(key), esc: s => esc(s) });
 const explained = () => born.tagOf(q, 'about');
 
 // A handle or a hashtag that changed keeps leading to its entity or intent: every interaction that wrote the entity or the intent is

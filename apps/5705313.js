@@ -106,7 +106,7 @@ const ID = require('../ids'), { NEXT, INTENT, MENTION, REPLY, LOCATE_ENTITY: LIE
 const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|connectors|profile|price|stages)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|agentgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|appindustries'
   + '|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface|emojigroups|quickreactions|animalicons|when|opento|notifications|messagesdates|messagessnooze|calendar(weekstarts|timeformat|daystartsat)'
   + '|months$|daysoftheweek|daysinshort|timezones|countries$|currencies$|howfarback|scorecarddays|pacepickupdays|payoutdaysback|intentkinds|skillfacts|things?$|rating(patterns)?$|genietells|agentreturns|agentthatwelcomes|chromefeatures|foldedmenus'
-  + '|leftmenuframefold|listingsarefoundby|roomtypesofawholehome|appsthatbecameanother|wherenothingwaschosen|teamroles|geniehomemenus|lawauthorities|superpowers$|colors$|mediaformat|drawnfilms|geniepackages)');
+  + '|leftmenuframefold|listingsarefoundby|roomtypesofawholehome|appsthatbecameanother|wherenothingwaschosen|teamroles|geniehomemenus|lawauthorities|superpowers$|colors$|mediaformat|drawnfilms|geniepackages|geniepms)');
 /* What an app reads by a mark: the open intents of whoever runs Mench that reference one of these: the law of short-term rentals, what guests want, the rules of Genie, and the page of an app that has no code of its own. So do the agents
    everybody may ask, each of which is told the intents that reference it and @Skill (`agents`) */
 const MARKS = ['GenieLaw', 'GuestWants', 'GenieRules', 'AppPage'], SKILL = 'Skill', AGENTS = 'AgentGroups';

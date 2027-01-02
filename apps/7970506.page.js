@@ -109,8 +109,9 @@
       + '<div class="ghleaf" aria-live="polite"><h3>' + esc(last.title) + '</h3>' + last.lines.filter(l => l[1]).slice(0, 14).map(([k, t]) => '<p>' + (k && k !== '!' ? ghIcon(k) + ' <b>' + esc(ghIs(k).name) + '</b> ' : '') + esc(t) + '</p>').join('') + '<p><a class="u" href="/' + esc(last.tag) + '">#' + esc(last.tag) + '</a></p></div></div>';
   }
 
-  /* ---------- signing up, on the card a hotel has filled in: the company, the address, the code, the name ---------- */
+  /* ---------- signing up, on the card a hotel has filled in: the company, the address, the code, the name. A company with no PMS of its own says so here, where this Mench has the app that takes its homes in (Genie PMS, which has no code) ---------- */
   const ghCard = p => '<form class="ghcard" data-ghjoin novalidate><h2><label for="ghco">' + esc(p.title) + '</label></h2><p><input id="ghco" name="company" maxlength="' + longest('CharactersInAName') + '" autocomplete="organization" required></p>'
+    + (ghAt.d.hosts ? '<p class="ghnone"><label><input type="checkbox" name="nopms"> <span>' + Hx('SayIHaveNoPMSOfMyOwn0o7y', "I have no {PMS} of my own") + '</span></label></p>' : '')
     + (ME ? '' : '<p data-ghstep="1" hidden><label for="ghmail">' + esc(W('EmailAddress')) + '</label><input id="ghmail" name="contact" type="email" inputmode="email" autocomplete="username" placeholder="' + Hx('SayYouExampleCom1r9s', "you@example.com") + '"></p>'
       + '<p data-ghstep="2" hidden><label for="ghcode">' + esc(W('LoginCode')) + '</label><input id="ghcode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></p><p data-ghstep="3" hidden><label for="ghname">' + Hx('SayYourName', "Your name") + '</label><input id="ghname" name="name" maxlength="' + longest('CharactersInAName') + '" autocomplete="name"></p>')
     + '<p class="ghdo"><button class="ghgold">' + Hx('SayNext', "Next") + '</button></p><p class="ghmsg" data-msg role="status"></p><div class="ghwords">' + ghPlain(p) + ghOffer() + '</div>' + (ME ? '' : '<p class="ghin"><a class="u" href="' + esc(urlOf('login')) + '">' + Hx('SayIHaveAnAccountAlready', "I have an account already") + '</a></p>') + '</form>';
@@ -130,11 +131,12 @@
       ME = (await get('/api/me')).entity; await ghMade(f, company);
     } catch (e) { say(Tx('SayThatDidNotGoThroughTryAgainInAMoment6o3t', "That did not go through. Try again in a moment.")); } finally { btn.disabled = false; }
   }
-  // the company is made, and its maker goes on to where the booking system is connected; where that is not theirs to do yet, to the space itself
+  // the company is made, and its maker goes on to where the booking system is connected; one that has none of its own, to where it says which homes it lets; and where connecting is not theirs to do yet, to the space itself
   async function ghMade(f, company) {
     const r = await post('/api/spaces', { do: 'new', name: company }); if (!r.ok) { f.querySelector('[data-msg]').textContent = r.error; menuDraw(route()[0]); return; }
-    const c = ghAt.d.connects, first = c && c.groups[0], may = (c && c.open) || given('MayConnectApps');
-    toast(Tx('SayIsReady4mqe', "{} is ready", company)); go(may ? urlOf('pms') + (first ? '&group=' + plainly(first[0]) : '') : '/@' + r.handle);
+    const c = ghAt.d.connects, first = c && c.groups[0], may = (c && c.open) || given('MayConnectApps'), none = !!(ghAt.d.hosts && f.nopms && f.nopms.checked);
+    toast(Tx('SayIsReady4mqe', "{} is ready", company)); go(none ? urlOf(ghAt.d.hosts) : may ? urlOf('pms') + (first ? '&group=' + plainly(first[0]) : '') : '/@' + r.handle);
+    if (none) late('sapOpen', ghAt.d.hosts);      // (its form opens over its page, for the space that was just made: the newest comes first there)
   }
 
   /* ---------- drawing it, and what is set on it ---------- */

@@ -18,7 +18,8 @@
      @AppAdds @todo +@Ann             what each intent written with its form references besides: a task given to somebody, an AI model that answers it, a reply to a workflow
      @AppLaw @BritishColumbia         the law of short-term rentals there (apps/9347229.js): its page shows that, and nothing of the rest. Alone on its line, the law of every place there is
      @AppGoesTo @AListOfSpaces        which space what is written goes to, where its form picks a home: the one of that list nearest to it (apps/3900242.homes.js, goesTo), and to whoever runs it. As a task it is given to
-                                      them, due on the day its form chose
+                                      them, due on the day its form chose. Where its form picks none, what is written stays with the space it is written for, and as a task it is given to whoever runs
+                                      the first space of that list (teamOf)
 
    Its title and its other words stand over the page. Whoever may read it may open the app, and is shown of the list what they may read: the one rule of every intent, and no other. It counts where an
    administrator, the site, or whoever made the app's entity was the last to write it; of several, the newest does.
@@ -178,16 +179,21 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
   }, { of: [d.form] }));
   // The steps of the forms that write tasks, by their numbers: what was answered at one of them is no step of the task it stands in, to be checked off (apps/3897375.js)
   async function asked() { const t = await at(), out = new Set(); for (const d of (await look()).values()) if (givesWork(d, t)) for (const root of d.forms) for (const id of (await form({ ...d, form: root })).ids) if (id !== root) out.add(id); return out; }
-  // The spaces something written with it can be for: those the member is in; where the page is kept to some, those. `open`: or for everyone. Where a home is picked nobody is asked: the home decides it (goesTo)
+  // The spaces something written with it can be for: those the member is in; where the page is kept to some, those. `open`: or for everyone, which what a page sends to somebody (@AppGoesTo) never is. Where a home is picked nobody is asked: the home decides it (goesTo)
   async function spacesFor(me, d, f) {
     const kept = d.limits && d.limits.filter(l => l.any).map(l => l.id), out = []; if (!me || (f && f.homes)) return { list: out, open: false };
     for (const p of await spacesApp.brief(me)) if (!p.archived && !(kept && !kept.includes(N(p.id)))) out.push({ id: N(p.id), handle: p.handle, name: p.name, cover: p.cover });
-    return { list: out, open: !d.limits };
+    return { list: out, open: !d.limits && !d.goes.length };
   }
   // Where what is written for a home goes: the space of the list the page names that is nearest to it, or the one the home is in, with whoever runs it: { id, handle, name, heads }
   async function goesTo(me, d, home) {
     const p = await spaces.now(), lists = d.goes.filter(x => x.sign === '@').map(x => x.id), among = new Set((lists.length ? await mench.links(q, { entity_in: lists, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out') : []).map(l => N(l.entity_out)).filter(id => p.byId.has(id)));
     const id = (among.size && (await homes.goesTo(me, home, among))) || home.at[0], t = p.byId.get(N(id)); return t ? { id: t.id, handle: t.handle, name: t.name, heads: spaces.heads(p, t.id) } : null;
+  }
+  // Where its form picks no home: the first space of the lists the page names, in Mench's order, with whoever runs it: { id, handle, name, heads }, or null where none stands there
+  async function teamOf(d) {
+    const p = await spaces.now(), lists = d.goes.filter(x => x.sign === '@').map(x => x.id), [l] = (lists.length ? await mench.links(q, { entity_in: lists, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out', UNDER('l')) : []).filter(x => p.byId.has(N(x.entity_out)));
+    const t = l ? p.byId.get(N(l.entity_out)) : null; return t ? { id: t.id, handle: t.handle, name: t.name, heads: spaces.heads(p, t.id) } : null;
   }
   // What each step that picks can pick from: its hashtag → [{ h, t, … }], or null while the listings are still being read
   async function choices(me, f, from) {
@@ -361,11 +367,13 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     const own = d.of.by.filter(id => !d.adds.some(y => y.id === id)).slice(0, 1), listed = own.length ? await pub.lookup(q, [], own) : null; for (const id of own) lines.push('@' + (listed.un.get(id) || {}).handle);      // what it lists, it lists by this
     // what is written for a home goes to the space that takes care of it: as a task, it is given to whoever runs that space, unless the page names somebody, for the day the form chose
     const to = home ? await goesTo(me, d, home) : null; if (home && !to) throw new Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}"));
-    if (to && work) { const who = new Map((await mench.entities(q, { id: [...to.heads, t.duedate].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])); if (!d.adds.some(x => x.mark)) for (const id of to.heads) if (who.has(id)) lines.push(gives.now.mark + who.get(id)); if (on && who.has(t.duedate) && !d.adds.some(x => x.id === t.duedate)) lines.push('@' + who.get(t.duedate) + ' ' + on); }
+    // where its form picks no home, a task stays with the space it is written for, and is given to whoever runs the first space of the list the page names (teamOf)
+    const gets = to || (work && !home && d.goes.length ? await teamOf(d) : null);
+    if (gets && work) { const who = new Map((await mench.entities(q, { id: [...gets.heads, t.duedate].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])); if (!d.adds.some(x => x.mark)) for (const id of gets.heads) if (who.has(id)) lines.push(gives.now.mark + who.get(id)); if (on && who.has(t.duedate) && !d.adds.some(x => x.id === t.duedate)) lines.push('@' + who.get(t.duedate) + ' ' + on); }
     const where = to || p, limits = where ? [spaces.held().marks.kept, ';@' + where.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
     const done = await write(site, writer || me, [does ? inert([...heads, does].join(': ')) : inert(f.steps[0].title + (head ? ': ' + head : '')), ...(under.length ? ['', ...under] : []), '', ...lines, ...limits].join('\n'), !!writer);
     log('[apps] ' + (writer ? 'somebody with no account' : 'member ' + me.id) + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (where ? ', for space ' + where.id : '')); const its$ = home && to ? (await spaces.now()).byId.get(N(home.at[0])) : null;      // whose home it is: what somebody with no account is told, who knows no project inside it
-    return { ...done, ok: true, app: d.app.handle, to: to ? { name: to.name } : undefined, of: its$ ? { name: its$.name } : undefined };
+    return { ...done, ok: true, app: d.app.handle, to: gets ? { name: gets.name } : undefined, of: its$ ? { name: its$.name } : undefined };
   }
   /** One of these about a home, with nobody at its form: for an agent, once its member said yes (apps/5699954.doing.js); and for the page of a stay (Guest Stay), written as somebody who is no member (`writer`), where `me` is whose rights choose the home.
       It is for now, the first of the answers that is no day to come; `later`: for the one that is
