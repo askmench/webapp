@@ -27,4 +27,4 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 - Press New skill to write one for the app you are in. Where you run a project, it begins as one of that project.
 - A policy of yours, such as when your guests pay, is a skill too. Reference each app that is to go by it, and it stands over every one of them.
 
-#SeeTheSkillsInPlay @Skills
+#SeeTheSkillsInPlay @Skills @NotForGuests
