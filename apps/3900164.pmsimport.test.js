@@ -303,6 +303,13 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.ok(pre.total === 5 && pre.weigh.length >= 1 && pre.weigh[0].posts.length === 3 && pre.sample.length === 2);
   });
 
+  await test('Guesty: what came with a message says where it lies, and the key Guesty keeps it under becomes an address', async () => {
+    const c = clock(), s = stub(c, call => (call.path === '/communication/conversations/get-attachments' ? answer(200, { data: [{ key: call.query['keys[]'], link: 'https://files.test/' + call.query['keys[]'] + '?Expires=1' }] }) : null)), g = guesty({ fetch: s.fetch, ...c, perMinute: 6000 });
+    const rec = kindOf(g, 'Conversations').shape({ _id: 'c1', meta: { guest: { _id: 'g1', fullName: 'Ann Guest' } }, posts: [{ _id: 'm1', sentBy: 'guest', module: { type: 'airbnb2' }, createdAt: '2026-12-09T20:00:00Z', body: 'The door', attachments: [{ attachmentUrl: 'https://a0.test/door.jpg' }, { attachmentUrl: 'uploads/k1', contentName: 'ugcAttachment' }, {}] }, { _id: 'm2', sentBy: 'guest', module: { type: 'airbnb2' }, createdAt: '2026-12-09T20:01:00Z', body: 'Hello' }] });
+    assert.deepStrictEqual(rec.msgs.map(m => m.files), [[{ at: 'https://a0.test/door.jpg' }, { at: 'uploads/k1' }], []]); assert.match(rec.msgs[0].text, /\(3 attachments\)$/);
+    assert.deepStrictEqual(await g.files(g.open({ lane: 'files', token: 'T' }), [...rec.msgs[0].files, null]), [{ url: 'https://a0.test/door.jpg' }, { url: 'https://files.test/uploads/k1?Expires=1' }, null]);
+  });
+
   await test('Guesty: a task is brought in as a task, with its state and when it is due on the account\'s clock', () => {
     const g = guesty({ fetch: async () => { throw new Error('no network in this test'); } }), shape = kindOf(g, 'PMSTasks').shape, ctx = { account: { raw: { timezone: 'America/Phoenix' } } };
     const t = shape({ id: 't1', taskTitle: { children: 'Clean 4B' }, status: { status: 'completed' }, type: { type: 'cleaning' }, listing: { listingId: 'l1' }, canStartAfter: { date: '2026-12-12T18:00:00.000Z' }, mustFinishBefore: { date: '2026-12-12T22:00:00.000Z' }, assignee: { assigneeId: 'u1' } }, ctx);

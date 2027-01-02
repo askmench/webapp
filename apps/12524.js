@@ -215,11 +215,11 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
     return store(await receive(req, voice), base);
   }
   // A file the server holds already, as bytes: a picture an AI made. Kept the same way as one a member sends.
-  async function takeBytes(bytes, base, sealing) {
+  async function takeBytes(bytes, base, sealing, paper = false) {      // paper: it may be a PDF as well, which is kept sealed or not at all
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
-    const ext = sniff(bytes.subarray(0, 16));
+    const ext = paper && sealing && bytes.toString('latin1', 0, 5) === '%PDF-' ? 'pdf' : sniff(bytes.subarray(0, 16));
     if (!ext || ext === 'heic') throw new Refuse(Sx('SayThatIsNotAPhotoOrAVideoThisSiteTakes', "That is not a photo or a video this {site} takes"));
-    if (bytes.length > LIMIT[KINDS[ext][0]]) throw new Refuse(Sx('SayThatFileIsTooLarge', "That file is too large"), 413);
+    if (bytes.length > limitOf(ext)) throw new Refuse(Sx('SayThatFileIsTooLarge', "That file is too large"), 413);
     const tmp = path.join(os.tmpdir(), 'mench-up-' + crypto.randomBytes(12).toString('hex'));
     await fs.promises.writeFile(tmp, bytes, { mode: 0o600 });
     return store({ tmp, ext, size: bytes.length }, base, sealing);

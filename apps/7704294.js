@@ -178,7 +178,7 @@ const sends = (r, auto) => { if (!auto || !r.reply || r.person || r.rule) return
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, comes = async () => [], wants = null, laws = null, rules = null, past = async () => new Map(), learns = null, tell = () => {}, to = async () => '', log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, comes = async () => [], wants = null, laws = null, rules = null, past = async () => new Map(), sent = async () => new Map(), learns = null, tell = () => {}, to = async () => '', log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, byWhom, log, tells: () => portfolio.genieTells() });
   rules = rules || Rules({ q, pub, born, byWhom, past });
@@ -237,7 +237,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: a chat's key
      or a conversation's intent, as WHERE says it; `limits`: the lines that keep the reading to its readers; `may`: whether whoever asks may be told a skill that says this; `review`: { guest, where } where it is a review. { reading: { tag, id, by }, intent, want: { tag, name } | null, skill,
      confidence, reply, known: it is from the facts alone, person } or { none: why } where nobody reads for this member. */
-  async function reading(site, me, { p, facts, turns, asked, where, limits, own = false, may = () => true, review = null }) {
+  async function reading(site, me, { p, facts, turns, asked, where, limits, files = [], own = false, may = () => true, review = null }) {
     const U = await entities();
     if (!U.ready) return { none: 'ready' }; facts = await known$(me, facts);
     const force = await inForce(me, p, facts), { listingId, all: every } = force, { tree, answers } = review ? { tree: [], answers: new Map() } : force, all = every.filter(s => may([s.name, s.when, s.how].join('\n'))), held = await rules.of(p), beat = Rules.told(held), byFact = await factsKnown(), known = [...((facts && facts.listing && facts.listing.facts) || []), ...((!review && facts && facts.stay && facts.stay.facts) || [])];      // (a review wants nothing of the tree, and is told nothing of the stay)
@@ -250,7 +250,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     let found = null;
     const usable = () => !!(found && found.reply && (found.skill || U.known));      // what has nothing to send is told in words, and never kept as an answer
     const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...asks(cat.text, cat.byNumber),
-      limits, language: (words.length >= 12 && await pub.tongue(q, words)) || 'en',
+      limits, files, language: (words.length >= 12 && await pub.tongue(q, words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) { const said = found.law || []; found = settled(found, tree, answers); found.law = wrote.flatMap(w => w.law || []).filter(r => said.includes(r.tag.toLowerCase()));
           found.facts = stoodOn(found, known).map(id => byFact.get(id)).filter(Boolean); found.rule = held[found.rule - 1] || null; if (found.rule) found.person = found.person || found.rule.says; }
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself
@@ -552,7 +552,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const limits = (await mench.links(q, { with: { u: 'entity_in' }, intent_in: N(e.head), entity_type: ONLY, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')).map(x => ';@' + x.handle);
     if (!limits.length) return 'open';                            // a conversation is never read into an intent anyone could open
     const turns = said.slice(0, from).map(m => ({ way: m.way === 'in' ? 'in' : 'out', who: m.way === 'in' ? m.who : '', text: m.text, time: m.time }));
-    let got; try { got = await reading(site, me, { p, facts, turns, asked, where: WHERE.say('thread', N(e.head)), limits, may: text ? text.may : undefined, review: review ? { guest: LISTING_HANDLE.test(of('Guest').name) ? '' : of('Guest').name, where: th.title } : null }); }
+    let got; try { got = await reading(site, me, { p, facts, turns, asked, where: WHERE.say('thread', N(e.head)), limits, files: [...(await sent(said.slice(from).map(m => N(m.no)))).values()].flat(), may: text ? text.may : undefined, review: review ? { guest: LISTING_HANDLE.test(of('Guest').name) ? '' : of('Guest').name, where: th.title } : null }); }
     catch (err) { if (!(err instanceof Say)) throw err; log('[genie] a guest\'s message was not read for member ' + me.id + ': ' + String(err.message).slice(0, 160)); return 'refused'; }
     if (got.none) return got.none;
     await stand(site, me.id, got.reading.id, N(e.head), 'read', N(lastIntent.id));

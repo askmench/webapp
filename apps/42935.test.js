@@ -92,6 +92,9 @@ const OUR = '+16045550100', THEM = '+16475550111';
     assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side]), [['SM1', 'out'], ['SM1:x', 'note'], ['SM3', 'in']]);
     assert.ok(/Not delivered\]\nThis did not reach \+16475550111 \(Twilio error 30003\)\.$/.test(rec.msgs[1].text));
     assert.ok(/Picture message\]\n\(no words\)\n\(2 pictures or files\)$/.test(rec.msgs[2].text));
+    // where its pictures lie is asked of Twilio, which hands each over to whoever shows the pair; of an address outside the account nothing is asked
+    const c = clock(), s = stub(c, call => (call.path === ROOT + '/Messages/SM3/Media.json' ? answer(200, { media_list: [{ sid: 'ME1', uri: ROOT + '/Messages/SM3/Media/ME1.json' }, { sid: 'ME2', uri: '/elsewhere/ME2.json' }] }) : null)), t = twilio({ fetch: s.fetch, ...c });
+    assert.deepStrictEqual(rec.msgs.map(m => m.files || []), [[], [], [{ of: 'SM3' }]]); const [one, more] = await t.files(t.open({ lane: 'x', token: PAIR }), rec.msgs[2].files); assert.ok(one.url.endsWith(ROOT + '/Messages/SM3/Media/ME1') && one.headers.authorization === 'Basic ' + Buffer.from(PAIR).toString('base64')); assert.strictEqual(more, undefined);
     // what tells whether a thread reads as it did: its newest one and how that stands, not how many are in view
     const raw = { texts: [sms('SM1', 'inbound', THEM, OUR, 'a', 3), sms('SM2', 'outbound-api', OUR, THEM, 'b', 1, { status: 'queued' })], calls: [] };
     assert.strictEqual(twilio.stampOf(raw), 'SM2:queued:0');

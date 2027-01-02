@@ -172,7 +172,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     feature: async (site, me, born, o) => {
       if (!connected || (!featureOn && !o.own)) return null;
       if (out.onAsk) out.onAsk();
-      asks.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, own: !!o.own });
+      asks.push({ me: me.id, system: o.system, text: o.text, limits: o.limits, files: o.files, own: !!o.own });
       const said = o.reshape(typeof answer === 'string' ? answer : JSON.stringify(answer));
       if (!said) throw new Say('ChatGPT sent back an answer that could not be read');
       const id = ++next, lines = o.more(said), title = o.title(said); asks[asks.length - 1].lines = lines;
@@ -205,7 +205,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const beats = [{ id: 8200, tag: 'NeverPromiseOrRefuseMoney', says: 'Never promise or refuse money.' }, { id: 8201, tag: 'NeverChargeForAServiceAnimal', says: 'Never charge for a service animal.' }]; if (out.beats) for (const r of beats) intents.set(r.id, { id: r.id, hashtag: r.tag, body: r.says, creator: 1 });
   const rules = { of: async () => (out.beats ? beats : []), among: async ids => new Map(beats.filter(r => ids.includes(r.id)).map(r => [r.id, { tag: r.tag, says: r.says }])) };
   const a = make({ q, pool, pub: { Say, tongue: async () => null }, wants, laws, rules, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
-    now: () => out.now || Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
+    sent: async ids => new Map(ids.filter(id => (out.photos || {})[id]).map(id => [id, out.photos[id]])), now: () => out.now || Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });
   return out;
@@ -237,6 +237,10 @@ t('the law of the place stands before it, and beside the draft the rules it kept
   assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.match(w.asks[0].text, /- #SayYouAreAnAI Say that you are an AI\. \[California, s\. 1\]/);
   const [x] = await w.a.waitingFor(ME, w.p); assert.deepStrictEqual([x.law, x.want, x.reply], [[rule], undefined, 'Until 1 pm it is free.'], 'a rule it named that it was not told is none, and a rule is not what the guest wants');
   assert.strictEqual((await world({ laws }).a.waitingFor(ME, w.p)).length, 0);
+});
+t('the photos a guest sent are handed to the model with the words, and only those of what is being answered', async () => {
+  const w = world(), words = w.thread.items.filter(x => x.type === 'msg'); words.forEach((m, i) => { m.no = 9100 + i; }); const last = words[words.length - 1].no, tap = { handle: 'Image1', url: '/media/s1.jpg', kind: 'photo' }; w.photos = { [last]: [tap] }; for (const m of words) if (m.way !== 'in') w.photos[m.no] = [{ handle: 'Ours', url: '/media/s2.jpg', kind: 'photo' }];
+  assert.strictEqual(await w.a.consider(EVENT), 'read'); assert.deepStrictEqual(w.asks[0].files, [tap]); const none = world(); await none.a.consider(EVENT); assert.deepStrictEqual(none.asks[0].files, []);
 });
 t('a guest\'s new message is read once they have stopped writing; one from an import, of another kind or already answered over is not', () => {
   const w = world();

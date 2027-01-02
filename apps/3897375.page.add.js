@@ -182,7 +182,7 @@
     const ms = e.target.closest('[data-tmsg]');      // a message becomes a task, or the task it became opens (3897375.said.js), over the conversation
     if (ms) {
       e.preventDefault(); if (ms.dataset.busy) return; ms.dataset.busy = '1'; const had = ms.classList.contains('on'); ms.classList.add('on');
-      const r = await post('/api/tasks/message', { message: ms.dataset.tmsg, thread: ms.dataset.of, before: new URLSearchParams(location.search).get('before') || '' }).catch(() => null); delete ms.dataset.busy;
+      const r = await post('/api/tasks/message', { message: ms.dataset.tmsg, thread: ms.dataset.of, fix: !!ms.dataset.fix, before: new URLSearchParams(location.search).get('before') || '' }).catch(() => null); delete ms.dataset.busy;
       if (!r || !r.ok) { ms.classList.toggle('on', had); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       ms.title = Tx('SayOpenItsTask', "Open its {task}"); ms.setAttribute('aria-label', ms.title); return taskOver(r.hashtag);
     }

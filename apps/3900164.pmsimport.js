@@ -81,7 +81,7 @@ const M = require('./3900164.pmsmodel'), theirs = require('../theirwords');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
-const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), places = require('./3900164.places'), fromList = require('./3900164.named'), Several = require('./3900164.several');
+const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED, IMAGE, VIDEO, AUDIO } = require('../ids'), places = require('./3900164.places'), fromList = require('./3900164.named'), Several = require('./3900164.several');
 const givenTo = require('../given');                            // the marks that put a member on a task: +@ gives it to them, _@ makes them its administrator
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
@@ -207,6 +207,7 @@ async function cameBy(run, X, site, by, head, ways) {
 }
 module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => {}, moved = () => {}, batch = 10, rest = 20 }) => {
   let heardBy = null;                                        // who is told of a message from the other side as it is written (onInbound)
+  let filesBy = null;                                        // who fetches the photos and files that came with messages (onFiles)
   class Stop extends Error {}
   // `batch`: how many records one change holds (some three hundred interactions, written in well under a second); `rest`: the
   // milliseconds left between two of them, so the site's own writes and reads get through while an import goes on
@@ -225,6 +226,13 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const rows = await mench.links(run, { with: { p: 'intent_out' }, intent_in: N(intent), entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = :x AND x.entity_out IS NULL AND x.intent_out IS NULL)', given: { x: await loopsId() } }, 'DISTINCT p.hashtag');
     return [...new Set((rows.rows || rows).map(r => '+#' + r.hashtag))];
   }
+  // The files the intent of a message shows (attach), for writing it anew: nothing its app says of it names them
+  async function fileLines(run, intent) {
+    if (!intent) return []; const of = [IMAGE, VIDEO, AUDIO, N((await idsOf(q, ['PDFDocument'])).pdfdocument)].filter(Boolean);
+    return [...new Set((await mench.links(run, { intent_in: N(intent), entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = l.entity_in AND k.entity_in = ANY(:of::bigint[]) AND k.entity_type = :include AND k.intent_in IS NULL AND k.intent_out IS NULL)', given: { of, include: INCLUDE } }, 'l.entity_in', 'l.id')).map(l => '@' + N(l.entity_in)))];
+  }
+  /** What came with a message, shown by its intent from now on: a line that references each of these files. As the connection that brought it in. Gives how many interactions that took @param {any} site @param {number} by @param {number} intent @param {number[]} files */
+  const attach = (site, by, intent, files) => write(async run => { let n = 0; for (const id of files) n += await lined(run, site, by, intent, '@' + N(id), true); return n; });
   // the lines put in an intent's head, before its body: what follows its first blank line
   const intoHead = (text, lines) => { if (!lines.length) return text; const at = text.indexOf('\n\n'); return at < 0 ? text + '\n' + lines.join('\n') : text.slice(0, at) + '\n' + lines.join('\n') + text.slice(at); };
   async function idsRead() {
@@ -1267,7 +1275,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const key = m.id !== undefined && m.id !== null && m.id !== '' ? String(m.id) : 'h' + hash(String(m.at ?? '') + '\n' + body);
     body = /^\[[^\]\n]*\]/.test(body) ? '[' + WAY[side] + ' ' + body.slice(1) : '[' + WAY[side] + ']\n' + body;
     // (`lines`: what the intent of this one message references besides, each "@handle words", or a handle alone: as which agent it was answered, who asked an AI for it and what the answer took. Given by this server's own code alone)
-    return { key, at: secondOf(m.at), side, way: M.WAYS[m.way] ? m.way : '', from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
+    // (`files`: where what came with it lies, as its app says. Fetched once the message stands: onFiles)
+    return { key, at: secondOf(m.at), side, way: M.WAYS[m.way] ? m.way : '', files: Array.isArray(m.files) ? m.files.filter(Boolean) : [], from: m.from || null, to: Array.isArray(m.to) ? m.to : [], body, lines: (Array.isArray(m.lines) ? m.lines : []).map(String).filter(l => /^@[A-Za-z0-9]{1,55}(?: [^\n@#]{1,80})?$/.test(l)).slice(0, 10) };
   }).filter(Boolean).map((m, i) => ({ ...m, i })).sort((a, b) => a.at - b.at || a.i - b.i);
   // Whoever a message names, as an entity on Mench: something this connection (or an earlier one to the same account)
   // brought in, by its kind and its id at the service; or an entity given outright. 0 when Mench does not hold them.
@@ -1433,7 +1442,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
           try {
             if (!o.edit && !o.first && !head) throw new pub.Say(Sx('SayTheIntentThatStartsItsThreadWasNotWritten', "The {intent} that starts its thread was not written"));
             const t = o.text ? o : threadText(c, born, rec, s, o.m, o.first ? { first, to: o.m.toIds } : { head, to: others(o.m) });
-            if (o.first) t.text = intoHead(t.text, await loopLines(run, c, o.edit));      // the loop whose run brought it in, answered by the thread's first intent
+            if (o.first) t.text = intoHead(t.text, [...await loopLines(run, c, o.edit), ...await fileLines(run, o.edit)]);      // the loop whose run brought it in, answered by the thread's first intent
             // written the way a member's intent is: read, limited, and wired by the site's own publishing; in the name of whoever sent it, the links the connection's own
             const res = await pub.writeOne(run, { site: { id: c.site }, me: { id: c.by, admin: true }, as: o.edit || o.m.by === c.by ? undefined : o.m.by, text: t.text, edit: o.edit || undefined, language: o.first ? rec.lang || 'en' : 'en' });
             if (!res.limited) throw new Error('An intent from a PMS was not limited to its readers');      // never written in the open: the change is taken back
@@ -1457,6 +1466,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // A message from the other side that Mench did not hold until now is said to whoever listens, once it is written
     // (Genie AI reads a guest's new message: apps/7704294.js). The listener is told and never waited for: nothing it does,
     // and nothing that goes wrong in it, reaches an import.
+    // what came with its messages, those Mench held already among them: whoever fetches files is told and never waited for, and leaves out what is there
+    if (filesBy) { const sent = msgs.filter(m => m.files.length).map(m => ({ intent: m.intent || N((byBlind.get(m.blind) || {}).id), at: m.at, files: m.files })).filter(m => m.intent); if (sent.length) try { filesBy({ conn: c.by, site: c.site, head, msgs: sent }); } catch (e) { /* told, not waited for */ } }
     if (heardBy) { const came = msgs.filter(m => m.intent && m.side === 'in'); if (came.length) { const last = came.reduce((a, b) => (b.at >= a.at ? b : a)), newest = ![...intents, ...msgs.filter(m => m.intent)].some(x => x.at > last.at); try { heardBy({ conn: c.by, site: c.site, born, head, intent: last.intent, at: last.at, newest }); } catch (e) { /* told, not waited for */ } } }
     return wrote ? (fresh ? 'changed' : was) : 'same';
   }
@@ -1680,7 +1691,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return N(r && r.n) || 0;
   }
   return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, chosen, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,
-    onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; } };
+    attach, onInbound: fn => { heardBy = typeof fn === 'function' ? fn : null; }, onFiles: fn => { filesBy = typeof fn === 'function' ? fn : null; } };
 };
 module.exports.weigh = weigh;
 module.exports.say = say;

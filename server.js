@@ -2291,7 +2291,7 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
   answered: (site, me, answer) => sets.after('WhenAnAIModelIsDone', { site, me, answer }),
   media: { read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), frames: (...a) => media.frames(...a) },      // made further down: asked for when an answer is written
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
-  keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
+  keepFile: (site, by, bytes, sealed) => keepBytes(site, by, bytes, sealed),
   leadsFound: { told: (...a) => leads.found.told(...a), keep: (...a) => leads.found.keep(...a) },      // whom an answer found, for whoever asked (apps/5699101.found.js)
   talksBefore: (...a) => api.earlierTalks(...a),      // the talks a member had with a model or an agent before the one that asks it now (apps/3541686.chats.js)
   declined, learned,      // what they said no to before, and what they say that is worth remembering (apps/5699954.declined.js, apps/7723776.learned.js)
@@ -2686,7 +2686,7 @@ const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me),
 // one intent a member may open, as a card, or null
 const cardFor = async (me, tag) => { const rows = await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`); return rows.length ? (await present(rows))[0] : null; };
 // A message that becomes a task, in one press (apps/3897375.said.js), and the task each message of a conversation became
-const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks, thread: (...a) => inbox.thread(...a), homes, todo: () => born.idOf(q, 'todo'), again: async () => Object.values(await born.idsOf(q, Object.values(require('./apps/3897375.repeats').WAYS))).map(Number).filter(Boolean), titled: rows => pub.titled(q, rows), TITLE: pub.TITLE_PLAIN('p.body'), bookings: () => born.idOf(q, 'Reservations'), loops: () => born.idOf(q, 'loops'), conns: me => pms.readable(me), opens: me => READABLE(me), card: (...a) => cardFor(...a) });
+const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks, thread: async (...a) => sentFiles.shown(await inbox.thread(...a)), fixes: (site, me, about) => saidApps.report(site, me, 'fix', about), homes, todo: () => born.idOf(q, 'todo'), again: async () => Object.values(await born.idsOf(q, Object.values(require('./apps/3897375.repeats').WAYS))).map(Number).filter(Boolean), titled: rows => pub.titled(q, rows), TITLE: pub.TITLE_PLAIN('p.body'), bookings: () => born.idOf(q, 'Reservations'), loops: () => born.idOf(q, 'loops'), conns: me => pms.readable(me), opens: me => READABLE(me), card: (...a) => cardFor(...a) });
 // what a loop, an agent or somebody else asks a member, to be answered with yes or no (apps/7756197.js)
 const yesOrNo = require('./apps/7756197')({ q, pool, born, Say: pub.Say, Refuse: pub.Refuse });
 // what an answer of an AI model leaves to whoever asked: a step that becomes a task by one press, a question to be answered, and what is not needed (apps/7880038.left.js)
@@ -2752,7 +2752,7 @@ const keptSkills = require('./apps/7704290.keep')({ q, pool, pub, born, Say: pub
   may: async (me, at) => (await rights.can(me.id, 'MayWriteSkills')) || teaches(me.id, at), place: (...a) => skills.placeAt(...a), decides: (...a) => skills.decides(...a), approvers: p => skills.approvers(p), ofHome: (...a) => skills.ofHome(...a), until: (...a) => until.line(...a), opens: me => READABLE(me), guard: (...a) => social.guard(...a), bodies: (rows, me) => bodiesFor(rows, me), remove: (site, me, x) => manage.removeIntent(site, me, x.id, { confirm: '#' + x.tag }), tell: (id, what) => Promise.resolve(phone.tell(id, what)).catch(() => {}), page: () => partPath('Skill', 'PendingSkills', 'status') });
 // Genie AI: a guest's message read by the member's own AI, matched to a skill of the space and answered in a draft; its chat;
 // and a guest's new message read as a connection writes it (the import says so)
-const genie = require('./apps/7704294')({ laws: genieLaw, tell: (id, what) => Promise.resolve(phone.tell(id, what)).catch(() => {}), to: () => partPath('GenieAI', 'GenieAITabsWaitingForYou'), q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom: byRules, comes: (me, action, space) => powerSkills.giving(me, action, space), past: () => until.past(), log: m => console.log(m), moved: () => { beat.at = 0; } });
+const genie = require('./apps/7704294')({ laws: genieLaw, tell: (id, what) => Promise.resolve(phone.tell(id, what)).catch(() => {}), to: () => partPath('GenieAI', 'GenieAITabsWaitingForYou'), q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom: byRules, comes: (me, action, space) => powerSkills.giving(me, action, space), past: () => until.past(), sent: ids => sentFiles.of(ids), log: m => console.log(m), moved: () => { beat.at = 0; } });
 // Today: one day of the homes Genie is on for, from what the apps above and beside it keep
 const todayApp = require('./apps/7970729')({ portfolio, cleanings: taskMapper, inbox, genie, fixes: { app: 'fix', open: me => saidApps.open(me, 'fix'), written: (me, day, zone) => saidApps.written(me, 'fix', day, day, zone), closed: (me, day, zone) => saidApps.closed(me, 'fix', day, day, zone) }, spent: (me, day) => expenses.spent(me, day), zone: async () => (await zones.now(q)).site, payouts: reconcile, stays: { hours: async (me, who) => { const out = await upsells.hours(me); for (const [id, at] of await guestStay.arrivals(who)) out.set(id, { ...out.get(id), in: at }); return out; }, asks: me => upsells.count(me) }, people: { due: (me, most) => leads.due(me, most) } });      // (what a guest said themselves stands before what was agreed)
 // Home File: everything that is known of a home, and what is not
@@ -2768,19 +2768,21 @@ const guestCare = require('./apps/11211337')({ q, pool, pub, portfolio, inbox, g
 // Alerts: who hears of what happens in the homes of a space, and how; and a question that comes with one, answered in Slack (apps/11267321.js)
 const alertsApp = require('./apps/11267321')({ q, pub, minds: me => guestStay.minds(me), lates: (me, wait) => reconcile.lates(me, wait), care: async (site, me) => { const r = await guestCare.page(site, me); return !r.ok || r.loading ? null : r.care || []; },
   ratings: async me => { const r = await portfolio.ratings(me, { tab: 'listings' }); return !r || r.loading ? null : (r.rows || []).filter(x => x.active && x.rating !== null).map(x => ({ h: x.h, t: x.t, rating: x.rating, of: x.ratings })); },
-  waiting: (me, p) => genie.waitingFor(me, p), urgent: since => madeFrom.urgent(since), reply: (site, me, body) => genie.act(site, me, body), reading: async tag => { const [i] = await mench.intents(q, { named: tag }, 'id'), k = i && (await genie.readingsOf([Number(i.id)])).get(Number(i.id)); return (k && k.reply) || ''; },
+  inbox, waiting: (me, p) => genie.waitingFor(me, p), urgent: since => madeFrom.urgent(since), reply: (site, me, body) => genie.act(site, me, body), reading: async tag => { const [i] = await mench.intents(q, { named: tag }, 'id'), k = i && (await genie.readingsOf([Number(i.id)])).get(Number(i.id)); return (k && k.reply) || ''; },
   end: { may: async (me, h) => !!((await rebook.may(me, h)).does || {}).end, now: async (site, me, h, why) => { const seen = (await rebook.change(site, me, { booking: h, do: 'end', why })).preview.seen; return rebook.change(site, me, { booking: h, do: 'end', why, seen, confirm: true }); } },
   connections: () => pms.ofApp('Slack'), client: id => pms.clientFor(id), mail: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), text: (to, words, site) => sendText(to, words, site, {}), texts: async site => !!(await textsVia(site)), phoneOf: async id => (await contactsOf(PHONE, id)).map(siteKey.phone).find(Boolean) || '',
   memberOf: email => memberBy(q, EMAIL, email), member: async id => { const [u] = await mench.entities(q, { id }, 'id, handle, name'); return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, admin: false } : null; }, as: (me, work) => reader.run({ me: { id: me.id, admin: false } }, work),
   // the site the people of a space are on: that of the space, or of the nearest one above it that is a site
   siteOf: async id => { const all = await loadSites(), map = await spaces.now(); for (let t = map.byId.get(id); t; t = map.byId.get(t.up)) { const s = all.find(x => Number(x.id) === t.id); if (s && s.host) return s; } return HOME; },
-  at: async (site, what, x) => { const to = { stay: 'Reservations', rating: 'Channels', care: 'GuestCare', draft: 'GenieAI', fix: 'Fix', unpaid: 'Reconciliation', late: 'Reconciliation', alerts: 'Alerts' }[what]; if (what === 'fix' && x && x.tag) return 'https://' + (site.host || HOME.host) + '/' + encodeURIComponent(x.tag); return 'https://' + (site.host || HOME.host) + await pathOf(to) + (what === 'stay' ? '?q=' + encodeURIComponent(x.code || '') : what === 'rating' && x ? '?listing=' + encodeURIComponent(x.h) : ''); },
+  at: async (site, what, x) => { const to = { stay: 'Reservations', rating: 'Channels', care: 'GuestCare', waits: 'Messages', draft: 'GenieAI', fix: 'Fix', unpaid: 'Reconciliation', late: 'Reconciliation', alerts: 'Alerts' }[what]; if (what === 'fix' && x && x.tag) return 'https://' + (site.host || HOME.host) + '/' + encodeURIComponent(x.tag); return 'https://' + (site.host || HOME.host) + await pathOf(to) + (what === 'stay' ? '?q=' + encodeURIComponent(x.code || '') : what === 'rating' && x ? '?listing=' + encodeURIComponent(x.h) : what === 'waits' && x ? '/' + encodeURIComponent(x.tag) : ''); },
   write: (site, me, text, had) => writeIntent(site, me, { text, ...(had ? { edit: String(had.id) } : {}) }, { formed: true }), remove: (site, me, a) => manage.removeIntent(site, me, a.id, { confirm: '#' + a.tag }), log: m => console.log(m), moved: () => { beat.at = 0; } });
 const scorecard = require('./apps/7970735')({ q, pub, genie, skills });
 const homeFile = require('./apps/7970731')({ q, pool, pub, portfolio, editor: listingEditor, genie, skills, fixes: { open: me => saidApps.open(me, 'fix') }, born });
 // Listing Studio: how good each listing is on each channel, by the rules on Mench
 const studio = require('./apps/7970733')({ q, pub, portfolio, editor: listingEditor, born, byWhom: byRules });
 pms.engine.onInbound(e => { sets.after('WhenAGuestWrites', { heard: e }); });
+// The photos and files that come with the messages of a connection (apps/3541686.files.js)
+const sentFiles = require('./apps/3541686.files')({ q, pms, among: ids => filesOn(ids), keep: (site, by, bytes) => keepBytes(site, by, bytes, true, true), siteOf: async id => (await loadSites()).find(s => Number(s.id) === id) || HOME, log: line => console.log(line), moved: () => { beat.at = 0; } }); pms.engine.onFiles(e => { sentFiles.brought(e); });
 // Unassign (apps/7703989.js): the reservations a PMS holds on a multi-unit itself, under @Unassigned, kept by a loop that
 // references it, with a task for the administrators of each one's space
 const inventory = require('./apps/7929284')({ q, pool, pub, portfolio, homes, tasks, born, freeHandle, iconFor, write: (site, me, text) => writeIntent(site, me, { text }, { formed: true }), asks: me => forms.says(me, 'InventoryReport'), log: m => console.log(m) });      // Inventory
@@ -2860,6 +2862,10 @@ async function fileEntity(site, me, kept) {
     await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: FILE_KIND[kept.kind], entity_out: id });
     return { id: Number(id), handle, created: true };
   });
+}
+// A file the server has as bytes (a picture an AI made, a photo a guest sent), kept and written as an entity by `by`. `sealed`: locked, for whoever may read an intent that shows it; then it may be a PDF as well, where `paper` says so
+async function keepBytes(site, by, bytes, sealed, paper = false) {
+  if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null, paper), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind };
 }
 // The files among these entities: id → { handle, url, kind }.
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (apps/7766231.js)
@@ -3928,7 +3934,7 @@ const READS = new Map(Object.entries({
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));
 // A thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
 async function threadIn(site, me, tag, before, only) {
-  const t = await remembers.told(me, await saidTasks.told(me, await inbox.thread(site, me, tag, before, only), 'tag'), 'tag'); if (t && t.ok) await keptSkills.told(me, t.items.filter(x => x.type === 'msg'), 'tag');
+  const t = await remembers.told(me, await saidTasks.told(me, await sentFiles.shown(await inbox.thread(site, me, tag, before, only)), 'tag'), 'tag'); if (t && t.ok) await keptSkills.told(me, t.items.filter(x => x.type === 'msg'), 'tag');
   return t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t;
 }
 // what an address reads: [status, the answer]

@@ -233,6 +233,7 @@ function stub(c, routes) {
     const s = stub(c, call => call.path === R ? answer(200, { results: call.query['filter[confirmationCode]'] === 'HM2' ? [old] : call.query['filter[confirmationCode]'] ? [] : call.query.sort === '-createdAt' ? news : [] })
       : call.path === V ? answer(200, { results: { r2: [{ reservationId: 'r2', confirmationCode: 'HM2' }], r3: [{ reservationId: 'r3', confirmationCode: 'HM3' }] }[call.query['filter[reservationId]']] || [] })
       : call.path === C ? answer(200, { data: { conversations: /r8/.test(call.query.filters) ? [{ _id: 'c8', state: { read: true } }, { _id: 'c9' }] : [] } })
+      : call.path === '/v1/guests-crud/g7' ? answer(200, { _id: 'g7', fullName: 'Ana of g7' })
       : call.path === C + '/c7' ? answer(200, { status: 200, data: { _id: 'c7', meta: { guest: { _id: 'g7' }, reservations: [{ _id: 'r7' }] } } })
       : call.path === C + '/c7/posts' || call.path === C + '/c8/posts' ? answer(200, { data: { posts: [{ _id: 'p1', createdAt: '2026-12-22T10:00:00.000Z', sentBy: 'guest', body: 'Is it free?' }] } }) : null);
     const g = guesty({ fetch: s.fetch, ...c }), cl = g.open({ lane: 'i', token: 'T' }), book = async (id, hint = {}) => { const got = await g.one.Reservations(cl, {}, id, hint); return [got && got.reservationId, !!(got && got.money), hint.tried]; };
@@ -249,6 +250,8 @@ function stub(c, routes) {
     assert.deepStrictEqual([one.id, one.msgs.length, a.tried], ['c8', 1, ['booking']]);
     const b = { reservation: 'r7', guest: 'g7', said: { meta: { guest: { _id: 'g7', fullName: 'Ana Lima' }, reservations: [{ _id: 'r7' }] } } }, two = await talk('c7', b);
     assert.deepStrictEqual([two.id, two.title, two.links.Reservations, two.links.Guests, two.msgs.length, b.tried], ['c7', 'Conversation with Ana Lima', ['r7'], ['g7'], 1, ['booking', 'id']]);
+    // ...and the guest's own name where whoever asked knew none, so that no conversation is called after nobody
+    const c7 = s.calls.length, bare = await talk('c7', {}); assert.deepStrictEqual([bare.title, s.calls.slice(c7).map(x => x.path.split('/').slice(-2).join('/'))], ['Conversation with Ana of g7', ['conversations/c7', 'guests-crud/g7', 'c7/posts']]);
     // one Guesty gives no way at all is not made up from the call, until it is asked for the last time
     const d = { guest: 'g5', said: { meta: { guest: { _id: 'g5', fullName: 'Bo' }, reservations: [{ _id: 'r5' }] } } };
     assert.strictEqual(await g.one.Conversations(cl, {}, 'c5', { ...d }), null);

@@ -390,6 +390,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const OWN_WAYS = { email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}") };
   const squeezed = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), wayOf = v => { const s = squeezed(v); return Object.keys(OWN_WAYS).find(k => k === s || squeezed(OWN_WAYS[k]()) === s) || ''; };
   const viaOf = v => { const own = wayOf(v); return own ? OWN_WAYS[own]() : G.means('alone', v) || G.means('log', v) ? '' : (G.which('channel', v) || { name: title(v) }).name; };
+  // A file that came with a message, as its post says where it lies: an address, or the key Guesty keeps it under
+  const fileIn = a => { const at = text(typeof a === 'string' ? a : first(pick(a, 'attachmentUrl'), pick(a, 'attachmentURL'), pick(a, 'url'), pick(a, 'key'))); return at ? { at } : null; };
+  // Where such files can be fetched: [{ url }], one for each in their order, and null for one Guesty gives no address of. It makes one of a key, good for an hour (GET …/get-attachments?keys[]=…), wherever in its answer that stands
+  const linkIn = x => (typeof x === 'string' ? (/^https:\/\//i.test(x) ? x : '') : x && typeof x === 'object' ? Object.values(x).map(linkIn).find(Boolean) || '' : '');
+  const filesAt = async (c, all) => { const out = []; for (const f of list(all)) { const at = String((f && f.at) || ''), url = /^https?:\/\//i.test(at) ? at.replace(/^http:/i, 'https:') : at ? linkIn(await c.get('/communication/conversations/get-attachments?' + new URLSearchParams([['keys[]', at]]))) : ''; out.push(url ? { url } : null); } return out; };
   // A conversation is a thread: each message an intent of its own, in the name of whoever sent it. A message from the
   // guest is the guest's; one a team member sent is theirs, where Guesty says who; one Guesty sent by itself (a
   // scheduled message, a line of its log) and one whose sender it does not name are the connection's own.
@@ -401,10 +406,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       const via = String(pick(m, 'module', 'type') || ''), by = String(m.sentBy || pick(m, 'from', 'type') || ''), noted = G.means('alone', via), logged = G.means('log', via) || G.means('log', by), asked = G.means('guest', by), who = text(pick(m, 'from', 'fullName'));
       const guests = first(who, text(g.fullName)), said = noted ? (who ? Sx('SayIntentBy6fib', "{Intent} by {}", who) : Sx('SayIntent', "{Intent}")) : logged ? Sx('SayLog', "Log") : asked ? (guests ? Sx('SayGuest5l0v', "{Guest}, {}", guests) : Sx('SayGuest', "{Guest}"))
         : G.means('host', by) ? (who ? Sx('SayHost390a', "Host, {}", who) : Sx('SayHost', "Host")) : who || title(by) || Sx('SayMessage', "{Message}");
-      const files = list(m.attachments).length, body = plain(first(m.body, m.plainTextBody, m.text));
+      const sent = list(m.attachments), files = sent.length, body = plain(first(m.body, m.plainTextBody, m.text));
       const own = m.isAutomatic === true || logged, side = noted || logged ? 'note' : asked ? 'in' : 'out';      // a note and a line of Guesty's log are for the team alone
       const member = side === 'in' || own ? undefined : first(idOf(m.from), text(m.sentById), idOf(m.user), text(m.userId), idOf(m.createdBy));
-      return { id: first(m._id, m.id), at: when(m.createdAt), side, way: side === 'in' ? wayOf(via) : '', from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
+      return { id: first(m._id, m.id), at: when(m.createdAt), side, way: side === 'in' ? wayOf(via) : '', files: sent.map(fileIn).filter(Boolean), from: side === 'in' ? (guest ? { kind: 'Guests', id: guest } : null) : member ? { kind: 'TeamUsers', id: member } : null, to: side === 'out' && guest ? [{ kind: 'Guests', id: guest }] : [],
         text: '[' + [String(when(m.createdAt) || '').slice(0, 16).replace('T', ' ') + (m.createdAt ? ' UTC' : ''), said, viaOf(via)].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!files ? '' : '\n' + (files === 1 ? Sx('Say1Attachment6c5g', "(1 attachment)") : Sx('SayAttachments4900', "({} attachments)", files))) };
     };
     return { id: first(cv._id, cv.id), title: text(g.fullName) ? Sx('SayConversationWith629m', "{Conversation} with {}", text(g.fullName)) : Sx('SayConversationWithAGuest', "{Conversation} with {a guest}"), msgs: msgs.map(one), lang: 'en',      // its words are in as many languages as its guests and templates: none is named for it
@@ -740,6 +745,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (!cv || !cv._id) return null;
       // who it is with, where the answer names them by their id alone: the call said their name
       if (hint.said && hint.said.meta) { const g = pick(cv, 'meta', 'guest') || {}, w = hint.said.meta.guest || {}; if (!text(g.fullName) && text(w.fullName) && (!g._id || !w._id || String(g._id) === String(w._id))) cv.meta = { ...(cv.meta || {}), guest: { ...w, ...g, fullName: w.fullName } }; }
+      // ...or whoever asked did not know it: it is read of the guest. Without it a conversation would be called after nobody, and no longer by its guest's name
+      { const g = pick(cv, 'meta', 'guest') || {}; if (g._id && !text(g.fullName)) { const who = await c.get('/guests-crud/' + encodeURIComponent(g._id), { columns: 'id fullName' }).catch(e => { if (!(e instanceof PmsError) || (e.kind !== 'missing' && e.kind !== 'error')) throw e; return null; }); if (who && text(who.fullName)) cv.meta = { ...(cv.meta || {}), guest: { ...g, fullName: text(who.fullName) } }; } }
       try { cv.posts = await messagesOf(c, cv._id); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }
       return cv;
     },
@@ -943,7 +950,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   const pages = { Listings: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id), PMSLicenses: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/owners-and-license',
     ListingCustomFields: id => 'https://app.guesty.com/properties/' + encodeURIComponent(id) + '/custom-fields',
     Reservations: id => 'https://app.guesty.com/reservations/' + encodeURIComponent(id) + '/summary' };
-  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, get steps() { return [Sx('SayOpenIntegrationsThenDeveloperToolsThenOAuthA5uto', "Open Integrations, then Developer tools, then OAuth applications"), Sx('SayPressNewApplicationNameItMenchAndSaveItGuest3ufq', "Press New application, name it {Mench} and save it. {Guesty} then shows two codes, the client secret only this once.")]; }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, books, one, there, audit, glance, looks, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows Mench
+  return { born: 'Guesty', get who() { return Sx('SayGuesty', "{Guesty}"); }, get steps() { return [Sx('SayOpenIntegrationsThenDeveloperToolsThenOAuthA5uto', "Open Integrations, then Developer tools, then OAuth applications"), Sx('SayPressNewApplicationNameItMenchAndSaveItGuest3ufq', "Press New application, name it {Mench} and save it. {Guesty} then shows two codes, the client secret only this once.")]; }, asks, looksRight, issue, open, account, kinds, writes, sends: { Conversations: true, Reservations: true }, answers, files: filesAt, books, one, there, audit, glance, looks, hooks, pages, get where() { return Sx('SayInGuestyIntegrationsThenOAuthApplicationsMak3u29', "In {Guesty}: Integrations, then OAuth Applications. Make a new application for {Mench} and copy its client ID and client secret. The secret is shown once."); } };      // read when it is shown, so it follows Mench
 };
 module.exports.PmsError = PmsError;
 module.exports.parse = parse;

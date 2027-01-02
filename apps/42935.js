@@ -131,7 +131,7 @@ function textOf(m, their, all = false) {
   const inbound = m.direction === 'inbound', at = when(m.date_sent) || when(m.date_created), media = N(m.num_media) || 0, body = String(m.body ?? '').replace(/\r/g, '').trim(), tel = phoneOf(their);
   if (!m.sid || (!inbound && (means('unsent', m.status) || (!all && isCode(body))))) return [];
   const how = channel(their) || (media ? Sx('SayPictureMessage', "Picture {message}") : Sx('SayText', "Text"));
-  const out = [{ id: String(m.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
+  const out = [{ id: String(m.sid), at: at || undefined, side: inbound ? 'in' : 'out', files: media ? [{ of: String(m.sid) }] : [], from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
     text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), how].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!media ? '' : '\n' + (media === 1 ? Sx('Say1PictureOrFile8qwm', "(1 picture or file)") : Sx('SayPicturesOrFiles3e86', "({} pictures or files)", media))) }];
   if (!inbound && means('lost', m.status)) out.push({ id: m.sid + ':x', at: at || undefined, side: 'note', from: null, to: [],
     text: '[' + [stamped(at), Sx('SayTwilio', "{Twilio}"), Sx('SayNotDelivered', "Not delivered")].filter(Boolean).join(' · ') + ']\n' + (m.error_code ? Sx('SayThisDidNotReachTwilioError13mv', "This did not reach {} ({Twilio} error {}).", their, String(m.error_code).replace(/[^0-9]/g, '').slice(0, 8)) : Sx('SayThisDidNotReach8oc4', "This did not reach {}.", their)) });
@@ -278,6 +278,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
     // Send a text from one of the account's numbers. Answers what Twilio now holds of it.
     const send = ({ from, to, body, callback }) => call('POST', root + '/Messages.json', { form: { To: to, From: from, Body: body, StatusCallback: callback || undefined } });
     const message = id => call('GET', root + '/Messages/' + encodeURIComponent(id) + '.json');
+    // Where the pictures and files of one text lie. Twilio hands each to whoever shows the pair, and sends on from there to where its bytes are, which is asked without it
+    const media = async id => { const r = await call('GET', root + '/Messages/' + encodeURIComponent(id) + '/Media.json'); return (r && Array.isArray(r.media_list) ? r.media_list : []).filter(x => x && typeof x.uri === 'string' && x.uri.startsWith(root)).map(x => ({ url: base + x.uri.replace(/\.json$/, ''), headers: { authorization: auth } })); };
     // Ring one phone, and when it answers connect it to another, which is shown the account's number. `first` is rung first.
     const ring = ({ from, first, then, callback }) => call('POST', root + '/Calls.json', { form: { To: first, From: from, Twiml: '<Response><Dial callerId="' + xml(from) + '" answerOnBridge="true" timeout="30">' + xml(then) + '</Dial></Response>', StatusCallback: callback || undefined } });
     const callBy = id => call('GET', root + '/Calls/' + encodeURIComponent(id) + '.json');
@@ -285,7 +287,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
     // One number as Twilio holds it now, and a change of where it answers: only what is given is sent.
     const numberBy = id => call('GET', root + '/IncomingPhoneNumbers/' + encodeURIComponent(id) + '.json');
     const route = (id, what) => { kept = null; return call('POST', root + '/IncomingPhoneNumbers/' + encodeURIComponent(id) + '.json', { form: what }); };
-    return { me, numbers, since, threadOf, send, message, ring, callBy, legsOf, numberBy, route, sid, secret: () => secret, spent: () => ({ requests: lane.made, limited: lane.limited }) };
+    return { me, numbers, since, threadOf, send, message, media, ring, callBy, legsOf, numberBy, route, sid, secret: () => secret, spent: () => ({ requests: lane.made, limited: lane.limited }) };
   }
 
   // Which account the pair opens: its SID is its id, and it is called what Twilio calls it.
@@ -313,6 +315,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
     { born: 'PMSTexts', read: async (c, ctx) => { const got = await c.since(sinceOf(ctx), { texts: 3000, calls: 1000 }), all = [...got.threads.values()].filter(raw => thread(raw)); return { total: all.length, exact: !got.cut, sample: all.slice(0, 5), weigh: all.slice(0, 20) }; },
       pull: allThreads, shape: raw => raw && raw.unchanged ? { id: String(raw.id), unchanged: true } : thread(raw) }];
   // One thread read on its own, when a new text or call is seen in it.
+  const files = async (c, all) => { const out = []; for (const f of all || []) if (f && f.of) out.push(...await c.media(f.of)); return out; };      // where the files of texts can be fetched
   const one = { PMSTexts: async (c, ctx, id) => c.threadOf(id, Math.max(sinceOf(ctx), now() - 2 * 86400000)) };
   // What is new: the threads with a text or a call since a second. Asked once a minute for an account that is live.
   const poll = { every: 60000, changed: async (c, second) => [...(await c.since(N(second) * 1000, { texts: 2000, calls: 1000 })).threads.values()].filter(raw => thread(raw)).map(raw => ({ id: raw.id, stamp: stampOf(raw) })) };
@@ -321,7 +324,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   const sends = { PhoneNumbers: true, PMSTexts: true };
   // how often a kind is read whole, in minutes: the texts and calls once a day, since the look every minute is what keeps them current
   const pace = { PMSTexts: 1440 };
-  return { born: 'twilio', does: ['texts'], get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
+  return { born: 'twilio', does: ['texts'], get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll, files,
     get steps() { return [Sx('SayStayOnTheAccountsFirstPageAtAccountInfo0kbh', "Stay on the account's first page, at Account Info"), Sx('SayCopyTheAccountSIDAndTheAuthTokenConnectingCh4kjw', "Copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}.")]; },
     get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the {Twilio} Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}. Give {Texts & Calls} read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to {Mench}, which you then do number by number."); } };      // read when it is shown, so it follows Mench
 };

@@ -358,11 +358,11 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
   }
   /** One of these about a home, with nobody at its form: for an agent, once its member said yes (apps/5699954.doing.js); and for the page of a stay (Guest Stay), written as somebody who is no member (`writer`), where `me` is whose rights choose the home.
       It is for now, the first of the answers that is no day to come; `later`: for the one that is
-      @param {any} site @param {any} me @param {string} handle @param {{ home: string, words: string, files?: string[], later?: boolean }} about @param {{ id: number, handle: string }} [writer] */
-  async function report(site, me, handle, { home, words, files: shows = [], later = false }, writer) {
+      @param {any} site @param {any} me @param {string} handle @param {{ home: string, words: string, files?: string[], later?: boolean, says?: string }} about @param {{ id: number, handle: string }} [writer] */
+  async function report(site, me, handle, { home, words, files: shows = [], later = false, says: under = '' }, writer) {
     const d = await of(handle), f = d ? await form(d) : null; if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in")); const given = {}, texts = f.steps.filter(s => s.kind === 'text'), says = texts.find(s => s.need) || texts[0];      // (what is said goes where the form asks for words, and where it only counts things, where it takes others)
     for (const s of f.steps) if (s.list === f.genie) given[s.hashtag] = home; else if (s === says) given[s.hashtag] = words; else if (s.kind === 'file' && shows.length) given[s.hashtag] = shows; else if (s.options && s.need) given[s.hashtag] = (s.options.find(o => !!o.out === !!later) || s.options[0]).hashtag;
-    return add(site, me, handle, { given }, writer);
+    return add(site, me, handle, { given }, writer, { says: under });
   }
   // Not one that is closed: finished or cancelled, one of the states under @CompletedTasks (`:over`)
   const OPENED = `NOT EXISTS (SELECT 1 FROM mench.active_links s JOIN mench.active_links o ON o.entity_in = :over AND o.entity_out = s.entity_out AND o.entity_type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE s.entity_type = ${LISTED} AND s.intent_in = p.id AND s.intent_out = p.id)`;

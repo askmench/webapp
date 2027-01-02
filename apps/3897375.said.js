@@ -6,11 +6,14 @@
      its title        what the home is called there, then the first of the message's own words. No AI reads them
      its words        the message, as a quote
      the home, the stay   of a guest's conversation, what that is about; of a member's message, the home it names
+     its photos       only that there are some. They stay with the message, and open for whoever may read that
      its project      the one that looks after that home and is nearest to its people (3900242.homes.js), or else the first the message is kept to. In none, it is its writer's alone
      the message      the task answers it (+#). So the message knows its task and the task its message, and a second press opens the task there is
 
    It is given to nobody and has no date: both are one press in its window, which opens over the conversation. Who reads it is said by the task itself, as of any task, and never by the message: a project may read
-   the words that were quoted to it and not the conversation they are from. Who wrote them is not said in it, since a guest's name is not everybody's to know: the booking says it to whoever may read it there. */
+   the words that were quoted to it and not the conversation they are from. Who wrote them is not said in it, since a guest's name is not everybody's to know: the booking says it to whoever may read it there.
+
+   `fix`: it becomes a repair of that home instead, as if its words had been written into the form of the app Fix (report, apps/7938657.js), with the same way back to the message. */
 const mench = require('../interactions'), spaces = require('../spaces'), { REPLY, MENTION, INCLUDES_ANY, INCLUDE } = require('../ids');
 const Sx = require('../say');
 const N = Number, MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAnAnswer', home: 'CharactersOfAHomeInTheTitleOfATask' });
@@ -30,8 +33,8 @@ const written = ({ words, home = null, stay = '', message }, most) => {
 };
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   homes  3900242.homes.js
-   todo()  the entity that makes an intent a task   again()  the ways a task repeats (3897375.repeats.js)   titled(rows)  the names in their titles   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   loops()  what makes an intent a loop, which a task may answer as well, as it may the task before it (3897375.repeats.js)   conns(me)  the connections the member reads */
-module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = async () => [], titled = async () => {}, TITLE = 'p.body', opens, bookings, loops, conns }) => {
+   todo()  the entity that makes an intent a task   again()  the ways a task repeats (3897375.repeats.js)   titled(rows)  the names in their titles   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   fixes(site, me, about)  writes a repair: { home, words, says }   loops()  what makes an intent a loop, which a task may answer as well, as it may the task before it (3897375.repeats.js)   conns(me)  the connections the member reads */
+module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = async () => [], titled = async () => {}, TITLE = 'p.body', opens, bookings, loops, conns, fixes = null }) => {
   /** The task each of these messages became, as far as this member may open it: { message's hashtag, small: task's hashtag } @param {any} me @param {string[]} tags */
   async function of(me, tags) {
     const K = await todo(); if (!me || !tags.length || !K) return {};
@@ -43,17 +46,18 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   /** What a message says, which entities it is about, and which projects it is kept to @param {any} site @param {any} me @param {{ message?: any, thread?: any, before?: any }} body */
   async function message(site, me, body) {
     const tag = String(body.message || '').replace(/^#/, '').trim(), of = String(body.thread || '').replace(/^#/, '').trim(), gone = () => new Say(Sx('SayThatMessageIsNotThereAnyMore', "That {message} is not there any more"));
-    if (of) { const t = await thread(site, me, of, body.before), m = t && t.ok ? t.items.find(x => x.type === 'msg' && x.tag.toLowerCase() === tag.toLowerCase()) : null; if (!m) throw gone(); return { tag: m.tag, words: m.text, about: t.about.map(x => x.handle), kept: [] }; }
+    if (of) { const t = await thread(site, me, of, body.before), m = t && t.ok ? t.items.find(x => x.type === 'msg' && x.tag.toLowerCase() === tag.toLowerCase()) : null; if (!m) throw gone(); return { tag: m.tag, words: m.text, files: (m.files || []).length, about: t.about.map(x => x.handle), kept: [] }; }
     const c = tag ? await card(me, tag) : null; if (!c || c.closed) throw gone();
     const kept = await mench.links(q, { intent_in: c.id, entity_type: INCLUDES_ANY, entity_in: mench.SOME }, 'entity_in AS id'), named = (c.known || []).filter(k => k[0] === '@').map(k => k.slice(1).split(' ')[0]);
     return { tag: c.hashtag, words: [c.head || c.title, c.text].filter(Boolean).join('\n').split('\n').filter(l => !/^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+\s*$/.test(l)).join('\n').trim(), about: named, kept: kept.map(l => N(l.id)) };
   }
-  /** POST /api/tasks/message { message, thread, before }: { ok, hashtag, had } */
+  /** POST /api/tasks/message { message, thread, before, fix }: { ok, hashtag, had } */
   async function make(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const m = await message(site, me, body), had = (await of(me, [m.tag]))[m.tag.toLowerCase()]; if (had) return { ok: true, hashtag: had, had: true };
-    if (!m.words) throw new Say(Sx('SayThatMessageHasNoWordsToMakeATaskOf', "That {message} has no words to make {a task} of"));
+    if (m.files) m.words = [m.words, m.files === 1 ? Sx('Say1PictureOrFile8qwm', "(1 picture or file)") : Sx('SayPicturesOrFiles3e86', "({} pictures or files)", m.files)].filter(Boolean).join('\n'); if (!m.words) throw new Say(Sx('SayThatMessageHasNoWordsToMakeATaskOf', "That {message} has no words to make {a task} of"));
     const rows = m.about.length ? await mench.entities(q, { named: m.about }, 'id, handle') : [], ids = rows.map(r => N(r.id)), home = ids.length ? await homes.among(me, ids) : null, list = await bookings();
+    if (body.fix) { if (!home || !fixes) throw new Say(Sx('SayItIsAboutNoHomeThatSomebodyLooksAfterHere', "It is about no home that somebody looks after here")); const r = await fixes(site, me, { home: home.h, words: m.words, says: '+#' + m.tag }); return { ok: true, hashtag: r.hashtag }; }
     const [stay] = list && ids.length ? await mench.links(q, { entity_in: list, entity_out: ids, entity_type: INCLUDE, alone: true }, 'entity_out AS id', '', 1) : [], held = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => N(t.id)));
     const at = home && home.at.length ? home.at[0] : m.kept.find(id => theirs.has(id)), space = at ? (held.byId.get(N(at)) || {}).handle : '';
     const r = await tasks.create(site, me, { text: written({ words: m.words, home, stay: stay ? (rows.find(x => N(x.id) === N(stay.id)) || {}).handle : '', message: m.tag }, MOST.title), space: space || '', private: true });

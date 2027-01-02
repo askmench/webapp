@@ -49,6 +49,15 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a guest nobody answers, in Alerts (apps/11267321.js)
+    { handle: 'AlertGuestWaits', name: '{A guest} waits too long for an answer', cover: 'far fa-hourglass-half', under: [['AlertsAbout', 7]], bio: 'Nobody answered what they wrote, for as many minutes as you say.' },
+    { handle: 'MinutesAnAlertLetsAGuestWait', name: 'Minutes {an Alert} Lets {a Guest} Wait', cover: 'far fa-hashtag', under: [['HospitalityLimits', 176, '30']], named: 'Alerts', bio: 'After how many minutes without an answer {an alert} says that {a guest} waits, where whoever writes it says no other number.' },
+    { handle: 'MostMinutesAnAlertLetsAGuestWait', name: 'Most Minutes {an Alert} Lets {a Guest} Wait', cover: 'far fa-hashtag', under: [['HospitalityLimits', 177, '2880']], named: 'Alerts', bio: 'The largest number of minutes that can be said there.' },
+    // the photos and files that come with the messages of a connection (apps/3541686.files.js)
+    { handle: 'FilesOfOneMessage', name: 'Files of One {Message}', cover: 'far fa-file-arrow-up', under: [['FileLimits', 40, '10']], named: 'Messages', bio: 'How many photos and files of one {message} are brought in from the {app} it came by.' },
+    { handle: 'LargestFileOfAMessageInMB', name: 'Largest File of {a Message} in MB', cover: 'far fa-file-arrow-up', under: [['FileLimits', 41, '25']], named: 'Messages', bio: 'How large a photo or a file may be that came with {a message}. A larger one is to be seen in the {app} it came by.' },
+    { handle: 'MinutesUntilFilesAreAskedForAgain', name: 'Minutes until Files Are Asked for Again', cover: 'far fa-file-arrow-up', under: [['FileLimits', 42, '60']], named: 'Messages', bio: 'After how many minutes the files of {a message} are asked for once more, where they could not be had.' },
+    { handle: 'DaysOfFilesBroughtIn', name: 'Days of Files Brought In', cover: 'far fa-file-arrow-up', under: [['FileLimits', 43, '30']], named: 'Messages', bio: 'How old {a message} may be for its photos and files to be brought in by themselves. Those of an older one come once somebody opens its {conversation}.' },
     // the widgets of a left menu that their own app draws: of these the server says only that they are there (apps/7661211.js)
     { handle: 'WidgetsTheirAppDraws', name: 'Widgets Their App Draws', cover: 'far fa-table-cells-large', under: [['LeftMenuEditor']], bio: 'The {widgets} of the {left menu} that are drawn by the {app} they belong to, and not as a list of lines. One that is taken out of here is read as any other {widget} is: the latest of what its own page lists.' },
     // what each home really earned (apps/7966592.left.js)
@@ -189,6 +198,7 @@ module.exports = {
     { handle: 'RulesToldWholeOfAnAnswer', name: '{Rules} Told Whole of an Answer', cover: 'far fa-scale-balanced', under: [['ContextLimits', 55, '8']], bio: 'How many {rules} that bear on what is asked one answer is told with all they say. {A rule} for what the question references, or for the {agent} that answers, is always told whole, and of any other its first line, which says what always or never happens.' },
   ],
   /** @type {any[][]} */ links: [
+    ['AlertsLookedForAtOnce', 'AlertGuestWaits', 4],
     ['WidgetsTheirAppDraws', 'AIChats', 1], ['WidgetsTheirAppDraws', 'RecentlyCreated', 2], ['WidgetsTheirAppDraws', 'WhoToFollow', 3],
     ...genie.links,
     // the apps that stood typed in apps/3897375.opened.js and apps/3897375.js
@@ -220,6 +230,7 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
+    ['AlertsAbout', 'AlertAnswerWaits', 5, 6],
     // the one list of what is left holds more than 300 steps: the newest of them were not read any more (apps/3897375.js)
     ['IntentLimits', 'StepsReadOfATask', 38, 38, '600'],
     ['ServerLimits', 'ShareANumberMayMove', 92, 92, '40'],      // (from 20: in five or ten years a small town may well grow by a third),
@@ -231,6 +242,12 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // a guest nobody answers, in Alerts (apps/11267321.js)
+    { intent: 'HearOfWhatHappensInYourHomes', was: 'who writes that something is wrong, or an answer of', now: 'who writes that something is wrong, {a guest} nobody answered for as many minutes as you say, or an answer of' },
+    { handle: 'EmailsYouGetTold', was: '{a guest} who needs somebody.', now: '{a guest} who needs somebody or waits too long for an answer.' },
+    // the photos and files guests send (apps/3541686.files.js). The line of the privacy policy was read by the owner before it went up: #KeepThePrivacyPolicyTrue
+    { intent: 'PrivacyWhatWeKeep', was: 'the documents of a folder or the payments of an account. Whoever connected it decides who sees them.', now: 'the documents of a folder or the payments of an account. Whoever connected it decides who sees them. Photos and files sent in those {messages} are locked: they open only for whoever may read the {message}. {An AI model} that reads the {message} for them sees its photos too.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: "- A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.", now: "- A {guest}'s {conversation} shows the booking too: made, moved or called off, the check-in, the check-out and the review.\n- The photos and files they send stand with their {message}. One press reports it as something to be mended." },
     { handle: 'CodeCheck', was: 'Each part is written up in a reply to the loop.', now: 'Each part is written up in a reply to the {loop}. What was laid in the code for {Mench} to take up, and {Mench} holds by now, it takes out of the code again.' },
     ...genie.changes,
     // what guests tick beside their scores counts toward the pattern it stands under (apps/3900252.ratings.js, withTicks)
@@ -281,10 +298,6 @@ module.exports = {
     { intent: 'SeeWhatAnAIModelIsTold', was: '- Optimize Context has a model of yours shorten,', now: '- All there is to know of an app stands at one address: the address of its {entity} with .md after it, such as mench.com/@tasks.md. What it does, what it goes by and what was decided about it, what is open on it, what changed last. Open it, copy it, and give it to any AI. What is kept to you stands in it only while you are signed in, and says so.\n- Optimize Context has a model of yours shorten,' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
-    // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
-    { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
-    // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
-    { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
     // on a phone the whole menu comes up from the bar only where that cannot show every entry at once (page/wholemenu.js)
     { intent: 'OpenTheWholeMenu', was: 'holds your left menu, its first entries in view. Pull it up by the small handle on its middle, or press the handle: every entry', now: 'holds your {left menu}. Where the menu has more entries than are in view at once, a small handle stands on its middle. Pull the menu up by it, or press it: every entry' },
     { intent: 'WorkFromTheOneListOfWhatIsLeft', by: '', was: 'on a line of its own too (@@tasks):', now: 'on a line of its own too (@tasks):' },
@@ -292,7 +305,6 @@ module.exports = {
     { intent: 'KeepTheLeftMenuSteady', by: '', was: 'Each has the same room, and no line stands between them.', now: 'Each has the same room, and no line stands between them.\n- Where the bar of a phone cannot show every entry at once, the whole menu comes up from it, with a search. Where every entry is in sight there is no handle, and nothing comes up.' },
     // what was decided about each app stands in rules of its own (AGENTS.md)
     { intent: 'KeepEachAppAsItWasDecided', by: '', was: 'What holds for every page stands under #MakeEveryScreenBehaveTheSame.', now: 'What holds for every page is said elsewhere (https://mench.com/MakeEveryScreenBehaveTheSame).' },
-    { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     // the day a connected browser was last used is kept as a key's is (apps/7722704.js)
     { handle: 'KeyLastUsed', was: 'The day each key a member made for the API, and each connection an agent signed in for, was last used.', now: 'The day each key {a member} made for the API, each connection an agent signed in for, and each browser {a member} connected was last used.' },

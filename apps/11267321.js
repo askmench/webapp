@@ -2,7 +2,7 @@
 'use strict';
 /* An alert is an intent that references @Alerts, kept to a space (;@) and written by somebody who runs it. Each of these stands on a line of its own:
 
-     @AlertNotPaid                what it is about, one of @AlertsAbout. @AlertRatingFalls 8 says with it under how many of 10
+     @AlertNotPaid                what it is about, one of @AlertsAbout. @AlertRatingFalls 8 says with it under how many of 10, and @AlertGuestWaits 30 after how many minutes
      @Atousa                      who hears of it: somebody of that space, a line for each
      @AlertByEmail                how, one of @AlertWays, a line for each. @AlertInSlack guest-team: in that channel, through the connection of the space to Slack (apps/20307.js)
 
@@ -13,6 +13,7 @@
      late      every other payout that is overdue
      rating    a home whose latest reviews are under the number the alert says, on average (apps/3900176.js)
      care      a guest who wrote that something is wrong in their stay (apps/11211337.js)
+     waits     a guest who wrote, and whom nobody answered for so many minutes (apps/3541686.js). What counts as answered is what Messages goes by: a conversation that is done waits for nobody
      draft     an answer of Genie AI's that waits for somebody (apps/7704294.js), asked with Yes, No and Change
 
    It is looked every few minutes (@JobAlerts). What an alert has said stands on Mench, a link each, from the alert to the reservation, the home or the answer it was about: so it is said once, whichever server runs. A rating is said again once
@@ -22,20 +23,26 @@
    says they have, and then does it as themselves, with their own rights and none besides */
 const mench = require('../interactions'), entities = require('../entities'), named = require('../named'), spaces = require('../spaces'), born = require('../born');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { inert } = require('./7704290'), Slack = require('./20307'), MENU = require('./11267321.menus');
+const { inert } = require('./7704290'), { hush, spoken } = require('./3541686'), Slack = require('./20307'), MENU = require('./11267321.menus');
 const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_')), line = (s, most = 400) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 const WHAT = named(own(MENU.AlertsAbout)), HOW = named(own(MENU.AlertWays)), ANSWER = named(own(MENU.AlertAnswers));
-const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace', text: 'LinesOfAnAlertInAText' });
+const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', after: 'MinutesAnAlertLetsAGuestWait', longest: 'MostMinutesAnAlertLetsAGuestWait', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace', text: 'LinesOfAnAlertInAText' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
 const CHANNEL = /^[\p{L}\p{N}._-]+$/u;
 
 /* ---------- pure ---------- */
-/** An alert, from what its intent references: { what, low, who: [entities], how: [{ key, to }], space }, or null where it is none @param {{ type: any, entity_in: any, value?: any }[]} links */
+/** An alert, from what its intent references: { what, low, who: [entities], how: [{ key, to }], space }, with `after` how many minutes where it is about a guest who waits, or null where it is none @param {{ type: any, entity_in: any, value?: any }[]} links */
 function ruleOf(links) {
   const says = links.filter(l => N(l.type) === MENTION).map(l => ({ id: N(l.entity_in), value: String(l.value ?? '').trim() })), its = links.find(l => N(l.type) === ONLY);
   const what = says.map(l => ({ key: WHAT.of('@' + l.id), value: l.value })).find(x => x.key), how = says.map(l => ({ key: HOW.of('@' + l.id), to: l.value })).filter(x => x.key); if (!what || !its || !how.length) return null;
-  return { what: what.key, low: what.key === 'rating' ? N(what.value) || 0 : 0, how, who: [...new Set(says.filter(l => !l.value && !WHAT.of('@' + l.id) && !HOW.of('@' + l.id)).map(l => l.id))], space: N(its.entity_in) };
+  return { what: what.key, low: what.key === 'rating' ? N(what.value) || 0 : 0, ...(what.key === 'waits' ? { after: N(what.value) || 0 } : {}), how, who: [...new Set(says.filter(l => !l.value && !WHAT.of('@' + l.id) && !HOW.of('@' + l.id)).map(l => l.id))], space: N(its.entity_in) };
+}
+/** What a guest wrote since somebody answered them last, the first of it first, of what was said in a conversation (spoken, apps/3541686.js). Where its assistant passed it on, they wait since then. None where they wait for nobody
+    @param {{ way: string, sec: number, tag: string, text?: string, handed?: boolean }[]} said */
+function theirs(said) {
+  const last = said[said.length - 1]; if (!last) return []; if (last.handed) return [{ tag: last.tag, at: last.sec * 1000, text: (said.filter(m => m.way === 'in').pop() || {}).text || '' }];
+  let from = said.length; while (from > 0 && said[from - 1].way === 'in') from--; return said.slice(from).map(m => ({ tag: m.tag, at: m.sec * 1000, text: m.text || '' }));
 }
 /** Of what was found, what the alert has not said yet. `told`: what it was about → when; `again`: after how long the same is said again (0: never) @param {{ id: number }[]} found @param {Map<number, number>} told @param {number} now @param {number} [again] */
 const unsaid = (found, told, now, again = 0) => found.filter(x => x.id && (!told.has(x.id) || (again > 0 && now - told.get(x.id) > again)));
@@ -46,10 +53,10 @@ function words(what, list, full) {
   return { title: list.length > 1 ? name + ': ' + list.length : first.home ? name + ': ' + first.home : name, lines: [...some.map(x => (full && x.amount ? x.says + ' ' + x.amount : x.says)), ...(more > 0 ? [Sx('SayAndMore32k4', "And {} more.", more)] : [])] };
 }
 
-/* `minds(me)`: the spaces whose homes a member looks after: { id, handle, name, runs, runners, people, listings } (apps/7966811.js). `lates`, `ratings`, `care`, `waiting`, `reading`: what each of those apps says to a member. `urgent(since)`: the reports of homes that cannot wait, written since then. `reply`: an answer of
+/* `minds(me)`: the spaces whose homes a member looks after: { id, handle, name, runs, runners, people, listings } (apps/7966811.js). `lates`, `ratings`, `care`, `waiting`, `reading`: what each of those apps says to a member. `inbox`: Messages, its conversations and one of them as a member reads them (index, thread of apps/3541686.js). `urgent(since)`: the reports of homes that cannot wait, written since then. `reply`: an answer of
    Genie AI's sent or left. `end`: { may, now } a booking ended. `connections()`: every connection to Slack there is, `client(id)`: a way to ask one. `mail`, `tell`, `text`: an email, a notification, a text to a phone; `phoneOf`: the number of a member;
    `texts(site)`: can this site text. `memberOf(email)`, `member(id)`. `as(me, work)`: done as that member. `siteOf(space)`: the site its people are on, `at(site, what, x)`: the address of a thing there. `write`, `remove`: an intent of a member. */
-module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async () => [], reading, reply, end, connections, client, mail, tell, text, phoneOf, texts, memberOf, member, as, siteOf, at, write, remove, log = () => {}, moved = () => {}, now = Date.now }) => {
+module.exports = ({ q, pub, minds, lates, ratings, care, inbox, waiting, urgent = async () => [], reading, reply, end, connections, client, mail, tell, text, phoneOf, texts, memberOf, member, as, siteOf, at, write, remove, log = () => {}, moved = () => {}, now = Date.now }) => {
   const Say = pub.Say, alone = { entity_out: mench.NONE, intent_out: mench.NONE }, quiet = e => String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 200), app = async () => N(await born.idOf(q, 'Alerts')) || 0;
   const person = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   /* every alert there is, the oldest first: { id, tag, title, at: when it was written, creator, and what ruleOf says }. In force is one whose writer runs its space */
@@ -69,6 +76,15 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
     for (const x of r.each.filter(x => !!x.booked === booked && x.spaces.map(N).includes(p.id))) out.push({ of: { entity: x.h }, home: x.t, says: booked ? Sx('SayNobodyPaidForItItWasDueBy3pbf', "{}: nobody paid for it. It was due by {}.", called(x), day(x.by)) : Sx('SayThePayoutDidNotComeItWasDueBy15rb', "{}: the payout did not come. It was due by {}.", called(x), day(x.by)), amount: money(x.cents, x.cur) + '.', url: await at(site, 'stay', x) });
     return out;
   }
+  /* The guests nobody answered, of the conversations a member reads in which something was said since `since`: { home, t, tag: the conversation, said: what they wrote since (theirs) }. null while Messages is still being read */
+  const runs = new Map();      // a conversation and its newest message, which never changes → what was written since somebody answered
+  async function unanswered(site, me, since) {
+    const ix = await inbox.index(me); if (!ix || !ix.rows || ix.waiting) return null; if (runs.size > 5000) runs.clear();
+    const key = r => r.intent + '.' + r.tail, open = ix.rows.filter(r => r.waits && r.kind !== 'GuestReviews' && r.last * 1000 > since && ix.listings.has(r.listing)), lack = open.filter(r => !runs.has(key(r)));
+    const tags = new Map((lack.length ? await mench.intents(q, { id: lack.map(r => r.intent) }, 'id, hashtag') : []).map(p => [N(p.id), p.hashtag]));
+    for (const r of lack) { const tag = tags.get(N(r.intent)), th = tag ? await inbox.thread(site, me, tag) : null; if (th && th.ok) runs.set(key(r), { tag, said: theirs(spoken(th)) }); }
+    return open.flatMap(r => { const x = runs.get(key(r)), l = ix.listings.get(r.listing); return x && x.said.length ? [{ home: l.handle, t: l.name, ...x }] : []; });
+  }
   const HAPPENS = {
     unpaid: (me, p, a, site) => owed(me, p, site, true), late: (me, p, a, site) => owed(me, p, site, false),
     async rating(me, p, a, site) {
@@ -79,6 +95,13 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
     async care(me, p, a, site) {
       const r = await care(site, me); if (!r) return null; const out = [];
       for (const x of r) { const w = x.listing && inIts(p, x.listing.h) && x.why.find(w => w.key === 'told' && Date.parse(w.at) > a.at); if (w) out.push({ of: { entity: x.h }, home: x.listing.t, says: called({ t: x.listing.t, code: x.code }) + ': ' + line(w.says), url: await at(site, 'care', x) }); }
+      return out;
+    },
+    // Each guest since their first message that nobody answered, of those that came after the alert was written. Once they are answered, what they write next begins anew
+    async waits(me, p, a, site) {
+      const r = await unanswered(site, me, a.at); if (!r) return null; const out = [], after = a.after || MAY.after;
+      for (const x of r) { if (!inIts(p, x.home)) continue; const first = x.said.find(m => m.at > a.at), mins = Math.floor((now() - x.said[0].at) / 60000); if (!first || now() - first.at < after * 60000) continue;
+        const long = mins < 120 ? Sx('SayAGuestHasWaitedMinutesForAnAnswer5uq1', "{}: {a guest} has waited {} minutes for an answer.", x.t, mins) : Sx('SayAGuestHasWaitedHoursForAnAnswer1a6k', "{}: {a guest} has waited {} hours for an answer.", x.t, Math.floor(mins / 60)), words$ = hush(line(x.said.map(m => m.text).join(' '), 160)); out.push({ of: { intent: first.tag }, home: x.t, says: long + (words$ ? ' “' + words$ + '”' : ''), url: await at(site, 'waits', x) }); }
       return out;
     },
     async draft(me, p, a, site) {
@@ -191,24 +214,24 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
     person(me); const { list, p } = await mine(me, space); if (!p) return { ok: true, none: true };
     const all = (await read()).filter(a => a.space === p.id && p.runners.has(a.creator)), said = await saidOf(all), folk = new Set([...p.people, ...p.runners]), who = await names([...folk, ...all.flatMap(a => [a.creator, ...a.who])]), conn = await slackOf(p), soon = (work, ms) => Promise.race([work.catch(() => []), new Promise(done => { const t = setTimeout(() => done([]), ms); if (t.unref) t.unref(); })]);
     const lastOf = a => { const its = [...said.get(a.id).values()], at = its.length ? Math.max(...its) : 0; return at ? { at: new Date(at).toISOString(), n: its.filter(t => at - t < 60000).length } : undefined; };
-    return { ok: true, spaces: list.map(x => ({ h: x.handle, name: x.name })), space: { h: p.handle, name: p.name, runs: !!p.runs }, low: MAY.low, texts: !!(await texts(await siteOf(p.id))), slack: conn ? { h: conn.handle, name: conn.name || conn.handle, channels: p.runs ? await soon(client(conn.id).then(c => (c.channels ? c.channels() : [])), 3000) : [] } : undefined,
-      alerts: all.map(a => ({ tag: a.tag, what: a.what, low: a.what === 'rating' ? a.low || MAY.low : undefined, who: hears(a, p).map(id => who.get(id)).filter(Boolean), how: a.how.map(h => ({ key: h.key, to: h.to || undefined })), by: who.get(a.creator), mine: a.creator === N(me.id) || undefined, last: lastOf(a) })),
+    return { ok: true, spaces: list.map(x => ({ h: x.handle, name: x.name })), space: { h: p.handle, name: p.name, runs: !!p.runs }, low: MAY.low, after: MAY.after, longest: MAY.longest, texts: !!(await texts(await siteOf(p.id))), slack: conn ? { h: conn.handle, name: conn.name || conn.handle, channels: p.runs ? await soon(client(conn.id).then(c => (c.channels ? c.channels() : [])), 3000) : [] } : undefined,
+      alerts: all.map(a => ({ tag: a.tag, what: a.what, low: a.what === 'rating' ? a.low || MAY.low : undefined, after: a.what === 'waits' ? a.after || MAY.after : undefined, who: hears(a, p).map(id => who.get(id)).filter(Boolean), how: a.how.map(h => ({ key: h.key, to: h.to || undefined })), by: who.get(a.creator), mine: a.creator === N(me.id) || undefined, last: lastOf(a) })),
       people: p.runs ? [...who].filter(([id]) => folk.has(id)).map(([, u]) => u).sort((a, b) => a.name.localeCompare(b.name)) : undefined };
   }
-  /* POST /api/alerts { do: 'save', space, tag, what, low, who: [handles], how: [ways], channel } | { do: 'remove' | 'try', space, tag } */
+  /* POST /api/alerts { do: 'save', space, tag, what, low, after, who: [handles], how: [ways], channel } | { do: 'remove' | 'try', space, tag } */
   async function act(site, me, body = {}) {
     person(me); const { p } = await mine(me, body.space, true), what = String(body.do || ''); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsTheSpaceDoesThis', "Only whoever runs the {space} does this"));
     const all = (await read()).filter(a => a.space === p.id), had = body.tag ? all.find(a => low(a.tag) === low(String(body.tag).replace(/^#/, ''))) || null : null; if (body.tag && !had) throw new Say(Sx('SayThatAlertIsNotThereAnyMore', "That {alert} is not there any more"));
     if (what === 'remove' && had) { await remove(site, me, had); moved(); return { ok: true }; }
     if (what === 'try' && had) { const s = await siteOf(p.id), n = await say(had, p, s, [{ of: {}, home: p.name, says: Sx('SayThisIsHowItArrivesNothingHappened40qe', "This is how it arrives. Nothing happened."), url: await at(s, 'alerts', null) }], { only: N(me.id), asks: false }); if (!n) throw new Say(Sx('SayItWentNowhereLookAtHowYouAreToHearOfIt2fxd', "It went nowhere. Look at how you are to hear of it")); return { ok: true, n }; }
     if (what !== 'save') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
-    const about = WHAT.keys().includes(body.what) ? body.what : '', how = HOW.keys().filter(k => [body.how].flat().includes(k)), want = new Set([body.who].flat().filter(Boolean).map(h => low(String(h).replace(/^@/, '')))), who = [...(await names([...p.people, ...p.runners])).values()].filter(u => want.has(low(u.h))), channel = String(body.channel || '').trim().replace(/^#/, ''), least = Math.round(N(body.low) * 10) / 10;
-    if (!about) throw new Say(Sx('SayChooseWhatItIsAbout', "Choose what it is about")); if (about === 'rating' && !(least >= 1 && least <= 10)) throw new Say(Sx('SaySayUnderHowManyOf10From1To1045zg', "Say under how many of 10, from 1 to 10")); if (!how.length) throw new Say(Sx('SayChooseHowItArrives', "Choose how it arrives")); if (how.some(k => k !== 'slack') && !who.length) throw new Say(Sx('SayChooseWhoHearsOfIt', "Choose who hears of it"));
+    const about = WHAT.keys().includes(body.what) ? body.what : '', how = HOW.keys().filter(k => [body.how].flat().includes(k)), want = new Set([body.who].flat().filter(Boolean).map(h => low(String(h).replace(/^@/, '')))), who = [...(await names([...p.people, ...p.runners])).values()].filter(u => want.has(low(u.h))), channel = String(body.channel || '').trim().replace(/^#/, ''), least = Math.round(N(body.low) * 10) / 10, after = Math.round(N(body.after));
+    if (!about) throw new Say(Sx('SayChooseWhatItIsAbout', "Choose what it is about")); if (about === 'rating' && !(least >= 1 && least <= 10)) throw new Say(Sx('SaySayUnderHowManyOf10From1To1045zg', "Say under how many of 10, from 1 to 10")); if (about === 'waits' && !(after >= 1 && after <= MAY.longest)) throw new Say(Sx('SaySayAfterHowManyMinutesFrom1To2ya0', "Say after how many minutes, from 1 to {}", MAY.longest)); if (!how.length) throw new Say(Sx('SayChooseHowItArrives', "Choose how it arrives")); if (how.some(k => k !== 'slack') && !who.length) throw new Say(Sx('SayChooseWhoHearsOfIt', "Choose who hears of it"));
     if (how.includes('slack') && !(await slackOf(p))) throw new Say(Sx('SayConnectSlackToThisSpaceFirstInConnectors5d9t', "Connect {Slack} to this {space} first, in {Connectors}")); if (how.includes('slack') && (!CHANNEL.test(channel) || channel.length > TYPED.name)) throw new Say(Sx('SayWriteTheNameOfTheChannelSuchAsFrontDesk9fmz', "Write the name of the {channel}, such as front-desk")); if (!had && all.length >= MAY.alerts) throw new Say(Sx('SayASpaceHasAlertsAtMost723j', "{A space} has {} {alerts} at most", MAY.alerts));
     const kept = spaces.held().marks.kept, [self] = await mench.entities(q, { id: await app() }, 'handle'), to = [...who.map(u => inert(line(u.name, 60))), ...(how.includes('slack') ? [Sx('SaySlack', "{Slack}")] : [])].join(', ');
-    const done = await write(site, me, [Sx('SayTell80ok', "{}: tell {}", WHAT.name(about), to), '', '@' + self.handle, '@' + WHAT.handle(about) + (about === 'rating' ? ' ' + least : ''), ...who.map(u => '@' + u.h), ...how.map(k => '@' + HOW.handle(k) + (k === 'slack' ? ' ' + channel : '')), ...(kept ? [kept] : []), ';@' + p.handle].join('\n'), had);
+    const done = await write(site, me, [Sx('SayTell80ok', "{}: tell {}", WHAT.name(about), to), '', '@' + self.handle, '@' + WHAT.handle(about) + (about === 'rating' ? ' ' + least : about === 'waits' ? ' ' + after : ''), ...who.map(u => '@' + u.h), ...how.map(k => '@' + HOW.handle(k) + (k === 'slack' ? ' ' + channel : '')), ...(kept ? [kept] : []), ';@' + p.handle].join('\n'), had);
     log('[alerts] member ' + me.id + (had ? ' changed' : ' made') + ' #' + done.hashtag + ' (' + about + ', ' + how.join(' and ') + ') for space ' + p.id); moved(); return { ok: true, tag: done.hashtag };
   }
   return { page, act, look, pressed, read };
 };
-Object.assign(module.exports, { ruleOf, unsaid, words });
+Object.assign(module.exports, { ruleOf, theirs, unsaid, words });
