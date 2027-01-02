@@ -2713,7 +2713,8 @@ const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.
 // what a loop, an agent or somebody else asks a member, to be answered with yes or no (apps/7756197.js)
 const yesOrNo = require('./apps/7756197')({ q, pool, born, Say: pub.Say, Refuse: pub.Refuse, said: (...a) => olderWords.heard(...a) });
 // the names that still say what something was called before: a loop finds them, and a yes changes them as whoever said it (apps/7780728.older.js)
-const olderWords = require('./apps/7780728.older')({ q, born, asks: yesOrNo, save: (site, me, id, body) => manage.saveEntity(site, me, id, body), can: (id, action) => rights.can(id, action), log: line => console.log(line) });
+const olderWords = require('./apps/7780728.older')({ q, born, asks: yesOrNo, save: (site, me, id, body) => manage.saveEntity(site, me, id, body), can: (id, action) => rights.can(id, action),
+  unask: (site, by, x) => manage.removeIntent(site, { id: by, admin: false }, String(x.id), { confirm: '#' + x.tag }), log: line => console.log(line) });
 // what an answer of an AI model leaves to whoever asked: a step that becomes a task by one press, a question to be answered, and what is not needed (apps/7880038.left.js)
 const leftOver = require('./apps/7880038.left')({ q, born, Say: pub.Say, Refuse: pub.Refuse, answeredFor: (...a) => ai.answeredFor(...a), tasksOf: (...a) => saidTasks.of(...a), readable: id => READABLE(id ? { id } : null), titled: rows => pub.titled(q, rows), TITLE: pub.TITLE_PLAIN('p.body') });
 // A message that AI models and agents remember, in one press (apps/3541686.remember.js)
