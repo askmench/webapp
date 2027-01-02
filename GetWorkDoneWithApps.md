@@ -12,6 +12,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- A message becomes a task with one press on the list beside it, whether a guest wrote it or an user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
@@ -29,6 +30,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
 - Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
+- Some tasks nobody types: a reservation that has no home, what a review found, a count of what a home has in stock. Behind the gear beside New task, whoever runs a project reads everything that makes such tasks, and says to which of their projects the tasks of one go. The others say it themselves: a form in its app, a cleaning by its home.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -283,7 +285,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
-- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Starting a loop is for members who were given it, as Superpowers says.
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Where what you want is a work a loop does by itself, such as saying what your photos show, it writes the loop to do just that. Starting a loop is for members who were given it, as Superpowers says.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Its page says in four rows what it does: when, only if, do, ask first. Change them there, and the words of the loop change with them. The loop that keeps the cleanings takes how many days ahead it looks, when a cleaning starts and is due, and after which stays it wants none.
@@ -294,7 +296,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - One that references @WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
-- One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
+- One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and for a skill somebody else keeps in a project you run that contradicts what you wrote, and asks you in At Work which one holds.
 - One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
 - Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, whether its last run was done, and how well it works: how many of its last runs did something, found nothing new or could not do their work, and what they cost. What Mench does by itself stands there too, for whoever may run it.

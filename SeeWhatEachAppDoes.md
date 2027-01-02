@@ -165,8 +165,8 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- Over the box where you answer a guest, Saved Replies offers the saved replies its connection brought in, each as it reads for this home and this stay: the name of the guest, the dates and the home stand in their places, by a rule and with no AI model. What no fact fills in stays in double braces for you to fill in, and the answer does not go while one is left. An answer that went out of a saved reply says which.
 - The photos and files they send stand with their message. One press reports it as something to be mended.
-- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
@@ -199,9 +199,9 @@ What others did stands in Messages, in your conversation with each of them. What
 
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - Skills that wait for your yes stand there too, and last how many things people wrote under the tasks of your homes that may be worth keeping as a skill. One press leads to them.
-- A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
+- A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well. An AI model you ask afterwards is told what you called not needed and which steps are tasks already, where you alone read its answer, and leaves neither to you again.
 - What a loop or an AI agent cannot decide for you it asks you there, with a Yes, a No and room for your own words. It goes by what you say and never asks the same again. Your answer stays with the question, where you can change it.
-- Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Or press Both hold, and you are not asked again.
+- Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Often an AI model has found that line already: the sentence stands under the two as it is and as it would read, and Change it so puts it there in your name. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
 - What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
@@ -380,6 +380,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- A message becomes a task with one press on the list beside it, whether a guest wrote it or an user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
@@ -397,6 +398,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
 - Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
+- Some tasks nobody types: a reservation that has no home, what a review found, a count of what a home has in stock. Behind the gear beside New task, whoever runs a project reads everything that makes such tasks, and says to which of their projects the tasks of one go. The others say it themselves: a form in its app, a cleaning by its home.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -651,7 +653,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
-- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Starting a loop is for members who were given it, as Superpowers says.
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Where what you want is a work a loop does by itself, such as saying what your photos show, it writes the loop to do just that. Starting a loop is for members who were given it, as Superpowers says.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Its page says in four rows what it does: when, only if, do, ask first. Change them there, and the words of the loop change with them. The loop that keeps the cleanings takes how many days ahead it looks, when a cleaning starts and is due, and after which stays it wants none.
@@ -662,7 +664,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - One that references @WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
-- One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and asks you in At Work which one holds.
+- One that references @WhichOneHolds looks each time for what you wrote that contradicts something older, and for a skill somebody else keeps in a project you run that contradicts what you wrote, and asks you in At Work which one holds.
 - One that references @WhatItShows has an AI model of yours look at each photo and video you may see, and say in a line what it shows. Search finds the photo by it then, whoever cannot see it is read it, and an AI model that is not shown the photo is told it. Only whoever may see the photo reads the line.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
 - Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, whether its last run was done, and how well it works: how many of its last runs did something, found nothing new or could not do their work, and what they cost. What Mench does by itself stands there too, for whoever may run it.
@@ -1119,6 +1121,7 @@ Everyone your PMS knows, with a tab for each kind: the people who work in it, ho
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
 - One search goes through every kind of people, and says how many fit in each.
 - Somebody with an account shows with the photo and the name of their own entity, before what your PMS has. Press the pen beside their handle to change either right there, if you may change entities.
+- Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - How to reach a guest or a homeowner is shown to whoever made the connection they came with, to whoever runs a project it is shared with, and to members who were given that, as Superpowers says.
@@ -1188,7 +1191,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
 - Patterns shows what comes up again and again, and at which listings. What guests tick beside their scores on Airbnb counts there too, even where they wrote nothing: each word they can tick stands under its pattern, and counts where you put it.
 - Each rating leads to its listing, its reservation and its guest.
-- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
+- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does, and beside it how their cleanings were found by whoever inspected one.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
 
 - @Guesty every review, and the answer that goes back
@@ -2174,6 +2177,7 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 Listing Studio, a tab of Listings, gives every listing a score on each channel it is live on, for its title, its words, its photos, its amenities, its house rules, and what guests say of it. Channels says where a listing is live, and this how good it is there.
 
 - What to change first lists the rules that would raise your whole score most, with the listings that do not meet them.
+- Any of these is made into a task with one press, with a step for each listing that does not do it yet. You can give any step to somebody else, and each is finished by itself once its listing does what is asked.
 - Open a listing for its photos and its words, with how long each is. Change them right there: they go to your PMS, and from there to every channel.
 - What nobody knows yet is not counted, so a new listing is not marked down for having no rating.
 - The rules are intents anybody can read. An administrator changes a number in one, or writes one more.
@@ -3206,6 +3210,23 @@ A few times a day the server looks at what people of each project answered guest
 - @Loops 10800
 
 #LearnFromWhatGuestsWereAnswered @JobGenieLearns
+
+#### Count how often visitors open each page of a tree
+
+How often each page of a tree is opened by people who are not signed in is counted, so that whoever builds the tree sees how far they come. A server counts what it is told, and adds it here once an hour and as it stops: one number for each page and day, on the list @OpenedByVisitors. Nothing in that number says who they were.
+
+- @Loops 3600
+@DiscoveryTree
+
+#CountThePagesVisitorsOpen @JobPagesOpened
+
+#### Finish what was asked of a listing once it does it
+
+What a rule of Listing Studio asks can be made into a task, with a step for each listing that does not do it yet. Once an hour the server looks at each of these listings, as whoever made the task sees them. A step whose listing does by now what was asked is finished, and the task after its last one. One that somebody canceled stays so.
+
+- @Loops 3600
+
+#FinishWhatWasAskedOfAListing @JobListingTasks
 
 ### Look at what was reported
 

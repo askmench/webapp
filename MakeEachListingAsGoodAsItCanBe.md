@@ -3,6 +3,7 @@
 Listing Studio, a tab of Listings, gives every listing a score on each channel it is live on, for its title, its words, its photos, its amenities, its house rules, and what guests say of it. Channels says where a listing is live, and this how good it is there.
 
 - What to change first lists the rules that would raise your whole score most, with the listings that do not meet them.
+- Any of these is made into a task with one press, with a step for each listing that does not do it yet. You can give any step to somebody else, and each is finished by itself once its listing does what is asked.
 - Open a listing for its photos and its words, with how long each is. Change them right there: they go to your PMS, and from there to every channel.
 - What nobody knows yet is not counted, so a new listing is not marked down for having no rating.
 - The rules are intents anybody can read. An administrator changes a number in one, or writes one more.

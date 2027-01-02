@@ -6,6 +6,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
+- A message becomes a task with one press on the list beside it, whether a guest wrote it or an user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a user. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Write what a home is called, such as LOFT-5, in a task of a project that has it, and the task is about that home: it shows who comes next there.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
@@ -23,6 +24,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
 - Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
+- Some tasks nobody types: a reservation that has no home, what a review found, a count of what a home has in stock. Behind the gear beside New task, whoever runs a project reads everything that makes such tasks, and says to which of their projects the tasks of one go. The others say it themselves: a form in its app, a cleaning by its home.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.

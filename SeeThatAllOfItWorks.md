@@ -407,6 +407,23 @@ A few times a day the server looks at what people of each project answered guest
 
 #LearnFromWhatGuestsWereAnswered @JobGenieLearns
 
+### Count how often visitors open each page of a tree
+
+How often each page of a tree is opened by people who are not signed in is counted, so that whoever builds the tree sees how far they come. A server counts what it is told, and adds it here once an hour and as it stops: one number for each page and day, on the list @OpenedByVisitors. Nothing in that number says who they were.
+
+- @Loops 3600
+@DiscoveryTree
+
+#CountThePagesVisitorsOpen @JobPagesOpened
+
+### Finish what was asked of a listing once it does it
+
+What a rule of Listing Studio asks can be made into a task, with a step for each listing that does not do it yet. Once an hour the server looks at each of these listings, as whoever made the task sees them. A step whose listing does by now what was asked is finished, and the task after its last one. One that somebody canceled stays so.
+
+- @Loops 3600
+
+#FinishWhatWasAskedOfAListing @JobListingTasks
+
 ## Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.

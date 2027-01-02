@@ -102,6 +102,7 @@ Everyone your PMS knows, with a tab for each kind: the people who work in it, ho
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
 - One search goes through every kind of people, and says how many fit in each.
 - Somebody with an account shows with the photo and the name of their own entity, before what your PMS has. Press the pen beside their handle to change either right there, if you may change entities.
+- Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - How to reach a guest or a homeowner is shown to whoever made the connection they came with, to whoever runs a project it is shared with, and to members who were given that, as Superpowers says.
@@ -171,7 +172,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
 - Patterns shows what comes up again and again, and at which listings. What guests tick beside their scores on Airbnb counts there too, even where they wrote nothing: each word they can tick stands under its pattern, and counts where you put it.
 - Each rating leads to its listing, its reservation and its guest.
-- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
+- A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does, and beside it how their cleanings were found by whoever inspected one.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
 
 - @Guesty every review, and the answer that goes back
@@ -1157,6 +1158,7 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 Listing Studio, a tab of Listings, gives every listing a score on each channel it is live on, for its title, its words, its photos, its amenities, its house rules, and what guests say of it. Channels says where a listing is live, and this how good it is there.
 
 - What to change first lists the rules that would raise your whole score most, with the listings that do not meet them.
+- Any of these is made into a task with one press, with a step for each listing that does not do it yet. You can give any step to somebody else, and each is finished by itself once its listing does what is asked.
 - Open a listing for its photos and its words, with how long each is. Change them right there: they go to your PMS, and from there to every channel.
 - What nobody knows yet is not counted, so a new listing is not marked down for having no rating.
 - The rules are intents anybody can read. An administrator changes a number in one, or writes one more.
