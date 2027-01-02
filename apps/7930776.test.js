@@ -41,5 +41,13 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual([(await none.at.page(ME)).may, await none.at.value(ME), (await busy.page(ME)).loading, await busy.value(ME), await world().at.value({ id: 7, viaKey: 1 })], [false, 0, true, null, 0]); await assert.rejects(world().at.page({ id: 7, viaKey: 1 }), Refuse); await assert.rejects(world().at.page(null), Refuse);
     const w = world(); await w.at.page(ME, { day: '2026-12-28' }); assert.deepStrictEqual(w.asked, [{ day: '2026-12-28', wait: undefined, action: 'MayReadEarnings' }, ['CAD', 'USD']], 'the day is the one of whoever asks, and only the currencies there are are asked for');
   });
+  await test('the parts of a total payout add up to it: what its channel keeps where the payout still holds that, its taxes, its cleaning, what the management keeps, what the homeowner gets, and the rest', async () => {
+    const adds = x => x.fee + x.taxes + x.cleaning + x.commission + x.owner + x.rest;
+    const a = app.split({ due: 115000, fee: 15000, keeps: 15000, taxes: 15000, cleaning: 10000, commission: 115000, owner: 100000 }), b = app.split({ due: 84500, fee: 15500, keeps: 0, taxes: -500, cleaning: 10000, commission: 9000, owner: null });
+    assert.deepStrictEqual([a.total, a.fee, a.commission, a.rest, a.early, a.mute, a.bare, adds(a)], [115000, 15000, 0, -25000, 0, true, false, 115000], 'a commission that is the whole payout says nothing, and below zero the homeowner gets more than is left');
+    assert.deepStrictEqual([b.fee, b.commission, b.owner, b.rest, b.early, b.mute, b.bare, adds(b)], [0, 9000, 0, 66000, 15500, false, true, 84500], 'what a channel took before the total is no part of it');
+    const t = app.tally([{ cur: 'USD', ch: 'Airbnb', home: { h: 'Loft', t: 'Loft' }, ...b }, { cur: 'CAD', ch: 'Booking.com', home: { h: 'Barn', t: 'Barn' }, ...a }, { cur: 'CAD', ch: 'Booking.com', home: { h: 'Barn', t: 'Barn' }, ...a }], WORTH, app.PARTS);
+    assert.deepStrictEqual([t.homes.map(x => [x.h, x.n, x.sum.total, adds(x.sum)]), adds(t.sum) === t.sum.total, t.early, t.mute, t.bare], [[['Barn', 2, 161000, 161000], ['Loft', 1, 84500, 84500]], true, { sum: 15500, channels: ['Airbnb'] }, 2, 1], 'by listing, and what the PMS leaves unsaid is counted');
+  });
   console.log(process.exitCode ? 'upcoming: some tests failed' : 'upcoming: ' + passed + ' tests passed');
 })();

@@ -1,7 +1,7 @@
 {
  "WorkOutWhatGenieCosts": "- @IncomeOfAStay = @PMSSubtotal, or @PMSAccommodationFare + @PMSCleaningFare, or @PMSTotalPaid − @PMSTotalTaxes\n- @IncomeOfAMonth = @IncomeOfAStay × @NightsInThatMonth ÷ @PMSNights\n- @GenieFeeOfAMonth = @IncomeOfAMonth × @PartOfTheMonthWithGenie × @GenieCommissionRate",
  "WorkOutWhatAMonthLeaves": "- @LeftAfterCosts = @PaidByGuests − @KeptByTheChannel − @CleaningCosts − @ExpensesOfAHome − @GenieFeeOfAMonth − @DirectRentalRent − @DirectRentalHydro − @HomeCostStaff\n- @LeftOfANight = @LeftAfterCosts ÷ @NightsSold\n- @NightsToBreakEven = (@DirectRentalRent + @DirectRentalHydro + @HomeCostStaff + @ExpensesOfAHome) ÷ ((@PaidByGuests − @KeptByTheChannel − @CleaningCosts − @GenieFeeOfAMonth) ÷ @NightsSold)",
- "WorkOutWhatAWeekLeaves": "- @LeftOfAWeek = @PayoutsOfAWeek + @LikelyPayouts − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @LikelyHomeownerPayout − @Payroll + @PlannedAmount",
+ "WorkOutWhatAWeekLeaves": "- @LeftOfAWeek = @PayoutsOfAWeek − @UpcomingAmountsChannelCommission + @LikelyPayouts − @DirectRentalRent − @DirectRentalHydro − @UpcomingAmountsHomeownerPayout − @LikelyHomeownerPayout − @Payroll + @PlannedAmount",
  "WorkOutWhatARentedHomeLeaves": "- @LeftOfARentedHome = @OwnerPayoutsOfAMonth − @DirectRentalRent − @DirectRentalHydro",
  "WorkOutWhatWorkPays": "- @PayOfATask = @PayoutOfATask ÷ @PeoplePaidForATask\n- @PayOfHours = @HoursLogged × @PayrollHourlyRate\n- @PayOfAPerson = @TasksOfAPayroll + @HoursOfAPayroll + @ExpensesOfAPayroll + @BesidesOfAPayroll − @TakenOffAPayroll"
 }

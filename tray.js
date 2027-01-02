@@ -49,6 +49,10 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // every payout from its total down to what the homeowner gets, each part by itself (split, apps/7930776.js)
+    { handle: 'UpcomingAmountsChannelCommission', name: 'Channel commission', cover: 'far fa-percent', under: [['UpcomingAmounts', 2]], bio: 'What the {channel} keeps of the total payout, as the {PMS} says it. A {channel} that takes its commission before it pays has none here: its total payout is what is left.' },
+    { handle: 'UpcomingAmountsManagementCommission', name: 'Management commission', cover: 'far fa-briefcase', under: [['UpcomingAmounts', 5]], bio: 'What the management keeps of the total payout, where the {PMS} says it. A {PMS} that calls the whole payout its commission says nothing of it: what the management keeps is then in the rest.' },
+    { handle: 'UpcomingAmountsRest', name: 'Rest', cover: 'far fa-scale-balanced', under: [['UpcomingAmounts', 7]], bio: 'What the other parts leave of the total payout, so that all of them add up to it. Above zero it stays with the management. Below zero the {PMS} gives the homeowner more than is left.' },
     // the formats of files the store keeps that Mench did not list yet: the place of each under @MediaFormat says the ending of the name of such a file (apps/12524.facts.js)
     { handle: 'FormatGif', name: 'gif', cover: 'far fa-file-image', under: [['MediaFormat', 20, 'gif']], bio: 'A picture, still or moving, in the format GIF.' },
     { handle: 'FormatWebm', name: 'webm', cover: 'far fa-file-video', under: [['MediaFormat', 21, 'webm']], bio: 'A film in the format WebM.' },
@@ -282,6 +286,9 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX],
   ],
   /** @type {any[][]} */ moved: [
+    ['UpcomingAmounts', 'UpcomingAmountsHomeownerPayout', 2, 6],
+    ['UpcomingAmounts', 'UpcomingAmountsCleaningFee', 3, 4],
+    ['UpcomingAmounts', 'UpcomingAmountsTaxes', 4, 3],
     // the new column of the tab Cleaners stands after Reviews, so the two behind it move on by one (apps/3900252.page.cleaned.js)
     ['RatingsCleanerColumns', 'RatingsCleanerColumnsCleanings', 5, 6], ['RatingsCleanerColumns', 'RatingsCleanerColumnsLatest', 6, 7],
     ['AlertsAbout', 'AlertAnswerWaits', 5, 6],
@@ -296,6 +303,19 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // the top line is the total payout of the PMS, and every other amount a part of it
+    { handle: 'UpcomingAmountsTotalIncome', was: 'Total income', now: 'Total payout' },
+    { handle: 'UpcomingAmountsTotalIncome', was: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the', now: 'What the host is paid for the whole stay, its cleaning, its fees and its taxes with it, as the' },
+    { handle: 'UpcomingAmountsCleaningFee', was: 'It is part of the total income.', now: 'It is part of the total payout.' },
+    { handle: 'UpcomingAmountsTaxes', was: 'part of the total income.', now: 'part of the total payout.' },
+    { handle: 'UpcomingAmounts', was: ' and all together.', now: ', by {listing} and all together. The amounts after the total payout are its parts, and add up to it.' },
+    { handle: 'PayoutCardsReservationsAhead', was: "the whole stay, and what of it is the homeowner's, the cleaning fee and the taxes.", now: 'the total payout, and each part of it down to what the homeowner gets: what the {channel} keeps, the taxes, the cleaning fee, what the management keeps and the rest. They add up to the total.' },
+    { intent: 'WorkOutWhatAWeekLeaves', was: '= @PayoutsOfAWeek + @LikelyPayouts', now: '= @PayoutsOfAWeek − @UpcomingAmountsChannelCommission + @LikelyPayouts', by: '' },
+    { intent: 'WorkOutWhatAWeekLeaves', was: 'Each of these is what falls in that week, by the day it is due.', now: 'Each of these is what falls in that week, by the day it is due. What a {channel} keeps of a payout, as the {PMS} says it, is taken off in the week of that payout.', by: '' },
+    { intent: 'SeeWhatEachWeekLeaves', was: 'What is overdue is in no week, and is told by itself.', now: 'What is overdue is in no week, and is told by itself. What a {channel} keeps of a payout is taken off in its week, as the {PMS} says it.', by: '' },
+    { intent: 'SeeWhatComesInAndGoesOut', was: 'the payouts that are still to come, by your payment policy;', now: 'the payouts that are still to come, by your payment policy, less what a {channel} keeps of them, as your {PMS} says it;' },
+    { intent: 'SeeThatEveryReservationIsPaidOut', was: '- Write down what was done about a payout, right on it:', now: '- What the {reservations} ahead bring in is told from the total payout of your {PMS} down to what the homeowner gets, each part by itself: what the {channel} keeps, the taxes, the cleaning fee, what the management keeps, and the rest. By currency, by {channel} and by {listing}, and all of it adds up to the total.\n- Write down what was done about a payout, right on it:' },
+    { intent: 'KeepPayoutMonitorToWhatIsOwed', was: '- Cash Flow goes by the same numbers,', now: '- Money is told from the total payout of the {PMS} down to the homeowner payout of the {PMS}, which is what a home really earned. What comes off between them is told each by itself: what the {channel} keeps, taxes, cleaning fees and what the management keeps. All of it adds up to the total.\n- Cash Flow goes by the same numbers,', by: '' },
     // what breaks on a page is heard, as what goes wrong on the server is (apps/3904955.broke.js). The line of the privacy policy was read by the owner before
     { intent: 'PrivacyWhatWeKeep', was: 'Nothing in that number says who they are.', now: 'Nothing in that number says who they are.\n- When a page breaks, your browser tells us which page and on what kind of device, and not who you are.' },
     { intent: 'CheckThatAllOfMenchWorks', was: 'An error that comes back again and again is one of them, wherever it comes from.', now: 'An error that comes back again and again is one of them, wherever it comes from: the server, or a page on anybody\'s phone or computer. Such a page says where in the code it broke, in which {app} and on what kind of device, and not whose it is.' },

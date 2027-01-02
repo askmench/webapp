@@ -4,6 +4,7 @@
 
      payouts      what is still to come of the reservations of Payout Monitor, each on the last day its payout rule gives it, or the day somebody wrote down that it comes (ahead, apps/7930782.js). What is overdue is in no week: nobody knows
                   when it comes, so it is told by itself
+     kept         what the channel of such a payout keeps of it, where the payout its PMS says still holds that: of a payout that is still to come, and of one that is likely (keeps, apps/7930782.js). A channel that takes its part first keeps nothing of it
      likely       what is not booked yet: the bookings of the last weeks once more, each as long after today as it was before it, with what it brought in and what its homeowner got of it. A guess, which ?booked=1 leaves out
      rent, hydro  what each home that is rented from a landlord costs a month, as Arbitrage has it (costs, apps/7816010.js): each bill is the amount of its month, so a rent that changes in March is the new one from March on
      homeowners   what their homeowners get of the stays that began in a month, as the PMS says it, paid in the month after: of every home that is not rented
@@ -26,7 +27,7 @@ const N = Number, low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, 
 const SAYS = require('../numbers')({ weeks: 'WeeksOfCashFlow', payrolls: 'PayrollsAGuessIsOf', title: 'CharactersInAValue', amount: 'LargestPlannedAmount', known: 'DaysBeforeBookingsAreGuessed' });
 const BORN = { bank: 'CashInTheBank', amount: 'PlannedAmount', on: 'PlannedOn', days: 'BillDays', rent: 'RentIsPaidOn', owners: 'HomeownersArePaidOn' }, EVERY = Object.fromEntries(Object.entries(MENU.PlannedEvery).filter(([k]) => k !== 'once' && k !== '_'));
 // the numbers the line of #WorkOutWhatAWeekLeaves knows, by what the code calls each
-const HOW = 'WorkOutWhatAWeekLeaves', LEFT = 'LeftOfAWeek', TERMS = { payouts: 'PayoutsOfAWeek', likely: 'LikelyPayouts', rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', owners: 'UpcomingAmountsHomeownerPayout', shares: 'LikelyHomeownerPayout', payroll: 'Payroll', planned: 'PlannedAmount' };
+const HOW = 'WorkOutWhatAWeekLeaves', LEFT = 'LeftOfAWeek', TERMS = { payouts: 'PayoutsOfAWeek', fees: 'UpcomingAmountsChannelCommission', likely: 'LikelyPayouts', rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', owners: 'UpcomingAmountsHomeownerPayout', shares: 'LikelyHomeownerPayout', payroll: 'Payroll', planned: 'PlannedAmount' };
 const sums = skills.reads({ [HOW]: { sums: { [LEFT]: Object.values(TERMS).join(', ') } } }), named = v => Object.fromEntries(Object.entries(TERMS).map(([k, h]) => [h, v[k] || 0]));
 const works = v => { const n = named(Object.fromEntries(Object.entries(v).map(([k, c]) => [k, c / 100]))); return { left: cents(sums.sum(HOW, LEFT, n) ?? 0), parts: sums.parts(HOW, LEFT, n).map(p => cents(p.value || 0)) }; };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -76,12 +77,14 @@ module.exports = ({ q, pool, pub, born, payouts, rents, payroll, rates, currenci
       for (const s of got.stays) { const d = owes(s) && dayFor('owners', spacesOf([s.on])), day = d && W.monthAfter(s.a, d.day); if (day && on(day)) { if (s.owner > 0) out.push({ what: 'owners', day, cents: s.owner, cur: s.cur, s }); else if (s.owner === null) blank.add(s.id); } }
       for (const x of plans) for (const day of W.falls({ on: dayNo(x.on), every: x.every }, a, z)) out.push({ what: 'planned', day, cents: x.cents, cur: x.cur, x }); return out; };
     const since = told && told < today ? bills(told + 1, today - 1).filter(m => m.what !== 'planned' || m.cents < 0) : []; blank.clear(); const moves = bills(first, end), late = got.pieces.filter(p => p.late);
-    for (const p of got.pieces) if (!p.late && p.day <= end) moves.push({ what: 'payouts', day: Math.max(first, p.day), cents: p.cents, cur: p.s.cur, s: p.s });
+    // what the channel of a stay keeps of a part of its payout: as much of it as it keeps of the whole (`keeps`, apps/7930782.js)
+    const kept = (p, s) => (s.keeps > 0 && s.due > 0 ? Math.round(p.cents * s.keeps / s.due) : 0), comes = (what, p, s, day) => { moves.push({ what, day, cents: p.cents, cur: s.cur, s }); if (kept(p, s)) moves.push({ what: 'fees', day, cents: kept(p, s), cur: s.cur, s }); };
+    for (const p of got.pieces) if (!p.late && p.day <= end) comes('payouts', p, p.s, Math.max(first, p.day));
     for (const p of await payroll.ahead(me, dayOf(end), SAYS.payrolls)) for (const [cur, v] of Object.entries(p.net)) if (v > 0) moves.push({ what: 'payroll', day: Math.max(first, dayNo(p.pay)), cents: cents(v), cur, p });
     // what is likely to be booked: so many days of bookings as there are weeks here, or as there are since counting began, over and over until the last of these weeks
     const span = Math.min(7 * SAYS.weeks, got.own ? today - got.own + 1 : Infinity), guess = !booked && span >= SAYS.known ? span : 0;
     if (guess) for (const s of got.stays) if (got.counts(s) && s.b > today - span && s.b <= today) for (let by = span; s.b + by <= end; by += span) {
-      for (const p of got.anew(s)) if (p.day + by >= first && p.day + by <= end) moves.push({ what: 'likely', day: p.day + by, cents: p.cents, cur: s.cur, s });
+      for (const p of got.anew(s)) if (p.day + by >= first && p.day + by <= end) comes('likely', p, s, p.day + by);
       const d = owes(s) && s.owner > 0 && dayFor('owners', spacesOf([s.on])), day = d && W.monthAfter(s.a + by, d.day); if (day && day >= first && day <= end) moves.push({ what: 'shares', day, cents: s.owner, cur: s.cur, s });
     }
     const near = home.space ? [home.id, ...spaces.above(await spaces.now(), home.id)] : [];
@@ -96,7 +99,7 @@ module.exports = ({ q, pool, pub, born, payouts, rents, payroll, rates, currenci
     const rate = c => (c === cur ? 1 : only ? 0 : worth(c) && worth(cur) ? worth(c) / worth(cur) : 0), its = all.moves.filter(m => !only || m.cur === only), late = all.late.filter(p => !only || p.s.cur === only), held = [...all.bank].filter(([c]) => !only || c === only), bank = held.length ? Math.round(sum(held, ([c, b]) => b.cents * rate(c))) : undefined;
     const weeks = W.flow(its, all.weeks, { terms: Object.keys(TERMS), rate, works, bank }), total = (list, of = m => m.cents * rate(m.cur)) => Math.round(sum(list, of)), by = (list, key, say) => group(list, key).map(([, x]) => ({ ...say(x[0], x), sum: total(x) })).sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum));
     const channels = l => by(l, m => m.s.name, (m, x) => ({ name: m.s.name, n: new Set(x.map(y => y.s)).size })), owned = l => by(l, m => m.s.on, (m, x) => ({ name: m.s.l.t, h: m.s.l.h, n: x.length }));
-    const of = { payouts: channels, likely: channels, rent: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), hydro: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), owners: owned, shares: owned,
+    const of = { payouts: channels, fees: channels, likely: channels, rent: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), hydro: l => by(l, m => m.home.h, m => ({ name: m.home.t, h: m.home.h })), owners: owned, shares: owned,
       payroll: l => by(l, m => m.p.space.handle + m.p.start, m => ({ name: m.p.space.name, space: m.p.space.handle, start: m.p.start, end: m.p.end, guess: m.p.guess })), planned: l => by(l, m => m.x.h + m.day, m => ({ name: m.x.title, intent: m.x.h, day: dayOf(m.day) })) };
     const line = sums.parts(HOW, LEFT, named(Object.fromEntries(Object.keys(TERMS).map(k => [k, 1])))), keys = line.map(p => Object.keys(TERMS).find(k => low(TERMS[k]) === low(p.of)) || ''), likely = keys.indexOf('likely');
     return { ok: true, ready: true, may: true, sets: all.sets, today: dayOf(all.today), cur, only, curs, lacks: only ? [] : curs.filter(c => !rate(c)), mixed: !only && new Set(its.map(m => m.cur)).size > 1 || undefined,
