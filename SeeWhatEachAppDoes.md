@@ -2040,16 +2040,32 @@ Report what is broken in a home, or what could be better there, and see it throu
 
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.
+- Press what it is about: heating, hot water, Wi-Fi, a lock and so on, each that fits, or none. The report names each, so each of them lists every report about it (@ThingsThatBreak).
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
 - Say whether a guest broke it. Where Damage Claims was begun in Task Mapper, a task to claim it from them is made too.
 - Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
+- What cannot wait is said at once to whoever an alert of that project names, by email, text, phone or Slack (Alerts: a report of a home cannot wait).
+- Sent from a cleaning, by its buttons or by the link in its instructions, a report answers that cleaning: the cleaning shows what was reported from it. Whoever cleans or inspects has a form of their own, /slide/MaintenanceRequest/, which also asks whether a guest broke it.
 - A home has a link of its own for this, to put into its check-in and cleaning instructions: /slide/ReportAnIssue/ with the handle of the home behind it. Whoever opens it has the home filled in and needs no account, a guest or a cleaner. What they send is a report like any other, and names the stay that was on.
 
 - @tasks the repair, for whoever does it
 
 #HaveWhatIsBrokenInAHomeFixed @RequestFix
+
+### Review how a home was cleaned
+
+For whoever inspects a home after its cleaning. Review The Cleaner is a tab of Operations, and every home has a link for it in its instructions for inspectors.
+
+- Choose the listing by its nickname or its address. Opened by the link of a home it is chosen already.
+- Say how clean the home is, from 5, spotless, to 1, not cleaned.
+- Press what was not right: the beds, the bathrooms, the kitchen, the floors. They are the same intents an inspection goes through.
+- Add what you found in your own words, and photos or a video.
+- Opened by the link in an inspection or a cleaning, which names the stay, the review answers the cleaning of that stay. So the cleaning shows its review, and says who did it.
+- Each review is kept to the project the listing belongs to. Every review stands in a list: the listing, the rating, what was not right, the notes, the photos, who reviewed it and when.
+
+#ReviewHowAHomeWasCleaned @ReviewCleaning
 
 ### Begin the day with what needs you
 
@@ -3085,7 +3101,7 @@ Any member can report an intent or an entity from its menu and say why. Each rep
 
 ## Know the law of short stays wherever you host
 
-- @GenieLaw holds the law of short-term rentals in the USA and Canada: federal law, the law of every state, province and territory, and the rules of the largest cities. Each place has an app of its own in Marketplace, under Law, so whoever hosts in one place opens that one.
+- @GenieLaw holds the law of short-term rentals in the USA and Canada: federal law, the law of every state, province and territory, and the rules of the largest cities. Each place has an app of its own in Marketplace, under Law, so whoever hosts in one place opens that one. Each city has a page of its own, with its rules and those that hold there from above. Everybody can read all of it without an account, and so can Google and an AI that answers from the web.
 
 - Ask a question in your own words. It goes to @RentalLawGuide in Messages, with the law of that place, and is answered there: what was asked and answered stays, and you can go on from it. Without an AI model, the rules that fit your words are shown.
 - Read the rules by subject, by what the law wants with them, by law, or by who enforces them. Each says whose it is: the city, the state or province, or the whole country. Where several hold, all of them are to be kept.

@@ -1,6 +1,6 @@
 # Know the law of short stays wherever you host
 
-- @GenieLaw holds the law of short-term rentals in the USA and Canada: federal law, the law of every state, province and territory, and the rules of the largest cities. Each place has an app of its own in Marketplace, under Law, so whoever hosts in one place opens that one.
+- @GenieLaw holds the law of short-term rentals in the USA and Canada: federal law, the law of every state, province and territory, and the rules of the largest cities. Each place has an app of its own in Marketplace, under Law, so whoever hosts in one place opens that one. Each city has a page of its own, with its rules and those that hold there from above. Everybody can read all of it without an account, and so can Google and an AI that answers from the web.
 
 - Ask a question in your own words. It goes to @RentalLawGuide in Messages, with the law of that place, and is answered there: what was asked and answered stays, and you can go on from it. Without an AI model, the rules that fit your words are shown.
 - Read the rules by subject, by what the law wants with them, by law, or by who enforces them. Each says whose it is: the city, the state or province, or the whole country. Where several hold, all of them are to be kept.
