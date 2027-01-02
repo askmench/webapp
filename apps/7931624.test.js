@@ -26,7 +26,8 @@ const SILENT = {
   'apps/6287.updates.js': 'what an update of the site changed, written down by a loop: it names apps, and nobody who is to be told',
   'apps/9884071.js': 'a line on the canvas of a space: it names nobody',
   'apps/3541686.views.js': 'a view of Messages: a tab for its writer or for a space, which names what it finds and tells nobody',
-  'apps/7703601.js': 'the pages a space buys its supplies at, a line for each: it names things, and nobody who is to be told'
+  'apps/7703601.js': 'the pages a space buys its supplies at, a line for each: it names things, and nobody who is to be told',
+  'apps/7756197.js': 'a question with a yes and a no: it names nobody but whoever is asked, and waits for them in At Work, under the loop that asks and in the email of their day'
 };
 // Who asks an AI, or sends an email, besides the works of server.js
 const ASKS = { 'server.js': 1, 'apps/3467924.js': 1, 'apps/3904406.run.js': 'a loop at its time asks the models it names', 'apps/5707369.a2aout.js': 'it is how an agent is asked' };
