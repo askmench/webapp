@@ -8,6 +8,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
 - Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
+- Write down what was done about a payout, right on it: that you asked the channel, or charged the card again. Say by which day it is to come, and it waits until then and is not called overdue. Press Select to write it down for several at once. Each is an intent on the reservation: whoever runs the project reads it, and an AI model they ask about that reservation knows it.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
@@ -140,6 +141,7 @@ What is still to come of a reservation is what you are to be paid for it, less w
 - Not due yet: the day its money is due is still to come. A skill for its channel says which day that is: the day it was booked, or so many days after check-in or after check-out.
 - Due now: from that day on, and for as many days as the skill gives it to arrive.
 - Overdue: those days are over, and it is not here.
+- Waiting: it would be overdue, but somebody wrote down by which day it is to come. Once that day is over, it is overdue again.
 - Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
 - A stay the channel pays for in parts has a part due after each of them.
 - A reservation that was canceled has to come what your PMS says you still get for it, where a skill counts that for its channel. Any other that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
