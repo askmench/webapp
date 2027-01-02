@@ -1369,6 +1369,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (cost) { air.cost = cost; for (const id of air.ids) flying.set(id, (flying.get(id) || 0) + cost); } }
     // the masks (apps/5706500.js): what is sent holds a stand-in for what the member masks; what comes back has each put back
     const sending = g.mask.out(question);
+    const answerLimits = require('../numbers')({ sourceBytes: ['MegabytesOfMediaAnAIModelMayReuse', MB], errorLength: 'CharactersOfAnAIConnectionError', previewLength: 'CharactersOfAnUnansweredIntent' });
     // a reply is told to go on with its conversation; and where that holds a picture or a video an AI made, by an app that makes them, to make another only where the reply asks for one
     const makes = app.service.draws || app.service.films ? await madeIn(before) : [], goOn = [talk.depth && !via.rank && !via.check && skill('GoOnWithAConversation', { about: (talk.intents[talk.intents.length - 1] || {}).idea }),
       makes.length && !via.rank && !via.check && skill('MakeOnlyWhatAReplyAsksFor', { made: makes.map(f => '@' + f.handle).join(', '), pictures: app.service.draws ? MEDIA.pictures : '', videos: app.service.films ? MEDIA.videos : '' })];
@@ -1412,7 +1413,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       if (got.web) through.shut();
       if (got.error) {      // it stopped part way: what the rounds before it took is still said, on an answer that says so
         if (spent) spent = plusUsed(spent, got.used);
-        if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your {connection} for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, 300)) }), used: null };
+        if (spent) got = { text: JSON.stringify({ title: Sx('SayStoppedAnsweringBeforeItHadFinished995z', "{} stopped answering before it had finished", app.service.who), summary: Sx('SayItReadThroughYourConnectionForRoundsAndThenS42mm', "It read through your {connection} for {} rounds and then stopped answering: {}. Nothing was changed. Ask again.", rounds, String(got.error).slice(0, answerLimits.errorLength)) }), used: null };
         break;
       }
       if (got.used) spent = plusUsed(spent, got.used);
@@ -1437,7 +1438,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       // @AIFallback: another app the member connected answers in its place, the one the rules choose among the rest. Not
       // once something was read through a connection, and not in place of an app the same intent asks anyway.
       // An agent that was given several goes on with another of those first, and then with one of whoever asks
-      if (via.fallback && !spent) {
+      if (via.fallback && !spent && !rounds) {
         const lent = me.viaKey || me.viaLoop ? null : await sharedFor(me, spaces), gave = c => !!(c && c.shared && c.shared.space.by), near = agent && lent && [...lent.values()].some(gave) ? await givenNow(me, agent) : null; if (near) for (const [k, c] of lent) if (gave(c) && !near.has(k)) lent.delete(k);
         const tried = new Set([...(via.tried || []), app.id]), all = (await candidates(me, f, new Set([...tried, ...(via.together || [])]), lent)).filter(c => !via.check || arenaRules.makerOf(c.the, c.h.model) !== via.check.maker), its = gave(h) ? all.filter(c => gave(c.h)) : all;
         const r = route.choose(its.length ? its : all, { policy: via.policy || 'balanced', weight: shape.w.weight, need: via.check ? { ...shape.need, web: true } : shape.need, est: shape.est, cap: chose.answer });
@@ -1446,7 +1447,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
           return answer(site, me, p, r.pick.the, r.pick.h, { m, keep, tree, via: { ...via, tried, fell: via.fell || { from: await called(), trouble: got.trouble || '' } } });
         }
       }
-      hears(me, p, via, air, { title: Sx('SayDidNotAnswer50me', "{} did not answer", await called()), body: String(say(p.body) || '').split('\n')[0].slice(0, 200), to: '/' + p.hashtag });
+      hears(me, p, via, air, { title: Sx('SayDidNotAnswer50me', "{} did not answer", await called()), body: String(say(p.body) || '').split('\n')[0].slice(0, answerLimits.previewLength), to: '/' + p.hashtag });
       return;
     }
     let plan = planOf(got.text, kinds.ideas);
@@ -1572,7 +1573,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     const results = await Promise.all(go.map(async x => {
       // one that changes a picture or a video of the conversation, or goes on from it, is handed that very one
-      const from = x.from ? makes.find(f => f.handle.toLowerCase() === x.from.toLowerCase()) : null, src = from ? await fileOnce('read:' + from.url + ':' + 100 * MB, () => media.read(from.url, 100 * MB)).catch(() => null) : null;
+      const from = x.from ? makes.find(f => f.handle.toLowerCase() === x.from.toLowerCase()) : null, limit = from && answerLimits.sourceBytes;
+      const src = from ? await fileOnce('read:' + from.url + ':' + limit, () => media.read(from.url, limit)).catch(() => null) : null;
       const of = src && src.bytes ? { kind: from.kind, bytes: src.bytes, type: src.type, change: g.mask.out(x.change), extend: g.mask.out(x.extend) } : null;
       let r = null;
       try { r = x.kind === 'video' ? await app.service.film(h.key, g.mask.out(x.prompt), x.model, offAsk.seconds || x.seconds, of) : await app.service.draw(h.key, g.mask.out(x.prompt), x.model, of); } catch (e) { r = null; }
