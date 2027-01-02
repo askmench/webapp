@@ -751,6 +751,7 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 .acts.u :is(.ic, i) { opacity: .8; }      /* an entity's, under its name: each is one button, its icon with it */
 
 /* a glance: the card over a hovered reference */
+.mw { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; }
 .glance { position: absolute; z-index: 39; width: min(340px, calc(100vw - 16px)); padding: 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: 0 10px 34px rgba(0, 0, 0, .2); font-size: var(--t-medium); }
 .glance > p { margin: 0; }
 .glhead { display: flex; align-items: center; gap: 10px; color: inherit; }
