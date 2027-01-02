@@ -1,0 +1,7 @@
+# Keep the demo of Genie going
+
+The demo shows Genie in homes that are made up. Their guests, reservations and messages come in as anybody's do. What people would do there, the server does every hour: Genie is turned on for each home, the cleanings of the days ahead are made, and a cleaning whose day is over is finished. Where no demo was made, there is nothing to do.
+
+- @Loops 3600
+
+#KeepTheDemoOfGenieGoing @JobGenieDemo
