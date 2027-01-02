@@ -195,5 +195,5 @@
     if ('ghseek' in t.dataset) return ghWall(t.value);
     if (t.id === 'ghcode') { const v = t.value.replace(/\D/g, '').slice(0, 6); if (v !== t.value) t.value = v; if (v.length === 6) t.form.requestSubmit(); } });
   document.addEventListener('submit', e => { const f = e.target; if (f.matches('[data-ghjoin]')) { e.preventDefault(); return ghJoin(f); } if (!f.matches('[data-ghasked]')) return; e.preventDefault();
-    const text = f.q.value.trim(); if (!text) return f.q.focus(); const none = ghNone(), tag = ghFind(text) || (none ? none.tag : ''), near = ghNear(text).map(x => x[0]).filter(t => t !== tag).slice(0, 4); ghPlay('hero', tag, text);
+    const text = f.q.value.trim(); if (!text) return f.q.focus(); const none = ghNone(), tag = ghFind(text) || (none ? none.tag : ''), near = ghNear(text).map(x => x[0]).filter(t => t !== tag).slice(0, Number(decides('QuestionsNearAnAnswer'))); ghPlay('hero', tag, text);
     if (near.length) document.querySelector('[data-ghnear]').innerHTML = '<span>' + Hx('SayOrDidYouMean', "Or did you mean") + '</span>' + ghTags(near); const box = document.querySelector('[data-ghplay="hero"]'); if (box.getBoundingClientRect().top > window.innerHeight * .6) box.scrollIntoView({ behavior: ghCalm() ? 'auto' : 'smooth', block: 'start' }); });

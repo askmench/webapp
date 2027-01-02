@@ -1,7 +1,7 @@
 // App 5992479 on mench.com: AI Chats (@AIChats).
 // The conversations a member began with an AI model, newest first.
 'use strict';
-const { ANSWERS } = require('../readers'), pub = require('../publish');
+const { ANSWERS } = require('../readers'), pub = require('../publish'), SHOWS = require('../numbers')({ faces: 'FacesInARow' });
 
 module.exports = ({ ai, api, myData, q }) => {
   // Recently Created: the entities and intents a member made themselves, newest first, each as one line: an entity by its picture
@@ -38,7 +38,7 @@ module.exports = ({ ai, api, myData, q }) => {
     return { ok: true, total: Number(c.n), more: rows.length > most ? String(page[page.length - 1].id) : null,
       rows: page.map(r => { const b = brought.get(String(r.id)), u = b ? { answers: b.answers, who: b.who } : under.get(String(r.id)) || { answers: 0, who: [] }, seen = new Map();
         for (const id of u.who || []) { const a = appOf.get(Number(id)); if (a && !seen.has(a.handle)) seen.set(a.handle, { handle: a.handle, name: a.name, cover: a.cover || '' }); }
-        return { id: String(r.id), hashtag: r.hashtag, line: r.line.slice(0, 160) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, 4), more: Math.max(0, seen.size - 4), brought: !!b || undefined }; }) };
+        return { id: String(r.id), hashtag: r.hashtag, line: r.line.slice(0, 160) || '#' + r.hashtag, at: b && b.at ? new Date(b.at).toISOString() : r.at, answers: u.answers, agents: [...seen.values()].slice(0, SHOWS.faces), more: Math.max(0, seen.size - SHOWS.faces), brought: !!b || undefined }; }) };
   }
   return { aiChats };
 };

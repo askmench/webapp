@@ -16,7 +16,7 @@
     if (!ta || !bar || !lim || !files.length) return;
     const say = (text, bad) => { bar.hidden = !text; bar.className = 'upbar' + (bad ? ' bad' : ''); bar.textContent = text; };
     if (UP.busy) return say(Tx('SayOneAtATimeWaitForTheUploadToFinish4f00', "One at a time: wait for the upload to finish"), true);
-    const list = [...files].slice(0, 10);
+    const list = [...files].slice(0, Number(decides('FilesPutInAtOnce')));
     UP.busy = 1; $('pub').disabled = true;
     let failed = '';
     for (let i = 0; i < list.length; i++) {
@@ -34,7 +34,7 @@
       ta.dispatchEvent(new Event('input', { bubbles: true })); clearTimeout(sg.timer); closeSug(); plan();
     }
     UP.busy = 0; if ($('pub')) $('pub').disabled = false;
-    say(failed, true);
+    say(failed || (files.length > list.length ? Tx('SayTheFirstAreHerePutTheOtherInNext8iyk', "The first {} are here. Put the other {} in next", n(list.length), n(files.length - list.length)) : ''), true);
   }
   // Under the text: every photo, video and voice note the intent references, as it will be shown, in the order the words
   // reference them (the server names the references in that order). None has a button to take it out: it is there for as

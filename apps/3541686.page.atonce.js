@@ -170,7 +170,7 @@
   }
   // What stands in the column while a conversation is read for the first time: who it is with and how it is marked, as its row says
   function talkSoon(right, key) {
-    const t = msgSide.rows.get(/^in:/i.test(key) ? key.slice(3) : key.split('+').map(h => '@' + h).join('+')), src = t && ((msgSide.box || {}).sources || []).find(x => x.handle === t.source), face = !t ? '' : t.own ? t.with.slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') : '<span class="chatav insign">' + srcFace(t, src, 'comment') + '</span>';
+    const t = msgSide.rows.get(/^in:/i.test(key) ? key.slice(3) : key.split('+').map(h => '@' + h).join('+')), src = t && ((msgSide.box || {}).sources || []).find(x => x.handle === t.source), face = !t ? '' : t.own ? t.with.slice(0, faceMany()).map(u => '<a href="/@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('') : '<span class="chatav insign">' + srcFace(t, src, 'comment') + '</span>';
     const head = !t ? '' : '<div class="chathead inhead">' + backBtn() + face + '<div><b>' + esc(t.called || t.title) + '</b><small class="dim">' + esc(t.own ? '' : srcSays(t, src)) + '</small></div>' + (t.space ? '' : inMenu(t)) + '</div>';
     talkInto(right, msgSide.main = head + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>', t ? (t.own ? t.tag.replace(/@/g, '') : 'in:' + t.tag) : ''); talk.t = null;
   }

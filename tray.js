@@ -47,6 +47,13 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how many faces, places and files stand there or go in at once: numbers that had no name of their own in the code
+    { handle: 'FacesInARow', name: 'Faces in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 151, '4']], bio: 'How many faces stand side by side where several people or {agents} belong to one thing, such as a chat or {a goal}.' },
+    { handle: 'SpacesNamedInARow', name: '{Spaces} Named in a Row', cover: 'far fa-window-maximize', under: [['PageLimits', 152, '4']], bio: 'How many {spaces} a line names of somebody, or of whom their homes belong to.' },
+    { handle: 'FilesPutInAtOnce', name: 'Files Put In at Once', cover: 'far fa-hashtag', under: [['FileLimits', 9, '10']], bio: 'How many photos and videos somebody can put into {an intent} in one go. What is more is put in next.' },
+    { handle: 'LacksNamedOfAHome', name: 'Lacks Named of a Home', cover: 'far fa-hashtag', under: [['HospitalityLimits', 260, '4']], bio: 'How many of the facts a home lacks its line names. The rest is counted.' },
+    { handle: 'CallsShownOfAStay', name: 'Calls Shown of a Stay', cover: 'far fa-hashtag', under: [['HospitalityLimits', 261, '4']], bio: 'How many of the last calls about a stay {Guest Care} shows, with what was said.' },
+    { handle: 'QuestionsNearAnAnswer', name: 'Questions Near an Answer', cover: 'far fa-hashtag', under: [['HospitalityLimits', 262, '4']], bio: 'How many questions that come close are offered beside the answer to the one that was asked.' },
     // Cash Flow (apps/12779729.js): what is likely to be booked, a guess from the bookings of the last weeks
     { handle: 'LikelyPayouts', name: 'Likely payouts', cover: 'far fa-wand-magic-sparkles', under: [['CashFlowMenus', 14]], bio: 'What {reservations} that are not booked yet are likely to bring in that week: as many as were booked in the last weeks, at what those brought in. It is a guess.' },
     { handle: 'LikelyHomeownerPayout', name: 'Homeowners of likely bookings', cover: 'far fa-house-user', under: [['CashFlowMenus', 15]], bio: 'What your homeowners get of the {reservations} that are likely to be booked, in the month after these begin.' },

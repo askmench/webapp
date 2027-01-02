@@ -23,7 +23,7 @@ const { inert } = require('./7704290'), { siteOf } = require('./3900264.bookings
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY } = require('../ids'), { within } = require('../rights');
 const N = Number, DAY = 864e5, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
 const KIND = named({ ...own(MENU.GuestCallKinds), ...own(MENU.GuestCareNotes) }), BECAME = named(own(MENU.GuestCallOutcomes)), SAYS = named({ app: 'GuestCare', wrong: 'NeedsCare', lasts: 'DaysToLeaveAReview', report: 'GuestReport' });
-const MAY = require('../numbers')({ long: 'NightsOfALongStay', fresh: 'DaysAComplaintIsShown', ask: 'DaysToAskForAReview', over: 'DaysCallsAreComparedOver', enough: 'ReviewsToCompareCallsBy', words: 'CharactersInAMessage', shown: 'LinesOfAMonthInGuestCare', named: 'NamedInAReportOfAMonth' }), CALLS = require('../numbers').choices('GuestCallKinds');
+const MAY = require('../numbers')({ long: 'NightsOfALongStay', fresh: 'DaysAComplaintIsShown', ask: 'DaysToAskForAReview', over: 'DaysCallsAreComparedOver', enough: 'ReviewsToCompareCallsBy', words: 'CharactersInAMessage', shown: 'LinesOfAMonthInGuestCare', named: 'NamedInAReportOfAMonth', notes: 'CallsShownOfAStay' }), CALLS = require('../numbers').choices('GuestCallKinds');
 const LINE = /^\s*[;:_+.,]?[@#][A-Za-z0-9_.]+/, MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;      // LINE: one that opens with a reference, which wires the intent and is none of its words
 
 /* ---------- the rules: pure: no database ---------- */
@@ -106,7 +106,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   }
   const iso = t => new Date(t).toISOString(), noteOf = x => ({ tag: x.tag, kind: x.kind, outcome: x.outcome, at: iso(x.at), by: x.by, words: x.words || undefined });
   const line = (s, words, more = {}) => ({ h: s.h, code: s.code, guest: s.guest, phone: s.phone || undefined, in: s.in, out: s.out, day: s.day, nights: s.nights, guests: s.guests, ch: s.ch, cur: s.cur, listing: s.listing, arrives: s.arrives || undefined, owes: s.owes || undefined, before: s.before || undefined, lacks: s.lacks.length ? s.lacks : undefined,
-    rated: s.rated ? s.rated.of : undefined, thread: (words.get(s.talk) || {}).tag || undefined, wrote: (words.get(s.talk) || {}).says ? { says: words.get(s.talk).says, at: words.get(s.talk).at } : undefined, broken: s.broken.length ? s.broken.map(f => f.says) : undefined, notes: s.notes.length ? s.notes.slice(0, 4).map(noteOf) : undefined, may: !!s.space || undefined, ...more });
+    rated: s.rated ? s.rated.of : undefined, thread: (words.get(s.talk) || {}).tag || undefined, wrote: (words.get(s.talk) || {}).says ? { says: words.get(s.talk).says, at: words.get(s.talk).at } : undefined, broken: s.broken.length ? s.broken.map(f => f.says) : undefined, notes: s.notes.length ? s.notes.slice(0, MAY.notes).map(noteOf) : undefined, may: !!s.space || undefined, ...more });
   const caring = r => r.stays.filter(s => s.why.length).sort((a, b) => pressing(b.why, r.order) - pressing(a.why, r.order) || since(a.why) - since(b.why));
 
   /* GET /api/guestcare: who needs somebody now, whom to call, and whose review is missing. ?view=month&month=2026-12: the report of a month, the last whole one where none is named; &space=: of the homes of that space alone */
