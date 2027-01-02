@@ -108,9 +108,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     AND (a.entity_in = ${N(ACTIVE)} OR a.entity_in IN (SELECT n.entity_out FROM mench.active_links n WHERE n.entity_in = ${N(NOTIFY)} AND n.entity_type = ${INCLUDE} AND n.intent_in IS NULL AND n.intent_out IS NULL)))`;
   const wordsOf = h => String(h).replace(/([a-z0-9])([A-Z])/g, '$1 $2');      // a hashtag read as words: DesignHomepage → Design Homepage
 
+  // where somebody checks a step themselves: the apps under @WhereACheckIsYourOwn, by their numbers (Tasks, as in its window over any page, and the API, through which a phone writes).
+  // A Mench that holds none yet is asked again a minute later: the list may be laid after the first who asks
+  const ownHand = () => made('where a check is somebody\'s own', async () => (((await entities.tree(q, 'WhereACheckIsYourOwn', 1)) || {}).kids || []).map(x => N(x.id)).filter(Boolean), { lasts: v => (v.length ? null : 60000) });
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo', 'Leads', 'WentLiveWith', 'tasks', 'API'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo', 'Leads', 'WentLiveWith'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -129,7 +132,6 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.yn = got.yesorno && got.yesornoyes && got.yesornono ? { is: got.yesorno, yes: got.yesornoyes, no: got.yesornono } : null;      // a task that names the first asks a yes or a no of each of its steps
     k.time = got.timetracked || 0;
     k.live = got.wentlivewith || 0;                                 // the updates of the site that brought what a step asks for (apps/6287.updates.js)
-    k.byHand = new Set([got.tasks, got.api].filter(Boolean).map(N));      // where somebody checks a step themselves: in Tasks, as in its window over any page, and on a phone, which writes through the API
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
     // done: the statuses placed under @CompletedTasks (DONE) on Mench, Finished and Cancelled. Until Mench lists
@@ -910,7 +912,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       let task_state = await stateNow(task), since;
       if (k.time) {
         // a line that whoever has it checks says that they are at it: their clock starts, as if they had set it to Working. One that runs on another task goes on there, and one they left running here before they came back is another stretch. What an agent or an app checks for them is no work of theirs
-        const checks = changed && node !== task && want === 'Finished' && stand.may.time && !me.viaKey && !me.viaLoop && !acting() && (!inHand() || k.byHand.has(inHand())) && !isClosed(task_state), [on] = checks ? await time.of(run, k.time, { who: me.id, running: true }) : [], back = !!on && String(on.task) === String(task.id) && !!(await leftAt(run, on, nowIso, stand.at));
+        const checks = changed && node !== task && want === 'Finished' && stand.may.time && !me.viaKey && !me.viaLoop && !acting() && (!inHand() || (await ownHand()).includes(N(inHand()))) && !isClosed(task_state), [on] = checks ? await time.of(run, k.time, { who: me.id, running: true }) : [], back = !!on && String(on.task) === String(task.id) && !!(await leftAt(run, on, nowIso, stand.at));
         if (back) interactions += await stop(run, site, me, k, on, nowIso);
         if (checks && (back || (!on && goes.at(stand.at).says('starts', (await far()).is)))) { if (task_state !== 'Working') { await write(task, to = task_state = 'Working'); done = { id: N(task.id), hashtag: task.hashtag }; } await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start: nowIso }); interactions++; since = nowIso; }
         if (task_state !== 'Working') for (const x of await runningOn(task.id)) interactions += await stop(run, site, me, k, x, nowIso);

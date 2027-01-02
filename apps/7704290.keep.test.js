@@ -7,7 +7,7 @@ let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; }
 // one line is its name; more than one begins with a name, and all of it stands below
 is(written({ words: ' The hot water needs 5 minutes. ', kind: 'Skills', about: ['S1', 'S2', 'Boiler'], shut: 'NotForGuests', at: ['Cleaners'] }, 120), 'The hot water needs 5 minutes\n\n@Skills\n@S1\n@S2\n@Boiler\n@NotForGuests\n;@Cleaners');
 is(written({ words: 'Press the boiler twice. It jumps back on.\n\nIf it does not, call Bo.', kind: 'Skills', about: [], ends: '@HoldsUntil 2027-03-01', at: ['Cleaners', 'Homes'] }, 30), 'Press the boiler twice\n\nPress the boiler twice. It jumps back on.\n\nIf it does not, call Bo.\n\n@Skills\n@HoldsUntil 2027-03-01\n;@Cleaners\n;@Homes');
-// what is offered says something: five words or more that ask nothing, without the lines that only reference
+// what is offered says something: five words or more (@WordsAnUpdateNeedsToBeOfferedAsASkill) that ask nothing, without the lines that only reference
 is(['Done', 'All good, thank you!', 'Where is the key to the garage?', 'The vacuum is in the garage\n@S1', '@S1\n;@Cleaners'].map(tells), ['', '', '', 'The vacuum is in the garage', '']);
 // a review holds the fields of the connection that brought it in, and is titled by it: what is left is what the guest wrote
 is([guestSaid('4 out of 10 · Airbnb review\n@GuestReviews 12\n@Rating 4\n\n[← 2027-01-01 05:44 UTC · Guest · Airbnb review]\nGood place\nThe shower was cold.'), guestSaid('The shower was cold')], ['Good place\nThe shower was cold.', 'The shower was cold']);

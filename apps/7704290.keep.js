@@ -21,7 +21,7 @@ const mench = require('../interactions'), spaces = require('../spaces'), { REPLY
 const Sx = require('../say');
 const memory = require('../memory');
 const { begins } = require('./3897375.said'), { leads, quiet } = require('./3541686.remember');
-const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', words: 'CharactersInHowASkillAnswers', things: 'EntitiesToldOfAnIntent', offers: 'UpdatesOfferedAsSkills', lately: ['DaysAnUpdateIsOfferedAsASkill', 86400000] });
+const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', words: 'CharactersInHowASkillAnswers', things: 'EntitiesToldOfAnIntent', offers: 'UpdatesOfferedAsSkills', lately: ['DaysAnUpdateIsOfferedAsASkill', 86400000], tells: 'WordsAnUpdateNeedsToBeOfferedAsASkill' });
 const N = Number, BORN = { skill: 'Skill', idea: 'ProposedSkill', shut: 'NotForGuests', from: 'SkillKeptFrom', passed: 'NotWorthKeeping', todo: 'todo', app: 'tasks' };
 const low = h => String(h ?? '').replace(/^[@#]/, '').trim().toLowerCase(), REF_LINE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_.]+([ \t].*)?$/;
 /** A text in one line, without the sign a name leaves off: what two texts that say the same have alike. Pure @param {any} s */
@@ -33,9 +33,9 @@ function written({ words, kind, about, shut = '', ends = '', at }, most) {
   const all = words.trim(), name = begins(all, most);
   return [name, ...(name === flat(all) ? [] : ['', all]), '', '@' + kind, ...about.map(h => '@' + h), ...(shut ? ['@' + shut] : []), ...(ends ? [ends] : []), ...at.map(h => ';@' + h)].join('\n');
 }
-/** Whether what somebody wrote under a task may be worth keeping: five words or more that ask nothing. What only references something says nothing. Pure @param {string} text @returns {string} its words, or '' */
+/** Whether what somebody wrote under a task may be worth keeping: as many words as @WordsAnUpdateNeedsToBeOfferedAsASkill says, or more, that ask nothing. What only references something says nothing. Pure @param {string} text @returns {string} its words, or '' */
 function tells(text) {
-  const words = String(text || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').trim(); return !/[?？]\s*$/.test(words) && (words.match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || []).length > 4 ? words : '';
+  const words = String(text || '').split('\n').filter(l => !REF_LINE.test(l)).join('\n').trim(); return !/[?？]\s*$/.test(words) && (words.match(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu) || []).length >= MOST.tells ? words : '';
 }
 
 /** What a guest wrote in what a connection brought in, such as a review: without the fields it holds, its title and the line that says when and from where it came (3900164.pmsimport.js), which are the connection's. Pure @param {string} text */

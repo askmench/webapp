@@ -13,7 +13,7 @@
    the words that were quoted to it and not the conversation they are from. Who wrote them is not said in it, since a guest's name is not everybody's to know: the booking says it to whoever may read it there. */
 const mench = require('../interactions'), spaces = require('../spaces'), { REPLY, MENTION, INCLUDES_ANY, INCLUDE } = require('../ids');
 const Sx = require('../say');
-const N = Number, MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAnAnswer' });
+const N = Number, MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAnAnswer', home: 'CharactersOfAHomeInTheTitleOfATask' });
 
 /** What a message says first, in at most so many letters: whole sentences from the first of three words or more on ("Hi Maya!" says nothing yet), as many as fit, or the beginning of that one. Pure
     @param {string} words @param {number} most */
@@ -25,8 +25,8 @@ function begins(words, most) {
 }
 /** The words of the task, a line for each thing it names. Pure @param {{ words: string, home?: { h: string, t: string } | null, stay?: string, message: string }} m @param {number} most */
 const written = ({ words, home = null, stay = '', message }, most) => {
-  const title = begins(words, home ? most - Math.min(40, home.t.length) - 2 : most), quote = String(words || '').trim().split('\n').map(l => ('> ' + l.trim()).trimEnd());
-  return [(home ? home.t.slice(0, 40).trim() + ': ' : '') + title, '', ...(title === String(words || '').trim() ? [] : [...quote, '']), ...(home ? ['@' + home.h] : []), ...(stay ? ['@' + stay] : []), '+#' + message].join('\n');
+  const title = begins(words, home ? most - Math.min(MOST.home, home.t.length) - 2 : most), quote = String(words || '').trim().split('\n').map(l => ('> ' + l.trim()).trimEnd());
+  return [(home ? home.t.slice(0, MOST.home).trim() + ': ' : '') + title, '', ...(title === String(words || '').trim() ? [] : [...quote, '']), ...(home ? ['@' + home.h] : []), ...(stay ? ['@' + stay] : []), '+#' + message].join('\n');
 };
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   homes  3900242.homes.js

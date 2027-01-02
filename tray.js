@@ -61,6 +61,11 @@ module.exports = {
     // a run of a workflow that was stopped, and an AI job that was left, stand on lists of their own, apart from cancelled tasks (apps/5706747.js, apps/7888390.js)
     { handle: 'WorkflowRunStopped', name: 'Workflow Run Stopped', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list a run of a workflow stands on once it was stopped, or could not go on. One stopped earlier stands among the cancelled {tasks} still.' },
     { handle: 'AIJobLeft', name: 'AI Job Left', cover: 'far fa-circle-stop', under: [['WhatLinksSay']], bio: 'The list the plan of an AI job stands on once whoever asked for it left it. One left earlier stands among the cancelled {tasks} still.' },
+    // where a task is opened and where a check is somebody's own (apps/3897375.opened.js, apps/3897375.js), and two numbers of apps/7704290.keep.js and apps/3897375.said.js: all four stood typed there
+    { handle: 'WhereATaskIsOpened', name: 'Where {a Task} Is Opened', cover: 'far fa-eye', under: [['TasksMenus', 90]], named: 'tasks', bio: 'The {apps} in which a view of {a task} counts as opening it, by which its window says who opened it. A view written in any other, such as on a page that only lists it, passed it. Place {an app} here, and what is opened there counts too.' },
+    { handle: 'WhereACheckIsYourOwn', name: 'Where a Check in {Tasks} Is Your Own', cover: 'far fa-stopwatch', under: [['TasksMenus', 91]], named: 'tasks', bio: 'The {apps} in which somebody checks a step of {a task} themselves, so that the first check can start their clock. What is checked through any other {app} starts none.' },
+    { handle: 'WordsAnUpdateNeedsToBeOfferedAsASkill', name: 'Words an Update Needs to Be Offered as {a Skill}', cover: 'far fa-hashtag', under: [['IntentLimits', 131, '5']], bio: 'How many words what somebody wrote under {a task} about a home has at least, to be offered to be kept as {a skill}.' },
+    { handle: 'CharactersOfAHomeInTheTitleOfATask', name: 'Characters of a Home in the Title of {a Task}', cover: 'far fa-hashtag', under: [['IntentLimits', 132, '40']], bio: 'How many characters of what a home is called stand at most before the title of {a task} that is made from a message.' },
     // which apps say in At Work how many things wait in them (apps/7887041.js)
     { handle: 'AppsThatWaitInAtWork', name: 'Apps That Wait in At Work', cover: 'far fa-hourglass-half', under: [['Menus']], named: 'AtWork', bio: 'The {apps} whose number of waiting things is a line of {At Work}, in this order. Place {an app} here, and what waits in it shows there too, where it has such a number.' },
     // what Today (apps/7970729.js) says of a day that is over
@@ -180,6 +185,8 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [
     ...genie.links,
+    // the apps that stood typed in apps/3897375.opened.js and apps/3897375.js
+    ['WhereATaskIsOpened', 'tasks', 1], ['WhereATaskIsOpened', 'Post', 2], ['WhereATaskIsOpened', 'API', 3], ['WhereACheckIsYourOwn', 'tasks', 1], ['WhereACheckIsYourOwn', 'API', 2],
     // the three that stood typed in apps/7887041.js
     ['AppsThatWaitInAtWork', 'GenieAI', 1], ['AppsThatWaitInAtWork', 'ContextServer', 2], ['AppsThatWaitInAtWork', 'FactCheck', 3],
     // the homes of a day in their order can stand in an App Menu too (apps/11663436.onphone.js)
