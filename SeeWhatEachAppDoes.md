@@ -3228,7 +3228,7 @@ What a rule of Listing Studio asks can be made into a task, with a step for each
 
 - @Loops 3600
 
-#FinishWhatWasAskedOfAListing @JobListingTasks
+#FinishWhatWasAskedOfAListing @JobListingTasks @ListingStudio @tasks
 
 ### Look at what was reported
 
