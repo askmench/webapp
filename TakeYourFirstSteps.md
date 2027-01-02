@@ -70,3 +70,14 @@ Every email says at its foot how to stop it, and one press does. The foot of @At
 There you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your tasks of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no AI model, and stays away on a day with nothing to say.
 
 #ChooseWhatMenchEmailsYou @Messages
+
+## Swipe through what everybody knows
+
+Countries, cities, animals, dishes, films, companies: each stands on Mench once, with what is known of it. Open such a list, or a place, and each thing in it fills your screen: its picture, its first facts, and what people wrote about it. The landmarks of the world, for one: https://mench.com/slide/@Landmarks
+
+- Swipe up for the next one, and down to go back. You come back to the one you stopped at.
+- Press a name on it, such as its country, and you go on from there. Going back leads to the one you left.
+- Follow it, ask an AI model of yours about it, or write what you know of it yourself. What you write stands with it from then on.
+- The page of every such list, place or company has a button for this.
+
+#SwipeThroughWhatEverybodyKnows @slide @Encyclopedia

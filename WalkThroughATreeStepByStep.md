@@ -2,7 +2,7 @@
 
 An intent that leads on has a Start button. Press it, and one intent at a time fills the screen, over its photos and videos. The whole tree is there from the start, so no step makes you wait.
 
-- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped. Start over takes you to the first step again.
+- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped. Start over takes you to the first step again. At the end you are told that you are done, and under that you can begin another tree.
 - Where an intent asks something, you answer it there. One tap on an answer goes on by itself. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.

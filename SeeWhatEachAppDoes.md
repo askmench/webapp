@@ -223,7 +223,7 @@ Give Documents an intent, and it shows that intent and everything it leads to as
 
 An intent that leads on has a Start button. Press it, and one intent at a time fills the screen, over its photos and videos. The whole tree is there from the start, so no step makes you wait.
 
-- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped. Start over takes you to the first step again.
+- Go on with a swipe, an arrow key or the button, and back the same way. Leave whenever you like: you go on later where you stopped. Start over takes you to the first step again. At the end you are told that you are done, and under that you can begin another tree.
 - Where an intent asks something, you answer it there. One tap on an answer goes on by itself. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.
@@ -243,6 +243,10 @@ Slide fills the screen with one intent at a time. Its photo or its video lies be
 - Press a photo to see it whole, without the words. Press again, and they are back. Press a video to hold it, and again to let it go on. The sound is off until you turn it on.
 - An intent without a photo stands on the last one you passed, out of focus.
 - Every tree opens here from its Start button. The address /slide/ with a hashtag after it is a link to its first step, which you can send to anybody.
+- Entities go the same way: what stands in a list, such as the landmarks, or in a place, such as the cities of a country. A button on its page begins it, and so does /slide/ with its handle after it. Each shows its picture, its first facts and the newest intents about it. At its side you follow it, ask about it, write about it or open its page. Press a name on it to go on from there. Going back leads to the one you left.
+- You come back to where you stopped. Start over leads to the beginning.
+- When a tree or a list is over, it says so. Under that stand a few others you can begin. None begins by itself, and a form offers none.
+- /slide/ alone shows what there is to go through.
 
 #GoThroughATreeInPhotosAndVideos @slide
 
@@ -1922,6 +1926,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
+- Or drop a file on the page: a statement of your bank account, or the payout report of a channel, in CSV, Excel or OFX. It says what came in by it before anything is brought in, and you can say otherwise which column is which. Only what came in is kept, never the file, and the same file dropped twice brings in nothing twice.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
@@ -3097,7 +3102,7 @@ A key result can take its number by itself: how many bookings are cancelled, how
 
 #### Keep the facts of the world true
 
-What Mench says of countries, cities, companies and clubs came from Wikidata, where it goes on changing. Once a week the server goes round all of them and looks at those that were changed there since. A number that Wikidata has a newer one for, such as a population, is brought up to date where it moved a little. Anything else, such as a new chief executive, waits for a yes in @FactCheck. What is held against what stands in #KnowWhatWikidataMeans. It asks no AI model, and tells Wikidata nothing but which entries it looks at.
+What Mench says of countries, cities, companies and clubs came from Wikidata, where it goes on changing. Once a week the server goes round all of them and looks at those that were changed there since. A number that Wikidata has a newer one for, such as a population, is brought up to date by itself, but for one that moved so far that it may be a slip. Anything else, such as a new chief executive, waits for a yes in @FactCheck. What is held against what stands in #KnowWhatWikidataMeans. It asks no AI model, and tells Wikidata nothing but which entries it looks at.
 
 - @Loops 1800
 

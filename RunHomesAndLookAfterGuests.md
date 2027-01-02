@@ -921,6 +921,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
+- Or drop a file on the page: a statement of your bank account, or the payout report of a channel, in CSV, Excel or OFX. It says what came in by it before anything is brought in, and you can say otherwise which column is which. Only what came in is kept, never the file, and the same file dropped twice brings in nothing twice.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.

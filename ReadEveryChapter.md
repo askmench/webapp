@@ -179,6 +179,17 @@ There you can also ask for one email a day with what matters to you: what waits 
 
 #ChooseWhatMenchEmailsYou @Messages
 
+### Swipe through what everybody knows
+
+Countries, cities, animals, dishes, films, companies: each stands on Mench once, with what is known of it. Open such a list, or a place, and each thing in it fills your screen: its picture, its first facts, and what people wrote about it. The landmarks of the world, for one: https://mench.com/slide/@Landmarks
+
+- Swipe up for the next one, and down to go back. You come back to the one you stopped at.
+- Press a name on it, such as its country, and you go on from there. Going back leads to the one you left.
+- Follow it, ask an AI model of yours about it, or write what you know of it yourself. What you write stands with it from then on.
+- The page of every such list, place or company has a button for this.
+
+#SwipeThroughWhatEverybodyKnows @slide @Encyclopedia
+
 ## Write intents that lead somewhere
 
 An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
@@ -705,7 +716,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Search** (@Search): Search every entity and intent by words, exact phrases, handles and hashtags.
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
 - **Sheet** (@sheet): Opens an intent's answers as a table: one row for each member who walked it.
-- **Slide** (@slide): Go through intents one at a time, their photos and videos over the whole screen and everything else on top. Swipe up for the next one, and left and right among its photos.
+- **Slide** (@slide): Go through intents one at a time, their photos and videos over the whole screen and everything else on top. Swipe up for the next one, and left and right among its photos. What stands in a list or lies in a place is gone through the same way, such as the landmarks of the world.
 - **South Carolina Short-Term Rental Law** (@SouthCarolinaRentalLaw): The law of short-term rentals in South Carolina: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **South Dakota Short-Term Rental Law** (@SouthDakotaRentalLaw): The law of short-term rentals in South Dakota: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Stats** (@stats): Mench in numbers: how many interactions are active, how many are archived, and how many of the active ones are nodes and links.
