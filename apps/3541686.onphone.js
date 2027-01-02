@@ -10,7 +10,7 @@
    (`answer`, 3901682.phone.js). Done and pending are said the same way, and each line of the list says the number of that intent, so a phone takes the line out as somebody presses it: a mention of @PMSConversationDone by that first intent, or its being taken back. */
 const Sx = require('../say');
 const mench = require('../interactions');
-const { address, plain } = require('./3901682.pages');
+const { address, words: reads } = require('./3901682.pages');
 const TABS = ['pending', 'done', 'snoozed'], flat = s => String(s || '').replace(/\s+/g, ' ').trim();
 
 module.exports = async c => (c.a.thread ? one(c) : c.a.with ? talk(c, { handle: c.a.with }) : c.a.ai ? robots(c) : list(c));
@@ -25,7 +25,7 @@ async function talk(c, { handle, title, tabs }) {
   const h = String(handle).replace(/^@/, ''), [r, who, thing] = await Promise.all([c.read('messages/@' + h, { before: c.a.before }), c.more.whois(h), c.a.about ? c.more.thing(c.me, c.a.about) : null]), name = title || (who && who.name) || h, no = c.not(r, name); if (no) return { ...no, tabs }; if (!who || r.missing || r.kind !== 'ai') return { title: name, tabs, no: Sx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened") };
   const items = r.items || [], last = items[items.length - 1], rows = [], can = !!r.connected && !r.stops, agreed = can && await c.more.agreed(c.me), by = r.lent;
   for (const x of items) {
-    const words = x.type === 'act' ? '' : plain(x.text); if (words || (x.files || []).length) rows.push({ says: words, way: x.mine ? 'out' : 'in', who: x.mine ? undefined : x.by && x.by.name, when: c.ago(x.time) });
+    const words = x.type === 'act' ? '' : reads(x.text, x.known); if (words || (x.files || []).length) rows.push({ says: words, way: x.mine ? 'out' : 'in', who: x.mine ? undefined : x.by && x.by.name, when: c.ago(x.time) });
     for (const p of x.asked || []) { const open = p.can && (p.state === 'waiting' || p.stands === 'waiting'), with$ = { intent: x.id, n: p.n }; rows.push({ title: p.says, about: p.said || undefined, tone: open ? 'orange' : 'muted' }); if (open) rows.push({ does: { name: Sx('SayApprove', "Approve"), to: 'pms/act', with: { ...with$, approve: true }, main: true } }, { does: { name: Sx('SayDecline', "Decline"), to: 'pms/act', with: { ...with$, approve: false }, tone: 'red' } }); }
   }
   if (!rows.length && r.agent) { if (r.agent.about) rows.push({ words: r.agent.about, quiet: true }); if (agreed) for (const w of r.agent.asks || []) rows.push({ title: w, puts: w }); }
