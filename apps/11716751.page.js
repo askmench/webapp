@@ -17,9 +17,18 @@
   const sideAdd = () => { if (!sidesOn) return; if (!ME) return go(loginFor()); dialog(Tx('SayAddAView', "Add a view"), pic('EverySide', 'comments'), fl('sd_title', Tx('SayTheViewInALine13ne', "The view, in a line"), '<input class="field" id="sd_title" name="title" maxlength="' + longest('CharactersInAName') + '" autocomplete="off">') + fl('sd_words', Tx('SayWhatSpeaksForIt', "What speaks for it"), '<textarea class="field" id="sd_words" name="words" rows="4"></textarea>')
       + '<label class="adfor"><input type="checkbox" name="hold" value="1"' + (sidesOn.mine ? '' : ' checked') + '><span>' + Hx('SayIHoldItMyself', "I hold it myself") + '</span></label>' + (sidesOn.mine ? '<p class="hint">' + Hx('SayYouHoldOneViewOnAQuestionAtATimeIfYouHoldThi948a', "You hold one view on a question at a time. If you hold this one, it takes the place of the other.") + '</p>' : '') + dlgEnd(Tx('SayAddTheView', "Add the view")), { save: 'sideadd' }); };
   const sideSent = async b => { const r = await post('/api/everyside', { question: sidesOn.tag, ...b }).catch(() => null); if (!r || !r.ok) return (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); const d = $('dlg'); if (d && d.open) d.close(); render(); };
-  saves.sidehold = (form, d) => sideSent({ do: 'hold', view: form.dataset.view, why: d.get('why') });
+  // Which view somebody holds shows with the press: their name goes from the one to the other, with why, and the server is told behind it. `tag`: '' for none any more
+  function sideHeld(was, tag, why) {
+    const own = low((was.mine || {}).tag || ''), me = { handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover, mine: true, why };
+    return { ...was, mine: tag ? { tag, why } : undefined, views: was.views.map(v => { const on = low(v.tag) === low(tag), rest = v.holders.filter(h => !h.mine); return { ...v, n: v.n - (low(v.tag) === own ? 1 : 0) + (on ? 1 : 0), holders: on ? [me, ...rest] : rest }; }) };
+  }
+  function sideHolds(tag, why) {
+    const was = sidesOn, { tag: of, title, ...sides } = was, draw = s => { const box = document.querySelector('#main .sdall'); if (box && sidesOn.tag === of) box.outerHTML = sidesBar({ hashtag: of, title, sides: s }); }, now = sideHeld(sides, tag, why);
+    return atOnce({ on: 'views of/' + of, part: 'held', to: '/api/everyside', body: { question: of, ...(tag ? { do: 'hold', view: tag, why } : { do: 'leave' }) }, show: on => draw(on ? now : sides), yes: () => render() });
+  }
+  saves.sidehold = async (form, d) => { const why = String(d.get('why') || '').trim(), view = form.dataset.view; $('dlg').close(); sideHolds(view, why); };
   saves.sideadd = (form, d) => sideSent({ do: 'add', title: d.get('title'), words: d.get('words'), hold: !!d.get('hold') });
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-sdhold], [data-sdadd], [data-sdleave]'); if (!b) return; e.preventDefault(); const d = b.dataset; if (d.sdhold) return sideHold(d.sdhold); if (d.sdadd) return sideAdd();
-    if (await sure(Tx('SayNoLongerHoldThisView68e4', "No longer hold this view?"), Tx('SayNoLonger', "No longer"), Tx('SayYourNameAndYourReasonNoLongerStandBesideItTh53m2', "Your name and your reason no longer stand beside it. The history of {Mench} keeps that they did."))) { const no = await sideSent({ do: 'leave' }); if (no) toast(no); }
+    if (await sure(Tx('SayNoLongerHoldThisView68e4', "No longer hold this view?"), Tx('SayNoLonger', "No longer"), Tx('SayYourNameAndYourReasonNoLongerStandBesideItTh53m2', "Your name and your reason no longer stand beside it. The history of {Mench} keeps that they did."))) sideHolds('', '');
   });

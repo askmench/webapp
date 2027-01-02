@@ -35,7 +35,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-hostanswers]'); if (!b || b.disabled) return;
     if (!(await sure(Tx('SayLetGenieWriteAnAnswerToEachGuest3619', "Let {Genie} write an answer to each {guest}?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayEachMessageOfAGuestIsThenOneQuestionToYourAI28n3', "Each {message} of {a guest} is then one question to your {AI model}, paid on your own key. The answer waits for you, and nothing is sent by itself. {AI Settings} turns it off again."), true))) return;
-    b.disabled = true; const r = await post('/api/ai/feature', { feature: 'GenieGuestReplies', to: '' }).catch(() => null); b.disabled = false; if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); toast(Tx('SayGenieAnswersFromNowOn', "{Genie} answers from now on")); render();
+    goneTell(b, { to: '/api/ai/feature', body: { feature: 'GenieGuestReplies', to: '' }, says: Tx('SayGenieAnswersFromNowOn', "{Genie} answers from now on") });
   });
   views.firststeps = async () => {
     document.title = W('FirstSteps') + ' | ' + SITE.name;

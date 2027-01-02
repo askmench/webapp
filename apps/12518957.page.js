@@ -1,7 +1,7 @@
   /* Fact Check (apps/12518957.js): what people, AI models and the weekly check propose that entities say, with a yes and a no to it, and how complete each list is. What waits comes with every line ticked, so one press takes a
      page of it, without those somebody took the tick off. A list shows how many of it say which fact, and whoever may has an AI model of theirs look up what is missing. What waits at one entity stands on its own page as well (fcWaits), and
      whoever may not change one proposes what it should say from its dropdown (factProposeOpen). */
-  const fc = { view: '', list: '', of: '', field: '', data: null, off: new Set(), after: 0, poll: 0, busy: false };      // (off: the lines that had their tick taken off; of and field: what waits in one list, and of one fact)
+  const fc = { view: '', list: '', of: '', field: '', data: null, off: new Set(), after: 0, poll: 0 };      // (off: the lines that had their tick taken off; of and field: what waits in one list, and of one fact)
   narrows('factcheck', { in: fc, keys: { view: { wide: null, is: v => menuChoices('FactCheckViews').some(e => e.key === v) }, list: { wide: null, is: v => /^\w{1,80}$/.test(v) }, of: { is: v => /^\w{1,80}$/.test(v), says: v => Tx('SayInOneList6fof', "In one list: {}", fcListName(v)) }, field: { is: v => /^\w{1,80}$/.test(v), says: v => Tx('SayOfOneFact4ny4', "Of one fact: {}", v) } } });
   const fcListName = h => ((fc.data && fc.data.choices) || []).filter(l => low(l.handle) === low(h)).map(l => l.name)[0] || h;
   const fcAt = more => appPath('factcheck') + (Object.entries(more).filter(x => x[1]).map(([k, v]) => k + '=' + plainly(v)).join('&').replace(/^(?=.)/, '?'));
@@ -47,9 +47,13 @@
   function fcLater() { clearTimeout(fc.poll); const d = fc.data; if (d && (d.preparing || (d.looking && !d.looking.done))) fc.poll = setTimeout(() => { if (document.querySelector('.fcpage')) fcAgain(); }, d.preparing ? 2500 : 5000); }
   views.factcheck = async () => { document.title = W('FactCheck') + ' | ' + SITE.name; fc.after = 0; fc.off.clear(); const r = await fcAsk(); if (r && r.signin) return signInFirst(); fc.data = r; setTimeout(fcLater); return fcHtml(); };
 
-  async function fcDecide(yes, ids, then) {
-    if (fc.busy || !ids.length) return; fc.busy = true; const r = await post('/api/factcheck', { do: 'decide', [yes ? 'yes' : 'no']: ids }).catch(() => null); fc.busy = false; if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    toast(yes ? (r.taken === 1 ? Tx('SayTaken', "Taken") : Tx('SayAreTaken8hhs', "{} are taken", n(r.taken))) : Tx('SayNotTakenAndNotProposedAgain55vv', "Not taken, and not proposed again")); return then();
+  // What is taken or not leaves the page with the press, the list and the page of one entity alike, and the server is told behind it. `then`: what is read again once it is written
+  function fcDecide(yes, ids, then) {
+    if (!ids.length) return; const its = new Set(ids), d = fc.data, had = d && d.rows, at = had && had.length - had.filter(x => !its.has(x.id)).length;
+    return atOnce({ on: 'facts', quiet: true, to: '/api/factcheck', body: { do: 'decide', [yes ? 'yes' : 'no']: ids }, show: on => {
+      for (const id of ids) for (const b of document.querySelectorAll('[data-fcone][data-id="' + id + '"]')) b.closest('li').hidden = on;
+      if (had && fc.data === d && document.querySelector('.fcpage')) { Object.assign(d, { rows: on ? had.filter(x => !its.has(x.id)) : had, n: d.n && d.n + (on ? -at : at) }); fcDraw(); } },
+      yes: r => { toast(yes ? (r.taken === 1 ? Tx('SayTaken', "Taken") : Tx('SayAreTaken8hhs', "{} are taken", n(r.taken))) : Tx('SayNotTakenAndNotProposedAgain55vv', "Not taken, and not proposed again")); if (!untold('facts')) then(); } });
   }
   document.addEventListener('change', e => {
     const t = e.target.closest('[data-fctick]'); if (t) { const id = Number(t.dataset.fctick); if (t.checked) fc.off.delete(id); else fc.off.add(id); const y = window.scrollY; fcDraw(); window.scrollTo(0, y); const again = document.querySelector('[data-fctick="' + id + '"]'); if (again) again.focus({ preventScroll: true }); return; }
@@ -61,7 +65,7 @@
     if (b.dataset.fcafter !== undefined) { fc.after = Number(b.dataset.fcafter); fc.off.clear(); await fcAgain(); return window.scrollTo(0, 0); }
     if (b.dataset.fclook) return fcLookUp(b.dataset.fclook);
     if (b.dataset.fcone) return fcDecide(b.dataset.fcone === 'yes', [Number(b.dataset.id)], render);
-    const ids = fc.data.rows.map(x => x.id).filter(id => !fc.off.has(id)); b.disabled = true; await fcDecide(b.dataset.fcdo === 'yes', ids, async () => { fc.off.clear(); fc.after = 0; await fcAgain(); window.scrollTo(0, 0); }); if (b.isConnected) b.disabled = false;
+    const ids = fc.data.rows.map(x => x.id).filter(id => !fc.off.has(id)); fc.off.clear(); fc.after = 0; fcDecide(b.dataset.fcdo === 'yes', ids, fcAgain); window.scrollTo(0, 0);
   });
   async function fcLookUp(field) { const r = await post('/api/factcheck', { do: 'look', list: fc.data.list.handle, field }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return fcAgain(); }
   document.addEventListener('submit', e => { const f = e.target.closest('#fcother'); if (!f) return; e.preventDefault(); if (f.elements.field.value) fcLookUp(f.elements.field.value); });

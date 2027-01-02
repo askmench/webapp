@@ -79,9 +79,7 @@
     if (untr) { e.preventDefault(); Object.assign(inTr, { to: null, map: {} }); chatState.drop = ''; return talkDraw(); }
     const only = t.closest('[data-inonly]'); if (only) { e.preventDefault(); chatState.only = only.dataset.inonly; chatState.drop = ''; talkDraw(); return render(); }      // (of what is here already at once, and then of all that was said)
     const prim = t.closest('[data-inprimary]');
-    if (prim) { e.preventDefault(); prim.disabled = true; const r = await post('/api/inbox/primary', { language: prim.dataset.inprimary }).catch(() => null);
-      if (!r || !r.ok) { prim.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      inLangs.got = null; toast(Tx('SayIsYourPrimaryLanguageNow6222', "{} is your primary language now", r.primary.name)); return render(); }
+    if (prim) { e.preventDefault(); return void atOnce({ on: 'language', part: 'primary', quiet: true, to: '/api/inbox/primary', body: { language: prim.dataset.inprimary }, show: on => { prim.hidden = on; }, yes: r => { inLangs.got = null; toast(Tx('SayIsYourPrimaryLanguageNow6222', "{} is your primary language now", r.primary.name)); render(); } }); }
     if (to) { e.preventDefault(); return inTranslate(to.dataset.tag, to.dataset.intrto); }
     if (sum) {
       e.preventDefault(); if (sum.disabled) return; sum.disabled = true; toast(Tx('SaySummarizing1de5', "Summarizing…"));

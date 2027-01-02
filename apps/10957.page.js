@@ -87,17 +87,17 @@
     const on = e.target; if (!on.closest) return; const add = on.closest('[data-supadd]'), has = on.closest('[data-suphas]'), ask = on.closest('[data-supask]'), take = on.closest('[data-suptake]'), skill = on.closest('[data-supskill]'), b = on.closest('[data-supyes], [data-supno]'); if (!add && !has && !ask && !take && !skill && !b) return; e.preventDefault(); e.stopPropagation();
     if (add) return supGive(add.dataset.supadd); if (has) return supHas(has.dataset.power, has.dataset.suphas); if (ask) return supAsk({ power: ask.dataset.supask, space: ask.dataset.space });
     if (skill) { const e = sup.r.powers.find(x => String(x.id) === skill.dataset.supskill), d = $('dlg'); if (d && d.open) { d.dataset.dirty = ''; d.close(); } return late('guAdd', 'skill', { handle: e.handle, name: e.name, power: true, whose: supWhose(e) }); }
-    if (take) { if (!(await sure(Tx('SayTakeBackFrom4c7b', "Take {} back from {}?", take.dataset.of, take.dataset.name), Tx('SayTakeItBack', "Take it back"), Tx('SayWhatTheyDidWithItStaysAsItIs0txt', "What they did with it stays as it is.")))) return; const r = await post('/api/superpowers', { do: 'take', power: take.dataset.power, link: take.dataset.suptake }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); const d = $('dlg'); if (d && d.open) { d.dataset.dirty = ''; d.close(); } toast(Tx('SayTakenBack', "Taken back")); return render(); }
-    const yes = b.dataset.supyes !== undefined, all = [...b.closest('.supwait').querySelectorAll('button')]; if (all.some(x => x.disabled)) return; for (const x of all) x.disabled = true;
-    const r = await post('/api/superpowers', { do: 'answer', ask: b.dataset.ask, yes, first: b.dataset.supyes === 'first' }).catch(() => null); if (!r || (!r.ok && !r.state)) { for (const x of all) x.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-    toast(r.ok ? (yes ? Tx('SayYes', "Yes") : Tx('SayNo', "No")) : r.error, r.into ? '/' + r.into : undefined, r.into ? Tx('SayOpenIt', "Open it") : undefined); const y = window.scrollY; await render(); window.scrollTo(0, y);
+    if (take) { if (!(await sure(Tx('SayTakeBackFrom4c7b', "Take {} back from {}?", take.dataset.of, take.dataset.name), Tx('SayTakeItBack', "Take it back"), Tx('SayWhatTheyDidWithItStaysAsItIs0txt', "What they did with it stays as it is.")))) return; const d = $('dlg'), its = document.querySelector('.sup [data-suphas="' + CSS.escape(take.dataset.suptake) + '"]'); if (d && d.open) { d.dataset.dirty = ''; d.close(); }
+      return void goneTell((its && its.closest('.supone')) || take, { to: '/api/superpowers', body: { do: 'take', power: take.dataset.power, link: take.dataset.suptake }, says: Tx('SayTakenBack', "Taken back") }); }
+    // the answer stands in the place of the buttons, and what came of it is read again behind it
+    const yes = b.dataset.supyes !== undefined, said = yes ? Tx('SayYes', "Yes") : Tx('SayNo', "No"), again = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
+    return void atOnce({ on: 'superpower asked for/' + b.dataset.ask, quiet: true, to: '/api/superpowers', body: { do: 'answer', ask: b.dataset.ask, yes, first: b.dataset.supyes === 'first' },
+      show: is => { for (const box of new Set([...document.querySelectorAll('.supwait [data-ask="' + CSS.escape(b.dataset.ask) + '"]')].map(x => x.closest('.supwait')))) { for (const x of box.querySelectorAll('button')) x.hidden = is; const had = box.querySelector('[data-supsaid]'); if (had) had.remove(); if (is) box.insertAdjacentHTML('beforeend', '<b data-supsaid>' + esc(said) + '</b>'); } },
+      yes: r => { toast(said, r.into ? '/' + r.into : undefined, r.into ? Tx('SayOpenIt', "Open it") : undefined); again(); }, no: r => { if (r && r.state) again(); return false; } });      // (somebody else answered before: what they said is there then)
   }, true);
   document.addEventListener('toggle', e => { const d = e.target.matches && e.target.matches('.sup details[data-opg]') ? e.target : null; if (d) supSeen[d.open ? 'add' : 'delete'](d.dataset.opg); }, true);
-  document.addEventListener('change', async e => {
+  document.addEventListener('change', e => {
     if (e.target.id === 'suphow') e.target.closest('label').querySelector('small').textContent = supHowSays(e.target.value);
     const s = e.target.matches && e.target.matches('.sup select[data-opento]') ? e.target : null; if (!s) return;
-    const said = s.closest('li').querySelector('.opsay a').textContent, to = s.options[s.selectedIndex].text; let r = null, why = ''; s.disabled = true;
-    try { r = await post('/api/superpowers', { action: s.dataset.opento, who: s.value }); } catch (err) { why = err.message; }
-    if (!r || !r.ok) { s.value = s.dataset.was; s.disabled = false; return toast((r && r.error) || why || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-    toast(said + ': ' + to); render();
+    flipTell(s, { to: '/api/superpowers', body: c => ({ action: s.dataset.opento, who: c.now }), says: s.closest('li').querySelector('.opsay a').textContent + ': ' + s.options[s.selectedIndex].text });
   });
