@@ -60,9 +60,10 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
   async function propose(run, site, by, list) {
     const k = await ready(), said = list.map(x => ({ ...x, of: N(x.of), says: sayOf(N(x.under), x.value, N(x.under) === k.bio), instead: N(x.instead) || 0 })), ofs = [...new Set(said.map(x => x.of))]; if (!ofs.length) return [];
     const own = said.filter(x => own$(k, N(x.under))).map(x => x.of), now = new Map((own.length ? await mench.entities(run, { id: [...new Set(own)] }, 'id, name, cover, bio') : []).map(u => [N(u.id), u])), asIs = x => own$(k, N(x.under)) && x.says === sayOf(N(x.under), (now.get(x.of) || {})[own$(k, N(x.under))], true);      // (a name or a picture it has already)
+    const names = await naming(), words = said.filter(x => names.has(N(x.under)) && x.value && !TIE.test(x.value)), itself = new Set(words.length ? (await facts.called(run, words.map(x => x.value))).map(c => c.id + ' ' + tidy(c.says).toLowerCase()) : []);      // (the maker of Expedia is Expedia Group, and so it is called itself: nothing is said of itself by itself)
     const had = await mench.links(run, { entity_type: INCLUDE, alone: true, entity_out: ofs, entity_in: [...new Set([k.waits, k.no, ...said.map(x => N(x.under)).filter(Boolean)])] }, 'l.entity_in, l.entity_out, l.value, l.num'), is = new Set(had.map(l => [l.entity_in, l.entity_out, String(l.value || '') || '#' + N(l.num)].join(' '))), out = [];
     for (const x of said) {
-      const key = x.says || '#' + x.instead; if (!x.of || (!x.says && !x.instead) || asIs(x) || is.has([k.waits, x.of, key].join(' ')) || is.has([k.no, x.of, key].join(' ')) || (x.under && had.some(l => N(l.entity_in) === N(x.under) && N(l.entity_out) === x.of && String(l.value || '') === String(x.value || '')))) { out.push(0); continue; }
+      const key = x.says || '#' + x.instead; if (!x.of || (!x.says && !x.instead) || asIs(x) || itself.has(x.of + ' ' + tidy(x.value).toLowerCase()) || is.has([k.waits, x.of, key].join(' ')) || is.has([k.no, x.of, key].join(' ')) || (x.under && had.some(l => N(l.entity_in) === N(x.under) && N(l.entity_out) === x.of && String(l.value || '') === String(x.value || '')))) { out.push(0); continue; }
       is.add([k.waits, x.of, key].join(' ')); const id = await mench.write(run, site, by, INCLUDE, { entity_in: k.waits, entity_out: x.of, value: x.says || null, num: x.instead || null }); out.push(id);
       if (k.source && WEB.test(String(x.source || ''))) await mench.write(run, site, by, INCLUDE, { entity_in: k.source, entity_out: x.of, value: x.source, num: id });
     }
@@ -146,7 +147,8 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
         const its = own$(k, x.under); if (its) { u[its] = x.value; await put(ENTITY, { entity_in: u.id, replaces: u.version, value: mench.entityOf({ handle: u.handle, name: u.name, cover: u.cover, bio: u.bio }) }); u.version = (await mench.entities(run, { id: u.id }, 'version'))[0].version; await back([id]); taken++; continue; }
         let { under, value } = x;
         if (names.has(under) && value && !TIE.test(value)) {                                              // a fact that names somebody or something Mench does not know by an entity yet: the one of that name, or a new one
-          const at = await among(under), [one] = await settle(run, site, { by: N(me.id), me, names: [{ name: value, kind: at.person ? 'Person' : '' }], people: 'any', hand: true }); if (!one || N(one.id) === N(u.id)) { left++; continue; }
+          const at = await among(under), [one] = await settle(run, site, { by: N(me.id), me, names: [{ name: value, kind: at.person ? 'Person' : '' }], people: 'any', hand: true }); if (!one) { left++; continue; }
+          if (N(one.id) === N(u.id)) { await back([id]); taken++; continue; }                             // it goes by that name itself
           if (one.made && at.id && !at.person) await put(INCLUDE, { entity_in: at.id, entity_out: N(one.id) }); value = '@' + under; under = N(one.id);
         }
         const [is] = await mench.links(run, { entity_type: INCLUDE, alone: true, entity_in: under, entity_out: u.id, value: value || mench.NONE }, 'id'); if (is) { await back([id, ...(old && N(old.id) !== N(is.id) ? [N(old.id)] : [])]); taken++; continue; }
