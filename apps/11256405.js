@@ -9,8 +9,8 @@
 
    The airports, the sights and the universities are on Mench with the place they stand at (@Coordinates), so the nearest are found without asking anybody. How well known each is their list says too, and one that is far better known comes before one that is
    a little nearer, and whatever falls far behind the first is left out: an airfield beside the airport (`chosen`). What is missing is asked of OpenStreetMap, whose map anybody may use (ODbL, its makers are named
-   wherever it is shown), at one of two that answer questions of it for everybody, the second where the first does not. Where neither does, as on a day when many ask, Photon is asked, a search of the same map that says what is nearest to a point (`corners`). Where that does not either, what Mench holds itself is written
-   meanwhile, and the rest is asked for at the next turn. None of them is ever told where a home is: the two are asked for everything of these kinds in a box some kilometers wide, and Photon for what is around a corner of a grid of half a kilometer, both the same for everybody. What is nearest is worked out here.
+   wherever it is shown), at one of three that answer questions of it for everybody, the next where one does not. Where none does, as on a day when many ask, Photon is asked, a search of the same map that says what is nearest to a point (`corners`). Where that does not either, what Mench holds itself is written
+   meanwhile, and the rest is asked for at the next turn. None of them is ever told where a home is: the three are asked for everything of these kinds in a box some kilometers wide, and Photon for what is around a corner of a grid of half a kilometer, both the same for everybody. What is nearest is worked out here.
 
    A place that is near some home becomes an entity of its own, in the list of its kind, with its address at OpenStreetMap (@PlaceOnOpenStreetMap), so the same store is one entity for every home around it. What is near a home is a fact that names it: a link from the place to the
    home that says @Nearby, whose place among the links is how far it is, in meters. So the page of a home says it, a question by the links finds it (apps/7256.links.js), and Genie AI, its phone and the page of a guest's stay tell it (`told`).
@@ -20,7 +20,7 @@
 const mench = require('../interactions'), together = require('../together'), outbound = require('../outbound'), entities = require('../entities'), { createHash } = require('crypto');
 const { idsOf } = require('../born'), { made } = require('../memory'), { INCLUDE, ENTITY, LOCATE_ENTITY } = require('../ids');
 const Sx = require('../say');
-const N = Number, MAPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'], PHOTON = 'https://photon.komoot.io/reverse', AGENT = { 'user-agent': 'Mench/1.0 (https://mench.com/about)' }, DAY = 86400000, CELL = 0.02, EDGE = 0.03, STEP = 0.005, TYPES = ['node', 'way', 'relation'], BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
+const N = Number, MAPS = ['https://overpass-api.de/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter', 'https://overpass.private.coffee/api/interpreter'], PHOTON = 'https://photon.komoot.io/reverse', AGENT = { 'user-agent': 'Mench/1.0 (https://mench.com/about)' }, DAY = 86400000, CELL = 0.02, EDGE = 0.03, STEP = 0.005, TYPES = ['node', 'way', 'relation'], BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const MOST = require('../numbers')({ days: 'DaysBetweenLooksAround', boxes: 'BoxesLookedAroundAtOnce' });
 const BORN = ['Nearby', 'LookedForNearHomes', 'LookedAround', 'PlaceOnOpenStreetMap', 'Coordinates', 'PMSLatitude', 'PMSLongitude', 'PMSActive'];
 
@@ -37,7 +37,7 @@ const cellOf = at => at.map(x => (Math.floor(x / CELL) * CELL).toFixed(2)).join(
 const questionOf = (kinds, cell) => `[out:json][timeout:50];(${[...new Set(kinds.flatMap(k => k.tags.map(t => `nwr["${t[0]}"="${t[1]}"]["name"](${boxOf(cell)});`)))].join('')});out center tags 2000;`;
 /** The corner of a finer grid a point lies at, up to some hundred meters from it. Pure @param {number[]} at */
 const cornerOf = at => at.map(x => (Math.round(x / STEP) * STEP).toFixed(3)).join(',');
-/** What Photon said around one, in the words the two others have for it. Pure @param {any} data */
+/** What Photon said around one, in the words the three others have for it. Pure @param {any} data */
 const elementsOf = data => ((data && data.features) || []).flatMap((/** @type {any} */ f) => { const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [], type = TYPES.find(t => t[0].toUpperCase() === p.osm_type); return type && p.osm_id && c.length === 2 ? [{ type, id: p.osm_id, lat: c[1], lon: c[0], tags: { [p.osm_key]: p.osm_value, name: p.name, 'addr:street': p.street } }] : []; });
 /** What came back: [{ of: 'node/123', num, at, name, street, kind }]. Pure @param {any} data @param {any[]} kinds */
 function placesOf(data, kinds) {
@@ -95,7 +95,7 @@ module.exports = ({ q, pool, site, freeHandle, ask = /** @type {any} */ (outboun
     // what Mench holds itself: where each airport, each sight stands
     const own = k.kinds.filter((/** @type {any} */ x) => !x.tags.length), mapped$ = k.kinds.filter((/** @type {any} */ x) => x.tags.length), held = new Map(own.map((/** @type {any} */ x) => [x.id, /** @type {any[]} */ ([])]));
     for (const r of own.length ? await q(`SELECT l.entity_in AS kind, l.entity_out AS id, l.num AS place, coalesce(nullif(u.name, ''), u.handle) AS name, c.value FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out JOIN mench.active_links c ON c.entity_out = l.entity_out AND c.entity_in = $2 AND c.entity_type = ${INCLUDE} WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = ${INCLUDE} AND ${BARE}`, [own.map((/** @type {any} */ x) => x.id), k.Coordinates]) : []) { const at = pointOf(r.value); if (at) /** @type {any[]} */ (held.get(N(r.kind))).push({ id: N(r.id), name: r.name, at, known: knownBy(r.place) }); }
-    const cells = [...new Set(due.map(h => h.cell))].slice(0, MOST.boxes), near = (/** @type {any} */ h, /** @type {any[]} */ kinds, /** @type {any[]} */ found) => kinds.flatMap(kind => nearest(h.at, kind.tags.length ? found.filter(x => x.kind === kind.id) : held.get(kind.id) || [], kind)); let looked = 0, wrote = 0, fresh = 0, silent = '', shut = '';      // (shut: why neither of the two that read a box answered, at this turn)
+    const cells = [...new Set(due.map(h => h.cell))].slice(0, MOST.boxes), near = (/** @type {any} */ h, /** @type {any[]} */ kinds, /** @type {any[]} */ found) => kinds.flatMap(kind => nearest(h.at, kind.tags.length ? found.filter(x => x.kind === kind.id) : held.get(kind.id) || [], kind)); let looked = 0, wrote = 0, fresh = 0, silent = '', shut = '';      // (shut: why none of the three that read a box answered, at this turn)
     for (const [i, cell] of cells.entries()) {
       if (i && mapped$.length && !shut) await rest();
       const its = due.filter(h => h.cell === cell); let said = shut ? { data: null, why: shut } : mapped$.length ? await around(questionOf(mapped$, cell)) : { data: null, why: '' };
