@@ -2232,8 +2232,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   async function edited(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && { any: got.any, none: got.none, listings: got.listings.map(l => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
   // For Listing Studio (apps/7970733.js): the photos of those listings, in their order, each by its address: Map(handle → [url]), and the channels there are (channelKeys)
   async function shown(me, { wait } = {}) {
-    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { photos: new Map(), channels: new Map() }; const its = got.listings.filter(l => !l.off), said = await fieldsOf(got.st, its.map(l => l.id), ['Pictures']);
-    return { photos: new Map(its.map(l => [l.h, String(said.get(l.id).Pictures || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//.test(x))])), channels: await channelKeys(got.st) };
+    const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { photos: new Map(), channels: new Map(), at: new Map() }; const its = got.listings.filter(l => !l.off), said = await fieldsOf(got.st, its.map(l => l.id), ['Pictures']);
+    return { photos: new Map(its.map(l => [l.h, String(said.get(l.id).Pictures || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//.test(x))])), channels: await channelKeys(got.st), at: new Map(its.map(l => [l.h, { id: l.id, spaces: sharedWith(got.r, got.mine.get(l.id)) }])) };      // (at: the number of each, and the spaces it is in)
   }
   // For Home File (apps/7970731.js): the listings whose settings this member may change, what ties them as one rental, and what is linked to them under `entities`, the oldest first
   async function marked(me, entities, { wait } = {}) {

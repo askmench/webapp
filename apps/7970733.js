@@ -8,9 +8,12 @@
      a score    of the points of the rules that ask something of a listing on a channel, the share it has. That of a listing is the average of its channels, and the one beside the tab that of all of them
      first      what brings the most points, over the channels it brings them on
 
-   It writes nothing itself: a title and the words are changed as every listing is (the Editor, apps/3900242.editor.js). Who: whoever may change the settings of a listing. */
+     a task     what a rule asks, made into a task with a step for each listing that does not do it yet (apps/7970733.tasks.js)
+
+   Nothing else is written here: a title and the words are changed as every listing is (the Editor, apps/3900242.editor.js). Who: whoever may change the settings of a listing. */
 const mench = require('../interactions'), rules = require('./7949897.rules'), standing = require('./3900264.bookings'), MENU = require('./7970733.menus'), { titles } = require('../listorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
+const TASKS = require('./7970733.tasks');
 const N = Number, low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, ''), flat = s => String(s ?? '').replace(/\s+/g, ' ').trim(), listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_');
 const WORDS = ['Title', 'Summary', 'Space', 'GuestAccess', 'Neighborhood', 'Transit', 'ListingNotes', 'HouseRules'], PARTS = WORDS.slice(1, -1);      // the fields of a listing a channel shows as text, and which of them are its description
 
@@ -23,7 +26,8 @@ function weigh(said, channel, is) {
 }
 const average = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
 
-module.exports = ({ q, pub, portfolio, editor, born, byWhom }) => {
+/* `tasks`: the app Tasks; `readable(id)`, `as(id)`, `spaces` and `past(me)`: whom a task is open to, who made one, the spaces, and whether somebody may go past the limits (apps/7970733.tasks.js) */
+module.exports = ({ q, pub, portfolio, editor, born, byWhom, tasks, readable, as, spaces, past, log }) => {
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   async function ids() {
     const at = await born.idsOf(q, ['StudioRules', 'StudioPoints', ...listed('StudioMeasures').map(x => x[1])]), of = h => N(at[low(h)]) || 0; return of('StudioRules') && of('StudioPoints') ? { rules: of('StudioRules'), points: of('StudioPoints'), when: new Map(listed('StudioMeasures').map(([k, h]) => [of(h), k]).filter(x => x[0])) } : null;
@@ -42,24 +46,27 @@ module.exports = ({ q, pub, portfolio, editor, born, byWhom }) => {
       const v = says.get(x.h), photos = got.photos.get(x.h) || [], is = measured(v, photos, has.get(x.h) || 0);
       const channels = x.channels.filter(c => c.state === 'live').map(c => { const own = { ...is, rating: c.live && c.live.rating ? c.live.rating / (c.live.of || 10) * 10 : c.rating || null, reviews: c.live ? c.live.n ?? null : c.ratings || null }, key = standing.siteOf(c.name); return { name: c.name, key, page: c.page, is: own, ...weigh(said, key, own) }; }).filter(c => c.score !== null);
       const todo = said.map(r => ({ r, on: channels.filter(c => c.todo.includes(r)) })).filter(t => t.on.length).map(t => ({ ...t, gain: t.on.reduce((n, c) => n + t.r.points / c.all * 100, 0) / channels.length })).sort((a, b) => b.gain - a.gain);
-      return { h: x.h, t: x.t, where: x.where, pic: x.pic || photos[0] || '', is, v, photos, channels, todo, score: average(channels.map(c => c.score)), conn: can.get(x.h) };
+      return { ...got.at.get(x.h), h: x.h, t: x.t, where: x.where, pic: x.pic || photos[0] || '', is, v, photos, channels, todo, score: average(channels.map(c => c.score)), conn: can.get(x.h) };
     }).filter(x => x.channels.length);
-    return { at, said, rows, names: new Map(words.cols.map(c => [c.k, c.name])) };
+    return { at, said, rows, names: new Map(words.cols.map(c => [c.k, c.name])), measures: new Map([...at.when].map(([id, k]) => [k, id])), sites: new Map([...got.channels].map(([id, c]) => [c.key, N(id)])) };
   }
+  const work = TASKS({ q, pub, tasks, born, studio: me => read(me), readable, as, spaces, past, log });
   const not = got => !got ? { ok: true, ready: true, loading: true } : got.ready === false ? { ok: true, ready: false } : got.rows ? null : { ok: true, ready: true, none: got.none, may: false };
   const sayRule = r => ({ h: r.h, title: r.title, about: r.about, points: r.points, when: r.when.map(w => ({ k: w.key, op: w.op, n: w.n })), ch: r.ch });
   /** GET /api/listingstudio: every listing with its score on each channel and what to change first, and every rule with how many listings do not meet it; ?listing=: one of them @param {any} me @param {{ listing?: string }} [query] */
   async function page(me, { listing = '' } = {}) {
-    const got = await read(me), no = not(got); if (no) return no; const { said, rows } = got, at = new Map(said.map((r, i) => [r, i])), [by] = await mench.entities(q, { id: got.at.rules }, 'handle'), out = { ok: true, ready: true, may: true, rules: said.map(sayRule), rulesAt: by ? by.handle : '' }, todo = x => x.todo.map(t => ({ i: at.get(t.r), on: t.on.map(c => c.name), gain: Math.round(t.gain * 10) / 10 })), ch = x => x.channels.map(c => ({ name: c.name, score: c.score, page: c.page, rating: c.is.rating ? Math.round(c.is.rating * 10) / 10 : null, reviews: c.is.reviews }));
+    const got = await read(me), no = not(got); if (no) return no; const { said, rows } = got, its = await work.of(me, got), at = new Map(said.map((r, i) => [r, i])), [by] = await mench.entities(q, { id: got.at.rules }, 'handle'), out = { ok: true, ready: true, may: true, rules: said.map(sayRule), rulesAt: by ? by.handle : '' }, todo = x => x.todo.map(t => ({ i: at.get(t.r), on: t.on.map(c => c.name), gain: Math.round(t.gain * 10) / 10, task: its.has(t.r) ? its.get(t.r).at.get(x.id) : undefined })), ch = x => x.channels.map(c => ({ name: c.name, score: c.score, page: c.page, rating: c.is.rating ? Math.round(c.is.rating * 10) / 10 : null, reviews: c.is.reviews }));
     if (listing) {
       const x = rows.find(y => low(y.h) === low(listing)); if (!x) throw new pub.Say(Sx('SayThatIsNoListingOfYoursThatIsLiveOnAChannel', "That is no {listing} of yours that is live on {a channel}")); const conn = x.conn || {};
       return { ...out, one: { h: x.h, t: x.t, where: x.where, pic: x.pic, score: Math.round(x.score), is: x.is, channels: ch(x), todo: todo(x), photos: x.photos.slice(0, 40), words: WORDS.filter(k => got.names.has(k)).map(k => ({ k, name: got.names.get(k), v: x.v[k] || '' })), write: conn.may ? (conn.can || []).includes('Listings') ? '' : 'read' : 'shared', pms: conn.pms || '' } };
     }
-    const first = said.map((r, i) => { const of = rows.filter(x => x.todo.some(t => t.r === r)); return { i, n: of.length, gain: Math.round(of.reduce((n, x) => n + x.todo.find(t => t.r === r).gain, 0) / Math.max(1, rows.length) * 10) / 10, of: of.map(x => ({ h: x.h, t: x.t })) }; }).filter(x => x.n).sort((a, b) => b.gain - a.gain);
+    const first = said.map((r, i) => { const of = rows.filter(x => x.todo.some(t => t.r === r)); const task = its.get(r); return { i, n: of.length, task: task && { h: task.h, of: task.of, done: task.done }, gain: Math.round(of.reduce((n, x) => n + x.todo.find(t => t.r === r).gain, 0) / Math.max(1, rows.length) * 10) / 10, of: of.map(x => ({ h: x.h, t: x.t })) }; }).filter(x => x.n).sort((a, b) => b.gain - a.gain);
     return { ...out, score: rows.length ? Math.floor(average(rows.map(x => x.score))) : null, first, rows: rows.map(x => ({ h: x.h, t: x.t, where: x.where, pic: x.pic, score: Math.round(x.score), is: x.is, channels: ch(x), todo: todo(x) })).sort((a, b) => a.score - b.score || titles(a.t, b.t)) };
   }
   /** the number beside the tab: the average score, in percent. null while it is still being read @param {any} me */
   async function count(me) { if (!me || me.viaKey) return null; const got = await read(me, 3000); return !got ? null : got.rows && got.rows.length ? Math.floor(average(got.rows.map(x => x.score)) || 0) : 0; }
-  return { page, count };
+  /** POST /api/listingstudio { do: 'task', rule }: what a rule asks, made into a task @param {any} site @param {any} me @param {any} [body] */
+  async function act(site, me, body = {}) { signedIn(me); if (body.do !== 'task') throw new pub.Say(Sx('SayThatWasNotReadable', "That was not readable")); return work.make(site, me, body.rule); }
+  return { page, count, act, look: work.look };
 };
 Object.assign(module.exports, { measured, weigh, WORDS });
