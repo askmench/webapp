@@ -2,11 +2,17 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
-const { BROUGHT, after } = require('./7256'), pub = require('../publish'), ID = require('../ids');
+const { BROUGHT, after, placed } = require('./7256'), pub = require('../publish'), ID = require('../ids');
 
 test('a skill of an app is ranked under all the rest, but for one whose hashtag or number was typed', () => {
   const rows = [{ id: 1, tier: 95, brought: true }, { id: 2, tier: 30, brought: false }, { id: 3, tier: 100, brought: true }, { id: 4, tier: 60, brought: true }];
   assert.deepStrictEqual([...after(rows)].sort((a, b) => b.tier - a.tier).map(r => r.id), [3, 2, 1, 4]); assert.strictEqual(BROUGHT(null), 'false', 'on a Mench with no skills nothing is asked');
+});
+
+test('a fifth of the first page is for photos found by what they show, however many are named so', () => {
+  const named = n => Array.from({ length: n }, (_, i) => ({ id: i + 1 })), pics = n => Array.from({ length: n }, (_, i) => ({ id: 101 + i, pic: true })), ids = l => l.map(r => r.id);
+  assert.deepStrictEqual(ids(placed([...named(30), ...pics(6)], 20)), [...ids(named(16)), 101, 102, 103, 104]); assert.deepStrictEqual(ids(placed([...named(30), ...pics(1)], 6)), [1, 2, 3, 4, 5, 101]);
+  assert.deepStrictEqual(ids(placed([...named(2), ...pics(9)], 6)), [1, 2, 101, 102, 103, 104], 'and more where less is named so'); assert.deepStrictEqual(ids(placed(named(30), 20)), ids(named(20)), 'where no photo shows it, all places are for names');
 });
 
 if (process.env.MENCH_TEST_PG) test('on a Mench: which intent is a skill of an app, and what is suggested first', async () => {

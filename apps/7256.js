@@ -12,6 +12,8 @@ const born = require('../born'), pub = require('../publish'), facts = require('.
 const BROUGHT = skill => (Number(skill) ? `(p.entity_creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%' AND p.body NOT LIKE E'%\\n@${MENCH}%')` : 'false');
 /** Each in the tier it is ranked in: what the site brought in, under all the rest. Pure @param {any[]} rows */
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
+// The first `most` of what was found. A photo found by what it shows comes after what is named so, and there is often more of that than a page holds: so a fifth of the places is for photos
+const placed = (ranked, most) => { const seen = ranked.filter(r => r.pic).slice(0, Math.ceil(most / 5)), rest = ranked.filter(r => !seen.includes(r)).slice(0, most - seen.length); return ranked.filter(r => seen.includes(r) || rest.includes(r)); };
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
   homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set(), photoLines = { holds: async () => '', told: async () => new Map() } }) => {      // photoLines: what photos and videos show, in words (apps/3904406.shows.js)
@@ -152,7 +154,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         const says = new Map([...by].reverse().map(x => [String(x.id), x])), field = (await facts.fields(q)).find(f => f.id === by[0].of), rows = await entities(`u.id = ANY($1::bigint[])`, '79', 'known, u.id', 12, [by.map(x => x.id)]);
         return rows.map(r => { const x = says.get(String(r.id)); return { ...r, tier: x.just ? 95 : 79, matched: { field: field ? field.name : '', value: x.says } }; }); };
       // a photo or a video is found by what it shows, for whoever may see it, and says so
-      const pictured = async () => { const sees = noU || !long ? '' : await photoLines.holds('u', 1); if (!sees) return []; const rows = await entities(sees, '58', 'u.id DESC', 12, [tq]), says = await photoLines.told(rows.map(r => Number(r.id))); return rows.map(r => ({ ...r, matched: says.get(Number(r.id)) })); };
+      const pictured = async () => { const sees = noU || !long ? '' : await photoLines.holds('u', 1); if (!sees) return []; const rows = await entities(sees, '58', 'u.id DESC', 12, [tq]), says = await photoLines.told(rows.map(r => Number(r.id))); return rows.map(r => ({ ...r, pic: true, matched: says.get(Number(r.id)) })); };
       const [ua, ub, uc, pa, pb, pc, ud, ue, uf, ug, pd, pe] = await Promise.all([
         noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, known, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
@@ -211,7 +213,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const own = out.entities.find(r => Number(r.tier) === 100); if (own && !Number(own.intents)) for (const r of out.entities) if (Number(r.tier) === 95 && String(r.id) !== String(own.id) && pub.ahead(r.known, own.known)) r.tier = 101;
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
     const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
-    const rankedU = best(out.entities, r => Number(r.intents) * 1e7 - Math.min(Number(r.known) || 1e7, 1e7)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
+    const rankedU = best(out.entities, r => Number(r.intents) * 1e7 - Math.min(Number(r.known) || 1e7, 1e7)).filter(r => !served || !served.u.has(String(r.id))), topU = placed(rankedU, nU);
     if (served) for (const r of topU) served.u.add(String(r.id));
     lap('ranked');
     await importedNames(topU.filter(r => r.opens === undefined), me);      // an imported object found by its name too: its title, and its window
@@ -373,4 +375,4 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   }
   return { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, search, searchGuide };
 };
-Object.assign(module.exports, { BROUGHT, after });
+Object.assign(module.exports, { BROUGHT, after, placed });
