@@ -383,5 +383,5 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
 };
 /** Which entities ever went by one of these handles, and the one each went by last among them: [{ id, says }]. Read from what was written of each, by the index of the names interactions were written under
     @param {(sql: string, args?: any[]) => Promise<any[]>} q @param {string[]} handles in small letters */
-const wentBy = (q, handles) => q(`SELECT DISTINCT ON (c.entity_in) c.entity_in AS id, substr(split_part(c.value, E'\\n', 1), 2) AS says FROM mench.interactions c WHERE c.entity_type = $2 AND c.entity_in IS NOT NULL AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1::text[]) ORDER BY c.entity_in, c.id DESC LIMIT 40`, [handles.map(h => '@' + h), ENTITY]);
+const wentBy = (q, handles) => mench.interactions(q, { entity_type: ENTITY, entity_in: mench.SOME, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[])`, given: { x: handles.map(h => '@' + h) } }, `DISTINCT ON (c.entity_in) c.entity_in AS id, substr(split_part(c.value, E'\\n', 1), 2) AS says`, 'c.entity_in, c.id DESC', 40);
 Object.assign(module.exports, { BROUGHT, after, placed, wentBy });
