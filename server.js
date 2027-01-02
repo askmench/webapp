@@ -2663,6 +2663,7 @@ const yesOrNo = require('./apps/7756197')({ q, pool, born, Say: pub.Say, Refuse:
 // what an answer of an AI model leaves to whoever asked: a step that becomes a task by one press, a question to be answered, and what is not needed (apps/7880038.left.js)
 const leftOver = require('./apps/7880038.left')({ q, born, Say: pub.Say, Refuse: pub.Refuse, answeredFor: (...a) => ai.answeredFor(...a), tasksOf: (...a) => saidTasks.of(...a), readable: id => READABLE(id ? { id } : null), titled: rows => pub.titled(q, rows), TITLE: pub.TITLE_PLAIN('p.body') });
 // A message that AI models and agents remember, in one press (apps/3541686.remember.js)
+const namesOfTheirs = require('./apps/3541686.names')({ homes, people: me => theyMean.peopleOf(me), projects: me => theyMean.theirs(me), away: me => social.hidden(me) });      // the names offered as somebody writes in Messages
 const remembers = require('./apps/3541686.remember')({ q, pool, pub, Say: pub.Say, Refuse: pub.Refuse, thread: (...a) => inbox.thread(...a), card: (...a) => cardFor(...a), homes, called: (...a) => calledFor(...a), own: async text => api.apart(await api.ofItself(), text).text, robots: async () => new Set((await api.aiSets()).flatMap(s => s.ids.map(Number))), bookings: () => born.idOf(q, 'Reservations'),
   list: () => born.idOf(q, 'RememberedFrom'), opens: me => READABLE(me), guard: (...a) => social.guard(...a), remove: (site, me, x) => manage.removeIntent(site, me, x.id, { confirm: '#' + x.tag }) });
 // Why a member declined what an AI model proposed, and the rule that is made of it (apps/5699954.why.js)
@@ -3775,11 +3776,11 @@ const READS = new Map(Object.entries({
     // ('page': the search page, whose cards show the intents each leads on to; `go`: the field of the whole menu of a phone)
     search: (site, me, arg, rest, req) => { looks(req); return arg('go') === '1' ? menuGo(site, me, arg('q')) : api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }); },
     searchguide: site => api.searchGuide(site),
-    // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for whoever may change any entity; homes=1: with the homes they may pick from, by their nicknames)
+    // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for whoever may change any entity; own=1: with the people, the projects and the homes of theirs before the rest, apps/3541686.names.js)
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.active_links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.entity_type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.entity_creator = ${me ? Number(me.id) : 0}` : '');
-      const sign = arg('sign') === '#' ? '#' : '@', names = suggested(sign, arg('q'), me, sign === '#' ? '' : among); return sign === '@' && arg('homes') === '1' ? homes.beside(me, await names, arg('q')) : names; },
+      const sign = arg('sign') === '#' ? '#' : '@', names = suggested(sign, arg('q'), me, sign === '#' ? '' : among); return sign === '@' && arg('own') === '1' ? namesOfTheirs(me, await names, arg('q')) : names; },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

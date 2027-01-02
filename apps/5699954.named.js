@@ -28,7 +28,7 @@ module.exports = ({ q, tasks = { list: async () => ({ tasks: [] }) }, agents = {
   const projectOf = async (me, asked) => meant(await theirs(me), asked, Sx('SayNoSpaceOfYoursIsCalled4hlc', "No {space} of yours is called {}", one(asked, 80) || '?'));
   async function peopleOf(me) {
     const p = await spaces.now(), ids = new Set([N(me.id)]); for (const t of await theirs(me)) for (const id of spaces.everyone(p, N(t.id)).keys()) ids.add(N(id));
-    return (await mench.entities(q, { id: [...ids] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name }));
+    return (await mench.entities(q, { id: [...ids] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, cover`)).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover || '' }));
   }
   const personOf = (all, asked) => meant(all, asked, Sx('SayNobodyYouShareASpaceWithIsCalled6uwv', "Nobody you share {a space} with is called {}", one(asked, 80) || '?'));
   // somebody they share a project with, or an agent they may ask: who is called just so before who is only called like it, and a person before an agent

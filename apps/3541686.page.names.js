@@ -20,7 +20,7 @@
   const namesShut = () => { clearTimeout(cnm.timer); const list = namesAt(cnm.box); Object.assign(cnm, { box: null, items: [] }); cnm.seq++; if (list && !list.hidden) { list.hidden = true; list.innerHTML = ''; } };
   async function namesAsk(box) {
     const t = trigger(box), mine = ++cnm.seq; if (!t || !t.q) return namesShut();
-    const items = await ask('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&homes=1&q=' + encodeURIComponent(t.q)).catch(() => null), list = box.isConnected && namesAt(box), now = list && trigger(box); if (mine !== cnm.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // (a newer letter has taken over)
+    const items = await ask('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&own=1&q=' + encodeURIComponent(t.q)).catch(() => null), list = box.isConnected && namesAt(box), now = list && trigger(box); if (mine !== cnm.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // (a newer letter has taken over)
     if (!Array.isArray(items) || !items.length) return namesShut(); Object.assign(cnm, { box, items, at: 0, from: now.from });
     list.innerHTML = items.map((i, k) => '<li role="option" data-cname="' + k + '"' + (k ? '' : ' aria-selected="true"') + '>' + (i.home !== undefined ? '<span class="av s sq">' + pic('Listings', 'house') + '</span>' : i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
       + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : i.title || '#' + i.name) + '</b><span>' + esc(i.home !== undefined ? i.home || W('Listings') : (i.sign === '@' ? '@' : '#') + i.name) + '</span></div></li>').join(''); list.hidden = false; list.scrollTop = 0;
