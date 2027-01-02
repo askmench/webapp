@@ -180,7 +180,7 @@ module.exports = {
     { handle: 'FactsLookedUpAtOnce', name: 'Facts Looked Up at Once', cover: 'far fa-magnifying-glass', under: [['AnswerLimits', 91, '25']], bio: 'For how many that lack a fact {an AI model} looks it up in one go, the best known first.' },
     { handle: 'FieldsOfAListShown', name: 'Facts of a List Shown', cover: 'far fa-list-check', under: [['PageLimits', 91, '12']], bio: 'How many of the facts that a list says most are named on its line in {Fact Check}.' },
     { handle: 'FactsCheckedAtOnce', name: 'Facts Checked at Once', cover: 'far fa-calendar-check', under: [['ServerLimits', 91, '600']], bio: 'How many {entities} one turn of the weekly check holds against Wikidata.' },
-    { handle: 'ShareANumberMayMove', name: 'Share a Number May Move', cover: 'far fa-percent', under: [['ServerLimits', 92, '20']], bio: 'By how many percent a number, such as a population, may have moved at Wikidata to be brought up to date by itself. One that moved further waits for a yes.' },
+    { handle: 'ShareANumberMayMove', name: 'Share a Number May Move', cover: 'far fa-percent', under: [['ServerLimits', 92, '40']], bio: 'By how many percent a number, such as a population, may have moved at Wikidata to be brought up to date by itself. One that moved further may be a slip, and stays as it is.' },
     { handle: 'DaysBetweenTwoChecks', name: 'Days Between Two Checks', cover: 'far fa-calendar-check', under: [['ServerLimits', 93, '7']], bio: 'How many days after a round of the check began the next one begins.' },
     { handle: 'JobCheckFacts', name: 'Check the Facts', cover: 'far fa-calendar-check', under: [['BackgroundJobs', 60]], bio: 'The work of the {loop} #KeepTheFactsOfTheWorldTrue.' },
     { handle: 'CountFactsProposed', name: 'Facts That Wait for Your Yes', cover: 'far fa-clipboard-check', under: [['NumbersThatWait', 12]], named: 'FactCheck', bio: 'What somebody, {an AI model} or the weekly check proposes for {entities} you may change.' },
@@ -233,6 +233,7 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    ['ServerLimits', 'ShareANumberMayMove', 92, 92, '40'],      // (from 20: in five or ten years a small town may well grow by a third)
     // a run that did a part of its work stands between one that did all of it and one that did none
     ['LoopViewKinds', 'LoopViewsTrouble', 4, 5], ['LoopViewKinds', 'LoopViewsNone', 5, 6], ['LoopViewKinds', 'LoopViewsUnderWay', 6, 7], ['LoopViewKinds', 'LoopViewsCutOff', 7, 8],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
@@ -278,6 +279,8 @@ module.exports = {
     { intent: 'OpenTheAppsYouNeed', was: '- Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.', now: '- Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.\n- Among the {connectors} you can also choose what works together with one, such as {Guesty} or Hostaway, as their makers say on their own pages. The page of {a connector} says it too, those you use first.' },
     // the weekly check goes by the day of a number, and not by its rank at Wikidata (apps/12518957.check.js)
     { intent: 'KeepTheFactsOfTheWorldTrue', by: '', was: 'A number that moved a little, such as a population, is brought up to date.', now: 'A number that Wikidata has a newer one for, such as a population, is brought up to date where it moved a little.' },
+    { intent: 'KeepTheFactsOfTheWorldTrue', by: '', was: 'is brought up to date where it moved a little. Anything else,', now: 'is brought up to date by itself, but for one that moved so far that it may be a slip. Anything else,' },
+    { handle: 'ShareANumberMayMove', was: 'One that moved further waits for a yes.', now: 'One that moved further may be a slip, and stays as it is.' },
     { intent: 'KeepWhatIsKnownTrue', was: 'A number that moved a little is brought up to date.', now: 'A number that Wikidata has a newer one for is brought up to date where it moved a little.' },
     // whoever may not change an entity proposes what it should say (apps/12518957.js)
     { handle: 'ProposeAChange', was: 'On an intent somebody else wrote: write how it should read, and why.', now: 'On {an intent} somebody else wrote: write how it should read, and why. On {an entity}: a fact, a list or a picture it should have.' },
