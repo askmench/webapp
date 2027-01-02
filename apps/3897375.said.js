@@ -38,9 +38,7 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   /** The task each of these messages became, as far as this member may open it: { message's hashtag, small: task's hashtag } @param {any} me @param {string[]} tags */
   async function of(me, tags) {
     const K = await todo(); if (!me || !tags.length || !K) return {};
-    const rows = await q(`SELECT lower(m.hashtag) AS m, p.hashtag AS t FROM mench.active_intents m JOIN mench.active_links l ON l.intent_out = m.id AND l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL
-      JOIN mench.active_intents p ON p.id = l.intent_in WHERE lower(m.hashtag) = ANY($1::text[]) AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $2 AND t.entity_type = ${MENTION} AND t.entity_out IS NULL AND t.intent_out IS NULL)
-      AND ${opens(me)} ORDER BY p.id DESC`, [tags.map(t => String(t).toLowerCase()).slice(0, 300), K]);
+    const rows = await mench.links(q, { entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, with: { p2: { on: { id: 'intent_out' }, named: tags.slice(0, 300) }, p: 'intent_in', l2: { on: { intent_in: 'intent_in' }, entity_in: K, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE } }, if: opens(me) }, 'lower(p2.hashtag) AS m, p.hashtag AS t', 'p.id DESC');
     return Object.fromEntries(rows.map(r => [r.m, r.t]));
   }
   /** What a message says, which entities it is about, and which projects it is kept to @param {any} site @param {any} me @param {{ message?: any, thread?: any, before?: any }} body */
@@ -69,9 +67,9 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   }
   /** A task, as its window is told it, with `kin`: the tasks that were made of it, and the one it was made of, such as a claim and the report it is about. Each answers the other, and none is the next one of a task that repeats: [{ h, title }] @param {any} me @param {any} t */
   async function kin(me, t) {
-    if (!me || !t || !t.id) return t; const to = `l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL`, has = (id, n) => `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = ${id} AND h.entity_in = ANY($${n}::bigint[]) AND h.entity_type = ${MENTION} AND h.entity_out IS NULL AND h.intent_out IS NULL)`;
-    const rows = await q(`SELECT p.hashtag AS h, ${TITLE} AS title FROM (SELECT l.intent_out AS at, l.intent_out AS of FROM mench.active_links l WHERE l.intent_in = $1 AND ${to} UNION SELECT l.intent_in, l.intent_out FROM mench.active_links l WHERE l.intent_out = $1 AND ${to}) x
-      JOIN mench.active_intents p ON p.id = x.at WHERE p.body IS NOT NULL AND ${has('p.id', 2)} AND NOT ${has('x.of', 3)} AND ${opens(me)} ORDER BY p.id LIMIT 8`, [t.id, [await todo()], await again()]);
+    if (!me || !t || !t.id) return t; const has = (id, any) => `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = ${id} AND h.entity_in = ANY(:${any}::bigint[]) AND h.entity_type = ${MENTION} AND h.entity_out IS NULL AND h.intent_out IS NULL)`;
+    const rows = await mench.links(q, { entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, with: { p: { on: { id: 'CASE WHEN l.intent_in = :it THEN l.intent_out ELSE l.intent_in END' }, body: mench.SOME } },      // (`p`: the other end)
+      if: `(l.intent_in = :it OR l.intent_out = :it) AND ${has('p.id', 'todo')} AND NOT ${has('l.intent_out', 'again')} AND ${opens(me)}`, given: { it: t.id, todo: [await todo()], again: await again() } }, `DISTINCT p.id, p.hashtag AS h, ${TITLE} AS title`, 'p.id', 8);
     await titled(rows); return rows.length ? { ...t, kin: rows.map(r => ({ h: r.h, title: r.title || '#' + r.h })) } : t;
   }
   /** Where the message a task was made of stands: the conversation of the connection that brought it in, the one with whoever wrote it, or its own page. A task, as its window is told it, with `from`: the key of that conversation (chat), or the intent's hashtag (at) @param {any} me @param {any} t */

@@ -59,11 +59,9 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       const e = vault.open(at.root, me.id, r.value); console.log('[vault] member ' + me.id + ' opened credential ' + r.id);
       return { ok: true, id: String(r.id), password: e.password, notes: e.notes };
     }
-    await together(pool, run => blank(run, site, me, [r.id])); beat.at = 0; console.log('[vault] member ' + me.id + ' removed credential ' + r.id);
+    await together(pool, run => mench.blank(run, me.id, [r.id])); beat.at = 0; console.log('[vault] member ' + me.id + ' removed credential ' + r.id);
     return { ok: true, ...(await vaultList(me)) };
   }
-  // A value Mench is to hold no longer: a receipt says it was blanked, and by whom
-  const blank = async (run, site, me, ids) => { for (const id of ids) await run(`SELECT mench.takedown($1, $2, $3)`, [id, me.id, pub.REMOVAL]); };
 
   /* ---- through the member's own browser (Mench for Chrome) ----
      sealed   the vault as it is kept, for a browser to open: { owner, ways, rows: [{ id, at, v }], never, old: how many wait to be locked anew, pair, spaces: what each space they open shares }
@@ -110,15 +108,15 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
         if (codes.length > 1 || (!ways.length && !codes.length)) throw new pub.Say(Sx('SayAVaultNeedsOneRecoveryCode', "{A vault} needs one recovery code"));
         const gone = ways.filter(w => (w.k === 'code' && codes.length) || given.some(g => g.k === 'passkey' && g.id === w.key)); if (ways.length - gone.length + given.length > MAY.ways) throw new pub.Say(Sx('SayAVaultIsOpenedInWaysAtTheMost9hcy', "{A vault} is opened in {} ways at the most", MAY.ways));
         for (const w of given) await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.way, entity_out: me.id, value: JSON.stringify(w) });
-        await blank(run, site, me, gone.map(w => w.link));
+        await mench.blank(run, me.id, gone.map(w => w.link));
         return { log: 'has ' + (ways.length - gone.length + given.length) + ' ways to open their vault', told: ways.length ? 'way' : 'lock', name: (given.find(w => w.n) || {}).n || '' };
       }
       if (body.dropWay) {
         const w = ways.find(x => x.link === String(body.dropWay)); if (!w || w.k === 'code') throw new pub.Say(Sx('SayThatWayStaysTheRecoveryCodeIsOnlyEverReplace894e', "That way stays: the recovery code is only ever replaced"));
-        await blank(run, site, me, [w.link]); return { log: 'took a way to open their vault back' };
+        await mench.blank(run, me.id, [w.link]); return { log: 'took a way to open their vault back' };
       }
       if (body.startAgain === true) {
-        const never = await neverOf(run, at, me), pair = await pairOf(run, at, me), theirs = await share.mineOf(run, at.entry, me); await blank(run, site, me, [...ways.map(w => w.link), ...(never ? [never.id] : []), ...(pair ? [pair.id] : []), ...theirs.map(l => l.id), ...(await rowsOf(run, at, me)).filter(r => !isOld(r)).map(r => r.id)]); return { log: 'begins their vault anew', told: 'again' };
+        const never = await neverOf(run, at, me), pair = await pairOf(run, at, me), theirs = await share.mineOf(run, at.entry, me); await mench.blank(run, me.id, [...ways.map(w => w.link), ...(never ? [never.id] : []), ...(pair ? [pair.id] : []), ...theirs.map(l => l.id), ...(await rowsOf(run, at, me)).filter(r => !isOld(r)).map(r => r.id)]); return { log: 'begins their vault anew', told: 'again' };
       }
       if (body.remove) {
         const [r] = isId(body.remove) ? await rowsOf(run, at, me, N(body.remove)) : []; if (!r) throw notThere();
@@ -140,11 +138,11 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
       for (const p of put) {
         const was = p.replaces ? have.get(String(p.replaces)) : null; if (p.replaces && !was) throw notThere(); if (was) have.delete(String(was.id));
         const id = await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: at.entry, entity_out: me.id, value: String(p.v), replaces: was && !isOld(was) ? was.id : null });
-        if (was && isOld(was)) await blank(run, site, me, [was.id]);
+        if (was && isOld(was)) await mench.blank(run, me.id, [was.id]);
         ids.push(String(id));
       }
       // once none waits under the site's key any more, what Mench has of the ones before is blanked too
-      if (![...have.values()].some(isOld)) await blank(run, site, me, (await underSite(run, at, me, 'id')).map(c => c.id));
+      if (![...have.values()].some(isOld)) await mench.blank(run, me.id, (await underSite(run, at, me, 'id')).map(c => c.id));
       return { ids, log: 'keeps ' + ids.length + ' credentials locked by themselves' };
     });
     beat.at = 0; log(said.log); if (said.told) told(site, me, said.told, said.name); for (const [who, what, name, space] of said.tell || []) told(site, { id: who }, what, name, space);

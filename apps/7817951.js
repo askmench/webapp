@@ -184,7 +184,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   async function room(o, sent, keeps) {
     if (o.by !== 'email' || sent < SENDS.first) return o.by === 'email' ? SENDS.first - sent : SENDS.most;
     if (!keeps) return keeps === null ? 0 : 'unsaid';
-    const t = await ids(), [h] = await q(`SELECT c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', t.one)} AND l.num = $1 AND l.value = '${WAY.email}' ORDER BY l.id OFFSET ${SENDS.first - 1} LIMIT 1`, [o.id]);
+    const t = await ids(), [h] = await mench.links(q, { with: { c: 'id' }, num: o.id, value: WAY.email, if: onList('l', t.one) }, 'c.time', 'l.id', [1, SENDS.first - 1]);
     if (h && now() - new Date(h.time).getTime() < (wait ?? SENDS.wait)) return 0;
     const [b] = await mench.links(q, { entity_in: t.bad, id: { over: o.id }, if: `l.entity_out IN (SELECT x.entity_in FROM mench.active_links x WHERE ${onList('x', t.one)} AND x.num = :o AND x.value = '${WAY.email}')`, given: { o: o.id } }, 'count(DISTINCT l.entity_out)::int AS n');
     return b.n / sent > SENDS.bad ? 'bounced' : SENDS.most;

@@ -49,8 +49,8 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
   }, { behind: true });
   const READS = {
     trendingposts: async (site, me, { lines }) => ({ rows: (await viewed()).slice(0, lines) }),
-    recentlyviewed: async (site, me, { lines }) => ({ rows: (await pub.titled(q, await q(`SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT ${lines * 5}) v
-      JOIN mench.active_intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT ${lines}`, [me.id, T.seen]))).map(lineOf) }),
+    recentlyviewed: async (site, me, { lines }) => { const last = (await mench.links(q, { entity_in: me.id, entity_type: T.seen, intent_in: mench.SOME, entity_out: mench.NONE, by: '1' }, 'l.intent_in AS id', 'max(l.id) DESC', lines * 5)).map(r => N(r.id));
+      return { rows: (await pub.titled(q, await mench.intents(q, { id: last, body: mench.SOME, if: READABLE(me), given: { last } }, `p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title`, 'array_position(:last::bigint[], p.id)', lines))).map(lineOf) }; },
     recentlysaved: async (site, me, { lines }) => { const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: T.save, entity_in: me.id, entity_out: mench.NONE, 'p.body': mench.SOME, if: `(${OPEN.replace('$L', ':limits')} OR p.entity_creator = :me OR :x OR ${GRANTED('p', ':me', me.id)})`, given: { limits: LIMITS, me: me.id, x: opensAny(me) } }, `p.hashtag, ${TITLE('p.body', me)} AS title, count(*) OVER ()::int AS total`, 'l.id DESC', lines); await pub.titled(q, rows);
       return { total: rows.length ? rows[0].total : 0, rows: rows.map(lineOf) }; },
     // the member's open tasks that have a due date, the soonest first

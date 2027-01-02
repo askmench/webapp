@@ -148,7 +148,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/^SELECT l\.intent_in, l\.intent_out FROM/.test(sql)) return about();
     if (/SELECT hashtag, body FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));
     if (/^SELECT l\.value FROM mench\.active_links l/.test(sql)) return about().sort((a, b) => b.id - a.id).slice(0, 1);
-    if (/SELECT l\.intent_in AS id, l\.value FROM mench\.active_links l WHERE l\.entity_in = \$1/.test(sql)) { const key = args.length === 5 ? args[3] : null, me = args[args.length - 1];
+    if (/SELECT l\.intent_in AS id, l\.value FROM mench\.active_links l JOIN mench\.active_links l2/.test(sql)) { const key = args.length === 3 ? args[1] : null, me = args[args.length - 1];
       return links.filter(l => l.entity_in === args[0] && l.type === MENTION && (key ? key.includes(l.value) : WHERE.of(l.value) === 'chat') && links.some(o => o.intent_in === l.intent_in && o.type === ONLY && o.entity_in === me)).map(l => ({ id: l.intent_in, value: l.value })).sort((a, b) => b.id - a.id); }
     if (/^SELECT u\.handle, u\.name FROM mench\.active_links l/.test(sql)) return links.filter(l => l.intent_in === args[0] && l.type === MENTION && [501, 502].includes(l.entity_in)).map(l => ({ handle: entities.get(l.entity_in).handle, name: entities.get(l.entity_in).name }));      // the home and the stay a reading is about
     if (/^SELECT l\.intent_in, l\.num, p\.hashtag FROM/.test(sql)) return about().map(l => ({ intent_in: l.intent_in, num: l.num, hashtag: intents.get(l.intent_out).hashtag }));

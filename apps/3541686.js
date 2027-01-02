@@ -153,8 +153,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tails = new Map((await mench.intents(q, { id: lack.map(r => r.tail) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p])), deeper = [];
     for (const r of lack) { const p = tails.get(r.tail), x = p && item(p, r.last); if (x && x.way !== 'note') ends.set(key(r), end([x])); else deeper.push(r); }
     for (let i = 0; i < deeper.length; i += 200) { const part = deeper.slice(i, i + 200), of = new Map(part.map(r => [r.intent, []]));
-      for (const m of await q(`SELECT t.id AS thread, l.num, p.id, p.entity_creator AS creator, p.body FROM unnest($1::bigint[]) t(id) CROSS JOIN LATERAL (SELECT l.intent_in, l.num, l.id FROM mench.active_links l WHERE l.intent_out = t.id AND l.entity_type = ${REPLY} AND ${listOrder.WHEN('l')} AND l.entity_creator = ANY($2::bigint[])
-          ORDER BY l.num DESC, l.id DESC LIMIT ${DEEP}) l JOIN mench.active_intents p ON p.id = l.intent_in ORDER BY l.num DESC, l.id DESC`, [part.map(r => r.intent), [...trusted]])) of.get(N(m.thread)).push(item(m, N(m.num)));
+      for (const m of await mench.links(q, { with: { p: 'intent_in' }, intent_out: part.map(r => r.intent), entity_type: REPLY, entity_creator: [...trusted], newest: { most: DEEP, each: 'intent_out', order: 'l.num DESC, l.id DESC', if: listOrder.WHEN('l') } }, 'l.intent_out AS thread, l.num, p.id, p.entity_creator AS creator, p.body', 'l.num DESC, l.id DESC')) of.get(N(m.thread)).push(item(m, N(m.num)));
       const firsts = new Map((await mench.intents(q, { id: part.map(r => r.intent) }, 'id, entity_creator AS creator, body')).map(p => [N(p.id), p]));
       for (const r of part) { const list = of.get(r.intent), p = firsts.get(r.intent); if (p && list.length < DEEP) list.push(item(p, r.began)); ends.set(key(r), end(list)); } }
     return ends;

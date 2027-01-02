@@ -34,7 +34,7 @@ const turned = (list, by) => list.map(x => ({ x, at: createHash('sha256').update
     viewless: which of these are skills and loops, which nobody wrote to be read; covers: the trees a site opens on; imported: whether a handle is that of a record a connection brought in, which is told to whoever reads that connection alone */
 module.exports = ({ q, home, page, readable, cards, viewless, covers, imported }) => {
   // the links of one kind, as SQL: what lies in it, what one fact says (an Include whose value is the number of the field), or what is in it, which is an Include that says no fact
-  const of = async (/** @type {number} */ kind) => (kind === LOCATE_ENTITY ? `l.entity_type = ${LOCATE_ENTITY}` : kind === INCLUDE ? `l.entity_type = ${INCLUDE} AND NOT ${(await facts.ties(q)).is('l')}` : `l.entity_type = ${INCLUDE} AND l.value = '@${N(kind)}'`);
+  const of = async (/** @type {number} */ kind, l = 'l') => (kind === LOCATE_ENTITY ? `${l}.entity_type = ${LOCATE_ENTITY}` : kind === INCLUDE ? `${l}.entity_type = ${INCLUDE} AND NOT ${(await facts.ties(q)).is(l)}` : `${l}.entity_type = ${INCLUDE} AND ${l}.value = '@${N(kind)}'`);
   /** What is gone through under each of these, of those that everybody knows: how many stand under anything else is for its own page to say, to whom it may
       @param {number[]} ids @returns {Promise<Map<number, { kind: number, n: number }>>} */
   async function under(ids) {
@@ -58,8 +58,7 @@ module.exports = ({ q, home, page, readable, cards, viewless, covers, imported }
   }
   /** where this member stopped: the last one of that list they saw in Slide @param {any} me @param {number} list @param {number} kind */
   async function stopped(me, list, kind) {
-    const [r] = await q(`SELECT s.entity_in AS id FROM (SELECT l.id, l.entity_in FROM mench.active_links l WHERE l.entity_out = $1 AND l.entity_type = ${SEEN_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id DESC LIMIT ${SEEN}) s
-      JOIN mench.interactions c ON c.id = s.id AND c.entity_app = $2 WHERE EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $3 AND l.entity_out = s.entity_in AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${await of(kind)}) ORDER BY s.id DESC LIMIT 1`, [N(me.id), N((await idsOf(q, ['slide'])).slide) || 0, list]);
+    const [r] = await mench.links(q, { entity_out: N(me.id), entity_type: SEEN_ENTITY, alone: true, newest: SEEN, with: { c: { on: { id: 'id' }, entity_app: N((await idsOf(q, ['slide'])).slide) || 0 }, l2: { on: { entity_out: 'entity_in' }, entity_in: list, alone: true } }, if: await of(kind, 'l2') }, 'l.entity_in AS id', 'l.id DESC', 1);
     return r ? N(r.id) : 0;
   }
   /** the newest intents about each of these that this reader may open @param {number[]} ids @param {any} me @returns {Promise<Map<number, any[]>>} */

@@ -90,12 +90,10 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     const whose = grouped(by, 'intent_in'), n = new Map(did.map(r => [N(r.entity_in), N(r.n)]));
     for (const r of before) out.stays.set(N(r.stay), [...(out.stays.get(N(r.stay)) || []), { tag: r.hashtag, by: (whose.get(N(r.id)) || []).map(x => face.get(N(x.entity_in))).filter(Boolean) }]);
     // from the few answers that give stars, to what was sent with one of them as an answer to a cleaning of theirs at these homes: the newest first, each once for each who did that cleaning
-    const bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, seen = grouped(!k.stars || !me || !listings.length || !people.length ? [] : await q(`SELECT DISTINCT ON (b.entity_in, p.id) b.entity_in AS who, b.intent_in AS cleaning, v.value
-      FROM mench.active_links v JOIN mench.active_links n ON n.intent_out = v.intent_in AND n.entity_type = ${NEXT} AND n.intent_in <> n.intent_out JOIN mench.active_intents p ON p.id = n.intent_in AND p.body IS NOT NULL
-        JOIN mench.active_links a ON a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL JOIN mench.active_links b ON b.intent_in = a.intent_out AND ${onList('b', '$2')} AND b.entity_in = ANY($3::bigint[])
-      WHERE v.entity_in = $1 AND v.entity_type = ${MENTION} AND ${bare('v')} AND v.value ~ '^[1-5]([.][0-9]+)?$' AND ${opens(me)}
-        AND EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = b.intent_in AND h.entity_type = ${MENTION} AND h.entity_in = ANY($4::bigint[]) AND ${bare('h')})
-      ORDER BY b.entity_in, p.id DESC, v.id DESC`, [k.stars, k.by, people, listings]), 'who');
+    // the stars an intent says (l), the intent that leads to it (p), and the cleaning that one answers (l4), by whom, of one of these homes (l5)
+    const names = { entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, seen = grouped(!k.stars || !me || !listings.length || !people.length ? [] : await mench.links(q, { ...names, entity_in: k.stars, value: { match: '^[1-5]([.][0-9]+)?$' },
+      with: { l2: { on: { intent_out: 'intent_in' }, entity_type: NEXT }, p: { on: { id: 'l2.intent_in' }, body: mench.SOME }, l3: { on: { intent_in: 'p.id' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, l4: { on: { intent_in: 'l3.intent_out' }, entity_type: LISTED, entity_out: k.by, entity_in: people }, l5: { ...names, on: { intent_in: 'l4.intent_in' }, entity_in: listings } },
+      if: 'l2.intent_in <> l2.intent_out AND ' + opens(me) }, 'DISTINCT ON (l4.entity_in, p.id) l4.entity_in AS who, l4.intent_in AS cleaning, l.value', 'l4.entity_in, p.id DESC, l.id DESC'), 'who');
     const foundOf = id => { const all = (seen.get(id) || []).map(r => ({ value: Math.min(5, Number(r.value)), cleaning: N(r.cleaning) })); return all.length ? { found: { ...RT.rolling(all, RT.CLEANER), cleanings: new Set(all.map(x => x.cleaning)).size } } : {}; };
     out.people = [...face.values()].map(u => ({ ...u, done: n.get(u.id) || 0, ...foundOf(u.id) })); return out;
   }

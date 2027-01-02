@@ -49,7 +49,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
   async function write(work) {                               // one change, under the writer lock
     return together(pool, work);
   }
-  const IS_OPEN = OPEN.replace('$L', '$2');
+  const IS_OPEN = OPEN.replace('$L', ':limits');
   const kindOf = id => (Object.entries(FILE_KIND).find(([, x]) => N(x) === N(id)) || ['photo'])[0];      // of @Image, 'photo'
 
   // The app, its list and the apps Drive collects, as Mench has them now.
@@ -74,7 +74,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     if (!me || me.viaKey || me.viaLoop) return { ok: true, interactions: 0 };
     const k = await known(), app = k.byKey.get(String(appKey || '').toLowerCase());
     if (!k.list || !app || k.kept.has(app.key)) return { ok: true, interactions: 0 };      // (what Drive keeps by itself is never written by opening a page)
-    const [p] = await q(`SELECT p.id, p.entity_creator AS creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(tag || '').replace(/^#/, ''), LIMITS]);
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.entity_creator AS creator, p.hashtag, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted`);
     if (!p || (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents'))) return { ok: true, interactions: 0 };
     if (app.key === 'sheet' && !(await maySheet(me, p))) return { ok: true, interactions: 0 };
     if (app.key === 'forms' && !(await isForm(p.id))) return { ok: true, interactions: 0 };      // only an intent that starts a form is kept as one
@@ -121,14 +121,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     // The Forms folder: every form the member wrote, and every one they opened, whoever wrote it. A form they wrote is an
     // intent of theirs too, so it is counted once in the total.
     const formsApp = k.byKey.get('forms'), onForms = !!one && one.key === 'forms'; let ownForms = 0;
-    const MYFORMS = formsApp && START ? `FROM mench.active_intents p WHERE ${FORM('p')} AND (p.entity_creator = $1 OR EXISTS (SELECT 1 FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL))` : '';
-    if (MYFORMS) { const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.entity_creator = $1)::int AS own ${MYFORMS}`, [me.id]); set('forms', c.n); ownForms = c.own; }
+    const MYFORMS = formsApp && START ? { if: `${FORM('p')} AND (p.entity_creator = :me OR EXISTS (SELECT 1 FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = :me AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL))`, given: { me: me.id } } : null;
+    if (MYFORMS) { const [c] = await mench.intents(q, MYFORMS, 'count(*)::int AS n, count(*) FILTER (WHERE p.entity_creator = :me)::int AS own'); set('forms', c.n); ownForms = c.own; }
     // The Agreements folder: every agreement of theirs, signed or not (apps/7660434.js, folder). One they wrote is an intent of
     // theirs too, so it is counted once in the total, as a form is.
     const agrees = k.byKey.get('agreements'), onAgrees = !!one && one.key === 'agreements', signs = agrees ? await agreements(me, { from: onAgrees ? from : 0, most: onAgrees ? most + 1 : 0 }).catch(() => null) : null;
     if (signs) set('agreements', signs.n);
-    const FILES = `FROM mench.active_links f JOIN mench.active_entities u ON u.id = f.entity_out WHERE f.entity_in = ANY($2) AND f.entity_type = ${INCLUDE} AND f.intent_in IS NULL AND f.intent_out IS NULL AND u.entity_creator = $1`;
-    const sent = N((await q(`SELECT count(DISTINCT u.id)::int AS n ${FILES}`, [me.id, kinds]))[0].n);
+    const FILES = { with: { u: 'entity_out' }, entity_in: kinds, entity_type: INCLUDE, alone: true, 'u.entity_creator': me.id };
+    const sent = N((await mench.links(q, FILES, 'count(DISTINCT u.id)::int AS n'))[0].n);
     // The files of what the member brought in from other AI services (apps/7663199.js): each import whose file is kept, sealed.
     // They are in Files with the rest. An import is an entity of theirs too, so it is counted once in the total.
     const kept = await data(me, onFiles ? from : 0, most + 1).catch(() => ({ n: 0, rows: [] }));
@@ -137,15 +137,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_KI
     const rows = [];
     if (onFiles) rows.push(...kept.rows.map(r => ({ id: String(r.id), kind: 'data', handle: r.handle, name: r.name, provider: r.provider, url: r.url, bytes: r.bytes, at: r.at })));
     if (mineToo) rows.push(...own.rows.map(r => r.kind === 'entity' ? { id: r.id, kind: 'entity', handle: r.handle, name: r.name, cover: r.cover, at: r.at } : { id: r.id, kind: 'intent', hashtag: r.hashtag, title: r.line, at: r.at }));
-    if (MYFORMS && onForms) rows.push(...(await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at,
-        (SELECT max(l.id) FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = $1 AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL) AS cut
-        ${MYFORMS} AND ($2::bigint = 0 OR p.id < $2) ORDER BY p.id DESC LIMIT $3`, [me.id, from, most + 1]))
+    if (MYFORMS && onForms) rows.push(...(await mench.intents(q, { ...MYFORMS, ...(from && { id: { under: from } }) }, `p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (SELECT time FROM mench.interactions c WHERE c.id = p.id) AS at,
+        (SELECT max(l.id) FROM mench.active_links l WHERE ${onList('l', N(k.list))} AND l.entity_in = :me AND l.intent_in = p.id AND l.num = ${formsApp.id} AND l.intent_out IS NULL) AS cut`, 'p.id DESC', most + 1))
       .map(r => ({ id: String(r.id), kind: 'forms', app: { handle: formsApp.handle, name: formsApp.name, cover: formsApp.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at, cut: r.cut ? String(r.cut) : null })));      // cut: the member's own shortcut to it, if they opened it: that is what can be taken out
     if (onAgrees && signs) rows.push(...signs.rows.map(r => ({ ...r, kind: 'agreements', app: { handle: agrees.handle, name: agrees.name, cover: agrees.cover } })));
     if (k.list && !onFiles && !onCreds && !made && !onForms && !(onAgrees && signs)) rows.push(...(await mench.links(q, { with: { c: 'id', p: 'intent_in' }, entity_type: LISTED, entity_out: k.list, entity_in: me.id, intent_out: mench.NONE, num: k.apps.map(a => a.id), if: '(:from::bigint = 0 OR coalesce(c.replaces, l.id) < :from) AND (:x::bigint = 0 OR l.num = :x)', given: { from, x: one ? one.id : 0 } }, `l.id, coalesce(c.replaces, l.id) AS place, l.num, p.hashtag, ${TITLE('p.body', me)} AS title, c.time AS at`, '2 DESC', most + 1))
       .map(r => { const a = k.byId.get(N(r.num)); return { id: String(r.id), place: String(r.place), kind: a.key, app: { handle: a.handle, name: a.name, cover: a.cover }, hashtag: r.hashtag, title: r.title || '#' + r.hashtag, at: r.at }; }));      // (place: one written again in place of an older link stands where that one stood)
-    if (!one && !made && !onCreds) rows.push(...(await q(`SELECT DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, f.entity_in AS grp, (SELECT time FROM mench.interactions c WHERE c.id = u.id) AS at
-        ${FILES} AND ($3::bigint = 0 OR u.id < $3) ORDER BY u.id DESC LIMIT $4`, [me.id, kinds, from, most + 1]))
+    if (!one && !made && !onCreds) rows.push(...(await mench.links(q, { ...FILES, ...(from && { 'u.id': { under: from } }) }, `DISTINCT ON (u.id) u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.entity_in AS grp, (SELECT time FROM mench.interactions c WHERE c.id = u.id) AS at`, 'u.id DESC', most + 1))
       .map(r => ({ id: String(r.id), kind: 'file', file: kindOf(r.grp), handle: r.handle, name: r.name, url: /^https?:\/\/|^\//.test(r.cover) ? r.cover : '', about: r.about, at: r.at })));
     const place = r => BigInt(r.place || r.id); rows.sort((a, b) => (place(b) > place(a) ? 1 : place(b) < place(a) ? -1 : 0));
     const page = rows.slice(0, most);

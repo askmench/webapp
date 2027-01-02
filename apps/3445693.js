@@ -57,7 +57,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     const N = Number, one = /^\d{1,18}$/, { words, perPage: PER } = await legend();
     const asked = k => String(arg(k) ?? '').replace(/\0/g, '').trim();       // what the address says for k, without the one byte the database cannot hold
     const typeTree = await typesNow();
-    const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
+    const given = {}, put = v => { const k = 'x' + Object.keys(given).length; given[k] = v; return ':' + k; }, where = [], on = {}, missing = [];
     const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
     // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
     const HIDDEN = (of = put(privates)) => `((c.entity_type = ${Number(social.TYPE.follow)} AND coalesce(c.value, '') !~ '^@[0-9]+$') OR c.entity_type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR ${MARK('c.value')} OR (c.entity_type = ${LISTED} AND c.entity_out = ANY(${put(privates)}::bigint[])) OR EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in IN (c.intent_in, c.intent_out) AND lim.entity_type = ANY(${put(LIMITS)}::bigint[])))`;
@@ -146,7 +146,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     };
     if (asked('count')) {
       if (missing.length) return { total: 0 };
-      if (where.length > (on.state ? 1 : 0)) return { total: N((await lq(`SELECT count(*) AS n FROM mench.interactions c WHERE ${where.join(' AND ')}`, args))[0].n) };
+      if (where.length > (on.state ? 1 : 0)) return { total: N((await mench.interactions(lq, { if: where.join(' AND '), given }, 'count(*) AS n'))[0].n) };
       const all = await api.numbers(), live = N(all.entities) + N(all.intents) + N(all.links); return { total: !on.state ? all.interactions : on.state === 'live' ? live : N(all.interactions) - live };      // (counted already)
     }
     if (missing.length) return offer({ rows: [], more: null, on, order, missing });
@@ -159,17 +159,12 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     if (one.test(asked('after'))) where.push(`c.id > ${put(asked('after'))}`);       // only what was written since
 
     // 3. which interactions make the batch, then everything about those and no others
-    const picked = await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, coalesce(octet_length(c.value), 0) AS size
-      FROM mench.interactions c${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${ORDER} LIMIT ${PER + 1}`, args);
+    const US = '(extract(epoch FROM c.time) * 1000000)::bigint AS us, coalesce(octet_length(c.value), 0) AS size', picked = await mench.interactions(lq, { ...(where.length && { if: where.join(' AND ') }), given }, 'c.id, ' + US, ORDER, PER + 1);
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
-    const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
-    const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.entity_app AS app,
-        left(c.value, ${CUT + 1}) AS value, CASE WHEN c.entity_type = ${ENTITY} THEN mench.by_name(left(c.value, ${CUT})) END AS read, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
-        b.id AS before, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS replaced_by${whole ? `,
-        (SELECT min(n.id) FROM mench.interactions n WHERE n.id > c.id) AS next` : ''}
-      FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.interactions c ON c.id = x.id
-      LEFT JOIN LATERAL (SELECT p.id FROM mench.interactions p WHERE p.id < c.id ORDER BY p.id DESC LIMIT 1) b ON true
-      ORDER BY x.place`, [picked.slice(0, PER).map(r => r.id)]) : [];
+    const whole = on.id !== undefined, CUT = whole ? 20000 : 1200, batch = picked.slice(0, PER).map(r => r.id);
+    const rows = batch.length ? await mench.interactions(lq, { id: batch, given: { batch } }, `c.id, ${US}, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.entity_app AS app,
+        left(c.value, ${CUT + 1}) AS value, CASE WHEN c.entity_type = ${ENTITY} THEN mench.by_name(left(c.value, ${CUT})) END AS read, (c.value IS NULL) AS empty, (SELECT max(v.id) FROM mench.interactions v WHERE v.id < c.id) AS before,
+        (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS replaced_by${whole ? ', (SELECT min(v.id) FROM mench.interactions v WHERE v.id > c.id) AS next' : ''}`, 'array_position(:batch::bigint[], c.id)') : [];
     // names for every id the batch shows, and for the references inside the intents among them
     const shape = r => r.entity_in === null && r.entity_out === null && r.intent_in === null && r.intent_out === null ? 'removal'
       : r.entity_out === null && r.intent_out === null && (r.entity_in === null) !== (r.intent_in === null) ? (r.entity_in !== null ? 'entity' : 'intent') : 'link';

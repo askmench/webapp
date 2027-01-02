@@ -432,9 +432,9 @@ const { vaultList, vaultDo, sealed, sealedDo } = require('./apps/5840354.keep')(
 // The number of a pin in the left menu: of an entity, the intents it wrote; of an intent, the intents in the tree it leads to, itself counted
 // What is new under a pin of a left menu since its member last opened it, written by somebody else, of what they may read: the intents that reference a pinned entity, and those that answer a pinned intent or that it leads to.
 // Nothing before they opened it once: what was there when it was pinned is not new
-const pinCount = async (kind, id, me) => { const entity = kind === 'entity', [at] = await q(entity ? `SELECT max(l.id) AS id FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.entity_out = $3 AND l.intent_in IS NULL` : `SELECT max(l.id) AS id FROM mench.active_links l WHERE l.entity_type = $1 AND l.intent_in = $2 AND l.entity_in = $3`, [entity ? SEEN : T.seen, id, me.id]), since = Number(at && at.id) || 0; if (!since) return 0;
-  const under = entity ? `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND l.entity_type = ${T.mention} AND l.entity_out IS NULL AND l.intent_out IS NULL)` : `(EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.intent_out = $1 AND l.entity_type = ${T.reply}) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out = p.id AND l.entity_type = ${T.next}))`;
-  return Number((await q(`SELECT count(*) AS n FROM mench.active_intents p WHERE p.id > $2 AND p.entity_creator <> $3 AND p.body IS NOT NULL AND ${under} AND ${READABLE(me)}`, [id, since, me.id]))[0].n); };
+const pinCount = async (kind, id, me) => { const entity = kind === 'entity', [at] = await mench.links(q, entity ? { entity_type: SEEN, entity_in: id, entity_out: me.id, intent_in: mench.NONE } : { entity_type: T.seen, intent_in: id, entity_in: me.id }, 'max(l.id) AS id'), since = Number(at && at.id) || 0; if (!since) return 0;
+  const under = entity ? `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :id AND l.entity_type = ${T.mention} AND l.entity_out IS NULL AND l.intent_out IS NULL)` : `(EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.intent_out = :id AND l.entity_type = ${T.reply}) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = :id AND l.intent_out = p.id AND l.entity_type = ${T.next}))`;
+  return Number((await mench.intents(q, { id: { over: since }, entity_creator: { not: me.id }, body: mench.SOME, if: `${under} AND ${READABLE(me)}`, given: { id } }, 'count(*) AS n'))[0].n); };
 // the words an intent's writer wrote: its lines that do not open with a reference
 const ownWords = body => String(body || '').replace(/\u200b/g, '').split('\n').filter(l => !/^[ \t]*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]/.test(l)).join('\n').trim();
 // Genie's commission on talktogenie.ai's home. The intents that say it are his, on Mench, in his words. Each says the
@@ -939,11 +939,9 @@ async function realPeople(ids, reader) {
 async function adminsOnMench(only) {
   const power = await born.idOf(q, 'SuperpowerOfIdeation');
   if (!power) return [];
-  return (await q(`SELECT DISTINCT p.entity_out AS id FROM mench.active_links p WHERE p.entity_in = $1 AND p.entity_type = ANY($2::bigint[]) AND p.entity_out IS NOT NULL AND p.intent_in IS NULL AND p.intent_out IS NULL
-      ${only ? 'AND p.entity_out = $6' : ''}
-      AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = p.entity_out AND m.entity_type = ANY($3::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL
-        AND (m.entity_in = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = $5 AND g.entity_out = m.entity_in AND g.entity_type = ANY($3::bigint[]) AND g.intent_in IS NULL AND g.intent_out IS NULL)))`,
-    [power, [pub.INCLUDE, social.TYPE.follow], [pub.INCLUDE, ID.PIN_ENTITY], ACTIVE, HUMANS, ...(only ? [Number(only)] : [])])).map(r => Number(r.id));
+  return (await mench.links(q, { entity_in: power, entity_type: [pub.INCLUDE, social.TYPE.follow], entity_out: only ? Number(only) : mench.SOME, alone: true, given: { kinds: [pub.INCLUDE, ID.PIN_ENTITY], active: ACTIVE, humans: HUMANS },
+    if: `EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = l.entity_out AND m.entity_type = ANY(:kinds::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL
+      AND (m.entity_in = :active OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :humans AND g.entity_out = m.entity_in AND g.entity_type = ANY(:kinds::bigint[]) AND g.intent_in IS NULL AND g.intent_out IS NULL)))` }, 'DISTINCT l.entity_out AS id')).map(r => Number(r.id));
 }
 // the set, read again from Mench; a change is said in the log. `whole`: asked of the database itself, whatever is remembered
 async function readAdmins(why, whole = false) {
@@ -1023,9 +1021,9 @@ async function present(rows, { embeds = '', deep = 0, lean = false } = {}) {    
   const shaped = await shapes(rows.filter(r => Number(r.follows || 0) > 0).map(r => r.id));
   // reposts and quotes: a repost is a member's own pin of it (apps/3453406.js); a quote is an intent by someone else that references this one, not as a reply
   const ids = rows.map(r => r.id), REPLY_TYPES = ANSWERS, quoted = new Map(), reposted = new Map();
-  if (ids.length) for (const r of await q(`SELECT l.intent_out, true AS quote, count(*) AS n FROM mench.active_links l JOIN mench.active_intents x ON x.id = l.intent_in JOIN mench.active_intents o ON o.id = l.intent_out
-      WHERE l.intent_out = ANY($1) AND l.intent_in <> l.intent_out AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.entity_type <> ALL($2) AND x.entity_creator <> o.entity_creator GROUP BY 1
-    UNION ALL SELECT l.intent_out, false, count(*) FROM mench.active_links l WHERE l.intent_out = ANY($1) AND ${social.REPOSTED('l')} GROUP BY 1`, [ids, REPLY_TYPES])) (r.quote ? quoted : reposted).set(String(r.intent_out), Number(r.n));
+  if (ids.length) for (const r of await mench.several(q, [
+    ['links', { with: { p: 'intent_in', p2: 'intent_out' }, intent_out: ids, entity_in: mench.NONE, entity_out: mench.NONE, entity_type: { not: REPLY_TYPES }, if: 'l.intent_in <> l.intent_out AND p.entity_creator <> p2.entity_creator', by: 'l.intent_out' }, 'l.intent_out, true AS quote, count(*) AS n'],
+    ['links', { intent_out: ids, if: social.REPOSTED('l'), by: 'l.intent_out' }, 'l.intent_out, false, count(*)']])) (r.quote ? quoted : reposted).set(String(r.intent_out), Number(r.n));
   const polls = await pollsOf(ids);
   // what an AI app proposed, on the answer that carries it (apps/5699954.js): through a connection it is shown to the member who made that connection, and of Mench itself to whoever asked, an app of their own connected or not;
   // signed in on the site, and to nobody else
@@ -1042,9 +1040,7 @@ async function present(rows, { embeds = '', deep = 0, lean = false } = {}) {    
   const waits = asker && asker.id && !asker.viaKey && ids.length ? await yeses.among(asker, ids).catch(() => new Map()) : new Map();
   // the intents by others each one quotes: referenced on a line of their own (it leads on to them), shown beneath its words to whoever may read them
   const quoting = new Map();
-  if (ids.length) for (const x of await q(`SELECT l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out
-      JOIN mench.active_intents o ON o.id = l.intent_in JOIN mench.active_entities u ON u.id = p.entity_creator
-      WHERE l.intent_in = ANY($1) AND l.entity_type = $2 AND p.entity_creator <> o.entity_creator AND ${READABLE(asker)} ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [ids, T.next])) {
+  if (ids.length) for (const x of await mench.links(q, { with: { p: 'intent_out', p2: 'intent_in', u: 'p.entity_creator' }, intent_in: ids, entity_type: T.next, if: `p.entity_creator <> p2.entity_creator AND ${READABLE(asker)}` }, `l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, u.handle, u.name, u.cover`, `l.intent_in, ${listOrder.LEADS('l')}`)) {
     const k = String(x.intent_in), l = quoting.get(k) || [];
     if (l.length < 2) l.push({ hashtag: x.hashtag, title: x.title || '#' + x.hashtag, author: { handle: x.handle, name: x.name || '', cover: x.cover || '' } });
     quoting.set(k, l);
@@ -1194,13 +1190,11 @@ const api = {
   async site(site) { return site; },
   // The totals. Counting every row takes most of a second, so that is done every five minutes, behind whoever asks, and the interactions written since are added
   async numbers() {
-    const all = await made('how much there is in all', async () => (await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions) AS interactions, (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents, (SELECT count(*) FROM mench.active_links) AS links`))[0], { of: [] });
+    const all = await made('how much there is in all', () => mench.counts(q, { upto: ['interactions', {}, 'max(c.id)'], interactions: ['interactions'], entities: ['entities'], intents: ['intents'], links: ['links'] }), { of: [] });
     // (an entity or an intent made since is written under its own number; one that went away is an interaction that removes it and writes no other version of it)
-    const gone = k => `count(*) FILTER (WHERE v.${k} IS NOT NULL AND num_nonnulls(v.entity_in, v.entity_out, v.intent_in, v.intent_out) = 1 AND (n.${k} IS DISTINCT FROM v.${k} OR num_nonnulls(n.entity_in, n.entity_out, n.intent_in, n.intent_out) > 1))`;
-    const [{ since, entities, intents, ...last }] = await q(`SELECT c.id, c.time, n.since, n.entities, n.intents FROM (SELECT id, time FROM mench.interactions ORDER BY id DESC LIMIT 1) c,
-      (SELECT count(*) AS since, count(*) FILTER (WHERE n.entity_in = n.id) - ${gone('entity_in')} AS entities, count(*) FILTER (WHERE n.intent_in = n.id) - ${gone('intent_in')} AS intents
-        FROM mench.interactions n LEFT JOIN mench.interactions v ON v.id = n.replaces WHERE n.id > $1) n`, [all.upto]);
-    return { interactions: Number(all.interactions) + Number(since), entities: Number(all.entities) + Number(entities), intents: Number(all.intents) + Number(intents), links: Number(all.links), last };
+    const gone = k => `count(*) FILTER (WHERE c2.${k} IS NOT NULL AND num_nonnulls(c2.entity_in, c2.entity_out, c2.intent_in, c2.intent_out) = 1 AND (c.${k} IS DISTINCT FROM c2.${k} OR num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) > 1))`, made$ = k => `count(*) FILTER (WHERE c.${k} = c.id) - ${gone(k)}`;
+    const [last] = await mench.interactions(q, {}, 'id, time', 'id DESC', 1), [now] = await mench.interactions(q, { with: { 'c2?': 'replaces' }, id: { over: all.upto, upto: last.id } }, `count(*) AS since, ${made$('entity_in')} AS entities, ${made$('intent_in')} AS intents`);
+    return { interactions: all.interactions + Number(now.since), entities: all.entities + Number(now.entities), intents: all.intents + Number(now.intents), links: all.links, last };
   },
   // What its author typed, with names: the text to edit, and the interaction it stands in, which whoever changes it says they began from (writeIntent)
   // `at`: as they were at that moment, or in that interaction: what somebody who began to change it then began from (apps/44403.page.drafts.js)
@@ -1248,18 +1242,17 @@ const api = {
     const raw = String(args.q || '').trim().replace(/^[@#]\s*/, '').slice(0, 80), name = raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 55), kind = ['entities', 'intents'].includes(args.kind) ? args.kind : 'all';
     const why = !raw ? '' : raw.length > 55 ? Sx('SayANameIs55CharactersAtMost38h2', "A name is 55 characters at most.") : name !== raw ? Sx('SayANameIsLettersAndDigitsOnlyNoSpacesAndNoPunc9emi', "A name is letters and digits only: no {spaces} and no punctuation.") : !/[A-Za-z]/.test(name) ? Sx('SayANameNeedsAtLeastOneLetter4cni', "A name needs at least one letter.") : '';
     const out = { q: raw, name, kind, valid: !!raw && !why, why, entities: null, intents: null };
-    if (!name) { const [t] = await q(`SELECT (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents`); out.totals = { entities: Number(t.entities), intents: Number(t.intents) }; return out; }
-    const low = name.toLowerCase(), order = col => `ORDER BY (lower(${col}) = $1) DESC, (lower(${col}) LIKE $1 || '%') DESC, length(${col}), lower(${col}) LIMIT ${SHOWS.names}`;
+    if (!name) { out.totals = await mench.counts(q, { entities: ['entities'], intents: ['intents'] }); return out; }
+    const low = name.toLowerCase(), first = col => [`(lower(${col}) = :low) DESC, (lower(${col}) LIKE :low || '%') DESC, length(${col}), lower(${col})`, SHOWS.names];
     if (kind !== 'intents') {
-      const FILES = any ? '' : ' AND ' + FILE_SEEN('u', mine);
-      const [{ n }] = await mench.entities(q, { if: `lower(u.handle) LIKE '%' || :low || '%'${FILES}`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_type = ${pub.INCLUDE} AND a.entity_in = ${WORDS.apps} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL) AS app FROM mench.active_entities u WHERE lower(u.handle) LIKE '%' || $1 || '%'${FILES} ${order('u.handle')}`, [low]);
+      const where = { if: `lower(u.handle) LIKE '%' || :low || '%'${any ? '' : ' AND ' + FILE_SEEN('u', mine)}`, given: { low } }, [{ n }] = await mench.entities(q, where, 'count(*) AS n');
+      const rows = await mench.entities(q, where, `u.handle, u.name, u.cover, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_type = ${pub.INCLUDE} AND a.entity_in = ${WORDS.apps} AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL) AS app`, ...first('u.handle'));
       const list = rows.map(r => ({ handle: r.handle, name: r.name || r.handle, cover: r.cover || '', app: r.app || undefined }));
       out.entities = { count: Number(n), taken: list.find(r => r.handle.toLowerCase() === low) || null, rows: list };
     }
     if (kind !== 'entities') {
       const [{ n }] = await mench.intents(q, { if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low } }, 'count(*) AS n');
-      const rows = await q(`SELECT p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', '$2')}) AS open, u.handle AS by FROM mench.active_intents p JOIN mench.active_entities u ON u.id = p.entity_creator WHERE lower(p.hashtag) LIKE '%' || $1 || '%' ${order('p.hashtag')}`, [low, LIMITS]);
+      const rows = await mench.intents(q, { with: { u: 'entity_creator' }, if: `lower(p.hashtag) LIKE '%' || :low || '%'`, given: { low, limits: LIMITS } }, `p.id, p.hashtag, ${TITLE('p.body', me)} AS title, (${OPEN.replace('$L', ':limits')}) AS open, u.handle AS by`, ...first('p.hashtag'));
       const tn = await lookup(rows.map(r => r.title), []);
       const list = rows.map(r => ({ hashtag: r.hashtag, title: pub.bare(named(r.title || '', tn)), by: r.by, limited: !r.open || undefined }));
       out.intents = { count: Number(n), taken: list.find(r => r.hashtag.toLowerCase() === low) || null, rows: list };
@@ -1319,15 +1312,12 @@ const api = {
         const [mineCol, theirs] = what === 'followers' ? ['entity_in', 'entity_out'] : ['entity_out', 'entity_in'];
         // the same links the number on the row counts (countsOf): the Follow type for everyone, and for whoever may read what is
         // private every type Mench lists there. A number and what opens behind it must never be two different questions.
-        const types = await followTypes(private$);
-        const base = `FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.${theirs} WHERE l.${mineCol} = $1 AND l.entity_type = ANY($2) AND l.intent_in IS NULL AND l.intent_out IS NULL`;
-        const [{ n }] = await q(`SELECT count(*) AS n ${base}`, [u.id, types]);
-        return { count: Number(n), rows: entities(await q(`SELECT u.handle, u.name, u.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time ${base} ORDER BY l.id DESC LIMIT ${SHOWS.glance}`, [u.id, types])) };
+        const where = { with: { u: theirs }, [mineCol]: u.id, entity_type: await followTypes(private$), alone: true }, [{ n }] = await mench.links(q, where, 'count(*) AS n');
+        return { count: Number(n), rows: entities(await mench.links(q, where, 'u.handle, u.name, u.cover, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id DESC', SHOWS.glance)) };
       }
       if (what === 'intents') {
-        const seen = any ? 'TRUE' : `(${OPEN.replace('$L', '$2')} OR p.entity_creator = ${Number(mine)} OR ${GRANTED('p', mine)})`;
-        const [{ n }] = await q(`SELECT count(*) AS n FROM mench.active_intents p WHERE p.entity_creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL`, [u.id, LIMITS]);
-        const cards = await present(await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.entity_creator = $1 AND ${seen} AND $2::bigint[] IS NOT NULL ORDER BY p.id DESC LIMIT ${SHOWS.glance}`, [u.id, LIMITS]));
+        const where = { entity_creator: u.id, ...(!any && { if: `(${OPEN.replace('$L', ':limits')} OR p.entity_creator = ${Number(mine)} OR ${GRANTED('p', mine)})`, given: { limits: LIMITS } }) };
+        const [{ n }] = await mench.intents(q, where, 'count(*) AS n'), cards = await present(await mench.intents(q, where, CARD, 'p.id DESC', SHOWS.glance));
         return { count: Number(n), rows: cards.map(c => ({ intent: c.hashtag, title: c.title || '#' + c.hashtag, time: c.time })) };
       }
       if (what === 'mentions') {                             // the intents that mention this entity, as this reader may open them: the count and the list are one question
@@ -1382,7 +1372,7 @@ const api = {
     const edges = [], met = new Set([String(root.id)]);
     let front = [String(root.id)], cut = false;
     for (let level = 0; front.length && !cut && level < 1000; level++) {
-      const rows = await q(`SELECT l.intent_in AS parent, l.intent_out AS id, l.num FROM mench.active_links l${own ? ' JOIN mench.active_intents p ON p.id = l.intent_in' : ''} WHERE l.entity_type = $2 AND l.intent_in = ANY($1) AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL${own ? ' AND ' + ON_A_LINE('l', 'p') : ''} ORDER BY ${listOrder.LEADS('l')}`, [front, T.next]);
+      const rows = await mench.links(q, { ...(own && { with: { p: 'intent_in' }, if: ON_A_LINE('l', 'p') }), entity_type: T.next, intent_in: front, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in AS parent, l.intent_out AS id, l.num', listOrder.LEADS('l'));
       front = [];
       for (const r of rows) {
         const id = String(r.id);
@@ -2607,8 +2597,8 @@ async function menuFind(site, me, text) {
 // Close at hand, to pin with nothing typed: the spaces the member is in, and the intents they opened last
 async function menuNear(site, me) {
   const how = await spaces.of(me), p = await spaces.now(), mine = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 12);
-  const seen = await q(`SELECT p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM (SELECT l.intent_in, max(l.id) AS last FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60) v
-      JOIN mench.active_intents p ON p.id = v.intent_in WHERE p.body IS NOT NULL AND ${READABLE(me)} ORDER BY v.last DESC LIMIT 18`, [me.id, T.seen]), bare = await viewless('intent', seen.map(x => x.id));
+  const last = (await mench.links(q, { entity_in: me.id, entity_type: T.seen, intent_in: mench.SOME, entity_out: mench.NONE, by: 'l.intent_in' }, 'l.intent_in AS id', 'max(l.id) DESC', 60)).map(r => r.id);
+  const seen = await mench.intents(q, { id: last, body: mench.SOME, if: READABLE(me), given: { last } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title`, 'array_position(:last::bigint[], p.id)', 18), bare = await viewless('intent', seen.map(x => x.id));
   return { ok: true, found: [...mine.map(t => ({ key: '@' + t.handle, name: t.name, cover: t.cover || '', pin: 'entity', space: t.people.size })), ...seen.filter(x => x.title && !bare.has(Number(x.id))).slice(0, 12).map(x => ({ key: '#' + x.hashtag, name: calledBy(x.hashtag, x.title), pin: 'intent', about: x.title }))] };
 }
 // What the field of the menu that pulls up on a phone finds (page/wholemenu.js): apps, then people, spaces and listings, then intents

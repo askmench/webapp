@@ -143,7 +143,7 @@ async function read() {
 
   // which stands under which: the newest link stands, and whatever would close a ring is read as standing at the top
   const under = new Map();
-  if (known.length) for (const l of await q(`SELECT l.id, l.entity_in, l.entity_out, l.num FROM mench.active_links l WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_type = ${IN} AND l.value = '${asSpace(ids)}' AND l.entity_in = ANY($1::bigint[]) AND ${BARE('l')} ORDER BY l.id`, [known])) {
+  if (known.length) for (const l of await mench.links(q, { entity_out: known, entity_type: IN, value: asSpace(ids), entity_in: known, alone: true }, 'l.id, l.entity_in, l.entity_out, l.num', 'l.id')) {
     const a = N(l.entity_in), b = N(l.entity_out); if (a !== b && byId.has(a)) under.set(b, { up: a, id: N(l.id), num: N(l.num) || 0 }); }
   for (const id of [...under.keys()]) { const seen = new Set([id]); for (let x = under.get(id); x; x = under.get(x.up)) { if (seen.has(x.up)) { under.delete(id); break; } seen.add(x.up); } }
   for (const [id, x] of under) Object.assign(byId.get(id), { up: x.up, hung: { id: x.id, num: x.num } });
@@ -153,9 +153,8 @@ async function read() {
 
   // who is in each (PLACED says the same of one member): on a site, only who is said to be
   const members = await has.members(), stepped = new Set();      // stepped: the spaces whose maker said they no longer run it
-  if (known.length) for (const m of await q(`SELECT m.entity_in AS space, m.entity_out AS who, m.entity_type = ${BLOCK} AS out, m.value, m.entity_creator AS creator, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_out = m.entity_out AND a.entity_in = ANY($3::bigint[]) AND a.entity_type = ${IN} AND ${BARE('a')}) AS person
-      FROM mench.active_links m WHERE m.entity_in = ANY($1::bigint[]) AND m.entity_type IN (${IN}, ${BLOCK}) AND m.entity_out IS NOT NULL AND ${BARE('m')} AND m.value IS DISTINCT FROM '${asSpace(ids)}'${NO_FACT('m', facts)} AND (m.entity_type = ${BLOCK} OR m.entity_in <> ALL($2::bigint[]) OR ${ROLE.is('m.value')})
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links cx WHERE cx.entity_in = $4 AND cx.entity_out = m.entity_out AND cx.entity_type = ${IN} AND ${BARE('cx')}) ORDER BY m.id`, [known, sites, members, ids.pmsconnections || 0])) {
+  if (known.length) for (const m of await mench.links(q, { entity_in: known, entity_type: [IN, BLOCK], entity_out: mench.SOME, alone: true, given: { sites, members, brought: ids.pmsconnections || 0 }, if: `l.value IS DISTINCT FROM '${asSpace(ids)}'${NO_FACT('l', facts)} AND (l.entity_type = ${BLOCK} OR l.entity_in <> ALL(:sites::bigint[]) OR ${ROLE.is('l.value')})
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links cx WHERE cx.entity_in = :brought AND cx.entity_out = l.entity_out AND cx.entity_type = ${IN} AND ${BARE('cx')})` }, `l.entity_in AS space, l.entity_out AS who, l.entity_type = ${BLOCK} AS out, l.value, l.entity_creator AS creator, EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_out = l.entity_out AND a.entity_in = ANY(:members::bigint[]) AND a.entity_type = ${IN} AND ${BARE('a')}) AS person`, 'l.id')) {
     const t = byId.get(N(m.space)), who = N(m.who), by = N(m.creator), role = m.out ? 'out' : ROLE.of(m.value); if (who === t.id) continue;
     if (role === 'member' || role === 'out') { if (who === t.creator) stepped.add(t.id); if (role === 'out') continue; }
     if (role === 'join') { if (!t.asking.includes(who)) t.asking.push(who); continue; }
@@ -254,9 +253,8 @@ const ran = async id => (await ranEach([id])).get(N(id)) || (() => false);
 async function ranEach(ids) {
   const p = await now(), all = [...new Set(ids.map(N))].map(id => p.byId.get(id)).filter(Boolean), out = new Map(); if (!all.length) return out;
   const line = new Map(all.map(t => [t.id, new Set([t.id, ...(t.closed ? [] : above$(p, t.id))])]));
-  const spans = await has.q(`SELECT c.entity_in AS at, c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b FROM mench.interactions c
-    WHERE c.entity_in = ANY($1::bigint[]) AND c.entity_type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT m.id, m.by, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = m.id AND s.entity_out = m.by AND (s.entity_type = ${BLOCK} OR (s.entity_type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')}) FROM unnest($2::bigint[], $3::bigint[]) AS m(id, by)`, [[...new Set([...line.values()].flatMap(x => [...x]))], all.map(t => t.id), all.map(t => t.creator)]);
+  const spans = await mench.several(has.q, [['interactions', { entity_in: [...new Set([...line.values()].flatMap(x => [...x]))], entity_type: IN, entity_out: mench.SOME, alone: true, if: ROLE.is('c.value', 'admin') }, 'c.entity_in AS at, c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b'],
+    ['entities', { id: all.map(t => t.id) }, `u.id, u.entity_creator, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = u.id AND s.entity_out = u.entity_creator AND (s.entity_type = ${BLOCK} OR (s.entity_type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`]]);
   for (const t of all) { const today = runners(p, t.id), its = spans.filter(x => (N(x.a) ? line.get(t.id).has(N(x.at)) : N(x.at) === t.id));      // (a: 0 for whoever made it, which counts for that space and for none under it)
     out.set(t.id, (who, interaction) => today.has(N(who)) || its.some(x => N(x.who) === N(who) && N(x.a) < N(interaction) && (!x.b || N(x.b) > N(interaction)))); }
   return out;

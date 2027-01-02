@@ -97,8 +97,9 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
   // The ideas on Mench that speak of the same things or stand on the same page, and the last ones this member wrote (`own`: how many), the newest first: [{ id, hashtag, title, mine, time, version, body }]
   async function around(me, entities, { most = READ, own = 0 } = {}) {
     const of = [...new Set(entities.map(N).filter(Boolean))].slice(0, 30); if (!of.length && !own) return [];
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, c.time FROM (SELECT DISTINCT n.id FROM (SELECT x.intent_in AS id FROM unnest($1::bigint[]) AS e(id) CROSS JOIN LATERAL (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = e.id AND l.entity_type = ${MENTION} AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.intent_in DESC LIMIT ${READ}) x
-      UNION ALL (SELECT o.id FROM mench.active_intents o WHERE o.entity_creator = $3 ORDER BY o.id DESC LIMIT $4)) n) f JOIN mench.active_intents p ON p.id = f.id JOIN mench.interactions c ON c.id = p.id WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $2`, [of, most, N(me.id), own]);
+    const WHAT = 'DISTINCT ON (p.id) p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, c.time';
+    const found = await mench.several(q, [['links', { entity_in: of, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, newest: { most: READ, each: 'entity_in', order: 'l.intent_in DESC' }, with: { p: { on: { id: 'intent_in' }, body: mench.SOME }, c: 'intent_in' } }, WHAT],
+      ['intents', { entity_creator: N(me.id), newest: own, with: { c: 'id' }, if: 'p.body IS NOT NULL' }, WHAT]], 'id DESC', most + own), rows = [...new Map(found.map(r => [N(r.id), r])).values()].slice(0, most);
     const open = await bodies(rows, me), read = rows.map(r => ({ r, words: open.get(String(r.id)) ?? open.get(N(r.id)) })).filter(x => x.words), names = await pub.lookup(q, read.map(x => String(x.words).split('\n').find(l => l.trim()) || ''), []);
     return read.map(({ r, words }) => ({ id: N(r.id), hashtag: r.hashtag, title: titleOf(words, names), mine: N(r.creator) === N(me.id), time: r.time, version: N(r.version), body: r.body })).filter(x => x.title);
   }

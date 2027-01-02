@@ -140,9 +140,9 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
-    return (await q(`SELECT l.id, l.entity_out AS site, l.entity_creator AS creator, lower(l.value) AS host, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS owner,
-        EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.entity_type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
-      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.entity_type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
+    return (await mench.links(q, { entity_in: k.waiting, entity_type: INCLUDE, alone: true, with: { u: 'entity_out', c: 'id' }, if: `coalesce(l.value, '') <> ''` + (host ? ' AND lower(l.value) = :host' : ''), given: { host, proof: k.proof || 0 } },
+      `l.id, l.entity_out AS site, l.entity_creator AS creator, lower(l.value) AS host, c.time AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS owner,
+        EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_in = :proof AND p.entity_out = l.entity_out AND p.entity_type = ${INCLUDE} AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof`, 'l.id'))
       .map(r => ({ id: N(r.id), site: N(r.site), creator: N(r.creator), owner: N(r.owner), host: r.host, since: r.since, handle: r.handle, name: r.name, cover: r.cover, proof: r.proof }));
   }
   // The sites Mench gives a domain, each with whose it is: a list of their hosts, one by one

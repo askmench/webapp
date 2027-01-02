@@ -17,7 +17,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   const INCLUDE = 4230, SITE_KIND = 14870, PROFILE = 42775, FIELD = 900, MENU_TYPE = 901, wrote = [];
   const run = async sql => {
     if (/SELECT DISTINCT ON \(l2\.entity_out\)/.test(sql)) return [{ id: SITE_KIND, handle: 'interactiondomain', name: 'Interaction Domain' }];
-    if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: SITE_KIND, type: INCLUDE, handle: 'WebsiteSettings', name: 'Website Settings', cover: '', bio: '', num: 1, place: 1 }];
+    if (/SELECT l\.entity_in AS id, l\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: SITE_KIND, type: INCLUDE, handle: 'WebsiteSettings', name: 'Website Settings', cover: '', bio: '', num: 1, place: 1 }];
     if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'DefaultLeftMenu', name: 'Default Left Menu', cover: '', bio: 'The apps in the left menu.' }];
     if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: MENU_TYPE, value: '', handle: 'DataMenuApps', name: 'Menu Apps' }];
     if (/SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: MENU_TYPE }];
@@ -48,7 +48,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   const INCLUDE = 4230, KIND = 800, PROFILE = 42775, FIELD = 900, SINGLE = 33331, LIST = 700; let asked = null;
   const run = async (sql, args) => {
     if (/SELECT DISTINCT ON \(l2\.entity_out\)/.test(sql)) return [{ id: KIND, handle: 'Reservations', name: 'Reservations' }];
-    if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: KIND, type: INCLUDE, handle: 'Booking', name: 'Booking', cover: '', bio: '', num: 1, place: 1 }];
+    if (/SELECT l\.entity_in AS id, l\.entity_out AS via/.test(sql)) return [{ id: PROFILE, via: KIND, type: INCLUDE, handle: 'Booking', name: 'Booking', cover: '', bio: '', num: 1, place: 1 }];
     if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return [{ profile: PROFILE, id: FIELD, handle: 'PMSCurrency', name: 'Currency', cover: '', bio: '' }];
     if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: FIELD, type: SINGLE, value: '@' + LIST, handle: 'DataSingleChoice', name: 'Single Choice' }];
     if (/SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [{ id: SINGLE }];
@@ -69,7 +69,7 @@ console.log((good.length + bad.length) + ' profile checks passed');
   const run = async (sql, args) => {
     const w = writes(sql, args, c => { wrote.push([c.type === INCLUDE ? 'says' : 'takes back', c.entity_in ?? null, c.num ?? null, c.value ?? null, Number(c.replaces) || null]); links = links.filter(l => l.id !== Number(c.replaces)); if (c.type === INCLUDE) links.push({ id: ++next, field: Number(c.entity_in), num: c.num ?? null, value: c.value ?? null }); return next; }); if (w) return w;
     if (/SELECT DISTINCT ON \(l2\.entity_out\)/.test(sql)) return [{ id: SPACES, handle: 'Spaces', name: 'Spaces' }];
-    if (/SELECT p\.entity_in AS id, p\.entity_out AS via/.test(sql)) { asked.push(/ AND p\.entity_in = 42775 /.test(sql)); return [{ id: PROFILE, via: SPACES, type: INCLUDE, handle: 'Settings', name: 'Settings', cover: '', bio: '', num: 1, place: 1 }]; }
+    if (/SELECT l\.entity_in AS id, l\.entity_out AS via/.test(sql)) { asked.push(/ AND l\.entity_in = \$2 /.test(sql) && args[1] === 42775); return [{ id: PROFILE, via: SPACES, type: INCLUDE, handle: 'Settings', name: 'Settings', cover: '', bio: '', num: 1, place: 1 }]; }
     if (/SELECT l\.entity_in AS profile, l\.entity_out AS id/.test(sql)) return Object.entries(F).map(([id, name]) => ({ profile: PROFILE, id, handle: name.replace(' ', ''), name, cover: '', bio: '' }));
     if (/SELECT l\.entity_out AS field, l\.entity_in AS type/.test(sql)) return [{ field: CUR, type: SINGLE, value: '@' + MONEY }, { field: ZONE, type: 7657, value: '' }, { field: ZONE, type: SINGLE, value: '@' + ZONES }, { field: SHUT, type: 7658, value: '' }].map(t => ({ handle: 'T', name: 'T', ...t, type: t.type === 7657 ? TYPE.text : t.type === 7658 ? TYPE.flag : t.type }));
     if (/SELECT l\.entity_in AS mark, l\.entity_out AS field/.test(sql)) return [{ mark: TWO, field: CUR }]; if (/SELECT l\.entity_out AS id FROM mench\.active_links l WHERE l\.entity_in = ANY\(\$1::bigint\[\]\)/.test(sql)) return [SINGLE, TYPE.text, TYPE.flag].map(id => ({ id }));

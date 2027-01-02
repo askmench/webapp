@@ -17,17 +17,14 @@ module.exports = ({ T, ai, followTypes, members, q, social, lines }) => {
     const mine = me ? me.id : 0, IMP = social.TYPE.listedEntity, away = await social.hidden(me);
     const followed = new Set(mine ? (await mench.links(q, { entity_type: social.TYPE.follow, entity_out: mine, alone: true }, 'entity_in')).map(r => Number(r.entity_in)) : []);
     // followers are counted as a profile counts them: every kind of follow link that points at the entity
-    const FOLLOWERS = `(SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest($3::bigint[]) t)`, kinds = await followTypes(false);
+    const kinds = await followTypes(false), aPerson = async () => ({ if: `EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_type = ${pub.INCLUDE} AND a.entity_in = ANY(:members::bigint[]) AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL)`, given: { members: await members(), kinds } });
+    const card = intents => `u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, (SELECT coalesce(sum((u.stats->>t::text)::bigint), 0) FROM unnest(:kinds::bigint[]) t) AS followers, ${intents} AS intents`;
     // (the members most followed are the same for every reader)
-    const pool = await made('whom the most people follow', async () => q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about,
-        ${FOLLOWERS} AS followers, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id) AS intents FROM mench.active_entities u
-      WHERE EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_type = $1 AND a.entity_in = ANY($2::bigint[]) AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL)
-      ORDER BY 6 DESC, 7 DESC, u.id LIMIT ${SHOWS.pool}`, [pub.INCLUDE, await members(), kinds]), { behind: true });
+    const pool = await made('whom the most people follow', async () => mench.entities(q, await aPerson(), card('(SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id)'), '6 DESC, 7 DESC, u.id', SHOWS.pool), { behind: true });
     const near = mine ? await closeTo(mine) : new Map();
     // people someone is close to who are not among the best known are read in as well, so closeness can bring them up
     const known = new Set(pool.map(r => Number(r.id))), extra = [...near.keys()].filter(id => !known.has(id)).slice(0, 300);
-    const more = extra.length ? await q(`SELECT u.id, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, ${FOLLOWERS.replace('$3', '$4')} AS followers, 0 AS intents FROM mench.active_entities u
-      WHERE u.id = ANY($1) AND EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_type = $2 AND a.entity_in = ANY($3::bigint[]) AND a.entity_out = u.id AND a.intent_in IS NULL AND a.intent_out IS NULL)`, [extra, pub.INCLUDE, await members(), kinds]) : [];
+    const more = extra.length ? await mench.entities(q, { id: extra, ...(await aPerson()) }, card('0')) : [];
     // (an AI command is referenced in an intent, beside an AI app: it is nobody to follow)
     const bots = (await ai.apps()).filter(a => !a.command && !a.beside && !followed.has(a.id) && !away.has(a.id)).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: String(a.about || '').split('\n')[0], ai: true, connectable: !!a.service }));
     const botIds = new Set((await ai.apps()).map(a => a.id));
@@ -63,8 +60,7 @@ module.exports = ({ T, ai, followTypes, members, q, social, lines }) => {
   const closeTo = me => made('whom ' + me + ' is close to', async () => {
     const near = new Map(), add = (rows, times) => { for (const r of rows) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * times); };
     add(await mench.links(q, { with: { l2: { on: { entity_out: 'entity_in' }, entity_type: social.TYPE.follow, alone: true } }, entity_type: social.TYPE.follow, entity_out: me, alone: true, by: '1' }, 'l2.entity_in AS id, count(*) AS n', '2 DESC', 400), 3);
-    add(await q(`SELECT p.entity_creator AS id, count(*) AS n FROM (SELECT intent_in FROM mench.active_links WHERE entity_in = $1 AND entity_type = ANY($2) AND intent_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.active_intents p ON p.id = l.intent_in
-      GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [me, [T.agree, T.save, T.start, T.cont]]), 2);
+    add(await mench.links(q, { with: { p: 'intent_in' }, entity_in: me, entity_type: [T.agree, T.save, T.start, T.cont], intent_in: mench.SOME, newest: 2000, by: '1' }, 'p.entity_creator AS id, count(*) AS n', '2 DESC', 400), 2);
     add(await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_type: T.reply, intent_out: mench.SOME }, p2: 'l.intent_out' }, entity_creator: me, by: '1' }, 'p2.entity_creator AS id, count(*) AS n', '2 DESC', 200), 2);
     return near;
   }, { of: [me], behind: true });

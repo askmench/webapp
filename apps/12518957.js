@@ -47,13 +47,13 @@ module.exports = ({ q, pool, Say, Refuse, owns, settle, tell = () => {}, moved =
   const signed = me => { if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const every = me => may(me, 'MayChangeEntities'), mayAt = async (me, u) => !!me && !me.viaKey && (every(me) || await owns(me, u));
   // the facts that name an entity, and say nothing in words: a maker, a capital. What is proposed of one in words is somebody Mench does not know yet
-  const naming = () => made('the facts that name an entity', async () => { const all = [...(await facts.ties(q)).by.keys()]; return new Set((all.length ? await q(`SELECT x.v FROM unnest($1::text[]) AS x(v) WHERE EXISTS (SELECT 1 FROM mench.active_links l WHERE l.value = x.v AND ${facts.NAMES} AND l.entity_out IS NOT NULL)`, [all]) : []).map(r => N(r.v.slice(1)))); });
+  const naming = () => made('the facts that name an entity', async () => { const all = [...(await facts.ties(q)).by.keys()]; return new Set((all.length ? await mench.links(q, { value: all, entity_out: mench.SOME, newest: { most: 1, each: 'value', order: '', if: facts.NAMES } }, 'l.value AS v') : []).map(r => N(r.v.slice(1)))); });
 
   // in which list most of those stand that a fact names, such as the companies for a maker: a new one goes there too. People stand in none for that alone, and are made as a person is
   const among = field => made('in which list those stand that @' + field + ' names', async () => {
-    const { encyclopedia } = await idsOf(q, ['Encyclopedia']), lists = encyclopedia ? await entities.under(q, N(encyclopedia)) : [], rows = lists.length ? await q(`SELECT m.entity_in AS list, count(*) AS n, (SELECT count(*) FROM (SELECT DISTINCT l.entity_in FROM mench.active_links l WHERE l.value = $1 AND ${facts.NAMES} LIMIT 300) y) AS of
-      FROM (SELECT DISTINCT l.entity_in AS id FROM mench.active_links l WHERE l.value = $1 AND ${facts.NAMES} LIMIT 300) x JOIN mench.active_links m ON m.entity_out = x.id AND m.entity_type = ${INCLUDE} AND m.entity_in = ANY($2::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 1`, ['@' + N(field), lists.map(l => l.id)]) : [], [r] = rows;
-    const list = r && N(r.n) * 2 > N(r.of) ? lists.find(l => l.id === N(r.list)) : null; return list ? { id: list.id, person: list.born === 'KnownPeople' } : { id: 0, person: false };
+    const { encyclopedia } = await idsOf(q, ['Encyclopedia']), lists = encyclopedia ? await entities.under(q, N(encyclopedia)) : [], some = lists.length ? (await mench.links(q, { value: '@' + N(field), if: facts.NAMES }, 'DISTINCT l.entity_in AS id', '', 300)).map(x => N(x.id)) : [];
+    const [r] = some.length ? await mench.links(q, { entity_out: some, entity_in: lists.map(l => l.id), entity_type: INCLUDE, alone: true, by: '1' }, 'l.entity_in AS list, count(*) AS n', '2 DESC', 1) : [];
+    const list = r && N(r.n) * 2 > some.length ? lists.find(l => l.id === N(r.list)) : null; return list ? { id: list.id, person: list.born === 'KnownPeople' } : { id: 0, person: false };
   });
   /* Proposes, in the name of `by`: [{ of, under, value, instead: the link whose place it takes, source }]. What holds already, waits already or got a no is left out. Gives the numbers of those that were written, in their order, 0 for each that was not
      @param {Mench.Query} run @param {number} site @param {number} by @param {any[]} list @returns {Promise<number[]>} */

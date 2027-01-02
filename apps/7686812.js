@@ -83,11 +83,10 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   };
   // the Entity Editor's rule: whoever may change any, the entity itself, or the maker of a space
   const any$ = me => may(me, 'MayChangeIntents'), mayEntity = async (me, u) => !!me && (may(me, 'MayChangeEntities') || me.id === N(u.id) || !!(await owns(me, u).catch(() => false)));
-  // the intents that reference it that this member may change, as SQL: whoever may change any, them all; anyone else their own and those
-  // that name them with _@ (a task's admins, asked again for each). $1 the entity, $2 the reference types, $3 whether any,
-  // $4 the member, $5 the _@ type
-  const MINE = `($3 OR p.entity_creator = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
-  const REFS = `SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
+  // the intents `p` that reference it (`at`: by any of these types) that this member may change: whoever may change any, them all; anyone else their own and those
+  // that name them with _@ (a task's admins, asked again for each)
+  const theirs = (me, u, at) => ({ with: { p: 'intent_in' }, entity_in: N(u.id), entity_type: at, entity_out: mench.NONE, intent_out: mench.NONE, given: { any: any$(me), me: me.id },
+    if: `(:any OR p.entity_creator = :me OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_type = ${GRANT} AND g.entity_in = :me AND g.entity_out IS NULL AND g.intent_out IS NULL))` });
 
   // Which of these intents are a task with a day ('day': it starts or is due on one, as a booked cleaning does), and which a template
   // ('template': a task with no day, given to nobody, the kind others are made from). Whatever is neither is not named.
@@ -106,7 +105,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   async function any(me, u) {
     if (!me || me.viaKey || !may(me, ACTION) || !(await mayEntity(me, u))) return false;
     const { at } = await typing();
-    return (await q(`SELECT 1 FROM (${REFS}) l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${MINE} LIMIT 1`, [N(u.id), at, any$(me), me.id, GRANT])).length > 0;      // (from the references, which are few, to the intents: an entity with a hundred thousand others under it is not gone through)
+    return (await mench.links(q, theirs(me, u, at), '1', '', 1)).length > 0;      // (from the references, which are few, to the intents: an entity with a hundred thousand others under it is not gone through)
   }
 
   // The window: the entity, and each intent that references it, newest first, with the value of every line that gives it one.
@@ -117,9 +116,8 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!u) return null;
     if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
     const { typed, at } = await typing();
-    const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.active_intents p
-      WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, any$(me), me.id, GRANT]);
+    const on = /^\d{1,18}$/.test(String(before || ''));      // (one more page of it)
+    const rows = await mench.links(q, { ...theirs(me, u, at), ...(on && { intent_in: { under: N(before) } }) }, `DISTINCT ON (p.id) p.id, p.hashtag, p.body, p.entity_creator AS creator, ${TITLE_PLAIN('p.body')} AS title`, 'p.id DESC', MAY.listed + 1);
     const more = rows.length > MAY.listed ? String(rows[MAY.listed - 1].id) : null, page = rows.slice(0, MAY.listed);
     // an intent this member did not write, and may not change as any, is theirs to change only as a task's admin
     const keep = [];
@@ -133,7 +131,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
         lines: v.lines.map((l, k) => ({ k, mark: l.prefix + '@', value: l.value, names: l.names || undefined })), inline: v.inline || undefined };
     });
     const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: MAY.saved };
-    if (!cut) {
+    if (!on) {
       const [all] = await mench.links(q, { entity_in: N(u.id), entity_type: at, entity_out: mench.NONE, intent_out: mench.NONE }, 'count(DISTINCT l.intent_in) AS n');
       out.total = N(all.n);                                    // every intent that references it, whoever may change it
     }

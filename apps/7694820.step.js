@@ -92,9 +92,8 @@ module.exports = ({ q, pub, write, known, pms, claims = null, LIMITS = [], log =
   async function things(me) {
     const conns = (await pms().overview(me).catch(() => [])).filter(c => c.own && c.ready && c.adapter && c.adapter.documents && ['read', 'write'].includes(c.kinds.get(c.adapter.documents.kind))); if (!conns.length) return [];
     const at = await idsOf(q, [...Object.values(FIELDS), ...new Set(conns.map(c => c.adapter.documents.kind))]), of = b => N(at[b.toLowerCase()]) || 0, out = [];
-    const field = f => `(SELECT l.value FROM mench.active_links l WHERE l.entity_in = ${of(FIELDS[f])} AND l.entity_out = t.id AND l.entity_creator = k.entity_creator AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1) AS ${f}`;
-    for (const c of conns) for (const r of await q(`SELECT t.id, t.handle, ${Object.keys(FIELDS).map(field).join(', ')} FROM mench.active_links k JOIN mench.active_entities t ON t.id = k.entity_out
-      WHERE k.entity_in = $1 AND k.entity_creator = $2 AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL ORDER BY k.id LIMIT 500`, [of(c.adapter.documents.kind), c.id]))
+    const field = f => `(SELECT n.value FROM mench.active_links n WHERE n.entity_in = ${of(FIELDS[f])} AND n.entity_out = u.id AND n.entity_creator = l.entity_creator AND n.entity_type = ${INCLUDE} AND n.intent_in IS NULL AND n.intent_out IS NULL ORDER BY n.id + 0 DESC LIMIT 1) AS ${f}`;
+    for (const c of conns) for (const r of await mench.links(q, { entity_in: of(c.adapter.documents.kind), entity_creator: c.id, entity_type: INCLUDE, alone: true, with: { u: 'entity_out' } }, 'u.id, u.handle, ' + Object.keys(FIELDS).map(field).join(', '), 'l.id', 500))
       if (r.full && (r.branch || c.adapter.documents.whole)) out.push({ id: N(r.id), handle: r.handle, full: r.full, branch: r.branch, open: r.seen === 'Public', conn: { id: c.id, handle: c.handle, name: c.name, service: c.service }, D: c.adapter.documents });
     return out;
   }

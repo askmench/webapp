@@ -54,7 +54,7 @@ module.exports = ({ q, born, readable, past = async () => new Map(), owns = asyn
   /** What such a link says is about these entities, for a model that looks for something: Map(entity → [{ tag, title }]), the newest first, of what this member may read @param {any} me @param {number[]} ids @param {number} [most] */
   async function aboutThese(me, ids, most = 5) {
     const k = await lists$(), out = new Map(); if (!ids.length || !k.about) return out;
-    const rows = await pub.titled(q, await q(`SELECT x.id AS of, y.hashtag AS tag, y.title FROM unnest($1::bigint[]) AS x(id) CROSS JOIN LATERAL (SELECT p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = x.id AND ${onLists('l', '$2::bigint[]')} AND ${readable(me && me.id)} ORDER BY l.intent_in DESC LIMIT $3) y`, [ids.map(N), [k.about], most]));
+    const rows = await pub.titled(q, await mench.links(q, { with: { p: 'intent_in' }, entity_in: ids, entity_type: LISTED, entity_out: k.about, newest: { most, each: 'entity_in', order: 'l.intent_in DESC', if: `EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = l.intent_in AND ${readable(me && me.id)})` } }, `l.entity_in AS of, p.hashtag AS tag, ${pub.TITLE_PLAIN('p.body')} AS title`, 'l.intent_in DESC'));
     for (const r of rows) (out.get(N(r.of)) || out.set(N(r.of), []).get(N(r.of))).push({ tag: r.tag, title: r.title || '' }); return out;
   }
 
@@ -68,7 +68,7 @@ module.exports = ({ q, born, readable, past = async () => new Map(), owns = asyn
   // one of these links as it stands, and who wrote either end
   async function linkOf(me, link, k) {
     if (!me || !me.id) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); const id = Number(link);
-    const [l] = Number.isSafeInteger(id) ? await q(`SELECT l.id, l.entity_out AS list, l.entity_in AS whom, l.intent_in AS intent, l.intent_out AS at, a.entity_creator AS by, b.entity_creator AS other FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in LEFT JOIN mench.active_intents b ON b.id = l.intent_out WHERE l.id = $1 AND ${onLists('l', '$2::bigint[]')} AND ${ties(k)}`, [id, all(k)]) : [];
+    const [l] = Number.isSafeInteger(id) ? await mench.links(q, { with: { p: 'intent_in', 'p2?': 'intent_out' }, id, entity_type: LISTED, entity_out: all(k), if: ties(k) }, 'l.id, l.entity_out AS list, l.entity_in AS whom, l.intent_in AS intent, l.intent_out AS at, p.entity_creator AS by, p2.entity_creator AS other') : [];
     if (!l) throw new pub.Say(Sx('SayThatLinkIsNotThereAnyMore', "That {link} is not there any more")); return Object.fromEntries(Object.entries(l).map(([key, v]) => [key, N(v) || 0]));
   }
   /** POST /api/ties { link }: this one is not right. { link, holds }: of the two it says cannot both hold, this one does @param {any} site @param {any} me @param {any} body */
@@ -98,8 +98,7 @@ module.exports = ({ q, born, readable, past = async () => new Map(), owns = asyn
   /** What was taken off as not right, of intents this member may read: [{ list, intent, title, whom: the entity or `at`: the intent it was tied to, name: what that is called }], the newest first @param {any} me @param {number} [most] */
   async function wrong(me, most = 400) {
     const k = await lists$(), lists = all(k); if (!lists.length) return [];
-    const rows = await q(`SELECT l.entity_out AS list, l.intent_in AS intent, w.entity_in AS whom, w.intent_out AS at, ${pub.TITLE_PLAIN('p.body')} AS title FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.interactions w ON w.id = c.replaces JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE ${SAID.is('l.value', 'wrong')} AND l.value ~ '^@[0-9]+$' AND ${onLists('l', '$1::bigint[]')} AND ${readable(me && me.id)} ORDER BY l.id DESC LIMIT $2`, [lists, most]), who = await faces(rows.map(r => N(r.whom)).filter(Boolean)), at = rows.map(r => N(r.at)).filter(Boolean);
+    const rows = await mench.links(q, { with: { c: 'id', c2: 'c.replaces', p: 'intent_in' }, entity_type: LISTED, entity_out: lists, value: { match: '^@[0-9]+$' }, if: `${SAID.is('l.value', 'wrong')} AND ${readable(me && me.id)}` }, `l.entity_out AS list, l.intent_in AS intent, c2.entity_in AS whom, c2.intent_out AS at, ${pub.TITLE_PLAIN('p.body')} AS title`, 'l.id DESC', most), who = await faces(rows.map(r => N(r.whom)).filter(Boolean)), at = rows.map(r => N(r.at)).filter(Boolean);
     const open = new Map((at.length ? await pub.titled(q, await mench.intents(q, { id: at, if: readable(me && me.id) }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title`)) : []).map(p => [N(p.id), p.title || '#' + p.hashtag])); await pub.titled(q, rows);
     return rows.map(r => ({ list: N(r.list), intent: N(r.intent), title: r.title || '', whom: N(r.whom) || 0, at: N(r.at) || 0, name: r.at ? open.get(N(r.at)) || '' : (who.get(N(r.whom)) || {}).name || '' }));
   }

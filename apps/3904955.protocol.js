@@ -13,12 +13,12 @@ const RUN = {
   // a link joins what stands. Where one of its ends was taken away and the link was not, a page counts something nobody can open
   async TestLinksLeadSomewhere(x) {
     const gone = (end, table) => `(l.${end} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.${table} e WHERE e.id = l.${end}))`;
-    const rows = await x.q(`SELECT l.id FROM (SELECT id, entity_in, entity_out, intent_in, intent_out FROM mench.active_links ORDER BY id DESC LIMIT $1) l WHERE ${gone('entity_in', 'active_entities')} OR ${gone('entity_out', 'active_entities')} OR ${gone('intent_in', 'active_intents')} OR ${gone('intent_out', 'active_intents')} LIMIT 200`, [LOOKS.newest]);
+    const rows = await mench.links(x.q, { newest: LOOKS.newest, if: `(${gone('entity_in', 'active_entities')} OR ${gone('entity_out', 'active_entities')} OR ${gone('intent_in', 'active_intents')} OR ${gone('intent_out', 'active_intents')})` }, 'l.id', '', 200);
     return rows.length ? fail(Sx('SayOfTheNewestLinksLeadToSomethingThatIsGone5eyf', "{} of the newest {} {links} {lead} to something that is gone: {}", rows.length, many(LOOKS.newest), which(rows))) : pass(Sx('SayEachOfTheNewestLinksLeadsToWhatIsThereOnBoth1n7a', "Each of the newest {} {links} {leads} to what is there, on both ends", many(LOOKS.newest)));
   },
   // what was said anew is said anew once: two that take the place of the same one would both stand. A removal is not counted: what somebody had blanked is taken away in every version there was of it (mench.takedown), also in one that was changed or removed before
   async TestReplacedOnce(x) {
-    const rows = await x.q(`SELECT c.replaces AS id, count(*) AS n, bool_or(c.replaces >= c.id) AS early FROM (SELECT id, replaces FROM mench.interactions WHERE id > (SELECT max(id) - $1 FROM mench.interactions) AND replaces IS NOT NULL AND entity_type <> $2) c GROUP BY 1 HAVING count(*) > 1 OR bool_or(c.replaces >= c.id) LIMIT 50`, [LOOKS.newest, REMOVAL]);
+    const rows = await mench.interactions(x.q, { replaces: mench.SOME, entity_type: { not: REMOVAL }, if: 'c.id > (SELECT max(v.id) - :newest FROM mench.interactions v)', given: { newest: LOOKS.newest }, by: '1', having: 'count(*) > 1 OR bool_or(c.replaces >= c.id)' }, 'c.replaces AS id, count(*) AS n, bool_or(c.replaces >= c.id) AS early', '', 50);
     return rows.length ? fail(Sx('SayAmongTheNewestInteractionsMoreThanOneTakesTh43qf', "Among the newest {} {interactions}, more than one takes the place of the same earlier one, or of a later one: {}", many(LOOKS.newest), which(rows))) : pass(Sx('SayAmongTheNewestInteractionsEachThatChangesSom2u4s', "Among the newest {} {interactions}, each that changes something takes the place of one earlier one, and of no other", many(LOOKS.newest)));
   },
   // an interaction is written at the time it says, one after the other

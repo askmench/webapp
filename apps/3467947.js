@@ -47,10 +47,9 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
   // The intents that say how to connect these, each way: Map('agent:kind' → the intent, as a page shows it): the newest the site, or whoever may change any intent, wrote
   async function stepsFor(about, kinds) {
     const said = new Map(); if (!kinds.length || !about.length) return said;
-    const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
-      FROM mench.active_links k JOIN mench.active_links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.entity_type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.active_intents p ON p.id = k.intent_in
-      WHERE k.entity_in = ANY($2) AND k.entity_type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.entity_creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
-      ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, await byWhom(), LIMITS]);
+    const names = { entity_type: mention, entity_out: mench.NONE, intent_out: mench.NONE };
+    const rows = await mench.links(q, { ...names, entity_in: kinds, with: { l2: { ...names, on: { intent_in: 'intent_in' }, entity_in: about }, p: { on: { id: 'intent_in' }, entity_creator: await byWhom() } }, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } },
+      `DISTINCT ON (l2.entity_in, l.entity_in) l2.entity_in AS agent, l.entity_in AS kind, ${CARD}`, 'l2.entity_in, l.entity_in, p.id DESC');
     const cards = await present(rows); rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i])); return said;
   }
   // what a member connected from an app outside Mench, each with the agent it belongs to by where it sends them back to

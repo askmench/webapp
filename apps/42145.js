@@ -65,9 +65,8 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
     if (!dyn.length && !universal.length) return out;
     const dynOf = new Map(dyn.map(d => [N(d.id), d]));
     // the profiles those dynamic entities are listed under, in the order @DynamicProfiles keeps
-    const links = dyn.length ? await run(`SELECT p.entity_in AS id, p.entity_out AS via, p.entity_type AS type, x.handle, x.name, coalesce(x.cover, '') AS cover, x.bio, o.num, o.id AS place FROM mench.active_links p
-        JOIN mench.active_links o ON o.entity_in = $2 AND o.entity_out = p.entity_in AND o.entity_type = ANY($3) AND ${LIVE('o')} JOIN mench.active_entities x ON x.id = p.entity_in
-      WHERE p.entity_out = ANY($1::bigint[]) AND p.entity_type = ANY($3) AND ${LIVE('p')}${only ? ' AND p.entity_in = ' + N(only) : ''} ORDER BY ${listOrder.UNDER('o')}, p.id`, [[...dynOf.keys()], PROFILES, PLACED]) : [];
+    const links = dyn.length ? await mench.links(run, { entity_out: [...dynOf.keys()], entity_type: PLACED, alone: true, ...(only && { entity_in: N(only) }), with: { l2: { on: { entity_out: 'entity_in' }, entity_in: PROFILES, entity_type: PLACED, alone: true }, u: 'entity_in' } },
+      "l.entity_in AS id, l.entity_out AS via, l.entity_type AS type, u.handle, u.name, coalesce(u.cover, '') AS cover, u.bio, l2.num, l2.id AS place", listOrder.UNDER('l2') + ', l.id') : [];
     const profiles = new Map();
     for (const r of links) {
       const p = profiles.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: first(r.bio), via: [], here: false, fields: [] };

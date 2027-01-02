@@ -52,9 +52,9 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
   // the entities a name may be of: by their handle, their name, or what they are called beside it
   const named = async name => { const low = tidy(name).toLowerCase(), key = plainOf(name); if (!low) return []; const [a, b] = await Promise.all([mench.entities(q, { if: '(lower(u.handle) = :key OR lower(coalesce(u.name, \'\')) = :low)', given: { key, low } }, CARD, '', 200), facts.called(q, [low])]), ids = b.map(x => x.id).filter(id => !a.some(u => N(u.id) === id)), c = ids.length ? await mench.entities(q, { id: ids }, CARD) : [];
     return [...a, ...c].map(u => ({ ...u, id: N(u.id) })); };
-  /* Which of them is meant: the one that has the most to do with what is asked of it, such as the language and not the people where a fact names languages. `how`: as SQL, how many links of that kind it has (e: its number) */
+  /* Which of them is meant: the one that has the most to do with what is asked of it, such as the language and not the people where a fact names languages. `how`: as SQL, which links of it are counted (u: the entity) */
   async function meant(name, how, none) {
-    const all = await named(name); if (!all.length) say(none); const n = new Map((await q(`SELECT e.id, (SELECT count(*) FROM (SELECT 1 FROM mench.active_links l WHERE ${how} AND ${PLAIN} LIMIT 2000) y) AS n FROM unnest($1::bigint[]) AS e(id)`, [all.map(u => u.id)])).map(r => [N(r.id), N(r.n)]));
+    const all = await named(name); if (!all.length) say(none); const n = new Map((await mench.entities(q, { id: all.map(u => u.id) }, `u.id, (SELECT count(*) FROM (SELECT 1 FROM mench.active_links l WHERE ${how} AND ${PLAIN} LIMIT 2000) y) AS n`)).map(r => [N(r.id), N(r.n)]));
     const best = all.sort((x, y) => n.get(y.id) - n.get(x.id) || x.id - y.id)[0]; if (!n.get(best.id)) say(none); return best;
   }
 
@@ -67,10 +67,10 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
   /* One line as a test of `e`, with what it says in words: { sql, name, show: the fact a row shows for it } */
   async function test(line, b, e) {
     const { path: [first, ...rest], is, value } = line, word = plainOf(first), here = x => `EXISTS (SELECT 1 FROM mench.active_links l WHERE ${x} AND ${PLAIN})`;
-    if (word === 'in') { const at = await meant(value, `l.entity_in = e.id AND l.entity_type = ${LOCATE_ENTITY}`, Sx('SayNothingIsKnownToLieIn9xfe', "Nothing is known to lie in {}", value)), all = b.inside(at.id); return { sql: `${e} IN (SELECT id FROM ${all} WHERE id <> ${b.put(at.id)})`, to: at }; }
+    if (word === 'in') { const at = await meant(value, `l.entity_in = u.id AND l.entity_type = ${LOCATE_ENTITY}`, Sx('SayNothingIsKnownToLieIn9xfe', "Nothing is known to lie in {}", value)), all = b.inside(at.id); return { sql: `${e} IN (SELECT id FROM ${all} WHERE id <> ${b.put(at.id)})`, to: at }; }
     if (word === 'also') { const of = (await lists()).find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))); if (!of) say(Sx('SayThereIsNoListThereAre0fc7', "There is no list {}. There are: {}", value, (await lists()).map(l => l.name).join(', '))); return { sql: here(`l.entity_in = ANY(${b.put(of.ids)}::bigint[]) AND l.entity_out = ${e} AND l.entity_type = ${INCLUDE}`), to: of }; }
     if (word === 'near') {
-      const near = await nearby(), of = [...(await lists()), ...(await kindsNear())].find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))), at = of || await meant(value, `l.entity_in = e.id AND l.value = '@${near}'`, Sx('SayNothingIsKnownToBeNear3h5z', "Nothing is known to be near {}", value)), far = Math.round((line.km || 1) * 1000);
+      const near = await nearby(), of = [...(await lists()), ...(await kindsNear())].find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))), at = of || await meant(value, `l.entity_in = u.id AND l.value = '@${near}'`, Sx('SayNothingIsKnownToBeNear3h5z', "Nothing is known to be near {}", value)), far = Math.round((line.km || 1) * 1000);
       return { sql: here(`l.entity_out = ${e} AND l.entity_type = ${INCLUDE} AND l.value = '@${near}' AND l.num > 0 AND l.num <= ${b.put(far)} AND ${of ? `EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_in = ANY(${b.put(of.ids)}::bigint[]) AND m.entity_out = l.entity_in AND m.entity_type = ${INCLUDE})` : `l.entity_in = ${b.put(at.id)}`}`), near: { field: near, list: of ? of.ids : null, id: of ? 0 : at.id, far }, to: at };
     }
     const f = await fieldOf(first); if (!f) say(Sx('SayNoFactIsCalled1pzt', "No fact is called {}", first)); const tag = '@' + f.id, TIE = f.back ? `l.entity_in = ${e} AND l.value = '${tag}' AND l.entity_type = ${INCLUDE} AND l.entity_out IS NOT NULL` : `l.entity_out = ${e} AND l.value = '${tag}' AND l.entity_type = ${INCLUDE}`, other = f.back ? 'l.entity_out' : 'l.entity_in', SAID = `l.entity_out = ${e} AND l.entity_in = ${f.id} AND l.entity_type = ${INCLUDE}`;
@@ -79,7 +79,7 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
     if (is !== '=') { const v = N(String(value).replace(/,/g, '').replace(/^(\d{4})-\d{2}-\d{2}$/, '$1')); if (!isFinite(v)) say(Sx('SayIsNoNumber9m6z', "{} is no number", value)); return { sql: here(`${SAID} AND ${NUMBER} ${is} ${b.put(v)}`), show: f }; }
     // a text is one that begins so; an entity is the one of that name that this fact names the most
     const ties = (await mench.links(q, { value: tag, entity_out: mench.SOME, if: facts.NAMES }, '1', '', 1)).length > 0, none = Sx('SayNothingSaysAsIts65m7', "Nothing says {} as its {}", value, f.name); if (!ties) return { sql: here(`${SAID} AND lower(l.value) LIKE ${b.put(value.toLowerCase().replace(/[\\%_]/g, '\\$&') + '%')}`), show: f };
-    const at = await meant(value, f.back ? `l.entity_out = e.id AND l.value = '${tag}'` : `l.entity_in = e.id AND l.value = '${tag}'`, none); return { sql: here(`${TIE} AND ${other} = ${b.put(at.id)}`), show: f, to: at };
+    const at = await meant(value, f.back ? `l.entity_out = u.id AND l.value = '${tag}'` : `l.entity_in = u.id AND l.value = '${tag}'`, none); return { sql: here(`${TIE} AND ${other} = ${b.put(at.id)}`), show: f, to: at };
   }
 
   /* What these say of some facts: Map(entity → Map(fact → [{ text } or { to }])), each at most three times */
@@ -96,7 +96,8 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
   const keyed = shows => { const out = []; for (const f of shows) if (f && !out.some(x => x.id === f.id && !!x.back === !!f.back)) out.push({ ...f, key: (f.back ? 'b' : 'f') + f.id }); return out; };
   // the nearest of these around some homes: Map(home → [{ to, far: in meters }])
   async function around(ids, near) {
-    const rows = ids.length ? await q(`SELECT l.entity_out AS of, l.num AS far, ${CARD} FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_type = ${INCLUDE} AND l.value = '@${near.field}' AND l.num > 0 AND l.num <= $2 AND ${near.list ? `EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_in = ANY('{${near.list.map(N).join(',')}}'::bigint[]) AND m.entity_out = l.entity_in AND m.entity_type = ${INCLUDE})` : `l.entity_in = ${N(near.id)}`} ORDER BY l.num`, [ids, near.far]) : [], out = new Map();
+    const rows = ids.length ? await mench.links(q, { with: { u: 'entity_in' }, entity_out: ids, entity_type: INCLUDE, value: '@' + near.field, num: { over: 0, upto: near.far }, ...(near.list ? { if: `EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_in = ANY(:list::bigint[]) AND m.entity_out = l.entity_in AND m.entity_type = ${INCLUDE})`, given: { list: near.list } } : { entity_in: N(near.id) }) },
+      `l.entity_out AS of, l.num AS far, ${CARD}`, 'l.num') : [], out = new Map();
     for (const r of rows) { const l = out.get(N(r.of)) || out.set(N(r.of), []).get(N(r.of)); if (l.length < 2) l.push({ to: { handle: r.handle, name: r.name, cover: r.cover }, far: N(r.far) }); } return out;
   }
 

@@ -195,8 +195,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   // phone (each belongs to one entity: apps/7660794.js), and a value kept private (credentials, keys, drafts), a link whose
   // other end or type is no longer an entity, and a place the member may not put anything in (a key action, a space: `placing`). Said back: how many were copied, and how many were not, and why.
   async function copyLinks(run, site, me, from, fromHandle, to, views = new Set()) {
-    const links = await run(`SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
-      UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_in IS NOT NULL ORDER BY id`, [from]);
+    const links = await mench.links(run, { entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: 'l.entity_in = :from OR l.entity_out = :from', given: { from } }, 'id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value', 'id');
     if (links.length > MAY.copied) throw new Say(Sx('SayHasMoreThanLinksToOtherEntitiesTooManyToCopy3x5d', "@{} has more than {} {links} to other {entities}: too many to copy at once", fromHandle, MAY.copied));
     const swap = x => (N(x) === from ? to : N(x));
     const live = new Set((await mench.entities(run, { id: [...new Set(links.flatMap(l => [l.type, l.entity_in, l.entity_out]).map(N))] }, 'id')).map(r => N(r.id)));
@@ -387,41 +386,38 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   async function removerOf(run, u, me) {
     if (may(me, 'MayRemoveEntities')) return !mayAll(me) && await powered(run, N(u.id)) ? theirs() : '';
     if (N(u.creator) !== me.id) return null;                                             // not theirs: refused outright
-    const [c] = await run(`SELECT EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_out = $1 AND m.entity_in = ANY($2)) AS member,
-      EXISTS (SELECT 1 FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND l.entity_creator <> $3) AS others`, [u.id, CONTACT, me.id]);
-    return c.member ? Sx('SayAMemberIsRemovedByWhoeverMayDeleteAnyEntity', "{A member} is removed by whoever may delete any {entity}") : c.others ? Sx('SayOthersHaveLinkedToSoOnlyWhoeverMayDeleteAnyE81xc', "Others have linked to @{}, so only whoever may delete any {entity} can remove it now", u.handle) : '';
+    const any = async where => (await mench.links(run, where, '1', '', 1)).length > 0;
+    return await any({ entity_out: u.id, entity_in: CONTACT }) ? Sx('SayAMemberIsRemovedByWhoeverMayDeleteAnyEntity', "{A member} is removed by whoever may delete any {entity}") : await any({ entity_creator: { not: me.id }, if: EITHER('entity'), given: { id: u.id } }) ? Sx('SayOthersHaveLinkedToSoOnlyWhoeverMayDeleteAnyE81xc', "Others have linked to @{}, so only whoever may delete any {entity} can remove it now", u.handle) : '';
   }
   /* What is deleted opens nothing. A link that keeps an intent to an entity, or to whoever saw another intent, stands when that one is deleted: nobody stands behind it
      any more, and the intent is read by whoever wrote it. Taken back with the rest, it would leave a message to somebody, or the work of a space, open to everyone (publish.js, goneReaders) */
-  const KEEPS = side => `(l.entity_type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL AND ${side === 'intent' ? 'l.intent_out = $1 AND l.intent_in <> $1' : 'l.entity_in = $1'})`;
+  const EITHER = side => `(l.${side}_in = :id OR l.${side}_out = :id)`, KEEPS = side => `(l.entity_type = ANY(:limits::bigint[]) AND l.intent_in IS NOT NULL AND ${side === 'intent' ? 'l.intent_out = :id AND l.intent_in <> :id' : 'l.entity_in = :id'})`;
+  const linksOf = (side, id, more = {}) => ({ ...more, if: `${EITHER(side)} AND NOT ${KEEPS(side)}`, given: { id, limits } }), closes = (side, id) => ['links', { if: KEEPS(side), given: { id, limits } }, 'count(DISTINCT l.intent_in)'];
   // Where the entity is a type of link, the links of that type that stand go with it: no link is left without a type.
-  const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
+  const STANDS = 'NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)';
   async function entityRemoval(run, u, me) {
     const mine = await removerOf(run, u, me);
     if (mine === null) throw new Refuse(refused());
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('entity')}) AS closed,
-        (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,
-        (SELECT count(*) FROM (${OF_TYPE} LIMIT ${MAY.removed + 1}) x) AS typed, $1 = ANY($4::bigint[]) AS typing`, [u.id, limits, DOMAINS, [ENTITY, INTENT, REMOVAL]]);
-    const typed = N(c.typed), links = N(c.links) + typed, intents = N(c.intents);
+    const id = N(u.id), { typed, intents, site, closed, ...c } = await mench.counts(run, { links: ['links', linksOf('entity', id)], closed: closes('entity', id), intents: ['intents', { entity_creator: id }], site: ['links', { entity_in: DOMAINS, entity_out: id, value: { match: '[.]' } }],
+      typed: ['interactions', { entity_type: id, newest: { most: MAY.removed + 1, order: '', if: STANDS } }] }), links = c.links + typed;
     const why = N(u.id) === me.id ? Sx('SayYouCannotRemoveYourself', "You cannot remove yourself")
       : mine ? mine
       : holds(N(u.id)) || OWN.has(N(u.id)) ? Sx('SayIsAnEntityTheSiteItselfReadsSoItStaysItCanSt2nwa', "@{} is {an entity} the {site} itself reads, so it stays. It can still be renamed", u.handle)
-      : c.site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
-      : c.typing || typed > MAY.removed || (typed && !mayAll(me)) ? Sx('SayIsATypeThatInteractionsOnMenchCarrySoItStays8yjd', "@{} is a type that {interactions} on {Mench} carry, so it stays", u.handle)
+      : site ? Sx('SayIsASiteTakeItsDomainOffItFirst0oir', "@{} is {a site}. Take its {domain} off it first", u.handle)
+      : [ENTITY, INTENT, REMOVAL].includes(id) || typed > MAY.removed || (typed && !mayAll(me)) ? Sx('SayIsATypeThatInteractionsOnMenchCarrySoItStays8yjd', "@{} is a type that {interactions} on {Mench} carry, so it stays", u.handle)
       : intents === 1 ? Sx('SayWrote1IntentRemoveItFirst6sp4', "@{} wrote 1 {intent}. Remove it first", u.handle)
       : intents ? Sx('SayWroteIntentsRemoveThemFirst7qlh', "@{} wrote {} {intents}. Remove them first", u.handle, intents.toLocaleString('en'))
       : links > MAY.removed ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithItUnlin9g98', "@{} has {} {links}, more than one removal may take with it ({}). Unlink some first", u.handle, links.toLocaleString('en'), MAY.removed.toLocaleString('en')) : '';
-    return { kind: 'entity', id: N(u.id), name: '@' + u.handle, may: !why, why, links, closed: N(c.closed) || undefined, ofType: typed || undefined, intents, typed: links > MAY.typed };
+    return { kind: 'entity', id, name: '@' + u.handle, may: !why, why, links, closed: closed || undefined, ofType: typed || undefined, intents, typed: links > MAY.typed };
   }
   async function intentRemoval(run, p) {
-    const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('intent')}) AS closed`, [p.id, limits]);
-    const links = N(c.links), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.removed ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithIt1miy', "#{} has {} {links}, more than one removal may take with it ({})", p.hashtag, links.toLocaleString('en'), MAY.removed.toLocaleString('en')) : '';
-    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, closed: N(c.closed) || undefined, intents: 0, typed: links > MAY.typed };
+    const { links, closed } = await mench.counts(run, { links: ['links', linksOf('intent', p.id)], closed: closes('intent', p.id) }), why = engine.needed(p.id) ? Sx('SayMenchWorksByTheSkillChangeItsWordsInstead4q7i', "{Mench} works by the {skill} {}: change its words instead", '#' + p.hashtag) : links > MAY.removed ? Sx('SayHasLinksMoreThanOneRemovalMayTakeWithIt1miy', "#{} has {} {links}, more than one removal may take with it ({})", p.hashtag, links.toLocaleString('en'), MAY.removed.toLocaleString('en')) : '';
+    return { kind: 'intent', id: N(p.id), name: '#' + p.hashtag, may: !why, why, links, closed: closed || undefined, intents: 0, typed: links > MAY.typed };
   }
   const findIntent = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^#/, '');
     if (!s) return null;
-    return (await run(/^\d{1,18}$/.test(s) ? `SELECT id, version, hashtag, entity_creator AS creator FROM mench.active_intents WHERE id = $1` : `SELECT id, version, hashtag, entity_creator AS creator FROM mench.active_intents WHERE lower(hashtag) = lower($1)`, [s]))[0] || null;
+    return (await mench.intents(run, /^\d{1,18}$/.test(s) ? { id: s } : { named: s }, 'id, version, hashtag, entity_creator AS creator'))[0] || null;
   };
   async function removalOf(me, kind, ref) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -447,8 +443,8 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
       if (!u) throw new Say(Sx('SayThatEntityIsAlreadyGone', "That {entity} is already gone"));
       const r = await entityRemoval(run, u, me);
       confirmRemoval(r, body);
-      const typed = r.ofType ? (await run(OF_TYPE, [u.id])).map(x => x.id) : [];
-      const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')} AND l.id <> ALL($3::bigint[])`, [u.id, limits, typed])).map(x => x.id);
+      const typed = r.ofType ? (await mench.interactions(run, { entity_type: N(u.id), if: STANDS }, 'c.id')).map(x => x.id) : [];
+      const links = (await mench.links(run, linksOf('entity', u.id, { id: { not: typed } }), 'l.id')).map(x => x.id);
       const interactions = await removeAll(run, site, me, typed) + await removeAll(run, site, me, links) + await removeAll(run, site, me, [u.version]);
       return { ok: true, name: r.name, interactions };
     });
@@ -462,7 +458,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
       if (!may(me, 'MayRemoveIntents') && N(p.creator) !== me.id) throw new Refuse(Sx('SayOnlyItsAuthorOrWhoeverMayDeleteAnyCanRemoveA0xbk', "Only its author, or whoever may delete any, can remove {an intent}"));
       const r = await intentRemoval(run, p);
       confirmRemoval(r, body);
-      const links = (await run(`SELECT l.id FROM mench.active_links l WHERE (l.intent_in = $1 OR l.intent_out = $1) AND NOT ${KEEPS('intent')}`, [p.id, limits])).map(x => x.id);
+      const links = (await mench.links(run, linksOf('intent', p.id), 'l.id')).map(x => x.id);
       const interactions = await removeAll(run, site, me, links) + await removeAll(run, site, me, [p.version]);
       return { ok: true, name: r.name, interactions };
     });

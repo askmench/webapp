@@ -12,6 +12,8 @@ const { REPLY } = require('./ids');
 // then the ones with no number, or 0 (what Reset order writes), the newest first. Equal numbers: the newest first.
 const at = a => (a ? a + '.' : '');                         // a column of the table named a, or of the only table
 const UNDER = (a = 'l') => `nullif(${at(a)}num, 0) NULLS LAST, ${at(a)}id DESC`;
+// The same where what stands under several of them is one line (`by`, interactions.js): by the first of its places.
+const UNDER_ALL = (a = 'l') => `min(nullif(${at(a)}num, 0)) NULLS LAST, max(${at(a)}id) DESC`;
 // What an intent leads to, and the links at an intent: in the order its author gave them, then the oldest first.
 const LEADS = (a = 'l') => `${at(a)}num NULLS LAST, ${at(a)}id`;
 // The same, from its end: the last of it first.
@@ -40,4 +42,4 @@ const under = rows => rows.slice().sort((x, y) => {
 // more than a second, in which the server answers nobody, and not twenty milliseconds.
 const { compare: names } = new Intl.Collator(undefined, { sensitivity: 'base' }), { compare: titles } = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
-module.exports = { UNDER, LEADS, BACK, WHEN, sent, NEWEST, BEFORE, under, names, titles };
+module.exports = { UNDER, UNDER_ALL, LEADS, BACK, WHEN, sent, NEWEST, BEFORE, under, names, titles };

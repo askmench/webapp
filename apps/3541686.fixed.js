@@ -28,10 +28,8 @@ module.exports = (/** @type {{ q: Mench.Query, idsOf: any, reads: (me: any) => s
     if (!begun || begun.id !== action) { const [r] = await mench.interactions(q, { id: action }, 'floor(extract(epoch FROM c.time))::bigint AS at'); begun = { id: action, at: N(r && r.at) || 0 }; }
     const since = Math.max(begun.at, Math.floor(now() / 1000) - Math.min(days, MAY.far) * DAY);
     // (of the links only those of these days are looked at: the first interaction of them says from which number on they stand. One that says anew what was said before them has the time of that)
-    for (const r of await q(`SELECT DISTINCT coalesce(h.intent_out, a.intent_out) AS of, p.id, l.id AS no, floor(extract(epoch FROM c.time))::bigint AS at FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_intents p ON p.id = l.intent_in
-        JOIN mench.active_links a ON a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL
-        LEFT JOIN mench.active_links h ON h.intent_in = a.intent_out AND h.entity_type = ${REPLY} AND ${listOrder.WHEN('h')} AND h.entity_in IS NULL AND h.entity_out IS NULL
-      WHERE ${onList('l', '$1')} AND l.intent_out = l.intent_in AND l.id > $3 AND l.id >= (SELECT i.id FROM mench.interactions i WHERE i.time >= to_timestamp($2) ORDER BY i.time, i.id LIMIT 1) AND ${reads(me)} ORDER BY l.id`, [list, since, action])) {
+    for (const r of await mench.links(q, { with: { c: 'id', p: 'intent_in', l2: { on: { intent_in: 'p.id' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, 'l3?': { on: { intent_in: 'l2.intent_out' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: listOrder.WHEN('l3') } },
+      id: { over: action }, if: `${onList('l', ':list')} AND l.intent_out = l.intent_in AND l.id >= (SELECT i.id FROM mench.interactions i WHERE i.time >= to_timestamp(:since) ORDER BY i.time, i.id LIMIT 1) AND ${reads(me)}`, given: { list, since } }, 'DISTINCT coalesce(l3.intent_out, l2.intent_out) AS of, p.id, l.id AS no, floor(extract(epoch FROM c.time))::bigint AS at', 'l.id')) {
       if (N(r.at) >= since) (out.get(N(r.of)) || out.set(N(r.of), []).get(N(r.of))).push({ id: N(r.id), no: N(r.no), at: N(r.at) }); }
     return out;
   }

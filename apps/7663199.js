@@ -184,10 +184,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const out = new Map(), list = await importsOf(me);
     if (!ids.length || !list.length) return out;
     const prov = new Map(list.map(x => [x.id, x.provider])), apps = (await ai.apps().catch(() => [])).map(a => N(a.id));
-    for (const r of await q(`SELECT i.intent_in AS root, i.entity_in AS imp, i.value,
-          (SELECT count(*) FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_out WHERE l.intent_in = i.intent_in AND l.entity_type = $4 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.entity_creator = ANY($5::bigint[]))::int AS answers,
-          (SELECT array_agg(DISTINCT b.entity_creator) FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_out WHERE l.intent_in = i.intent_in AND l.entity_type = $4 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.entity_creator = ANY($5::bigint[])) AS who
-        FROM mench.active_links i WHERE i.intent_in = ANY($1::bigint[]) AND i.entity_in = ANY($2::bigint[]) AND i.entity_creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND ${MARK.at('i.value', 'c')}`, [ids, list.map(x => x.id), me.id, NEXT, apps]))
+    for (const r of await mench.links(q, { intent_in: ids, entity_in: list.map(x => x.id), entity_creator: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: MARK.at('l.value', 'c'), given: { ext: NEXT, apps } }, 'l.intent_in AS root, l.entity_in AS imp, l.value, (SELECT count(*) FROM mench.active_links k JOIN mench.active_intents b ON b.id = k.intent_out WHERE k.intent_in = l.intent_in AND k.entity_type = :ext AND k.entity_in IS NULL AND k.entity_out IS NULL AND b.entity_creator = ANY(:apps::bigint[]))::int AS answers, (SELECT array_agg(DISTINCT b.entity_creator) FROM mench.active_links k JOIN mench.active_intents b ON b.id = k.intent_out WHERE k.intent_in = l.intent_in AND k.entity_type = :ext AND k.entity_in IS NULL AND k.entity_out IS NULL AND b.entity_creator = ANY(:apps::bigint[])) AS who'))
       out.set(String(r.root), { answers: r.answers, who: (r.who || []).map(N), provider: prov.get(N(r.imp)) || '', at: (markRead(r.value) || { at: 0 }).at });
     return out;
   }

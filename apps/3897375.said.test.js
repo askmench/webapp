@@ -20,9 +20,9 @@ is(written({ words: 'Order more linen', message: 'Linen' }, 100), 'Order more li
 (async () => {
   const made = [], had = {}, asked = { entities: [{ id: 11, handle: 'Home1' }, { id: 12, handle: 'Stay1' }, { id: 13, handle: 'Guest1' }] };
   const was = { entities: mench.entities, links: mench.links, now: spaces.now, told: spaces.told };
-  mench.entities = async (q, w) => asked.entities.filter(e => w.named.includes(e.handle)); mench.links = async (q, w) => (w.entity_type === require('../ids').INCLUDES_ANY ? [{ id: 91 }, { id: 71 }] : w.entity_out.includes(12) ? [{ id: 12 }] : []);
+  mench.entities = async (q, w) => asked.entities.filter(e => w.named.includes(e.handle)); mench.links = async (q, w) => (w.with && w.with.p2 ? w.with.p2.named.map(t => t.toLowerCase()).filter(t => had[t]).map(t => ({ m: t, t: had[t] })) : w.entity_type === require('../ids').INCLUDES_ANY ? [{ id: 91 }, { id: 71 }] : w.entity_out.includes(12) ? [{ id: 12 }] : []);
   spaces.now = async () => ({ byId: new Map([[71, { handle: 'Canada' }], [72, { handle: 'Usa' }]]) }); spaces.told = async () => [{ id: 71 }, { id: 72 }];
-  const S = said({ q: async (sql, [tags]) => tags.filter(t => had[t]).map(t => ({ m: t, t: had[t] })), Say: Error, Refuse: Error, todo: async () => 5, bookings: async () => 6, opens: () => 'true', tasks: { create: async (site, me, b) => { made.push(b); return { hashtag: 'T' + made.length }; } },
+  const S = said({ q: async () => [], Say: Error, Refuse: Error, todo: async () => 5, bookings: async () => 6, opens: () => 'true', tasks: { create: async (site, me, b) => { made.push(b); return { hashtag: 'T' + made.length }; } },
     homes: { among: async (me, ids) => (ids.includes(11) ? { h: 'Home1', t: 'Yaletown Loft', at: [72, 71] } : null) }, card: async (me, tag) => (tag === 'Linen' ? { id: 1, hashtag: 'Linen', title: 'We need **more** linen', head: 'We need **more** linen', text: 'for the loft\n;@Canada', known: ['@Canada'] } : null),
     thread: async (site, me, tag) => ({ ok: true, about: [{ handle: 'Guest1' }, { handle: 'Stay1' }, { handle: 'Home1' }], items: [{ type: 'act', tag: 'A' }, { type: 'msg', tag: 'Smsg', text: 'The wifi does not work' }] }) });
   is(await S.make({}, { id: 1 }, { message: 'Smsg', thread: 'Head' }), { ok: true, hashtag: 'T1' });

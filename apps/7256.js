@@ -205,8 +205,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (searching.fuzzy && !deep && !named.length && !phrases.length && !minus.length && out.entities.length + out.intents.length < 3 && compact.length >= 4) {      // almost nothing: names spelled nearly the same
         const G = searching.trgm, NEAR = `OPERATOR(${G}.%)`;
         const [fu, fp] = await Promise.all([
-          noU ? [] : q(`SELECT ${U}, 20 AS tier FROM mench.active_entities u WHERE (lower(u.handle) ${NEAR} $1 OR lower(coalesce(u.name, '')) ${NEAR} $2)${quietEntities('u', raw, me)}${unmet}
-            ORDER BY greatest(${G}.similarity(lower(u.handle), $1), ${G}.similarity(lower(coalesce(u.name, '')), $2)) DESC, u.id LIMIT 5`, [compact, s]),
+          noU ? [] : mench.entities(q, { if: `(lower(u.handle) ${NEAR} :compact OR lower(coalesce(u.name, '')) ${NEAR} :s)${quietEntities('u', raw, me)}${unmet}`, given: { compact, s } }, `${U}, 20 AS tier`, `greatest(${G}.similarity(lower(u.handle), :compact), ${G}.similarity(lower(coalesce(u.name, '')), :s)) DESC, u.id`, 5),
           noP ? [] : intents(`lower(p.hashtag) ${NEAR} $4`, '20', [compact], `${G}.similarity(lower(p.hashtag), $4) DESC, p.id DESC`, 8)]);
         out.fuzzy = fu.length + fp.length > 0 && out.entities.length + out.intents.length === 0;
         out.entities.push(...fu); out.intents.push(...fp);

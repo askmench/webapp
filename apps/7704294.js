@@ -419,9 +419,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function chatRows(me, key = '') {
     const U = await entities();
     if (!U.ready) return [];
-    return q(`SELECT l.intent_in AS id, l.value FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${key ? 'l.value = $4' : WHERE.at('l.value', 'chat')}
-        AND EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.entity_type = $3 AND o.entity_in = $${key ? 5 : 4} AND o.entity_out IS NULL AND o.intent_out IS NULL)
-      ORDER BY l.intent_in DESC LIMIT ${key ? 60 : 600}`, key ? [U.app, MENTION, ONLY, WHERE.say('chat', key), me.id] : [U.app, MENTION, ONLY, me.id]);
+    const names = { intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE };
+    return mench.links(q, { ...names, entity_in: U.app, entity_type: MENTION, ...(key ? { value: WHERE.say('chat', key) } : { if: WHERE.at('l.value', 'chat') }), with: { l2: { ...names, on: { intent_in: 'intent_in' }, entity_type: ONLY, entity_in: me.id } } }, 'l.intent_in AS id, l.value', 'l.intent_in DESC', key ? 60 : 600);
   }
   const keyOf = v => ((WHERE.of(v) === 'chat' && /^@\S+ ([a-f0-9]{12})$/.exec(String(v))) || [])[1] || '';
   // what a turn's intent names besides: the property and the stay it was asked about (handles)

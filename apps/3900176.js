@@ -318,7 +318,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   // one a connection of the store wrote is that connection's word on what it brought in itself. `says`: those with one of these values, between two of these entities, or (`out`) from one of them to any other
   async function linksOn(st, entities, fits, says = null, out$ = false) {
     const want = entities.map(N).filter(Boolean), can = new Map(st.keepers.map(k => [N(k), new Set([N(k)])])), out = [];
-    for (const r of want.length ? await q(`SELECT l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND ${says ? (out$ ? 'l.entity_out IS NOT NULL' : 'l.entity_out = ANY($1::bigint[])') + ' AND l.value = ANY($3::text[])' : 'l.entity_out IS NOT NULL'} AND ${LIVE('l')} ORDER BY l.id`, [want, INCLUDE, ...(says ? [says] : [])]) : []) {
+    for (const r of want.length ? await mench.links(q, { with: { c: 'id' }, entity_in: want, entity_type: INCLUDE, entity_out: says && !out$ ? want : mench.SOME, ...(says && { value: says }), if: LIVE('l') }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value, c.time', 'l.id') : []) {
       const o = st.objs.get(N(r.entity_out)), of = st.objs.get(N(r.entity_in)), by = N(r.creator); if (!o || !fits(o)) continue;
       if (!can.has(by)) can.set(by, new Set((await readerOf({ id: by })).keepers));
       if ([o, of].every(x => !x || [...x.keepers].some(k => can.get(by).has(k)))) out.push({ id: N(r.id), of: N(r.entity_in), o, by, at: r.time, num: r.num, value: r.value });
@@ -1253,13 +1253,10 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
     if (kind && rating) {
       const opts = await optionsOf(E), keeps = new Set(st.keepers);
-      const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.entity_creator AS creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time,
-          (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.active_links n WHERE n.intent_in = r.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names
-        FROM mench.active_links r JOIN mench.active_intents p ON p.id = r.intent_in
-        WHERE r.entity_in = $1 AND r.entity_creator = ANY($3::bigint[]) AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL      -- (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
-          AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = r.intent_in AND k.entity_in = $2 AND k.entity_out IS NULL AND k.intent_out IS NULL)
-          AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = r.intent_in AND w.entity_in = ANY($3::bigint[]) AND w.entity_out IS NULL AND w.intent_out IS NULL)
-        ORDER BY r.intent_in, r.id DESC`, [rating, kind, st.keepers]);
+      // (written by the connection that brought it in: anybody can write an intent that names a rating and a home)
+      const names = { intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, too = { ...names, on: { intent_in: 'intent_in' } };
+      const got = await mench.links(q, { ...names, entity_in: rating, entity_creator: st.keepers, with: { p: 'intent_in', l2: { ...too, entity_in: kind }, l3: { ...too, entity_in: st.keepers } } }, `DISTINCT ON (l.intent_in) l.intent_in AS intent, l.value, p.hashtag, p.entity_creator AS creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS time,
+          (SELECT json_agg(json_build_array(n.entity_in, n.value)) FROM mench.active_links n WHERE n.intent_in = l.intent_in AND n.entity_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL) AS names`, 'l.intent_in, l.id DESC');
       let work = 0;
       for (const r of got) {
         const value = num(r.value);
@@ -2055,7 +2052,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     // (whoever may start no space has them in the one their listings are in: the space most of these connections belong to, of those they open)
     if (!ws && !may(me, 'MayStartSpaces')) { const { opens } = await spaces.of(me), near = plan.spaces.map(w => every.get(w)).find(t => t && opens.has(t.id)); if (near) ws = near.handle; }
     if (!ws) {
-      const taken = async h => (await q(`SELECT 1 FROM mench.active_entities WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.active_intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [h])).length > 0;
+      const taken = async h => (await mench.several(q, [['entities', { named: h }, '1'], ['intents', { named: h }, '1']], '', 1)).length > 0;
       let want = 'ChannelTasks';
       if (await taken(want)) want = ('ChannelTasks' + String(who.handle).replace(/[^A-Za-z0-9]/g, '')).slice(0, 55);
       if (await taken(want)) want = '';

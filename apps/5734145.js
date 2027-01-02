@@ -102,8 +102,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       for (const k of kids) row(k, depth + 1); };
     for (const t of top(p, how, await sorted(me))) row(t.id, 0);
     if (reads) {
-      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.entity_creator AS creator, l.entity_type AS type FROM mench.active_links l WHERE l.entity_in = t.id AND l.intent_in IS NOT NULL ORDER BY l.intent_in DESC LIMIT 400) x
-          WHERE x.creator = $2 AND x.type = ${KEPT} GROUP BY t.id`, [mine.map(w => w.id), me.id])).map(r => [N(r.id), N(r.n)]));
+      const mine = out.filter(w => !w.shut), often = new Map((await mench.links(q, { entity_in: mine.map(w => w.id), intent_in: mench.SOME, newest: { most: 400, each: 'entity_in', order: 'l.intent_in DESC' }, if: `l.entity_creator = :me AND l.entity_type = ${KEPT}`, by: '1', given: { me: me.id } }, 'l.entity_in AS id, count(*) AS n')).map(r => [N(r.id), N(r.n)]));
       for (const w of mine) { w.reach = await reached(me, [w.id]); w.used = often.get(w.id) || 0; }
     }
     return { ok: true, list: out, asked: [...p.byId.values()].filter(t => t.asking.includes(me.id)).map(shown), deepest: spaces.DEEPEST };

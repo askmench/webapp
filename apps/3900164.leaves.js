@@ -13,40 +13,39 @@
                  What people wrote themselves (a task, an answer, a skill), without the name of what is gone. The interactions: each is archived, and what one said of what is gone is blanked (mench.takedown).
                  A link that keeps somebody else's intent to a few readers: taken back, it would leave the intent open to everyone (apps/31912.js) */
 const mench = require('../interactions');
-const { INCLUDE, EMAIL, PHONE, REMOVAL } = require('../ids'), { gently } = require('./3900164.drop');
+const { INCLUDE, EMAIL, PHONE } = require('../ids'), { gently } = require('./3900164.drop');
 const N = Number, FEW = 400;                                 // how many links, or entities or intents with all that hangs on them, go in one change at the most
 const MOST = require('../numbers')({ links: 'LinksRemovedWithAConnection' });
-const ALONE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
+const ALONE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, LOOSE = 'NOT (l.entity_type = ANY(:limits::bigint[]) AND l.intent_in IS NOT NULL)';      // (LOOSE: every link but one that keeps an intent to its readers)
 
 /** limits: the types of link that say who may read an intent. kinds(): the entities under @PMSObjects, by number. rest(ms): waits between two parts */
 module.exports = ({ q, write, home, limits, kinds, rest = ms => new Promise(done => { setTimeout(done, ms).unref(); }), now = Date.now, log = () => {} }) => {
   const marks = async (at, run = q) => (at.leaveswithallofit ? (await mench.links(run, { entity_in: at.leaveswithallofit, entity_out: mench.SOME, entity_type: INCLUDE, entity_creator: home(), num: mench.SOME, alone: true }, 'l.id, l.entity_out, l.num', 'l.id')).map(l => ({ link: N(l.id), conn: N(l.entity_out), by: N(l.num) })) : []);
   /** how many links these connections wrote, counted no further than one more than may go @param {number[]} conns */
-  const weigh = async conns => N((await q(`SELECT count(*) AS n FROM (SELECT 1 FROM mench.active_links l WHERE l.entity_creator = ANY($1::bigint[]) LIMIT $2) x`, [conns, MOST.links + 1]))[0].n);
+  const weigh = async conns => N((await mench.links(q, { entity_creator: conns, newest: { most: MOST.links + 1, order: '' } }, 'count(*) AS n'))[0].n);
   /** said as the connection is removed, in the same breath */
   async function begin(run, at, conns, by) { const had = new Set((await marks(at, run)).map(m => m.conn)); for (const c of conns) if (!had.has(c)) await mench.write(run, home(), home(), INCLUDE, { entity_in: at.leaveswithallofit, entity_out: c, num: by }); }
 
   /** One part of it, so many things at the most: how many went, and how long the change took; 0 once nothing is left. `conns`: the connections of one member's asking; `all`: every one that is leaving, whoever asked; `gone(n)`: told how many interactions were taken back */
   async function part(conns, all, by, site, most, gone) {
-    const mine = [conns, limits], back = async (did, ids, blanks = null) => { const began = now(); await write(async run => { await mench.takeBack(run, site, by, ids);
-      if (blanks) await run(`SELECT count(mench.takedown(x.id, $1, ${REMOVAL})) FROM (SELECT c.id FROM mench.interactions c WHERE ${blanks.of} AND c.value <> '' ORDER BY c.id) x`, [by, ...blanks.args]); }); gone(ids.length); return [did, now() - began]; };
+    const back = async (did, ids, blanks = null) => { const began = now(); await write(async run => { await mench.takeBack(run, site, by, ids);
+      if (blanks) await mench.blank(run, by, { ...blanks, value: { not: '' } }); }); gone(ids.length); return [did, now() - began]; };
     // the intents it wrote, each with every link of it. (what keeps another intent to whoever saw this one stays, as when somebody deletes it)
-    const said = (await q(`SELECT DISTINCT p.id, p.version FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_creator = ANY($1::bigint[]) AND l.entity_type = ANY($2::bigint[]) ORDER BY 1 LIMIT $3`, [...mine, most]));
-    if (said.length) { const ids = said.map(p => N(p.id)); return back(ids.length, [...(await mench.links(q, { if: '(l.intent_in = ANY(:ids::bigint[]) OR (l.intent_out = ANY(:ids::bigint[]) AND NOT (l.entity_type = ANY(:limits::bigint[]))))', given: { ids, limits } }, 'l.id')).map(l => N(l.id)), ...said.map(p => N(p.version))], { of: 'c.intent_in = ANY($2::bigint[])', args: [ids] }); }
+    const said = await mench.links(q, { with: { p: 'intent_in' }, entity_in: conns, entity_creator: conns, entity_type: limits }, 'DISTINCT p.id, p.version', '1', most);
+    if (said.length) { const ids = said.map(p => N(p.id)); return back(ids.length, [...(await mench.links(q, { if: '(l.intent_in = ANY(:ids::bigint[]) OR (l.intent_out = ANY(:ids::bigint[]) AND NOT (l.entity_type = ANY(:limits::bigint[]))))', given: { ids, limits } }, 'l.id')).map(l => N(l.id)), ...said.map(p => N(p.version))], { intent_in: ids }); }
     // what it said of anything, but for the place each thing has under it and under its kind, by which it is found below
-    const of = await kinds(), rows = await q(`SELECT l.id FROM mench.active_links l WHERE l.entity_creator = ANY($1::bigint[]) AND NOT (l.entity_type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL)
-      AND NOT (l.entity_type = ${INCLUDE} AND ${ALONE('l')} AND (l.entity_in = ANY($1::bigint[]) OR l.entity_in = ANY($3::bigint[]))) ORDER BY l.id LIMIT $4`, [...mine, of, most]), lines = rows.map(l => N(l.id));
-    if (lines.length) return back(lines.length, lines, { of: 'c.id = ANY($2::bigint[])', args: [lines] });
+    const of = await kinds(), rows = await mench.links(q, { entity_creator: conns, if: `${LOOSE} AND NOT (l.entity_type = ${INCLUDE} AND ${ALONE('l')} AND l.entity_in = ANY(:places::bigint[]))`, given: { limits, places: [...conns, ...of] } }, 'l.id', 'l.id', most), lines = rows.map(l => N(l.id));
+    if (lines.length) return back(lines.length, lines, { id: lines });
     // the entities it made: the ones that stay lose what it said of them, the others go with every link
     const held = await mench.links(q, { with: { u: 'entity_out' }, entity_creator: conns, entity_in: conns, entity_type: INCLUDE, alone: true, 'u.entity_creator': conns, 'u.id': { not: all }, by: 'u.id', given: { all, of } }, `u.id, min(u.version) AS version, bool_or(EXISTS (SELECT 1 FROM mench.active_links o WHERE o.entity_out = u.id AND o.entity_type = ${INCLUDE} AND ${ALONE('o')} AND ((o.entity_in = o.entity_creator AND o.entity_in <> ALL(:all::bigint[])) OR o.entity_in IN (${EMAIL}, ${PHONE})))) AS stays, bool_or(EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = u.id AND k.entity_in = ANY(:of::bigint[]) AND k.entity_type = ${INCLUDE} AND ${ALONE('k')})) AS thing, bool_or(EXISTS (SELECT 1 FROM mench.active_links x WHERE (x.entity_out = u.id OR x.entity_in = u.id) AND x.entity_creator <> ALL(:all::bigint[]))) AS used`, 'u.id', most);
     if (held.length) {
       const goes = held.filter(u => !u.stays && (u.thing || !u.used)), ids = goes.map(u => N(u.id)), stays = held.filter(u => !goes.includes(u)).map(u => N(u.id));
       const links = await mench.links(q, { if: `(((l.entity_in = ANY(:ids::bigint[]) OR l.entity_out = ANY(:ids::bigint[])) AND NOT (l.entity_type = ANY(:limits::bigint[]) AND l.intent_in IS NOT NULL)) OR (l.entity_out = ANY(:stays::bigint[]) AND l.entity_creator = ANY(:conns::bigint[]) AND ${ALONE('l')}))`, given: { ids, limits, stays, conns } }, 'l.id');
-      return back(held.length, [...links.map(l => N(l.id)), ...goes.map(u => N(u.version))], { of: '(c.entity_in = ANY($2::bigint[]) OR c.entity_out = ANY($2::bigint[])) AND c.entity_creator = ANY($3::bigint[])', args: [ids, [...conns, ...ids]] });
+      return back(held.length, [...links.map(l => N(l.id)), ...goes.map(u => N(u.version))], { entity_creator: [...conns, ...ids], if: '(c.entity_in = ANY(:ids::bigint[]) OR c.entity_out = ANY(:ids::bigint[]))', given: { ids } });
     }
     // and its place over what others made
-    const last = (await q(`SELECT l.id FROM mench.active_links l WHERE l.entity_creator = ANY($1::bigint[]) AND NOT (l.entity_type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL) ORDER BY l.id LIMIT $3`, [...mine, most])).map(l => N(l.id));
-    return last.length ? back(last.length, last, { of: 'c.id = ANY($2::bigint[])', args: [last] }) : [0, 0];
+    const last = (await mench.links(q, { entity_creator: conns, if: LOOSE, given: { limits } }, 'l.id', 'l.id', most)).map(l => N(l.id));
+    return last.length ? back(last.length, last, { id: last }) : [0, 0];
   }
 
   let on = false;

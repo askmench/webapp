@@ -68,9 +68,10 @@ const waits = [(async () => {
     if (/AS born, c\.id/.test(sql)) return args[0].map(h => ({ born: h.slice(1), id: { '@todo': 77, '@startafter': 78, '@duedate': 79 }[h], live: true }));
     if (/FROM mench\.active_links l/.test(sql) && /l\.intent_in, l\.entity_in/.test(sql)) return says.filter(fits(sql, args));
     if (/FROM mench\.active_entities u WHERE lower\(u\.handle\)/.test(sql)) return entities[String(args[0]).toLowerCase()] ? [entities[String(args[0]).toLowerCase()]] : [];
-    if (/^SELECT 1 FROM \(SELECT l\.intent_in/.test(sql)) return Object.values(intents).filter(p => args[2] || p.creator === args[3]).slice(0, 1).map(() => ({}));
+    const any = args.includes(true), me = args[args.length - 1];
+    if (/^SELECT 1 FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return Object.values(intents).filter(p => any || p.creator === me).slice(0, 1).map(() => ({}));
     if (/count\(DISTINCT/.test(sql)) return [{ n: Object.keys(intents).length }];
-    if (/ORDER BY p\.id DESC/.test(sql)) return Object.values(intents).filter(p => args[2] || p.creator === args[3]).sort((a, b) => b.id - a.id).map(p => ({ ...p, title: p.body.split('\n')[0] }));
+    if (/ORDER BY p\.id DESC/.test(sql)) return Object.values(intents).filter(p => any || p.creator === me).sort((a, b) => b.id - a.id).map(p => ({ ...p, title: p.body.split('\n')[0] }));
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
   const published = [];

@@ -13,7 +13,7 @@ const some = async (rows, work, at = 8) => { const out = []; let next = 0; await
 const said = got => JSON.stringify(got.data || '') + String(got.text || '');
 // the newest intents only some may read, each with the words its title begins with: what nobody else is to be shown
 async function closed(x) {
-  const rows = await x.q(`SELECT DISTINCT ON (p.entity_creator) p.id, p.hashtag, p.body FROM (SELECT DISTINCT intent_in AS id FROM (SELECT intent_in FROM mench.active_links WHERE entity_type = ANY($1) AND intent_in IS NOT NULL ORDER BY id DESC LIMIT 4000) l) c JOIN mench.active_intents p ON p.id = c.id WHERE length(split_part(p.body, E'\\n', 1)) > 24 AND split_part(p.body, E'\\n', 1) !~ '[@#]' ORDER BY p.entity_creator, p.id DESC`, [x.limits || []]);
+  const rows = await mench.links(x.q, { entity_type: x.limits || [], intent_in: mench.SOME, newest: 4000, with: { p: 'intent_in' }, if: `length(split_part(p.body, E'\\n', 1)) > 24 AND split_part(p.body, E'\\n', 1) !~ '[@#]'` }, 'DISTINCT ON (p.entity_creator) p.id, p.hashtag, p.body', 'p.entity_creator, p.id DESC');
   return rows.sort((a, b) => N(b.id) - N(a.id)).slice(0, LOOKS.few).map(r => ({ hashtag: r.hashtag, words: String(r.body).split('\n')[0].trim().slice(0, 40) }));
 }
 const shows = async (x, rows, me) => some(rows, async r => {
@@ -47,8 +47,8 @@ const RUN = {
   },
   // A key somebody pasted into an intent everybody may read is as good as public. Which intent it is, is said, and nothing of the key
   async TestNoKeyInTheOpen(x) {
-    const forms = await x.keyForms(), found = formOf(forms); if (!found) return pass(Sx('SayMenchListsNoFormAKeyHas', "{Mench} lists no {form} a key has")); const form = '(^|[^A-Za-z0-9_])(' + found + ')', rows = await x.q(`SELECT hashtag FROM (SELECT p.id, p.hashtag, p.body FROM mench.active_intents p WHERE p.body IS NOT NULL ORDER BY p.id DESC LIMIT $1) p WHERE p.body ~ $2 AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY($3)) LIMIT 20`, [LOOKS.newest, form, x.limits || []]);
-    const held = await x.q(`SELECT DISTINCT u.handle FROM (SELECT entity_in, entity_out, value FROM mench.active_links WHERE intent_in IS NULL AND intent_out IS NULL AND value IS NOT NULL ORDER BY id DESC LIMIT $1) l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.value ~ $2 AND NOT l.value = ANY($3::text[]) LIMIT 20`, [LOOKS.newest, form, forms]);      // (the forms themselves are links as well)
+    const forms = await x.keyForms(), found = formOf(forms); if (!found) return pass(Sx('SayMenchListsNoFormAKeyHas', "{Mench} lists no {form} a key has")); const form = '(^|[^A-Za-z0-9_])(' + found + ')', rows = await mench.intents(x.q, { body: mench.SOME, newest: LOOKS.newest, if: 'p.body ~ :form AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:x))', given: { form, x: x.limits || [] } }, 'hashtag', '', 20);
+    const held = await mench.links(x.q, { with: { u: 'entity_in' }, alone: true, value: mench.SOME, newest: LOOKS.newest, if: 'l.value ~ :form AND NOT l.value = ANY(:forms::text[])', given: { form, forms } }, 'DISTINCT u.handle', '', 20);      // (the forms themselves are links as well)
     return rows.length || held.length ? fail(Sx('SayWhatLooksLikeAKeyOfAServiceStandsWhereOthers8ilf', "What looks like a key of {a service} stands where others can read it: {}. Take it out, and make a new one at that {service}", list([...rows.map(r => '#' + r.hashtag), ...held.map(r => '@' + r.handle)]))) : pass(Sx('SayNoKeyOfAServiceStandsInTheNewestIntentsAndAs7lf4', "No key of {a service} stands in the newest {} {intents} and as many {links}", LOOKS.newest.toLocaleString('en')));
   }
 };
