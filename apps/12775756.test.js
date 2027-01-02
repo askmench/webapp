@@ -8,6 +8,11 @@ test('a day is one of the calendar, and the one beside it is the next, over the 
   assert.deepStrictEqual(['2027-01-01', '2027-01-01T20:00Z', '2027-02-29', '2027-13-01', 'yesterday', '', null].map(make.dayOf), ['2027-01-01', '2027-01-01', '', '', '', '', '']); assert.deepStrictEqual([make.plus('2026-12-31', 1), make.plus('2027-03-01', -1)], ['2027-01-01', '2027-02-28']);
 });
 
+test('the same words said in several chats are one line, with in how many, also where a title was cut', () => {
+  const at = (title, time) => ({ tag: 'T' + time, title, time }), all = [at('Is there any task left undone?', '13:49'), at('Is there any task left…', '13:50'), at('Yes, go on', '13:51'), at('Is there any task left undone? …', '13:54'), at('Yes', '13:55'), at('Is there any task', '13:56')], was = JSON.stringify(all);
+  assert.deepStrictEqual(make.folded(all), [{ ...all[0], chats: 3 }, all[2], all[4], all[5]], 'a short one that another begins with is another'); assert.strictEqual(JSON.stringify(all), was); assert.deepStrictEqual(make.folded([]), []);
+});
+
 if (process.env.MENCH_TEST_PG) test('on a Mench: what somebody asked, decided and finished that day, what went live, what their loops did and what waits', async () => {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {
@@ -32,7 +37,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: what somebody asked, decided an
     // without a day, or with one to come, it is today
     for (const d of ['', '2027-05-01', 'soon']) { const t = await it.page({ id: site }, ann, d); assert.deepStrictEqual([t.day, t.after], ['2027-01-03', undefined]); } assert.deepStrictEqual(await it.page({ id: site }, null, ''), { signin: true });
     // as an AI model is told it, by the clock of the site, with the address of each
-    const [does] = require('./12775756.acts')({ told: it.told, where: () => 'https://mench.com' }), t = await does.run(null, { on: '2027-01-01' }, { me: ann, site: { id: site } }); assert.deepStrictEqual([t.day, t.asked, t.decided[2], t.finished, t.went_live], ['2027-01-01', [{ what: 'Is there any task left?', at: '13:55', said: undefined, in_these_words: undefined, address: 'https://mench.com/Asked' }], { what: 'Shall it be red?', at: '02:00', said: 'yes', in_these_words: 'Dark red', address: 'https://mench.com/Red' }, [{ what: 'Mop the floor', at: '06:00', said: undefined, in_these_words: undefined, address: 'https://mench.com/Mop' }], undefined]);
+    const [does] = require('./12775756.acts')({ told: it.told, where: () => 'https://mench.com' }), t = await does.run(null, { on: '2027-01-01' }, { me: ann, site: { id: site } }); assert.deepStrictEqual([t.day, t.asked, t.decided[2], t.finished, t.went_live], ['2027-01-01', [{ what: 'Is there any task left?', at: '13:55', in_chats: undefined, said: undefined, in_these_words: undefined, address: 'https://mench.com/Asked' }], { what: 'Shall it be red?', at: '02:00', in_chats: undefined, said: 'yes', in_these_words: 'Dark red', address: 'https://mench.com/Red' }, [{ what: 'Mop the floor', at: '06:00', in_chats: undefined, said: undefined, in_these_words: undefined, address: 'https://mench.com/Mop' }], undefined]);
     assert.deepStrictEqual([t.loops, t.still_waits], [[{ loop: 'Check the code every day', runs: 3, did_something: 1, could_not: undefined, said_last: 'Made a file smaller', cost_usd: 0.12, address: 'https://mench.com/Loop' }], [{ what: 'Is that fine?', at: '00:00', address: 'https://mench.com/Ask1' }]]);
   } finally { zones.stub(null); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 });

@@ -11,16 +11,17 @@
 //   the end   what it found is written under the loop, and stands on the list @ErrorRepair with the error. The view of the run says what was mended and what was not
 //   or asks   what cannot be mended, or came again after as many repairs as @TimesAnErrorIsRepaired says, its writer is asked about: is it fine to leave it (apps/7756197.js)? With a yes it is taken up no more, and no test fails because of it.
 //             With a no it is tried again with their words. A test that still fails after its repair is a task of whoever may run them (apps/3904955.tasks.js), as it was before there was a loop
-//   the cost  a run takes at most as many US dollars as @DollarsToRepairErrors says. What is left waits for the next one
+//   the cost  a run takes at most as many US dollars as @DollarsToRepairErrors says: what the next answer would take is reckoned from what those before it took for as many words, and one that would go over is not asked for. What was
+//             tried least comes first, and what is left waits for the next run. What stays the same of a question stands at its beginning, so that a model that keeps it reads it again at a fraction of the price
 'use strict';
 const fs = require('fs'), path = require('path'), mench = require('../interactions'), pub = require('../publish'), defaultBorn = require('../born'), rights = require('../rights');
 const { MENTION, LISTED_INTENT: LISTED } = require('../ids');
 const { objectIn } = require('./5699954'), { PmsError } = require('./43017'), { onList } = require('../listed'), { kindOf } = require('./3904955.errors'), code = require('./6287.code');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { isRead, changesIn, mayChange, line, bare, apply, guards } = require('./3904406.coding');
-const skill = require('../skills').reads({ RepairAnError: { needs: 'error, rules, looks', may: 'test, times, since, before, decided', holds: ['"look"', '"cause"', '"says"', '"changes"', '"cannot"'] } });
+const skill = require('../skills').reads({ RepairAnError: { needs: 'error, rules', may: 'test, times, since, before, decided', holds: ['"look"', '"cause"', '"says"', '"changes"', '"cannot"'] } });
 const HOW = require('../numbers')({ again: 'ErrorsOfAKind', dollars: 'DollarsToRepairErrors', looks: 'LooksAtTheCodeForAnError', around: 'CharactersShownAroundAnError', shows: ['HoursUntilARepairShows', 3600000], tries: 'TimesAnErrorIsRepaired' });
-const N = Number, BRANCH = 'loop/repair-', DAY = 86400000, ROOT = path.join(__dirname, '..'), QUIET = 'testerrorsquiet';      // QUIET: the test that no error comes again and again. The errors themselves are taken up, and not that
+const N = Number, BRANCH = 'loop/repair-', DAY = 86400000, AT_ONCE = 4, ROOT = path.join(__dirname, '..'), QUIET = 'testerrorsquiet';      // QUIET: the test that no error comes again and again. The errors themselves are taken up, and not that
 // how the code says something went wrong, or what a test found
 const SAID = ['console.error(', 'Sx(', 'fail(', 'Error('];
 const breathe = () => new Promise(r => setImmediate(r)), texts = /'((?:[^'\\\n]|\\.)+)'|"((?:[^"\\\n]|\\.)+)"/g;
@@ -28,7 +29,7 @@ const breathe = () => new Promise(r => setImmediate(r)), texts = /'((?:[^'\\\n]|
 // A model's answer as it is used: { look: [{ path, find }] } where it wants to see more first, else { cause, says, changes, cannot }; null where it cannot be read
 function answerOf(said) {
   const j = objectIn(said); if (!j || typeof j !== 'object') return null;
-  const look = (Array.isArray(j.look) ? j.look : []).filter(x => x && typeof x === 'object').map(x => ({ path: String(x.path || ''), find: String(x.find || '').slice(0, 300) })).filter(x => x.path || x.find).slice(0, 4);
+  const look = (Array.isArray(j.look) ? j.look : []).filter(x => x && typeof x === 'object').map(x => ({ path: String(x.path || ''), find: String(x.find || '').slice(0, 300) })).filter(x => x.path || x.find).slice(0, AT_ONCE);
   return look.length || Array.isArray(j.changes) || j.cannot ? { look, cause: line(j.cause), says: line(j.says), changes: changesIn(j), cannot: line(j.cannot) } : null;
 }
 // How much of the texts of a line of the code an error says: the letters of those pieces of them that stand in it. What is filled into a text stands in neither
@@ -86,7 +87,7 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
       const before = did.filter(h => h.kind === e.kind), last = before[before.length - 1], decided = about(said, e.kind);
       if (e.most >= HOW.again && !(last && e.at[e.at.length - 1] - last.time < HOW.shows) && decided.every(x => x.say === 'no')) out.push({ kind: e.kind, of: e.of, most: e.most, since: new Date(e.at[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', before, decided });
     }
-    return out;
+    return out.sort((a, b) => a.before.length - b.before.length);
   }
   // Where the words of an error stand in the code as it runs here: the lines whose texts say the most of it, in the files of whoever said it, and where none of these does in every file; of a test, the test itself first → [{ path, find: the line }]
   async function placesOf(e) {
@@ -95,6 +96,8 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     await look(own); if (!hits.some(h => h.n > 15)) await look(files().filter(f => !own.includes(f)));
     for (const h of hits.sort((a, b) => b.n - a.n)) if (out.length < 3 && out.filter(x => x.path === h.path).length < 2) out.push(h); return out;
   }
+  // Whether the run may take what answers to questions of so many characters would take more, by the most it paid for one until now. `spent`: { cost: what it took, rate: the most for one character, one: the most for one of them }
+  const may = (spent, ...sizes) => spent.cost + sizes.reduce((n, s) => n + s, 0) * spent.rate <= HOW.dollars;
   // One of them, asked of the model → what it did to it, { says, mended, asked }. `held`: path → the words of a file as they stand after what was mended before. What the model took is added to `spent`
   async function mend(at, w, me, loop, k, e, held, rules, spent) {
     const shown = [], took = []; let by = null, lacks = '';
@@ -102,17 +105,21 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     // some more lines: of a file, around these words; where no file is named, of whichever holds them. Whether there were any that it had not seen
     const show = async ({ path: p, find }) => { let any = false; for (const f of p ? [p] : files().filter(f => isRead(f) && read(f).includes(find)).slice(0, 2)) {
       const v = isRead(f) ? await words(f) : null, i = v === null ? -1 : find ? v.indexOf(find) : 0; if (i < 0) continue; const [from, to] = around(v, i, HOW.around); if (!shown.some(s => s.path === f && s.from <= from && s.to >= to)) { shown.push({ path: f, from, to }); any = true; } } return any; };
-    const think = async (system, text) => { const r = await w.think(system, text); by = r.by; took.push(r.lines || []); spent.cost += N(r.cost) || 0; return r.text; }, unread = () => new pub.Say(Sx('SayTheAnswerCouldNotBeRead3und', "the answer could not be read"));
+    const think = async (system, text) => { const r = await w.think(system, text), cost = N(r.cost) || 0; by = r.by; took.push(r.lines || []); spent.cost += cost; spent.rate = Math.max(spent.rate, cost / (system.length + text.length)); return r.text; }, tooMuch = () => Sx('SayARunTakesUSDollarsAtTheMostAndThisWouldTakeM9eis', "a run takes {} US dollars at the most, and this would take more", HOW.dollars), unread = () => new pub.Say(Sx('SayTheAnswerCouldNotBeRead3und', "the answer could not be read"));
     for (const p of await placesOf(e)) await show(p);
     const was = e.before.length ? await mench.intents(q, { id: e.before.map(b => b.did).filter(Boolean) }, 'id, body', 'id') : [], before = was.map(p => '- ' + line(String(p.body || '').split('\n').filter(l => !/^\W{0,2}@/.test(l)).join(' '), 500)).join('\n');
+    const system = skill('RepairAnError', { error: e.test || e.kind, test: e.says, times: e.most, since: e.since, before, decided: e.decided.filter(x => x.words).map(x => '- ' + x.words).join('\n'), rules });
     let a = null; for (let looks = HOW.looks; ; looks--) {
-      a = answerOf(await think(skill('RepairAnError', { error: e.test || e.kind, test: e.says, times: e.most, since: e.since, before, decided: e.decided.filter(x => x.words).map(x => '- ' + x.words).join('\n'), rules, looks: looks ? String(looks) : '' }), [...shown.map(s => 'FILE ' + s.path + '\n' + held.get(s.path).slice(s.from, s.to)), lacks].filter(Boolean).join('\n\n') || Sx('SayNoLineOfTheCodeSaysTheseWords7qak', "No line of the code says these words.")));
-      if (!a) throw unread(); if (!a.look.length || !looks) break; const not = []; for (const x of a.look) if (!(await show(x))) not.push([x.path, x.find].filter(Boolean).join(': ')); lacks = not.length ? Sx('SayNothingMoreIsThereToBeSeenOf5zyj', "Nothing more is there to be seen of: {}", not.join('; ')) : '';
+      const lines = shown.map(s => 'FILE ' + s.path + '\n' + held.get(s.path).slice(s.from, s.to)), size = system.length + lines.join('').length, more = may(spent, size, size + AT_ONCE * HOW.around, size) ? looks : 0;      // (one more look is offered where the answer after it, and the second look at that, can be paid for too)
+      if (!may(spent, size)) { a = { look: [], changes: [], cause: '', says: '', cannot: tooMuch() }; break; }
+      a = answerOf(await think(system, [...(lines.length ? lines : [Sx('SayNoLineOfTheCodeSaysTheseWords7qak', "No line of the code says these words.")]), lacks, more ? Sx('SayYouMayAskToSeeMoreOfTheCodeTimesAtTheMost7ifi', "You may ask to see more of the code, {} times at the most.", more) : Sx('SayThisIsAllYouAreShownAnswerNow4w9r', "This is all you are shown: answer now.")].filter(Boolean).join('\n\n')));
+      if (!a) throw unread(); if (!a.look.length || !more) break; const not = []; for (const x of a.look) if (!(await show(x))) not.push([x.path, x.find].filter(Boolean).join(': ')); lacks = not.length ? Sx('SayNothingMoreIsThereToBeSeenOf5zyj', "Nothing more is there to be seen of: {}", not.join('; ')) : '';
     }
     const changes = a.changes.filter(c => mayChange(c, shown.map(s => s.path), w.tree.files)), paths = [...new Set(changes.map(c => c.path))]; let why = changes.length ? '' : a.cannot || Sx('SayItsCauseWasNotFound00r5', "its cause was not found"), done = null;
     if (changes.length) {
       for (const p of paths) await words(p); done = apply(held, changes); if (done.why) why = done.why;
       else if (paths.some(p => isRead(p) && guards(held.get(p)) !== guards(done.next.get(p)))) why = Sx('SayItsRepairWouldTouchWhoMaySeeOrDoSomethingWhi247k', "its repair would touch who may see or do something, which is a person's to change: {}", bare(a.says));
+      else if (!may(spent, system.length)) why = tooMuch();
       else { const wrong = await w.twice(paths.join(', '), a.says, changes, held, async (system, text, look) => { if (!look(await think(system, text))) throw unread(); }); if (wrong.length) why = Sx('SayASecondLookFoundItsRepairWrong1iqy', "a second look found its repair wrong: {}", wrong[0]); }
       if (!why) { await w.commit(a.says || a.cause, changes, by); for (const p of paths) held.set(p, done.next.get(p)); }
     }
@@ -127,16 +134,17 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
   /** One run of the loop, as its writer `me`, for the minute `since` → { found, trouble } */
   async function loopRun(at, me, loop, since = now()) {
     if (!(await mayRun(me.id))) throw new pub.Say(Sx('SayOnlyWhoeverMayRunMenchTestsHasErrorsRepaired6pa3', "only whoever may run {Mench Tests} has errors repaired"));
-    const k = await ids(), list = await todo(me, loop.intent, k), found = [], trouble = [], spent = { cost: 0 }, called = e => bare(line(e.test || e.kind, 160));
+    const k = await ids(), list = await todo(me, loop.intent, k), found = [], trouble = [], spent = { cost: 0, rate: 0, one: 0 }, called = e => bare(line(e.test || e.kind, 160));
     // what came again after as many repairs as it gets is asked about, and no model is
     const over = list.filter(e => !e.test && e.before.length >= HOW.tries && !e.decided.length); for (const e of over) if (await ask(at, me, loop, k.loops, e, Sx('SayItCameAgainAfterRepairs83z1', "it came again after {} repairs", e.before.length))) found.push(Sx('SayAsksYouInAtWorkWhetherItIsFineToLeave8gk6', "asks you in {At Work} whether it is fine to leave “{}”", called(e)));
     const some = list.filter(e => !over.includes(e)); if (!some.length) return { found, trouble };
     const w = await coding.work(at, me, loop, { branch: BRANCH, about: k.its, since }); if (w.stop) return { found: [...found, w.stop], trouble }; found.push(...w.found);
-    const rules = await w.rules(), held = new Map(); let n = 0;
+    const rules = (await w.rules()).split('\n').filter(l => /^#+ /.test(l)).join('\n'), held = new Map(); let n = 0;      // (the rules by their titles, each of which says what it asks for)
     for (const e of some) {
-      if (stopping() || spent.cost >= HOW.dollars) break; n++;
+      if (stopping() || spent.cost + spent.one > HOW.dollars || (n && !spent.cost)) break; const was = spent.cost; n++;      // (as much as the costliest took has to be left; of a model whose price nobody knows, one is enough)
       try { const r = await mend(at, w, me, loop, k, e, held, rules, spent); (r.mended || r.asked ? found : trouble).push(r.mended ? Sx('SayMends72ho', "mends “{}”: {}", called(e), r.says) : Sx('SayDidNotMend4xv7', "did not mend “{}”: {}", called(e), r.says) + (r.asked ? '. ' + Sx('SayAtWorkAsksWhetherThatIsFine7tbt', "{At Work} asks whether that is fine") : '')); }
       catch (x) { const said = x instanceof pub.Say || x instanceof PmsError; if (!said) console.error('[loops] #' + loop.hashtag + ' did not mend an error: ' + String(x && x.message).slice(0, 200)); trouble.push(Sx('SayWasNotLookedAt5q9p', "“{}” was not looked at: {}", called(e), said ? x.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))); }
+      spent.one = Math.max(spent.one, spent.cost - was);
     }
     const live = await w.request(n => Sx('SayRepairsOfErrors1kaj', "{} repairs of errors", n)), left = some.length - n; if (live) found.push(live);
     if (left) (found.length || !trouble.length ? found : trouble).push(left === 1 ? Sx('Say1MoreWaitsForTheNextRun3f37', "1 more waits for the next run") : Sx('SayMoreWaitForTheNextRun3emh', "{} more wait for the next run", left));

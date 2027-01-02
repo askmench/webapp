@@ -19,6 +19,13 @@ const dayOf = v => { const [d] = /^\d{4}-\d\d-\d\d/.exec(String(v || '').trim())
 /** @param {string} day @param {number} n */
 const plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
 
+/** The same words said in several chats stand once, where they were said first, with in how many (`chats`). A title that was cut is the same as one that goes on @param {any[]} list */
+const folded = list => {
+  const out = [], bare = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  for (const line of list) { const words = bare(line.title), cut = line.title.endsWith('…'), had = out.find(y => y.words === words || (cut && y.words.startsWith(words)) || (y.cut && words.startsWith(y.words))); if (had) had.line.chats = (had.line.chats || 1) + 1; else out.push({ words, cut, line: { ...line } }); }
+  return out.map(y => y.line);
+};
+
 /* q, born, home       asks the database; the handles things were born with; the number of the site Mench itself writes as
    bodies(rows, me)    the words of these intents as this member reads them: Map(id → words)
    loops(me, from, to) what their loops did between two moments
@@ -51,7 +58,7 @@ module.exports = ({ q, born, home, bodies, loops, work, reads, log = () => {}, n
     const { said = [], decided = [] } = own || {}, all = [...said, ...decided, ...(asked || []), ...(live || []), ...(ran || [])], names = await called(me, [...new Set(all.map(x => N(x.id)))]), when = v => (v ? new Date(v).getTime() : undefined);
     const lines = (list, more) => (list || []).filter(x => names.has(N(x.id))).map(x => ({ ...names.get(N(x.id)), ...more(x) })), first = new Set(), once = x => !first.has(N(x.id)) && !!first.add(N(x.id)), stamp = v => Date.parse(String(v).slice(0, 16).replace(' ', 'T') + 'Z') || undefined;
     return { ok: true, day, today, before: plus(day, -1), after: day < today ? plus(day, 1) : undefined, zone,
-      asked: lines(asked, x => ({ time: /^\d\d:\d\d$/.test(String(x.value).slice(11, 16)) ? String(x.value).slice(11, 16) : undefined })),
+      asked: folded(lines(asked, x => ({ time: /^\d\d:\d\d$/.test(String(x.value).slice(11, 16)) ? String(x.value).slice(11, 16) : undefined }))),
       decided: [...lines(said.filter(x => N(x.list) !== k.done), x => ({ at: when(x.time), say: N(x.list) === k.yes ? 'yes' : 'no', words: x.value || undefined })), ...lines(decided, x => ({ at: when(x.time) }))].sort((a, b) => b.at - a.at),
       live: lines(live, x => ({ at: stamp(x.value) })), loops: lines(ran, ({ id, ...x }) => x), done: lines(said.filter(x => N(x.list) === k.done && once(x)), x => ({ at: when(x.time) })),
       waits: ((now$ && now$.waits) || []).filter(x => x.at >= from && x.at < to) };
@@ -59,10 +66,10 @@ module.exports = ({ q, born, home, bodies, loops, work, reads, log = () => {}, n
   /** A day in short, for an AI model or an agent: what each part holds, by its address, and how many more there are @param {any} site @param {any} me @param {any} on @param {string} where the address of the site */
   async function told(site, me, on, where) {
     const r = await page(site, me, on); if (!r.ok) return r; const clock = ms => (ms ? zones.timeIn(r.zone, ms) : undefined), cut = list => list.slice(0, MOST.told), x$ = { address: x => where + '/' + x.tag };
-    const line = x => ({ what: x.title, at: x.time || clock(x.at), said: x.say, in_these_words: x.words ? one(x.words, 400) : undefined, address: x$.address(x) }), some = (key, list, f = line) => (list.length ? { [key]: cut(list).map(f), ...(list.length > MOST.told ? { [key + '_more']: list.length - MOST.told } : {}) } : {});
+    const line = x => ({ what: x.title, at: x.time || clock(x.at), in_chats: x.chats, said: x.say, in_these_words: x.words ? one(x.words, 400) : undefined, address: x$.address(x) }), some = (key, list, f = line) => (list.length ? { [key]: cut(list).map(f), ...(list.length > MOST.told ? { [key + '_more']: list.length - MOST.told } : {}) } : {});
     return { day: r.day, time_zone: r.zone, ...some('asked', r.asked), ...some('decided', r.decided), ...some('went_live', r.live), ...some('loops', r.loops, x => ({ loop: x.title, runs: x.runs, did_something: x.did + x.part || undefined, could_not: x.not || undefined, said_last: x.said ? one(x.said, 300) : undefined, cost_usd: x.cost ? Math.round(x.cost * 100) / 100 : undefined, address: x$.address(x) })),
       ...some('finished', r.done), ...some('still_waits', r.waits.filter(x => x.intent || x.answer || x.its), x => { const y = x.its ? x.its[0] : x.intent || x.answer; return { what: y.title || '#' + y.hashtag, at: clock(x.at), address: where + '/' + y.hashtag }; }) };
   }
   return { page, told };
 };
-Object.assign(module.exports, { dayOf, plus, BORN });
+Object.assign(module.exports, { dayOf, plus, folded, BORN });

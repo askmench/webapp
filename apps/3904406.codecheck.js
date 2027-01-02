@@ -110,8 +110,9 @@ module.exports = ({ q, coding, born = defaultBorn, now = Date.now, asks = { unde
         return { u, why: e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time") };
       }
     };
-    // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first commit makes the branch; one that GitHub will not take leaves the others
-    for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
+    // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first alone: what every question begins with, the rules above all, a model then has
+    // before it already, and reads at a fraction of the price. The first commit makes the branch; one that GitHub will not take leaves the others
+    for (let i = 0, some = 1; i < parts.length; i += some, some = READS.once) for (const a of await Promise.all(parts.slice(i, i + some).map(read))) {
       answers.push(a);
       if (a.why) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", a.u.path, a.why)); continue; }
       for (const x of a.answer.asks) if (await asks.put(site, me, { by: a.made.by.id, of: loop.intent, under: a.made.hashtag, title: x.title, text: x.text }).catch(e => { console.error('[loops] #' + loop.hashtag + ' could not ask its writer: ' + String(e && e.message).slice(0, 200)); return ''; })) asked.push(bare(x.title));

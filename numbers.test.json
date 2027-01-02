@@ -584,7 +584,7 @@
  "DaysBeforeALoopAsksIfItIsFine": 3,
  "DollarsToRepairErrors": 1,
  "LooksAtTheCodeForAnError": 2,
- "CharactersShownAroundAnError": 14000,
+ "CharactersShownAroundAnError": 9000,
  "HoursUntilARepairShows": 6,
  "TimesAnErrorIsRepaired": 2,
  "HoursALoopWaitsForAnAnswer": 3,
