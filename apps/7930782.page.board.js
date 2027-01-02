@@ -6,12 +6,13 @@
   const rnOwn = (list, cur) => list.length > 1 || (list[0] && list[0].cur !== cur) ? list.map(x => rnWhole(x.cents, x.cur)).join(' + ') : '';
   // that a sum is made of several currencies, with what it is of each
   const rnGuess = (list, cur) => (list.length > 1 ? '<a href="/@' + esc(H('ExchangeRates')) + '" title="' + esc(Tx('SayAtTheAverageMarketRateOfTheDay', "At the average market rate of the day")) + '">' + Hx('SayEstimated', "Estimated") + '</a> ' + rnOwn(list, cur) : '');
-  // what of it the list below shows (rn.pick): 'due', 'late', 'wait', 'now', 'later', 'paid', 'never', what a rule says nothing is to come of, 'before' the days that are looked at, 'ahead', still to begin, '@Loft', one listing, 'later@Loft', what of it is not due yet, '16-30', so many days since check-in, or 'in-16-30', so many days away
+  // what of it the list below shows (rn.pick): 'due', 'late', 'wait', 'now', 'later', 'paid', 'never', what a rule says nothing is to come of, 'new-paid' and its like, what changed since they last looked, 'before' the days that are looked at, 'ahead', still to begin, '@Loft', one listing, 'later@Loft', what of it is not due yet, '16-30', so many days since check-in, or 'in-16-30', so many days away
   const rnPress = (which, html, cls = 'rnlk', more = '') => '<button type="button" class="' + cls + '" data-rnowed="' + esc(which) + '"' + more + '>' + html + '</button>';
   const rnSpan = b => { const year = pfToday().slice(0, 4), f = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', ...(b.from.slice(0, 4) === year && (!b.to || b.to.slice(0, 4) === year) ? {} : { year: 'numeric' }) }), [a, z] = [b.from, b.to || b.from].map(d => new Date(d + 'T12:00:00')); return !b.to ? Tx('SaySince9o0d', "Since {}", f.format(a)) : f.formatRange ? f.formatRange(a, z) : f.format(a) + ' – ' + f.format(z); };
   const rnSkill = x => '<a class="u" href="/' + esc(x.h) + '">' + esc(x.title) + '</a>';
   const rnInDays = (from, to) => !to ? Tx('SayDueInDaysOrMore9oss', "Due in {} days or more", n(from)) : from === to ? Tx('SayDueInDays5lub', "Due in {} days", n(from)) : Tx('SayDueInToDays2uhk', "Due in {} to {} days", n(from), n(to));
   function rnPicked() {
+    const news = /^new-(\w+)$/.exec(rn.pick); if (news) return Tx('SaySinceYouLastLooked6lao', "{} since you last looked", menuSay('PayoutNews', news[1]));
     const b = rn.board, p = rn.pick, [, soon, from, to] = /^(in-)?(\d+)(?:-(\d+))?$/.exec(p) || []; if (p.includes('@')) return ((rn.data && rn.data.called) || p) + (p[0] === '@' ? '' : ' · ' + menuSay('PayoutStands', p.split('@')[0])); if (p === 'before') return rnSpan(b.before); if (p === 'due') return menuSay('PayoutTiles', 'owed'); if (p === 'ahead') return Tx('SayNotBegunYet', "Not begun yet");
     return soon ? rnInDays(Number(from), Number(to)) : from ? Tx('SayToDaysSinceCheckIn3i5x', "{} to {} days since check-in", n(Number(from)), n(Number(to))) : menuSay('PayoutStands', p);
   }
@@ -23,12 +24,24 @@
   function rnBoard() {
     const b = rn.board; if (!b) return '';
     return '<section class="rnbd"><div class="rnbh"><p>' + Hx('SayWhatYourReservationsAreStillToBringInAndWhen3bh8', "What your {reservations} are still to bring in, and when it is due") + ' <button type="button" class="pfchip" aria-haspopup="dialog" data-rnhow>' + icon('circle-info') + Hx('SayHowPayoutsWork', "How payouts work") + '</button></p>'
-      + (b.tags.length ? pfPill('data-rnb="tag"', esc(menuSay('ListingsFilters', 'tag')), [['', Hx('SayAll', "All")], ...b.tags.map(t => [String(t.id || t.name), esc(t.name), t.n])], (b.tags.map(t => String(t.id || t.name)).find(v => low(v) === low(rn.b.tag))) || rn.b.tag) : '') + '<button type="button" class="fpill" aria-haspopup="dialog" data-rndays title="' + esc(Tx('SayByCheckIn4xbe', "By check-in")) + '">' + pic('PayoutDaysBack', 'calendar') + ' ' + esc(rnSpan(b)) + '</button></div>'
+      + (b.tags.length ? pfPill('data-rnb="tag"', esc(menuSay('ListingsFilters', 'tag')), [['', Hx('SayAll', "All")], ...b.tags.map(t => [String(t.id || t.name), esc(t.name), t.n])], (b.tags.map(t => String(t.id || t.name)).find(v => low(v) === low(rn.b.tag))) || rn.b.tag) : '') + '<button type="button" class="fpill" aria-haspopup="dialog" data-rndays title="' + esc(Tx('SayByCheckIn4xbe', "By check-in")) + '">' + pic('PayoutDaysBack', 'calendar') + ' ' + esc(rnSpan(b)) + '</button></div><div class="rnnews" data-rnnews' + (rnNew.data && !rnNew.data.since ? ' hidden' : '') + '>' + rnNewsSays() + '</div>'
       + rnChips('by', b.channels, W('ListingChannels'), x => rnWhole(x.sum, b.cur)) + rnChips('status', b.statuses, menuSay('ReservationsFilters', 'status'), x => n(x.n) + (x.name ? ' · ' + rnWhole(x.sum, b.cur) : ''))
       + rnStands(b) + rnTiles(b) + (b.lacks.length ? '<p class="rnnote">' + icon('circle-info') + '<span>' + Hx('SayNoRateIsKnownForWhatIsOwedInItIsNotInTheSums0ehf', "No rate is known for {}: what is owed in it is not in the sums.", esc(b.lacks.map(c => c || '–').join(', '))) + '</span></p>' : '')
       + (b.before.n ? '<p class="rnnote">' + icon('circle-info') + '<span>' + (b.before.n === 1 ? Hx('Say1OlderReservationHasABalanceLeftToo9mec', "1 older {reservation} ({}) has a balance left too: {}.", esc(rnSpan(b.before)), rnWhole(b.before.sum, b.cur)) : Hx('SayOlderReservationsHaveABalanceLeftToo9fkd', "{} older {reservations} ({}) have a balance left too: {}.", n(b.before.n), esc(rnSpan(b.before)), rnWhole(b.before.sum, b.cur))) + ' ' + rnPress('before', Hx('SayShowThem', "Show them"), 'rnlk u') + '</span></p>' : '')
       + b.none.map(x => '<p class="rnnote">' + icon('circle-info') + '<span>' + (x.n === 1 ? Hx('SayNothingIsToComeOf1ReservationByTheSkill1afz', "Nothing is to come of 1 {reservation} ({}), by the {skill} {}.", rnWhole(x.sum, b.cur), rnSkill(x)) : Hx('SayNothingIsToComeOfReservationsByTheSkill7s7p', "Nothing is to come of {} {reservations} ({}), by the {skill} {}.", n(x.n), rnWhole(x.sum, b.cur), rnSkill(x))) + ' ' + rnPress('never', Hx('SayShowThem', "Show them"), 'rnlk u') + '</span></p>').join('')
       + (b.left.n || b.ahead ? '<div class="rncs">' + menuChoices('PayoutCards').map(e => { const x = RNCARDS[e.key] && RNCARDS[e.key](b); return !x ? '' : '<section class="rncd rn-' + e.key + '"><h3>' + esc(e.name) + '</h3>' + (e.about ? '<p>' + esc(e.about) + '</p>' : '') + x + '</section>'; }).join('') + '</div>' : '<p class="dim">' + Hx('SayNothingIsStillToComeOfTheReservationsOfThese9n7f', "Nothing is still to come of the {reservations} of these days.") + '</p>') + '</section>';
+  }
+  /* What changed since its reader last looked (changes, apps/7930782.then.js): asked for beside the overview, of the same days, tag, channel and status, and again where the overview says something else. A press on one of them lists the
+     reservations it is made of. Its line is there from the start, so nothing moves as it comes; somebody who never looked before has none */
+  const rnNew = { key: '', data: null };
+  function rnNewsSays() {
+    const r = rnNew.data; if (!r || !r.since) return ''; const its = menuChoices('PayoutNews').filter(e => r[e.key]), when = '<time title="' + esc(tmStamp(r.since)) + '">' + esc(agoWords(r.since)) + '</time>';
+    return its.length ? '<span>' + Hx('SaySinceYouLastLooked4f0t', "Since you last looked, {}:", when) + '</span><div class="pfchips rnby">' + its.map(e => rnPress('new-' + e.key, '<span class="rn-' + e.key + '">' + esc(e.name) + '</span> <i>' + n(r[e.key].n) + ' · ' + rnWhole(r[e.key].sum, r.cur) + '</i>', 'pfchip', e.about ? ' title="' + esc(e.about) + '"' : '')).join('') + '</div>' : '<span>' + Hx('SayNothingChangedSinceYouLastLooked3nyx', "Nothing changed since you last looked, {}.", when) + '</span>';
+  }
+  async function rnNews() {
+    const key = JSON.stringify([rn.b, rn.data.today, rn.board.left, rn.board.when.late.n]); if (rnNew.key === key) return; rnNew.key = key;
+    const r = await ask('/api/reconciliation?news=1&' + Object.entries(rn.b).filter(x => x[1]).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&')); if (rnNew.key !== key) return; if (!r || !r.ok || r.loading) { rnNew.key = ''; return; }
+    rnNew.data = r; const at = document.querySelector('[data-rnnews]'); if (at) { at.hidden = !r.since; at.innerHTML = rnNewsSays(); rnMark(at); }
   }
   // All that is still to come, in one bar: what of it is overdue, what is due and what is not yet, each with its share. A press shows those
   function rnStands(b) {
@@ -72,8 +85,9 @@
   const rnSays = () => JSON.stringify([rn.board, rn.b]);
   function rnBoardDraw() {
     const box = document.querySelector('[data-rnboard]'); if (!box) return; if (rn.drawn !== rnSays()) { rn.drawn = rnSays(); box.innerHTML = rnBoard(); }
-    for (const b of box.querySelectorAll('[data-rnowed]')) b.setAttribute('aria-pressed', !!rn.pick && low(b.dataset.rnowed) === low(rn.pick)); rnCourse();
+    rnMark(box); rnCourse(); rnNews();
   }
+  const rnMark = box => { for (const b of box.querySelectorAll('[data-rnowed]')) b.setAttribute('aria-pressed', !!rn.pick && low(b.dataset.rnowed) === low(rn.pick)); };
   // what was pressed is shown in the list of the payouts; let go of, the list is what it was
   function rnShow(which) {
     Object.assign(rn, { pick: low(which) === low(rn.pick) ? '' : which, order: '', q: '' }); const find = document.querySelector('[data-rnfind]'); if (find) find.value = ''; rnSelect(false);
@@ -106,7 +120,7 @@
     const r = await ask('/api/reconciliation?view=accounts'); if (!r || !r.ok || !r.rules) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     const card = r.about ? await embRead(r.about) : null;
     dialog(Tx('SayHowPayoutsWork', "How payouts work"), pic('Reconciliation'), '<div class="pcwin rnwin">' + (card ? '<div class="text">' + rich(card.text, card.known, card.files, 'home').html + '</div><p class="hint"><a class="u" href="/' + esc(r.about) + '">' + Hx('SayOpenThisIntent', "Open this {intent}") + '</a></p>' : '') + '<h3>' + Hx('SayWhenEachChannelPays', "When each {channel} pays") + '</h3>' + rnRules(r.rules)
-      + '<div class="dlgbtns"><button type="button" class="btn" data-close autofocus>' + Hx('SayDone', "Done") + '</button></div></div>'); dlgApp('Reconciliation');
+      + '<div class="dlgbtns"><button type="button" class="btn" data-close autofocus>' + Hx('SayDone', "Done") + '</button></div></div>'); dlgApp('Reconciliation'); rnTook();
   };
   rnHow = windowOnce(rnHow);
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rnb; if (k) rnSet({ [k]: e.target.value }); });

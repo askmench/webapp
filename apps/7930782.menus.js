@@ -4,6 +4,8 @@
 module.exports = {
   // what stands over the lists: how a payout can stand, its numbers, its parts, and the days it can look at, each so many back or 'all'
   PayoutStands: { _: 'names tips', late: 'PayoutStandsOverdue', wait: 'PayoutStandsWaiting', now: 'PayoutStandsDueNow', later: 'PayoutStandsNotDueYet', paid: 'PayoutStandsPaid', never: 'PayoutStandsNothingToCome' },
+  // what changed in the payouts since somebody last looked (apps/7930782.then.js), in the order it is said
+  PayoutNews: { _: 'names tips', paid: 'PayoutStandsPaid', late: 'PayoutStandsOverdue', off: 'PMSReservationCanceled', fresh: 'PayoutNewsBooked' },
   PayoutTiles: { _: 'names tips', owed: 'PayoutTilesOutstanding', reservations: 'PayoutTilesUnpaidReservations', listings: 'PayoutTilesUnpaidListings', highest: 'PayoutTilesHighestBalance' },
   PayoutCards: { _: 'names tips', most: 'PayoutCardsMostUnpaid', highest: 'PayoutCardsHighestBalance', days: 'PayoutCardsDaysSinceCheckIn', soon: 'PayoutCardsDaysAhead', course: 'PayoutCardsOverTime', ahead: 'PayoutCardsReservationsAhead' },
   PayoutDaysBack: { _: 'names values' },

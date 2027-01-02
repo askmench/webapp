@@ -29,7 +29,7 @@ const saying = (key, value) => { const m = WORDS.exec(String(value ?? '').trim()
 const follows = (key, value) => { const v = String(value ?? '').trim(), by = BY.exec(v), to = TO.exec(v); return !v ? { key } : by ? { key, by: N(by[2]) * (by[1] === '+' ? 1 : -1) } : to ? { key, to: N(to[1]) } : null; };
 
 /* The rules of a kind, the oldest first: [{ id, h, title, about, when, does, odd }]. `of`: the id of the entity they reference; `when` and `does`: Map(entity id → what the
-   code calls it), and `words` the same of the fields that hold words; `by`: whose rules hold. With `spaces` each says which spaces it is of too ([] where it names none, and holds for everybody) */
+   code calls it), and `words` the same of the fields that hold words; `by`: whose rules hold. With `spaces` each says which spaces it is of too ([] where it names none, and holds for everybody), and `by` whom it was written */
 async function read(q, { of, when, words = new Map(), does, by, spaces = null }) {
   if (!of || !by.length) return [];
   const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: of, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, ...(spaces ? {} : { 'p.entity_creator': by.map(N) }) }, 'p.id, p.hashtag, p.body' + (spaces ? ', p.version, p.entity_creator AS creator' : ''), 'p.id');
@@ -45,7 +45,7 @@ async function read(q, { of, when, words = new Map(), does, by, spaces = null })
     all = all.filter(r => r.holds);
   }
   return all.map(r => {
-    const text = String(r.body || '').split('\n').map(l => l.trim()), from = text.findIndex(l => l && l[0] !== '@'), end = text.findIndex((l, i) => i > from && l[0] === '@'), x = { id: N(r.id), h: r.hashtag, title: text[from] || '', about: text.slice(from + 1, end < 0 ? undefined : end).filter(Boolean).join(' '), when: [], does: [], odd: [], ...(spaces ? { spaces: its.get(N(r.id)) } : {}) };
+    const text = String(r.body || '').split('\n').map(l => l.trim()), from = text.findIndex(l => l && l[0] !== '@'), end = text.findIndex((l, i) => i > from && l[0] === '@'), x = { id: N(r.id), h: r.hashtag, title: text[from] || '', about: text.slice(from + 1, end < 0 ? undefined : end).filter(Boolean).join(' '), when: [], does: [], odd: [], ...(spaces ? { spaces: its.get(N(r.id)), by: N(r.creator) } : {}) };
     for (const l of lines) if (N(l.intent_in) === x.id && (l.type === undefined || N(l.type) === MENTION)) {
       const id = N(l.entity_in), as = when.has(id) ? asked(when.get(id), l.value) : words.has(id) ? saying(words.get(id), l.value) : null, then = does.has(id) && !as ? follows(does.get(id), l.value) : null;
       if (as) x.when.push(as); else if (then) x.does.push(then); else if (when.has(id) || words.has(id) || does.has(id)) x.odd.push({ id, value: String(l.value ?? '') });

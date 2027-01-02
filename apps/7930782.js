@@ -25,10 +25,10 @@
    A stay is counted among the reconciled once its money should have come through a source that is connected, in days that source has money for. Over the lists stands what is still to come (`overview`), which needs no
    source: what the PMS has on file says it where nothing came in. How much of it is overdue is the number beside the tab (`count`), what Today says (`late`), what the window of a listing or of a reservation says of it
    (`owes`), what a month comes to in Monthly Report (`stood`), and what an AI model is told (apps/5699954.pages.js): one arithmetic, over the same days. From when on it is overdue a rule says (apps/7949897.js), and how
-   it went from day to day is read from what was written (`course`).
+   it went from day to day, and what changed since somebody last looked, is read from what was written (apps/7930782.then.js).
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js), and of a bank whoever made the connection to it or runs a space it is shared with. */
-const mench = require('../interactions'), together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), warns = require('./7949897'), zones = require('../zones'), M = require('./7930782.match'), B = require('./7930782.board'), bank = require('./7930782.words'), NOTES = require('./7930782.notes'), MENU = require('./7930782.menus'), { tally } = require('./7930776'), { dayNo, dayOf } = require('./7930787.pace');
+const mench = require('../interactions'), together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), warns = require('./7949897'), zones = require('../zones'), M = require('./7930782.match'), B = require('./7930782.board'), bank = require('./7930782.words'), NOTES = require('./7930782.notes'), THEN = require('./7930782.then'), MENU = require('./7930782.menus'), { tally } = require('./7930776'), { dayNo, dayOf } = require('./7930787.pace');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids'), READS = 'MayReadEarnings';      // (whoever was given it sees it all in the spaces they are in, and changes nothing: rights.js)
 const N = Number, low = s => String(s ?? '').toLowerCase().replace(/^[@#]/, ''), line = s => String(s ?? '').replace(/\s+/g, ' ').trim(), sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
@@ -42,8 +42,8 @@ const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_'), BO
 const idsIn = s => String(s || '').toUpperCase().match(/[A-Z0-9][A-Z0-9-]{5,}/g) || [];      // what could be the ID of a reservation, in the words of a bank
 
 /* `tasks`: the app Tasks, and `asking` what the tasks that ask for what is overdue need besides ({ read, accounts, all, OPEN, LIMITS, GRANTED }, 7930782.tasks.js); `disputed(me)`: the loop that makes a task of each payment somebody disputes at
-   Stripe, { loop, space } (20326.disputes.js). `notes`: what was done about a payout (7930782.notes.js) */
-module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, notes = { of: async () => new Map() }, disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
+   Stripe, { loop, space } (20326.disputes.js). `notes`: what was done about a payout (7930782.notes.js); `change` and `writes`: changes one line of an intent, and says who may (apps/4592.js) */
+module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, notes = { of: async () => new Map() }, change, writes, disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
   async function ids() {
     const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'WaitingListings', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
     const out = { rules: of('PayoutRules'), nights: of('PMSNights'), waits: of('WaitingListings'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
@@ -65,7 +65,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const at = await ids(), said = at ? (await terms(at, channels)).filter(r => !r.spaces.length && [r.booked, r.in, r.out].some(d => d !== null) && !r.never) : [], by = (/** @type {string} */ via) => new Set(said.filter(r => r.via.includes(via)).flatMap(r => [...r.ch])), bank = by('bank'); return new Set([...by('stripe')].filter(k => !bank.has(k)));
   }
 
-  /* Everything this member looks after, weighed: { any, today, stays, pays, ties, apart, settled, aside, rules, sources, ways, since, own, tags, ids, homes }; null while it is still being read. `since`: the first day that is
+  /* Everything this member looks after, weighed: { any, today, stays, gone: those that were canceled in the days the chart is of and pay nothing any more, pays, ties, apart, settled, aside, rules, sources, ways, since, own, tags, ids, homes }; null while it is still being read. `since`: the first day that is
      counted, `own` where a member said it. Where nobody did and nothing is connected it is the first day of this year, and that of the last one for as long as what is still owed is looked for in it (SAYS.days). `old`: the
      first day what is still owed is looked for at all, before the days the overview is of. `ids`: the entities of the tags and of the channels, by their names. `chs`: what each channel is called, by its entity. `homes`: what each listing is called, by its handle.
      A stay: { id, h, code, l (its listing), ch, name, a, z, due, fee, says (what its own fields say, where a rule asks for one), waits (it is on a listing where reservations wait for a home), status, and where it does not go ahead
@@ -78,9 +78,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const said = await terms(at, got.channels, got.statusIds), fields = [...new Set(said.flatMap(r => r.when).filter(c => c.says !== undefined).map(c => c.key))].map(k => N(k.slice(6))), says = await portfolio.saying(me, fields, [...got.stays, ...got.listings].map(x => x.id)), held = await spaces.now(), of = rulesOf(said, held);
     const by = new Map(got.listings.map(l => [l.id, l])), codes = new Map(); for (const l of got.listings) { if (l.up) l.over = (by.get(l.up) || {}).h; Object.assign(l, of([...new Set((got.keepers.get(l.id) || []).map(id => from.get(N(id))).filter(Boolean))])); }
     const say = (f, ...ids) => { for (const id of ids) { const v = id && says.get(id) && says.get(id).get(f); if (v) return v; } };
-    const places = new Map(got.listings.map(l => [low(line(l.t)), l.id]));
-    const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0, waits: got.waiting.has(s.on), statusId: got.statusIds.get(low(s.status)), c: s.c ? dayNo(s.c) : undefined }; if (fields.length) x.says = Object.fromEntries(fields.map(f => ['field ' + f, say(f, s.id, s.on, l.up)])); const ruled = l.rules.flat(); if (s.off) x.still = M.stillOf(x, ruled, rules.holds); x.terms = termed(x); x.never = M.neverOf(x, ruled, rules.holds); return x; })
-      .filter(x => !B.lost(x) || x.paid - x.back > 0);       // (one that was canceled and pays nothing more is here only where something was paid for it: that is matched to its transaction)
+    const gone = [], places = new Map(got.listings.map(l => [low(line(l.t)), l.id]));
+    const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0, waits: got.waiting.has(s.on), statusId: got.statusIds.get(low(s.status)), c: s.cAt ? dayNo(zones.dayIn(got.zones.get(s.on) || 'UTC', s.cAt)) : undefined }; if (fields.length) x.says = Object.fromEntries(fields.map(f => ['field ' + f, say(f, s.id, s.on, l.up)])); const ruled = l.rules.flat(); if (s.off) x.still = M.stillOf(x, ruled, rules.holds); x.terms = termed(x); x.never = M.neverOf(x, ruled, rules.holds); return x; }).filter(x => (!B.lost(x) && x.due > 0) || (x.due > 0 && x.paid - x.back > 0) || (x.c >= today - SAYS.drawn && gone.push(Object.assign(x, { state: null, by: null, is: 'off', notes: [] })) < 0));       // (one that was canceled and pays nothing more is among them only where something was paid for it: that is matched to its transaction)
     for (const s of stays) for (const c of idsIn(s.code)) codes.set(c, [...(codes.get(c) || []), s.id]);
     const stripe = c => !!(c && c.app && low(c.app.born) === 'stripe'), pays = got.came.map(p => {
       const c = from.get(p.from), via = stripe(c) ? 'stripe' : 'bank', who = via === 'stripe' ? null : bank.payer(p.text, p.details, p.category), of = who && got.channels.get(who.id);
@@ -97,7 +96,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     }
     const S = new Map(stays.map(s => [s.id, s])), said$ = await notes.of(me, S); for (const s of stays) { if (settled.has(s.id)) s.note = String(settled.get(s.id).value || ''); s.notes = said$.get(s.id) || []; s.wait = NOTES.waits(s.notes); }
     for (const p of pays) { const st = stands.pays.get(p.id); p.state = aside.has(p.id) ? 'aside' : st ? st.state : 'open'; p.over = st ? st.over : 0; p.stays = st ? st.stays : []; }
-    return { any: true, sets: got.own !== false, today, stays, pays, ties, pairs, apart, settled, aside, rules: said, sources: gives, ways, since: since || (ways.size ? 0 : year), own: since, old: since || Math.min(year, ...Object.values(first)), tags: got.tags, zones: got.zones, ids: { tag: got.tagIds, status: got.statusIds, by: new Map([...got.channels].map(([id, c]) => [low(line(c.name)), id])) }, homes: new Map(got.listings.map(l => [low(l.h), l.t])), chs: new Map([...got.channels].map(([id, c]) => [id, line(c.name)])), first, conns: got.keepers, S, P: new Map(pays.map(p => [p.id, p])) };
+    return { any: true, sets: got.own !== false, today, stays, gone, pays, ties, pairs, apart, settled, aside, rules: said, sources: gives, ways, since: since || (ways.size ? 0 : year), own: since, old: since || Math.min(year, ...Object.values(first)), tags: got.tags, zones: got.zones, ids: { tag: got.tagIds, status: got.statusIds, by: new Map([...got.channels].map(([id, c]) => [low(line(c.name)), id])) }, homes: new Map(got.listings.map(l => [low(l.h), l.t])), chs: new Map([...got.channels].map(([id, c]) => [id, line(c.name)])), first, conns: got.keepers, S, P: new Map(pays.map(p => [p.id, p])) };
   }
   // when the money of a stay may come: by the first group of the rules its listing goes by that says so
   const termed = s => { for (const some of s.l.rules) { const its = M.termsFor(s, some, rules.holds); if (its.length) return its; } return []; };
@@ -146,10 +145,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   const dueRow = (all, o, later = !o.cents) => ({ ...stayRow(all, o.s), left: later ? o.later : o.cents, by: o.s.terms.length ? dayOf(later ? o.next : o.by) : '', late: later ? undefined : o.late ?? undefined, wait: !later && o.wait ? dayOf(o.wait) : undefined, stand: later ? 'later' : o.late !== null ? 'late' : o.wait ? 'wait' : 'now', more: (!later && o.later) || undefined, ...parts(o.s) });
   // ...and of one nothing is to come of, what would have been
   const noneRow = (all, o) => ({ ...stayRow(all, o.s), left: o.cents + o.later, stand: 'never', ...parts(o.s) });
+  // ...and of one that changed since somebody looked, how much of it did, and on which day: [stay, cents, when]
+  const newRow = (all, k, [s, left, at], now) => (k === 'late' && now.has(s) ? dueRow(all, now.get(s)) : { ...stayRow(all, s), left, stand: k, on: at ? zones.dayIn(all.zones.get(s.on) || 'UTC', at) : '', ...parts(s) });
   const parts = s => ({ owner: s.owner ?? undefined, cleaning: s.cleaning ?? undefined, taxes: s.taxes ?? undefined }), lateOnes = seen => seen.its.filter(o => o.late !== null).sort((a, b) => b.late - a.late || a.s.id - b.s.id);
 
   /* GET /api/reconciliation: how it all stands, and the rows of one view, so many at a time (`skip`). ?board=1: with what is still to come over it. The view `payouts` lists that, all of it or some (?owed=late: some,
-     apps/7930782.board.js; 'paid': those all of whose money is there; 'never': those a rule says nothing is to come of). ?only=near: what fits but for a fee. ?only=some: all that the list holds, of which something can be done at once, each by its handle with its amount */
+     apps/7930782.board.js; 'new-late' and its like: what changed since this member last looked, apps/7930782.then.js; 'paid': those all of whose money is there; 'never': those a rule says nothing is to come of). ?only=near: what fits but for a fee. ?only=some: all that the list holds, of which something can be done at once, each by its handle with its amount */
   async function page(me, f = {}) {
     signedIn(me); const at = await ids(); if (!at) return { ok: true, ready: false };
     const all = await read(me, at, { action: READS }); if (!all) return { ok: true, ready: true, loading: true };
@@ -170,6 +171,10 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     if (view === 'payouts') {
       const has = words(f.q), which = line(f.owed), [, how, home] = /^([a-z]*)@(.+)$/i.exec(which) || [], later = (how || which) === 'later' || /^in-/.test(which), by = o => (later || !o.cents ? o.next : o.by), sort = f.order === 'largest' ? (a, b) => (b.cents + b.later) - (a.cents + a.later) : f.order === 'newest' ? (a, b) => by(b) - by(a) : (a, b) => by(a) - by(b);
       if (which === 'paid') { const list = seen.paid.filter(s => finds(has, s)).sort((a, b) => (f.order === 'largest' ? b.due - a.due : (f.order === 'oldest' ? 1 : -1) * (a.a - b.a)) || a.id - b.id); return { ...out, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(s => ({ ...stayRow(all, s), stand: 'paid', ...parts(s) })), more: list.length > skip + SAYS.rows || undefined }; }
+      if (/^new-/.test(which)) {
+        const when = ([s, , at]) => at || (s.by ?? s.a) * 864e5, list = (await then.listed(me, all, f, which)).filter(x => finds(has, x[0])).sort((a, b) => (f.order === 'largest' ? b[1] - a[1] : (f.order === 'oldest' ? 1 : -1) * (when(a) - when(b))) || a[0].id - b[0].id), now = new Map(seen.its.map(o => [o.s, o])), k = which.slice(4); if (f.only === 'some') return every(list.map(([s, left]) => ({ ...s, left })));
+        return { ...out, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(x => newRow(all, k, x, now)), more: list.length > skip + SAYS.rows || undefined };
+      }
       const list = B.some(seen, which).filter(o => finds(has, o.s)).sort((a, b) => sort(a, b) || a.s.id - b.s.id); if (f.only === 'some') return every(list.map(o => ({ ...o.s, left: later || !o.cents ? o.later : o.cents })));
       return { ...out, called: home ? all.homes.get(low(home)) || '' : undefined, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(o => (which === 'never' ? noneRow(all, o) : dueRow(all, o, later || !o.cents))), more: list.length > skip + SAYS.rows || undefined };
     }
@@ -220,25 +225,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const due = Math.round(sum(mine, s => s.due * seen.rate(s.cur))), { when, left, cur, lacks } = seen.board; return { n: mine.length, cur, due, when, there: Math.max(0, due - left.sum), mixed: new Set(mine.map(s => s.cur)).size > 1 || undefined, lacks };
   }
 
-  /* GET /api/reconciliation?course=1, with the days, the tag, the channel and the status of the overview: what was due at the end of each day, how much of it was overdue, and what was not due yet: { days: [{ day, n, sum, late, later }],
-     cur }, back to the first day nearly all of it was on Mench (`SAYS.drawn` days at the most). Nothing is kept of it: what was paid of a stay by then is what its PMS had said by then (portfolio.moneySaid), what came into an
-     account came on its own day, and one that was settled was so from that moment on. The rates and the rules are those of today. A first day somebody said takes off the days before what it takes off today, and nothing where it
-     takes off nothing today */
-  async function course(me, f = {}) {
-    signedIn(me); const at = await ids(), all = at && await read(me, at, { wait: 20000, action: READS }); if (!all) return { ok: true, loading: true }; if (!all.any) return { ok: true, days: [] };
-    const { board: b, fits: fits$, rate } = await overview(all, f), wide = b.days === 'all' ? Infinity : N(b.days), from = b.days ? 0 : dayIn(b.from), to = b.days ? 0 : dayIn(b.to) || Infinity, first = all.today - SAYS.drawn + 1, own = all.own > (b.days ? all.today - wide + 1 : from) ? all.own : 0;
-    const on = (s, day) => (b.days ? s.a > day - wide : s.a >= from && s.a <= to), stays = all.stays.filter(s => !s.l.off && s.a >= own && on(s, first) && fits$(s));
-    const said = await portfolio.moneySaid(me, stays.map(s => s.id)), ends = new Map(), end = (s, day) => { const zone = all.zones.get(s.on) || 'UTC', k = zone + ' ' + day; if (!ends.has(k)) ends.set(k, zones.startOf(dayOf(day + 1), zone)); return ends.get(k); }, known = (s, day) => { const l = said.get(s.id); return !!l && l[0].at < end(s, day); };
-    const then = (s, day) => {
-      const by = end(s, day), mark = all.settled.get(s.id), own = s.state ? s.state.pays.map(id => all.P.get(id)) : [], came = own.filter(p => p.day <= day), x = { ...s, is: 'open', state: null, wait: NOTES.waits(s.notes, by) }; if (!known(s, day)) return null;
-      if (s.off && s.c > day) { if (f.status) return null; Object.assign(x, { off: undefined, terms: termed({ ...s, off: undefined }) }); }      // (it was not canceled yet: it was to pay what any other does)
-      for (const m of said.get(s.id)) if (m.at < by) Object.assign(x, m.says);
-      if ((mark && new Date(mark.at).getTime() < by) || (s.is === 'done' && !mark && came.length === own.length)) x.is = 'done'; else if (came.length && !s.state.with.length) x.state = { got: sum(came, p => p.cents) }; return x;
-    };
-    // the days on which no more than one of a hundred that count was not on Mench yet: what a connection brought in later says nothing of the days before
-    const days = []; for (let day = all.today; day >= first; day--) { const its = stays.filter(s => on(s, day) && s.b < day); if (its.length && its.filter(s => !known(s, day)).length * 100 > its.length) break; days.unshift(day); }
-    return { ok: true, cur: b.cur, days: B.course(days, stays, { then, on, rate, overdue: overdue() }).map(x => ({ ...x, day: dayOf(x.day) })) };
-  }
+  // what was so on an earlier day: the chart, what changed since somebody last looked, and how long each channel took
+  const then = THEN({ q, pub, born, portfolio, overview, over: OVER, termed: s => termed(s), overdue, dayIn, newRow, change, writes, read: async me => { signedIn(me); const at = await ids(); return at && read(me, at, { wait: 20000, action: READS }); } });
 
   /** Which stays these payments were for, each by the number its service gave it: Map(number → [{ h, code, t: its home, a, z }]), for what asks about one (apps/20326.disputes.js): those it is matched to, or else those it names @param {any} me @param {string[]} numbers */
   async function paidFor(me, numbers) {
@@ -294,6 +282,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
      { do: 'settle', stays: [], note }, { do: 'unsettle', stays: [] }     settled without a transaction, for one reason, and not
      { do: 'aside', pay, note }, { do: 'back', pay }   for no reservation, and back among the others
      { do: 'note', stays: [], words, until }           what was done about these payouts, and by which day they are to come, where somebody named one (apps/7930782.notes.js)
+     { do: 'give', rule, days }                        a rule gives its channel so many days from then on (apps/7930782.then.js)
      { do: 'since', value }                            from which day on stays are reconciled; empty: from the first day there is money for */
   async function act(site, me, body = {}) {
     signedIn(me); const many = v => [].concat(v ?? []).slice(0, 200), note = line(body.note).slice(0, TYPED.note);
@@ -318,6 +307,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
       const on = body.do === 'settle', stays = many(body.stays).map(h => stayAt(all, h)); if (!stays.length) throw new pub.Say(Sx('SayTickAReservationFirst', "Tick {a reservation} first")); if (on && !note) throw new pub.Say(Sx('SaySayHowItWasSettled', "Say how it was settled"));
       await write(site, me, stays.flatMap(s => [...marked(all.settled, s.id), ...(on ? [{ a: at.settled, b: s.id, v: note }] : [])])); return { ok: true, stays: stays.length };
     }
+    if (body.do === 'give') return then.give(site, me, all, body);
     if (body.do === 'note') return notes.put(site, me, many(body.stays).map(h => stayAt(all, h)), { words: body.words, until: body.until, today: dayOf(all.today) });
     if (body.do === 'aside' || body.do === 'back') { const p = payAt(all, body.pay), on = body.do === 'aside'; if (on && p.stays.length) throw new pub.Say(Sx('SayItIsMatchedToAReservationTakeThemApartFirst1q9s', "It is matched to {a reservation}. Take them apart first")); await write(site, me, [...marked(all.aside, p.id), ...(on ? [{ a: at.aside, b: p.id, v: note || '-' }] : [])]); return { ok: true }; }
     if (body.do === 'since') {
@@ -327,5 +317,5 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { OVER, page, count, late, owes, stood, course, direct, one, act, matchAll, lates, paidFor, loopRun: chase.loopRun };
+  return { OVER, page, count, late, owes, stood, direct, course: then.course, changes: then.changes, took: then.took, one, act, matchAll, lates, paidFor, loopRun: chase.loopRun };
 };

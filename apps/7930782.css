@@ -6,6 +6,10 @@
 .rnbh p { display: flex; flex: 1 1 300px; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); font-size: 14.5px; }
 .rn .rnbh .fpill { min-height: 32px; color: var(--ink); }
 .rnbh .fpill > :is(svg, i) { width: 13px; height: 13px; margin-right: 5px; font-size: 13px; fill: var(--muted); color: var(--muted); }
+/* what changed since its reader last looked: one line, which is there before it says anything */
+.rnnews { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 30px; color: var(--muted); font-size: 14px; }
+.rnnews > div { min-width: 0; max-width: 100%; }
+.rnnews .rn-late { color: var(--red); }
 .rnlk { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
 .rnlk:is(:hover, .u) { text-decoration: underline; text-underline-offset: 3px; }
 .rnlk.late, .rnl .late { color: var(--red); }
@@ -196,6 +200,10 @@
   .rncs .rn-course { grid-column: auto; } .rnst { padding: 12px 14px 10px; } .rnst > p > b { font-size: 25px; } .rnst ul { grid-auto-columns: auto; justify-content: space-between; gap: 2px 4px; } .rnst ul:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } .rnsh { padding: 5px 6px; } .rnsh b { font-size: 15.5px; } .rnsh > span { font-size: 12.5px; }
   .rnts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .rnts li { padding: 9px 12px 10px; } .rnts b { font-size: 21px; } .rncs { grid-template-columns: minmax(0, 1fr); } .rnby { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }
+/* under a skill, how long its payouts really took */
+:is(.rn, .rnwin) .pcrs li { display: block; }
+.pcrs .rntook { margin: 0; padding: 0 16px 10px; color: var(--ink); font-size: 13px; line-height: 1.45; }
+.rnwin .pcrs .rntook { padding-inline: 0; }
 /* the skills no reservation of these goes by, folded under those that count */
 .rnoff { border-top: 1px solid var(--line); }
 .rnoff summary { padding: 11px 0; color: var(--muted); font-size: 14px; cursor: pointer; }

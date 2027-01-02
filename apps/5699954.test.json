@@ -65,6 +65,7 @@
   "SeeHowFastNightsFill": "pacereport Reads",
   "SeeHowAMonthWent": "hostreports Reads",
   "SeeWhichPayoutsHaveNotArrived": "reconciliation Reads",
+  "SeeWhatChangedInThePayouts": "reconciliation Reads",
   "SeeWhatHomesYouRentLeave": "directrentals Reads",
   "SeeWhatWasPaidForHomes": "expenses Reads",
   "SeeWhatHomesHaveInStock": "inventory Reads",
