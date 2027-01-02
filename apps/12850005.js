@@ -15,9 +15,9 @@
 const mench = require('../interactions'), born = require('../born'), entities = require('../entities'), zones = require('../zones'), bookings = require('./3900264.bookings');
 const Sx = require('../say');
 const { PmsError } = require('./43017'), { INCLUDE, REMOVAL, REPLY, ENTITY } = require('../ids'), { read, hush, happened: eventOf } = require('./3541686'), { said: changeOf, parted } = require('./3900164.changes');
-const MAY = require('../numbers')({ days: 'DaysOfAStoryAtOnce', few: 'LinesAStoryBeginsWith', text: 'CharactersToldOfAChange', lately: 'DaysOfAStoryToldByItself', lines: 'LinesOfAStoryToldByItself', rows: 'RecordsLookedUpAtOnce' });
+const MAY = require('../numbers')({ days: 'DaysOfAStoryAtOnce', few: 'LinesAStoryBeginsWith', text: 'CharactersToldOfAChange', lately: 'DaysOfAStoryToldByItself', lines: 'LinesOfAStoryToldByItself', rows: 'RecordsLookedUpAtOnce', changes: 'ChangesOnAStoryLine', messages: 'MessagesConsideredForAStoryDay', threads: 'ConversationPagesReadForAStory', title: 'CharactersOfAReviewTitleInAStory', listings: 'ListingsReadForPeopleInAStory' });
 const BY_WORD = { bookings: 'stays', messages: 'talks', tasks: 'tasks', reviews: 'reviews', changes: 'changes' }, AS_WORD = { stays: 'booking', talks: 'message', tasks: 'task', reviews: 'review', changes: 'change' };      // how a model says a kind, and is told one
-const N = Number, DAY = 86400000, SOON = 10000, ROW = 6, low = s => String(s || '').toLowerCase(), one = (v, most) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+const N = Number, DAY = 86400000, SOON = 10000, low = s => String(s || '').toLowerCase(), one = (v, most) => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
 const shown = d => new Date(String(d).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const long = t => String(t).replace(/\b(\d{4}-\d\d-\d\d)(?![\dT])/g, (m, d) => (isNaN(Date.parse(d)) ? m : shown(d) + ', ' + d.slice(0, 4)));      // a day as it is read, in what somebody or some app wrote of it
 const nights = n => (n === 1 ? Sx('Say1Night2e98', "1 night") : Sx('SayNights2p49', "{} nights", n));
@@ -109,6 +109,7 @@ module.exports = ({ q, Say, portfolio, inbox, happened, looked = async () => {},
       const text = !x.field ? is : shut ? Sx('SayWasChanged4bjo', "{} was changed", name) : x.mark ? Sx('Say1leh', "{}: {}", x.mark === 'comes' ? Sx('SayAdded', "Added") : Sx('SayTakenOff', "Taken off"), name) : was && is ? Sx('Say3lws', "{}: {} → {}", name, was, is) : is ? name + ': ' + is : Sx('SayIsNoMore39jb', "{}: {} is no more", name, was); if (!text) return;
       says.push({ at: x.at, obj: x.obj, by: x.by, hand: !!x.hand || folk.has(x.by), text, note: [notes, x.how === 'refused' ? Sx('SayItWasNotTaken', "It was not taken") : x.how === 'waiting' || x.how === 'sent' ? Sx('SayItWaitsToBeSent', "It waits to be sent") : ''].filter(Boolean).join(' · ') });
     });
+    const ROW = MAY.changes;
     for (const g of together(says)) out.push(line(g.at, 'changes', g.says.length > ROW ? [...g.says.slice(0, ROW), Sx('SayAndMore9k2r', "and {} more", g.says.length - ROW)].join(' · ') : g.says.join(' · '), { is: 'field', by: g.hand ? faces.get(g.by) || '' : undefined, through: g.hand ? undefined : faces.get(g.by), ...where(g.obj), ...(g.note ? { note: g.note } : {}) }));
     // a booking that stands otherwise, and one that is in another home
     for (const m of paired(moves)) { const x = mine.get(m.obj) || {}, guest = x.guest || Sx('SayAGuest', "{A guest}"); if (!m.now || !x.h) continue;
@@ -121,7 +122,7 @@ module.exports = ({ q, Say, portfolio, inbox, happened, looked = async () => {},
     const heads = new Map((await mench.intents(q, { id: rows.map(r => r.intent) }, 'id, hashtag, body')).map(p => [N(p.id), p])), out = [], spoken = (m, tag, more = {}) => line(m.at, 'talks', '“' + one(m.words, MAY.text) + '”', { is: m.way === 'out' ? 'out' : 'in', by: m.by, sub: m.via, chat: tag, ...more });
     if (s.kind !== 'Listings') {      // each message, as the conversation has it
       for (const r of rows) { const p = heads.get(r.intent); if (!p) continue;
-        for (let before = '', i = 0; i < 20; i++) { const t = await inbox.thread(site, me, p.hashtag, before, 'msgs'); if (!t || !t.ok) break; const files = await photos(t.items.filter(m => m.no).map(m => N(m.no)));
+        for (let before = '', i = 0; i < MAY.threads; i++) { const t = await inbox.thread(site, me, p.hashtag, before, 'msgs'); if (!t || !t.ok) break; const files = await photos(t.items.filter(m => m.no).map(m => N(m.no)));
           for (const m of t.items) { const at = m.sec * 1000; if (m.type !== 'msg' || at < a || at >= b) continue; const has = (files.get(N(m.no)) || []).length, words = m.text || ''; out.push(words || !has ? spoken({ at, way: m.way, words, via: m.via, by: (m.by && m.by.name) || m.who }, p.hashtag, has ? { files: has } : {}) : line(at, 'talks', has === 1 ? Sx('SayAPhotoOrAFile', "A photo or a file") : Sx('SayPhotosOrFiles4mpy', "{} photos or files", has), { is: 'in', by: (m.by && m.by.name) || m.who, sub: m.via, chat: p.hashtag })); }
           if (!t.older || !t.items.length || t.items[0].sec * 1000 < a) break; before = t.older; } }
       return out;
@@ -129,20 +130,22 @@ module.exports = ({ q, Say, portfolio, inbox, happened, looked = async () => {},
     // of a home a line for each conversation and day: how many were written, and the last words of the guest
     const trusted = [...new Set(ix.sources.flatMap(x => [x.id, ...(x.kin || [])].map(N)))], msgs = await mench.links(q, { intent_out: rows.map(r => r.intent), entity_type: REPLY, entity_creator: trusted, num: { from: Math.floor(a / 1000), under: Math.floor(b / 1000) } }, 'l.intent_in AS id, l.intent_out AS head, l.num', 'l.num, l.id'), by = new Map(), zone = s.zone;
     for (const m of msgs) { const at = N(m.num) * 1000, key = N(m.head) + ' ' + zones.dayIn(zone, at), g = by.get(key) || by.set(key, { head: N(m.head), n: 0, ids: [] }).get(key); g.n++; g.at = at; g.ids.push(N(m.id)); }
-    const last = [...by.values()].flatMap(g => g.ids.slice(-6)), bodies = new Map((last.length ? await mench.intents(q, { id: last }, 'id, body') : []).map(p => [N(p.id), p.body]));
-    for (const g of by.values()) { const p = heads.get(g.head); if (!p) continue; const said = g.ids.slice(-6).map(id => read(bodies.get(id))).filter(x => x.words && !(x.way === 'note')), theirs = said.filter(x => x.way === 'in').pop(), m = theirs || said.pop(); if (!m) continue;
+    const most = MAY.messages;
+    for (const g of by.values()) g.ids = g.ids.slice(Math.max(0, g.ids.length - most));
+    const last = [...by.values()].flatMap(g => g.ids), bodies = new Map((last.length ? await mench.intents(q, { id: last }, 'id, body') : []).map(p => [N(p.id), p.body]));
+    for (const g of by.values()) { const p = heads.get(g.head); if (!p) continue; const said = g.ids.map(id => read(bodies.get(id))).filter(x => x.words && !(x.way === 'note')), theirs = said.filter(x => x.way === 'in').pop(), m = theirs || said.pop(); if (!m) continue;
       out.push(spoken({ at: g.at, way: m.way, words: hush(m.words), via: m.via, by: hush(m.who) }, p.hashtag, g.n > 1 ? { n: g.n } : {})); }
     return out;
   }
   async function ofReviews(me, s, a, b) {
     const ix = await inbox.index(me); if (!ix || !ix.rows) return []; const homes = new Set(s.listings.map(l => l.id)), its = new Set(s.stays.map(x => x.id)), rows = ix.rows.filter(r => r.kind === 'GuestReviews' && r.last * 1000 >= a && r.last * 1000 < b && (homes.has(r.listing) || r.bookings.some(x => its.has(x)) || (s.kind === 'Guests' && r.guest === s.id)));
-    return (rows.length ? await mench.intents(q, { id: rows.map(r => r.intent) }, 'id, hashtag, body') : []).map(p => { const r = rows.find(x => x.intent === N(p.id)), x = read(p.body); return line(r.last * 1000, 'reviews', one(hush(x.title), 120) + (x.words ? ': “' + one(x.words, MAY.text) + '”' : ''), { is: 'review', chat: p.hashtag }); });
+    return (rows.length ? await mench.intents(q, { id: rows.map(r => r.intent) }, 'id, hashtag, body') : []).map(p => { const r = rows.find(x => x.intent === N(p.id)), x = read(p.body); return line(r.last * 1000, 'reviews', one(hush(x.title), MAY.title) + (x.words ? ': “' + one(x.words, MAY.text) + '”' : ''), { is: 'review', chat: p.hashtag }); });
   }
   // all that somebody did about one thing in a stretch of time. So many interactions are read at a time: where there are more, what came before them is asked for next
   async function did(me, site, of, a, b) { const out = []; for (let to = b, i = 0; i < 12 && to > a; i++) { const r = await happened(me, site, { of }, { from: a, to }).catch(() => null); if (!r) break; out.push(...r.told); to = r.left || 0; } return out; }
   // What people did: the tasks about it, whoever made them, and what somebody wrote of it or did with it by hand. What a field says is in the changes, and so is what a connection read
   async function ofPeople(me, site, s, a, b) {
-    const about = s.kind === 'Listings' ? s.listings : [{ h: s.h }], got = (await Promise.all(about.slice(0, 12).map(x => did(me, site, '@' + x.h, a, b)))).flat(), own = new Set(s.keepers), seen = new Set(), out = [];
+    const about = s.kind === 'Listings' ? s.listings : [{ h: s.h }], got = (await Promise.all(about.slice(0, MAY.listings).map(x => did(me, site, '@' + x.h, a, b)))).flat(), own = new Set(s.keepers), seen = new Set(), out = [];
     // (what an AI model was asked about a home, and what it answered, is no part of what happened there)
     const bots = await robots(), notes = [...new Set(got.filter(x => x.intent && !x.line.task).map(x => x.intent))], asks = new Set(notes.length && bots.size ? (await mench.links(q, { intent_in: notes, entity_in: [...bots], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)) : []);
     for (const { at, by, intent, line: l } of got) { if (l.field || (!l.task && (own.has(by) || bots.has(by) || asks.has(intent)))) continue; const x = phrase(l), key = at + ' ' + (x && x.says); if (!x || !x.says || seen.has(key)) continue; seen.add(key); out.push(line(at, l.task ? 'tasks' : 'changes', x.says, { is: l.task ? (l.set_to ? 'done' : 'task') : 'note', by: called(l.by), to: x.to })); }
