@@ -161,7 +161,7 @@
     const d = dialog(Tx('SayRating', "{Rating}"), icon('star'), '<div class="rtone" data-rtone="' + esc(x.tag) + '"><div class="rtoh">' + rtScore(x.rating, 'big') + '<span class="rtof">/10</span><p>' + stands + '</p></div>' + ties
       + (x.words ? '<blockquote class="rtsaid">' + esc(x.words) + '</blockquote>' : '<p class="dim">' + Hx('SayTheGuestWroteNothing81qh', "The {guest} wrote nothing.") + '</p>')
       + '<h3>' + Hx('SayWhatLiesBehindIt', "What lies behind it") + '</h3>' + why + '<h3>' + icon('lightbulb') + Hx('SaySuggestedTasks', "Suggested {tasks}") + '</h3>' + tasks
-      + '<div class="row"><a class="btn line" href="/' + esc(x.tag) + '" data-close>' + Hx('SayOpenTheReview', "Open the {review}") + '</a><button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div></div>');
+      + '<div class="row"><a class="btn line" href="/' + esc(x.tag) + '" data-close>' + Hx('SayOpenTheReview', "Open the {review}") + '</a>' + ((ME.places || 0) > 0 && doEntry('keepSkill').name ? '<button type="button" class="btn line" data-close data-skkeep="' + esc(x.tag) + '">' + esc(doEntry('keepSkill').name) + '</button>' : '') + '<button type="button" class="btn" data-close autofocus>' + Hx('SayClose', "Close") + '</button></div></div>');
     d.classList.add('rtdlg'); d.addEventListener('close', () => d.classList.remove('rtdlg'), { once: true });      // the window is shared: it is wide for a rating only
   }
   function rtTable(r) {

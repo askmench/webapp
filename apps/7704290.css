@@ -60,3 +60,8 @@
 .sklate b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sklate .bad { color: var(--red); }
 .sklate .bad b { color: inherit; }
+/* what people wrote that may be worth keeping (apps/7704290.page.keep.js) */
+.slworth { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.slworth li { display: grid; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.slworth p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.slworth .row { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -36,9 +36,10 @@ async function leads(q, pub, words, opens, also = []) {
    homes  3900242.homes.js   called(me, rows)  what those of some entities that a connection brought in are called to a member: entity → name, '' where they are not told it   robots()  the AI models and the agents, by number   bookings()  what every booking is placed under   list()  the number of @RememberedFrom   opens(me)  in SQL, whether the member may open the intent `p`   guard  who may not be named (social.guard)   remove  an intent of theirs taken away */
 module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, own = async (/** @type {string} */ t) => t, homes, called = async () => new Map(), robots = async () => new Set(), bookings = async () => 0, list, opens, guard = async () => {}, remove }) => {
   const person = (/** @type {any} */ me) => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); }, gone = () => new Say(Sx('SayThatMessageIsNotThereAnyMore', "That {message} is not there any more"));
-  /** What was made of these messages, as far as this member may open it, their own first: [{ of: the message's number, id, tag, mine, by }] @param {any} me @param {number[]} ids @returns {Promise<any[]>} */
-  async function made(me, ids) {
-    const at = N(await list()) || 0; if (!me || !ids.length || !at) return [];
+  /** What was made of these messages, as far as this member may open it, their own first: [{ of: the message's number, id, tag, mine, by }]. `at`: the list that ties it to them, this one or that of who else makes something of a message (apps/7704290.keep.js)
+      @param {any} me @param {number[]} ids @param {number | null} [at] @returns {Promise<any[]>} */
+  async function made(me, ids, at = null) {
+    if (at === null) at = N(await list()) || 0; if (!me || !ids.length || !at) return [];
     return (await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator' }, entity_type: LISTED_INTENT, entity_out: at, intent_out: ids, if: opens(me), given: { me: N(me.id) } }, `l.intent_out AS of, p.id, p.hashtag AS tag, p.entity_creator = :me AS mine, coalesce(nullif(u.name, ''), u.handle) AS by`, 'mine DESC, p.id DESC')).map((/** @type {any} */ r) => ({ ...r, of: N(r.of), id: N(r.id) }));
   }
   // these entities by the names they have to this member. What a connection brought in, such as a home, has none for everybody: it goes by what it is called to them, and is left out where they are not told that
@@ -92,6 +93,6 @@ module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, 
     const ids = new Map((await mench.intents(q, { named: msgs.map((/** @type {any} */ x) => x[key]) }, 'p.id, p.hashtag')).map(p => [low(p.hashtag), N(p.id)])), at = new Map((await made(me, [...ids.values()])).reverse().map(x => [x.of, x.tag]));
     for (const x of msgs) { const tag = at.get(/** @type {number} */ (ids.get(low(x[key])))); if (tag) x.kept = tag; } return r;
   }
-  return { form, keep, told };
+  return { form, keep, told, made, message };
 };
 Object.assign(module.exports, { written, parted, quiet, leads });

@@ -201,6 +201,14 @@ dd .tterm b { font-weight: 600; }
 .tcoms { display: grid; gap: 14px; margin-bottom: 12px; }
 .tcom { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
 .tcom .text { margin-top: 2px; }
+.tcom .who .skb { display: grid; place-items: center; flex: none; width: 30px; height: 30px; margin: -5px -6px -5px auto; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.tcom .who .skb:hover { background: var(--hover); color: var(--ink); } .tcom .who .skb.on { color: var(--green); } .tcom .who .skb :is(svg, i) { width: 14px; height: 14px; font-size: 14px; }
+/* what is good to know at the home of a task */
+.tknows ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tknows li { padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--yellow) 14%, transparent); font-size: 14.5px; line-height: 1.4; }
+.tknows li > a { color: var(--ink); font-weight: 600; text-decoration: none; } .tknows li > a:hover { text-decoration: underline; }
+.tknows li p { margin: 3px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.tknows summary { padding: 8px 2px; color: var(--muted); font-size: 14px; cursor: pointer; }
 .tcomform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .tcomform .hint, .tcomform .err, .tcomform .meant { grid-column: 1 / -1; margin: 0; }
 .tcomform .err:empty { display: none; }

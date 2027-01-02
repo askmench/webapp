@@ -74,7 +74,7 @@ const spaces = require('../spaces'), limits = require('../limits');             
 const cron = require('./3904406.cron');                        // when a loop runs
 
 const N = Number;
-const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
+const BORN = ['Skill', 'Skills', 'ProposedSkill'];            // the entities a skill references, by the handles they were born with: the app's own first, and last that of one somebody suggests who may not write one there (7704290.keep.js)
 const RULES = 'RulesThatAreSkills';                            // the kinds of rules whose intents are skills as well, each with the apps they work in
 const SAID = { yes: 'ApprovedSkills', no: 'DeclinedSkills' };      // the lists whoever runs a space puts a skill on that somebody else wrote for it
 const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, REMOVAL } = require('../ids'), { ANSWERS } = require('../readers');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
@@ -146,8 +146,8 @@ function scopeOf(named, listings) {
 }
 // is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
 const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
-// is it for the company's own work: a loop, how its people are paid (it references @Payroll, apps/7687070.skill.js), how an agent works (it names one on a line of its own, apps/7694826.md), what comes with a superpower (told whoever holds that: apps/10957.skills.js), or a rule an app decides by, such as when each channel pays (ruleKinds)? What a guest is told never comes from one
-const inHouse = (s, K) => isLoop(s, K) || (!!(K && K.payroll) && (s.names || []).includes(N(K.payroll))) || (s.agents || []).length > 0 || (s.powers || []).length > 0 || !!s.rule;
+// is it for the company's own work: one that says so (it references @NotForGuests), a loop, how its people are paid (it references @Payroll, apps/7687070.skill.js), how an agent works (it names one on a line of its own, apps/7694826.md), what comes with a superpower (told whoever holds that: apps/10957.skills.js), or a rule an app decides by, such as when each channel pays (ruleKinds)? What a guest is told never comes from one
+const inHouse = (s, K) => isLoop(s, K) || [K && K.shut, K && K.payroll].some(id => !!id && (s.names || []).includes(N(id))) || (s.agents || []).length > 0 || (s.powers || []).length > 0 || !!s.rule;
 /* A skill's tags: the entities its words reference (a save or a like by a member is no reference) that say what it is about. Not the entities it is limited to, the spaces it
    belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
      s        { names, limits, spaces, listings }
@@ -167,10 +167,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
   const listsOf = async () => { const at = await born.idsOf(q, Object.values(SAID)); return { yes: N(at[SAID.yes.toLowerCase()]) || 0, no: N(at[SAID.no.toLowerCase()]) || 0 }; };
   const kinds = () => made('the entities a skill references', async () => {
-    const at = await born.idsOf(q, [...BORN, 'Loops', 'Payroll']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
+    const at = await born.idsOf(q, [...BORN, 'Loops', 'Payroll', 'NotForGuests']), ids = BORN.map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean);
     const [own] = at.skill ? await mench.entities(q, { id: at.skill }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
     const [loops] = at.loops ? await mench.entities(q, { id: at.loops }, 'handle') : [];
-    return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
+    return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, shut: N(at.notforguests) || 0, idea: N(at.proposedskill) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   /** The kinds of rules that are skills too: Map(the entity its rules reference → the apps they work in, none where each names its own) */
   const ruleKinds = () => made('the kinds of rules that are skills', async () => { const list = N((await born.idsOf(q, [RULES]))[RULES.toLowerCase()]) || 0; return oneByOne.names(list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value', 'id') : []); });
@@ -221,6 +221,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return !at ? [...theirs, core] : theirs.map(p => (p !== at ? p : { ...p, runs: p.runs || core.runs, runners: new Set([...p.runners, ...core.runners]), wrote: (who, when) => core.runners.has(who) || p.wrote(who, when) }));
   }
 
+  /** A project as `inForce` and `decides` ask of it, whether or not its connections bring in a home: the people who clean keep what they learn in one of their own (7704290.keep.js) @param {any} me @param {any} id */
+  async function placeAt(me, id) {
+    const p = await spaces.now(), t = p.byId.get(N(id)), how = spaces.stand(p, N(me.id)), [ran, then] = await Promise.all([spaces.ran(t.id), byThen(APPROVES, t.id)]);
+    return { id: t.id, handle: t.handle, name: t.name, cover: t.cover || '', runs: how.runs.has(t.id), opens: how.opens.has(t.id), runners: new Set(spaces.runners(p, t.id)), wrote: (who, at) => ran(who, at) || then(who, at), people: new Set([...t.people.keys(), ...spaces.over(p, t.id).keys()]), conns: new Set(), known: true, listings: [], list: [], bare: true };
+  }
+  // ...and of the projects these skills name, those of this member that are none of the ones at hand
+  async function besides(me, at, every) { const p = await spaces.now(), { opens } = spaces.stand(p, N(me.id)); return Promise.all([...new Set(every.flatMap(s => s.spaces))].filter(id => opens.has(id) && !at.some(x => x.id === id)).map(id => placeAt(me, id))); }
   // does this member say yes or no to the skills of this place: whoever runs it, and whoever was given that and is in it
   const decides = (me, p) => (p.core || p.app || p.self ? !!p.runs : within(me, APPROVES, p));
 
@@ -240,6 +247,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
       const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
       if (s && rules.has(u) && t === MENTION && !(l.value || '')) s.rule = true;
       if (s && u === (K.own || {}).id) s.said = true;      // (it says so by the app's own entity: the older one is a field of a profile as well)
+      if (s && u === K.idea) s.idea = true;      // (somebody suggests it, who may not write one there)
       if (!s || K.ids.includes(u)) continue;
       if (!s.names.includes(u)) s.names.push(u);
       if (LIMITS.includes(t)) { s.limited = true; if (!s.readers.includes(u)) s.readers.push(u); }      // who may read it (any kind of limit): never a tag
@@ -284,7 +292,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (!me) return { signin: true };
     const K = await kinds();
     if (!K.own) return { ok: true, ready: false, spaces: [], listings: [], skills: [], tags: [] };
-    const spaces = await placesOf(me, patience), every = spaces.length ? await all(these) : [], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
+    const first = await placesOf(me, patience), every = first.length ? await all(these) : [], spaces = [...first, ...await besides(me, first, every)], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
     const forApps = every.filter(s => s.places === s.apps && s.apps.length), apps = await appPlaces(me, [...new Set(forApps.flatMap(s => s.apps))]);
     // What stands in a space: what is in force there, and what is pending: whatever its own people wrote, an AI model or the site itself, that whoever runs it has not said yes to. What somebody offers the platform itself, or an app, is told whoever runs that, and them
     // What the site itself wrote for no space and no app says what can be done with Mench itself: it is in place there, and waits for nobody. A rule of a kind the site goes by holds for everybody, whichever of those who may change any
@@ -327,20 +335,22 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
     const led = (s, hs) => (s.bot || isLoop(s, K) ? [] : hs.filter(h => h.p.runs && !h.p.core && !h.p.self && !h.p.app && s.places.includes(h.p.id)));      // (the spaces it is kept to that this member runs: they change it, whoever wrote it)
     const skills = mine.map(s => {
-      const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id), another = hs.every(h => h.p.self && h.p.id !== me.id);      // (what another member wrote for everybody)
+      const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, hs.some(h => h.p.bare) ? listings : listed(hs)), u = who.get(s.creator), k = kept.get(s.id), another = hs.every(h => h.p.self && h.p.id !== me.id);      // (what another member wrote for everybody)
       return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, shared: another || undefined, took: (!another && s.creator !== me.id && hs.filter(h => !h.why && took(s, h.p)).map(h => h.p.handle)) || undefined, bot: s.bot, in: another ? [] : hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
         by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
-        every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
+        shut: s.names.includes(K.shut) || undefined, every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         // pending: for which spaces it waits, whether this member says yes or no there, and the version that is read
         ...(another ? { version: s.version } : {}), ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: says(h.p) || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}),
         // ends: where it is in place, and this member takes it out of use
         led: led(s, hs).length > 0 || undefined, ...(led(s, hs).some(h => !h.why) ? { ends: led(s, hs).find(h => !h.why).p.handle, version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
     });
     return { ok: true, ready: true, kind: { handle: K.own.handle, name: K.own.name, about: K.own.about }, loading: spaces.some(p => p.listings === null) || undefined,
-      spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: says(x), ...(x.core ? { core: true } : {}) })),
+      spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: says(x), ...(x.core ? { core: true } : {}), ...(x.bare ? { bare: true } : {}) })),
       listings: listings.map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined, in: spaces.filter(p => (p.listings || []).some(y => N(y.id) === N(l.id))).map(p => p.handle) })), skills, tags };
   }
 
+  // who says yes or no to the skills of a place
+  const approvers = async p => [...new Set([...p.runners, ...await among(APPROVES, p.people, p.id)])].map(N);
   // POST /api/skills { space, name, when, how, listings: [handles], want }: one skill, written as the member, kept to the space. `want`: what guests want that it answers
   async function add(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
@@ -371,7 +381,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const done = await pub.publish(pool, q, { site, me: { id: me.id }, text });
     log('[skills] member ' + me.id + ' added a skill for space ' + p.id + (listings.length ? ', for ' + listings.length + ' properties' : '') + ': #' + done.hashtag + (decides(me, p) ? '' : ', which waits for whoever runs it'));
     // Genie answers guests by it, so one of somebody who does not run the space waits for whoever does, who is told
-    if (!decides(me, p)) { const to = await page(); for (const id of new Set([...p.runners, ...await among(APPROVES, p.people, p.id)])) tell(id, { title: Sx('SayANewSkillWaitsForYourYes', "A new {skill} waits for your yes"), body: name + ' · ' + p.name, to, tag: 'skill' + done.id }); }
+    if (!decides(me, p)) { const to = await page(); for (const id of await approvers(p)) tell(id, { title: Sx('SayANewSkillWaitsForYourYes', "A new {skill} waits for your yes"), body: name + ' · ' + p.name, to, tag: 'skill' + done.id }); }
     return { ok: true, hashtag: done.hashtag, waits: decides(me, p) ? undefined : p.name };
   }
 
@@ -381,13 +391,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteApprovesASkill', "Only a person signed in on the {site} approves {a skill}"));
     const at = await listsOf(); if (!at.yes || !at.no) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
     const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), s = (await all()).find(x => x.hashtag.toLowerCase() === tag); if (s && s.runs) return decideLoop(site, me, s, body, at);
-    const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && want === String(me.handle || '').toLowerCase() && (s.bot ? s.asker === me.id && !s.places.length : !s.limited), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
+    const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && want === String(me.handle || '').toLowerCase() && (s.bot ? s.asker === me.id && !s.places.length : !s.limited), p = own ? self(me) : [...await placesOf(me), ...(s ? await besides(me, [], [s]) : [])].find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!decides(me, p)) throw new Say(no(p.name));
     const why = s ? inForce(own ? { ...s, places: [me.id] } : s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
     if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && body.yes && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
     if (N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
     if (own && s.bot && body.yes && !(await holds(me, WRITES))) throw new Say(refused());      // (what an AI model wrote for them is a skill of theirs from then on)
-    await answered(site, me, at, p.id, s, body.yes); log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
+    if (body.yes && s.idea && p.runs) await adopted(site, me, s); else await answered(site, me, at, p.id, s, body.yes); log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
     if (s.creator !== me.id && !s.bot) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : !why ? Sx('SayYourSkillWasTakenOutOfUse', "Your {skill} was taken out of use") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
     return { ok: true };
   }
@@ -415,6 +425,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const place = t ? t.id : me.id; if (body.on && body.version && N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
     if (body.on) await answered(site, me, at, place, s, true); else await together(pool, async run => { for (const l of await mench.links(run, { entity_type: LISTED, entity_out: at.yes, entity_in: place, intent_in: s.id }, 'l.id')) await mench.write(run, site.id, me.id, REMOVAL, { replaces: N(l.id) }); });
     log('[skills] member ' + me.id + (body.on ? ' took on #' : ' let go of #') + s.hashtag + ' for ' + place); return { ok: true };
+  }
+  // One somebody suggested who may not write one there (@ProposedSkill): with the yes of whoever runs the project it is a skill like any other, and its versions say who made it that
+  async function adopted(site, me, s) {
+    const K = await kinds(), [idea] = await mench.entities(q, { id: K.idea }, 'handle'), names = await pub.lookup(q, [s.body], []);
+    return pub.publish(pool, q, { site, me: { id: me.id }, edit: String(s.id), text: pub.named(s.body, names).split('\n').map(l => (l.trim() === '@' + idea.handle ? '@' + K.own.handle : l)).join('\n') });
   }
   // the yes or the no, on its list for that place, with the version they read. The last word stands alone
   const answered = (site, me, at, place, s, yes) => together(pool, async run => {
@@ -444,6 +459,14 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const r = await many.part(asked), text = await wordsOf(r.rows), apps = await many.apps(), by = new Map(apps.map(a => [a.id, a.handle])), names = new Map(apps.map(a => [a.id, by.get(a.at) || a.handle]));
     return { n: r.n, cut: r.cut, more: r.more, rows: r.rows.map(p => { const x = parse(text.get(p.id)); return { tag: p.hashtag, name: x.name, when: x.when, how: x.how, apps: [...new Set(p.apps.map(id => names.get(id)).filter(Boolean))], effect: p.effect }; }) };
   }
+  /** The skills about a home that hold for whoever looks after it, those no guest is told among them, the newest first: [{ tag, name, when, how, shut: no guest is told it }]. `ids`: every listing of that home @param {any} me @param {number[]} ids */
+  async function ofHome(me, ids) {
+    const K = await kinds(), one = "coalesce(l.value, '') = '' AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_type = " + MENTION + ' AND k.entity_out IS NULL AND k.intent_out IS NULL)'; if (!me || !ids.length || !K.ids.length) return [];
+    const named = (await mench.links(q, { entity_in: ids, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: one, given: { kinds: K.ids } }, 'DISTINCT l.intent_in AS id', 'id DESC', 300)).map(r => N(r.id)), rows = named.length ? (await all(named)).filter(s => s.spaces.length && !s.bot && !s.rule && !isLoop(s, K) && !s.agents.length && !s.powers.length) : []; if (!rows.length) return [];
+    const [open, over, less, at] = await Promise.all([mayOpen(rows.filter(s => s.limited && s.creator !== N(me.id)), me), past(), gone(), Promise.all([...new Set(rows.flatMap(s => s.spaces))].map(async id => [id, await placeAt(me, id)])).then(x => new Map(x))]);
+    const its = rows.filter(s => (!s.limited || s.creator === N(me.id) || open.has(String(s.id))) && !over.has(s.id) && !less.has(s.id) && s.spaces.some(id => !inForce(s, at.get(id)))), words = await wordsOf(its);
+    return its.map(s => ({ tag: s.hashtag, ...parse(words.get(s.id)), shut: s.names.includes(K.shut) || undefined }));
+  }
   /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
   const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };
   /** The skills in play in these apps, as `list` gives them, for this member: what references one of them by itself and is a skill, and the rules of a kind that works in one, or that name one
@@ -455,6 +478,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return ids.length ? list(me, 60, ids) : { spaces: [], skills: [] };      // (it waits for no listing: which ones a skill names is not said here)
   }
 
-  return { list, add, decide, take, takes, suggested, kinds, all, forSpace, spacesOf, some, counts, inPlay, ofTheSite };
+  return { list, add, decide, take, takes, suggested, kinds, all, forSpace, ofHome, spacesOf, placeAt, decides, approvers, some, counts, inPlay, ofTheSite };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

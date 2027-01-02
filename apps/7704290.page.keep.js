@@ -1,0 +1,44 @@
+  // https://mench.com/@7704290 Skills
+  /* ---------- what somebody learned, kept as a skill (apps/7704290.keep.js) ----------
+     One press in the menu of an intent, on an update of a task or on a message of a conversation with a guest keeps it, and a word at the foot of the page says who reads it from now on. What was pressed wears a lit sign from then on, and a second
+     press says what it is and takes it away again. Where a line, a home or a project is missing, where fewer people read what was pressed than are in the project, and of what was said to a guest, the window asks. */
+  const slBtns = tag => document.querySelectorAll('[data-skkeep="' + CSS.escape(tag) + '"]:not([data-blank])'), slSign = (tag, on) => slBtns(tag).forEach(b => b.classList.toggle('on', on));
+  const slTell = body => post('/api/skills/keep', body).catch(() => null), slLost = r => (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), slFace = () => doEntry('keepSkill');
+  function slKept(r, tag) {
+    toast(r.waits ? Tx('SaySuggestedWhoeverRunsSaysYesToItFirst73gs', "Suggested. Whoever runs {} says yes to it first", anyOf(r.waits)) : r.home ? Tx('SayKeptWhoeverWorksOnReadsItFromNowOn32dc', "Kept. Whoever works on {} reads it from now on", r.home) : Tx('SayKeptAsASkillOf4wtj', "Kept as {a skill} of {}", r.space.name), '/' + r.hashtag, Tx('SaySeeIt', "See it"));
+    slSign(tag, true); if (skKnown.data && skKnown.data.worth) skKnown.data.worth = skKnown.data.worth.filter(x => x.hashtag !== tag); skKnown.at = 0; document.dispatchEvent(new CustomEvent('skillkept', { detail: { tag } }));      // (the window of a task, and the list of what is offered, show it at once)
+  }
+  // `blank`: what was learned there is still to be written. `home`: of that home, where nothing else was pressed
+  let slKeep = async function (tag, of = '', blank = false, home$ = '') {
+    const at = { message: tag || undefined, home: home$ || undefined, thread: of || undefined, before: of ? new URLSearchParams(location.search).get('before') || undefined : undefined, blank: blank || undefined }, was = [...slBtns(tag)].some(b => b.classList.contains('on')); if (!blank) slSign(tag, true);
+    const r = await slTell(at), e = slFace(), pic$ = coverIcon(e.cover, 'bolt'); if (r && r.ok && !r.had) return slKept(r, tag); if (!blank && !(r && r.had)) slSign(tag, was); if (!r || !(r.ask || r.had)) return toast(slLost(r));
+    if (r.had) return dialog(e.name, pic$, '<p class="say">' + (r.mine ? Hx('SayYouKeepThisAsASkill55j3', "You keep this as {a skill}.") : Hx('SayKeepsThisAsASkill5z2c', "{} keeps this as {a skill}.", esc(r.by))) + '</p><p class="viewmore">' + (r.mine ? '<button type="button" class="btn small line" data-skoff>' + icon('trash') + ' ' + Hx('SayTakeItAway', "Take it away") + '</button>' : '') + '<a class="btn small line" href="/' + esc(r.hashtag) + '">' + pic('Post', 'hashtag') + ' ' + Hx('SayOpenItsIntent', "Open its {intent}") + '</a></p>' + dlgEnd(''), { message: tag, of });
+    const home = (r.about.find(u => u.home) || {}).name, says = await late('standsOff', r.words), all = !!r.every && !r.wider, pick = '<select class="field" id="slspace" name="space">' + (r.every ? '<option value="*"' + (all ? ' selected' : '') + '>' + Hx('SayEverybodyWhoWorksOn5clo', "Everybody who works on {}", esc(home)) + '</option>' : '') + r.spaces.map(s => '<option value="' + esc(s.handle) + '"' + (!all && s.handle === r.space ? ' selected' : '') + '>' + '\u2003'.repeat(Math.min(4, s.level || 0)) + esc(s.name) + '</option>').join('') + '</select>';
+    return dialog(e.name, pic$, fl('slwords', home ? Tx('SayWhatIsGoodToKnowAbout66s4', "What is good to know about {}?", home) : Tx('SayWhatIsGoodToKnow1n2r', "What is good to know?"), '<textarea class="field" id="slwords" name="words" rows="3" maxlength="' + longest('CharactersInHowASkillAnswers') + '" data-names autofocus required>' + esc(says) + '</textarea>', (r.wider ? Hx('SayWhatYouPressedIsReadByFewerPeopleWriteOnlyWh65be', "What you pressed is read by fewer people. Write only what everybody in the {space} may read.") + ' ' : '') + (home ? '' : Hx('SayTypeAnToNameTheHomeItIsAbout2dtm', "Type an @ to name the home it is about.")))
+      + '<ul class="sug chatsug under" role="listbox" data-namelist hidden></ul>'
+      + (r.about.length ? '<fieldset class="keepof"><legend>' + Hx('SayItIsAbout', "It is about") + '</legend>' + r.about.map(u => '<label class="keepon"><input type="checkbox" name="about" value="' + esc(u.handle) + '" checked>' + (u.home ? icon('house') : coverIcon(u.cover, 'tag')) + '<span>' + esc(u.name) + '</span></label>').join('') + '</fieldset>' : '')
+      + fl('slspace', Tx('SayWhoReadsIt', "Who reads it"), pick, (r.every ? Hx('SayThoseWhoWorkOnItAreIn2zcf', "Those who work on it are in {}.", esc(new Intl.ListFormat(document.documentElement.lang || undefined).format(r.every))) + ' ' : '') + Hx('SayTheyReadItInTheWindowOfEachTaskAboutThatHome9wzo', "They read it in the window of each {task} about that home, and the {AI models} they ask are told it."))
+      + (r.guests ? '<label class="keepon"><input type="checkbox" name="guests" value="1"' + (r.tells ? ' checked' : '') + '><span>' + Hx('SayGenieAIMayTellGuestsToo65oj', "{Genie AI} may tell {guests} too") + '</span></label>' : '')
+      + fl('slholds', Tx('SayHowLongItHolds', "How long it holds"), holdsPick('slholds')) + dlgEnd(Tx('SayKeepIt', "Keep it")), { save: 'skillkeep', message: tag, of, home: home$ });
+  };
+  slKeep = windowOnce(slKeep);
+  const keepSkill = tag => slKeep(String(tag).replace(/^#/, ''));
+  saves.skillkeep = async (form, d) => {
+    const r = await slTell({ message: form.dataset.message || undefined, home: form.dataset.home || undefined, thread: form.dataset.of || undefined, words: await late('standsFor', String(d.get('words') || '').trim()), about: d.getAll('about'), space: d.get('space'), guests: !!d.get('guests'), holds: d.get('holds') || undefined, day: d.get('holdsday') || undefined }); if (!r || !r.ok) return slLost(r);
+    $('dlg').close(); slKept(r, form.dataset.message); return '';
+  };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-skkeep], [data-skoff]'); if (!b) return; e.preventDefault(); if ('skkeep' in b.dataset) return slKeep(b.dataset.skkeep, b.dataset.of || '', 'blank' in b.dataset, b.dataset.home || '');
+    const w = b.closest('form').dataset; if (!(await sure(Tx('SayTakeThisSkillAway2i9h', "Take this {skill} away?"), Tx('SayTakeItAway', "Take it away"), Tx('SayNobodyIsToldItFromNowOnWhatItWasKeptFromStay9otu', "Nobody is told it from now on. What it was kept from stays where it is.")))) return;
+    $('dlg').close(); slSign(w.message, false); const r = await slTell({ message: w.message, thread: w.of || undefined, forget: true }); if (!r || !r.ok) { slSign(w.message, true); return toast(slLost(r)); } document.dispatchEvent(new CustomEvent('skillkept', { detail: { tag: w.message } }));
+  });
+
+  /* ---------- what may be worth it ----------
+     What people wrote of late under the tasks of homes, for whoever says yes to the skills of a project: each is kept with one press, or passed over with another. They stand with the skills that wait for a yes */
+  const slOffers = ({ group = '', words = [] } = {}) => ((skKnown.data && skKnown.data.worth) || []).filter(x => !group && words.every(w => low([x.words, x.home, x.by.name, x.task.title].join(' ')).includes(w)));
+  const slOffered = list => (!list.length ? '' : stSec(Hx('SayWorthKeeping', "Worth keeping"), n(list.length), '<ul class="slworth">' + list.map(x => '<li><p>' + esc(x.words) + '</p><small class="dim">' + esc(x.by.name) + ' · ' + (x.home ? esc(x.home) + ' · ' : '') + '<a class="u" href="' + esc(appOn('tasks', x.task.hashtag)) + '">' + esc(x.task.title) + '</a> · ' + esc(agoWords(x.time)) + '</small><span class="row"><button type="button" class="btn small" data-skkeep="' + esc(x.hashtag) + '">' + esc(slFace().name) + '</button><button type="button" class="btn small line" data-skpass="' + esc(x.hashtag) + '">' + Hx('SayNo', "No") + '</button></span></li>').join('') + '</ul>', { line: Hx('SayWhatYourPeopleWroteUnderTheTasksOfYourHomesK2kke', "What your people wrote under the {tasks} of your homes. Keep what the next one should know.") }));
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-skpass]'), d = skKnown.data; if (!b || !d || !d.worth) return; const tag = b.dataset.skpass, were = d.worth;
+    atOnce({ on: 'worth/' + tag, show: is => { d.worth = is ? d.worth.filter(x => x.hashtag !== tag) : were; if ($('stbody')) stDraw(); }, to: '/api/skills/keep', body: { message: tag, no: true }, no: () => false });
+  });
+  document.addEventListener('skillkept', () => { if ($('stbody')) stAnew(); });

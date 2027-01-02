@@ -15,6 +15,8 @@
   }
   // the button that begins a task, on the day it is given, beside the name of Tasks: in its list and in its calendar
   const taskNew = (day = '') => '<button type="button" class="btn small" data-tnew="' + esc(day) + '">' + icon('plus') + '<span>' + Hx('SayNewTask', "New {task}") + '</span></button>';
+  // Keep as a Skill, where a press on it is all it takes (apps/7704290.page.keep.js): on an update of a task, and on a message of a conversation with a guest. Lit, it is one already. `of`: that conversation
+  const skillBtn = (tag, on, of = '') => { const e = doEntry('keepSkill'); return !e.name ? '' : '<button type="button" class="skb' + (on ? ' on' : '') + '" data-skkeep="' + esc(tag) + '"' + (of ? ' data-of="' + esc(of) + '"' : '') + ' aria-label="' + esc(e.name) + '" title="' + esc(e.name) + '">' + coverIcon(e.cover, 'bolt') + '</button>'; };
   const dueLine = () => new RegExp('^@(' + H('DueDate') + '|' + H('StartAfter') + ')(\\s|$)', 'i');      // the lines of a task that hold its two dates: its window shows them as fields
   /* One month of a calendar to choose a day from: a week from Monday to Sunday, six of them whatever the month, so that nothing moves from one to the next. The days of the month before and after
      fill what it leaves: gray, and chosen like any other. p: { y, m, sel }, the month on show and the day that is chosen. A press in it is read by calPress */

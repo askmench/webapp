@@ -45,7 +45,7 @@
     return list.map((x, i) => [rank(x), use(x), place(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]).map(a => a[5]);
   }
   // how many a tab holds, with these things narrowing it
-  const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length + adWaiting(part, by).length : stIntents(part) ? skCount(part, by) : stList(part, by).length);
+  const stCount = (part, by) => (by.status === 'suggested' ? skWaits(part, by).length + adWaiting(part, by).length + (part === 'skills' ? slOffers(by).length : 0) : stIntents(part) ? skCount(part, by) : stList(part, by).length);
   const stNums = (by = stEach()) => { for (const e of partsOf('apps')) partNums[e.key] = stIntents(e.key) && !stFresh(skKnown) && (ME || e.key === 'loops') ? undefined : stCount(e.key, by); };      // (a tab says how many of its own fit what narrows every tab. Whoever is not signed in is told how many skills the apps have)
 
   /* ---------- the line that narrows a tab ---------- */

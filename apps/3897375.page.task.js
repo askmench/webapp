@@ -68,7 +68,7 @@
     if (t.preparing) return closeOnly(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     return taskHead(stateIcon(t.state), t.title || '#' + t.hashtag, taskPen(t)) + '<div class="tbody fvin" data-fvin="' + esc(t.hashtag) + '">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
-      + taskTop(t) + ivInTask(t) + buysIn(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + (t.coming ? '<p class="dim tload' + (t.progress ? ' long' : '') + '" role="status">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>' : taskTabbed(t)) + '</div></div>';
+      + taskTop(t) + ivInTask(t) + buysIn(t) + taskChoices(t) + taskWords(t) + taskKnows(t) + reportsIn(t) + '<div data-ttabbed>' + (t.coming ? '<p class="dim tload' + (t.progress ? ' long' : '') + '" role="status">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>' : taskTabbed(t)) + '</div></div>';
   }
   // What is said of it, each a field that is changed with a press by whoever may change it
   // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (apps/3900242.homes.js), and the rest under its words
@@ -138,6 +138,12 @@
       + (about.length || from || kin ? '<p class="tabout">' + from + kin + about.map(taskNames).join('') + '</p>' : '') + '</section>';
   }
 
+  // What is good to know at its home: the skills that hold there (apps/7704290.keep.js), each with all it says, the newest first. Past a few the rest open at a press
+  function taskKnows(t) {
+    const k = t.knows, line = s => '<li><a href="/' + esc(s.tag) + '">' + esc(s.name) + '</a>' + (s.says ? '<p>' + esc(s.says) + '</p>' : '') + '</li>', few = 4; if (!k || !k.its.length) return '';
+    return '<section class="tsec tknows"><h3>' + (k.home ? Hx('SayGoodToKnowAbout9ent', "Good to know about {}", esc(k.home)) : Hx('SayGoodToKnow', "Good to know")) + '</h3><ul>' + k.its.slice(0, few).map(line).join('') + '</ul>' + (k.its.length > few ? '<details><summary>' + Hx('SayMore4ihj', "{} more", n(k.its.length - few)) + '</summary><ul>' + k.its.slice(few).map(line).join('') + '</ul></details>' : '') + '</section>';
+  }
+
   /* ---------- the tabs of a task ---------- */
   const taskTabs = t => menuChoices('TaskWindowTabs').filter(e => e.key !== 'steps' || (t.steps || []).length || t.hidden);
   const stepAt = iso => { const d = new Date(iso), h = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return dayOf(d) === dayOf(new Date()) ? h : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ', ' + h; };
@@ -154,10 +160,13 @@
     drawIn(box, taskTabbed(tk.cur)); box.querySelector('.ttabp').style.minHeight = Math.min(tall, innerHeight * 0.6) + 'px';
   }
   document.addEventListener('click', e => { const b = e.target.closest('#tdlg [data-ttab]'); if (!b) return; tk.tab = b.dataset.ttab; tk.span = ''; taskTurn(); const on = document.querySelector('#tdlg [data-ttab="' + CSS.escape(tk.tab) + '"]'); if (on) on.focus({ preventScroll: true }); if (tk.tab === 'history') taskPast(); });
+  document.addEventListener('skillkept', () => { const d = $('tdlg'); if (d && d.open) taskOpen(tk.open); });      // (what was kept as a skill, or taken away again, shows in the window it was pressed in: apps/7704290.page.keep.js)
   document.addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('#tdlg [data-ttab]'), to = b && (e.key === 'ArrowRight' ? b.nextElementSibling : e.key === 'ArrowLeft' ? b.previousElementSibling : null); if (to) { e.preventDefault(); to.click(); } });
-  /* What comes next, at the foot of the window, for whoever has the task: to begin, which starts their clock; and once nothing on the checklist is open, to finish. The last check does not finish it by itself */
+  /* What comes next, at the foot of the window, for whoever has the task: to begin, which starts their clock; and once nothing on the checklist is open, to finish. The last check does not finish it by itself. Once a task about a home is finished, what they
+     learned there is kept for whoever comes next */
   function taskNext(t) {
     const done = !!t.progress && t.progress[0] === t.progress[1], go = (state, says) => '<div class="tfoot"><p>' + says + '</p><button type="button" class="btn s-' + state.toLowerCase() + '" data-tgo="' + state + '">' + stateIcon(state) + ' ' + esc(W(state)) + '</button></div>';
+    if (t.isTask && t.forMe && t.state === 'Finished' && t.knows && t.knows.home) { const e = doEntry('keepSkill'); return !e.name ? '' : '<div class="tfoot tlearnt"><p>' + Hx('SayDidYouLearnSomethingAboutWhoeverComesNextRea5evz', "Did you learn something about {}? Whoever comes next reads it here.", '<b>' + esc(t.knows.home) + '</b>') + '</p><button type="button" class="btn small line" data-skkeep="' + esc(t.hashtag) + '" data-blank>' + coverIcon(e.cover, 'bolt') + ' ' + esc(e.name) + '</button></div>'; }
     return !t.on || taskClosed(t) || !t.isTask ? '' : done ? go('Finished', '<b>' + Hx('SayEverythingOnTheChecklistIsDone88wy', "Everything on the checklist is done.") + '</b> ' + Hx('SaySetTheTaskToToCompleteIt1u1z', "Set the {task} to {} to complete it.", esc(W('Finished')))) : t.forMe && t.state === 'Pending' && t.may.time ? go('Working', Hx('SayYourClockStartsAsYouSetItTo84l4', "Your clock starts as you set it to {}.", esc(W('Working')))) : '';
   }
   document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur) return; const state = b.dataset.tgo; if (await taskSet({ task: tk.cur.hashtag, state }) && state === 'Working') toNext($('tdlg'), 'smooth'); });
@@ -201,7 +210,7 @@
 
   // What was written about it since it was given: whoever reads the task reads these, and writes one
   function taskSays(t) {
-    const one = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>' + (c.hashtag ? '<a href="/' + esc(c.hashtag) + '" title="' + esc(new Date(c.time).toLocaleString()) + '">' : '<a>') + esc(stepAt(c.time)) + '</a></span></div>'
+    const one = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>' + (c.hashtag ? '<a href="/' + esc(c.hashtag) + '" title="' + esc(new Date(c.time).toLocaleString()) + '">' : '<a>') + esc(stepAt(c.time)) + '</a></span>' + (c.hashtag ? skillBtn(c.hashtag, c.skill) : '') + '</div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? (c.head || c.title) + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     return (t.comments.length ? '<ul class="tcoms">' + t.comments.map(one).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoUpdatesYet0ifo', "No updates yet.") + '</p>')
       + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayWriteAnUpdate', "Write an update") + '" aria-label="' + Hx('SayAnUpdateOnThisTask', "An update on this {task}") + '">' + esc(tk.draft.get(low(t.hashtag)) || '') + '</textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button><div class="meant" data-meant data-own hidden></div>'

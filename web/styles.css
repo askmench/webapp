@@ -2644,3 +2644,10 @@ dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
 dialog.cxtdlg .dlgbtns { margin: 0; }
 dialog.cxtdlg .fl { padding: 0 18px; }
 dialog.cxtdlg .fl small { display: block; }
+/* a window that keeps something of an intent, in Messages and in Skills: the names offered while somebody writes, whom and what it is about, and what else can be done with it */
+.sug.chatsug { top: auto; bottom: 100%; left: 12px; right: 12px; margin: 0 0 4px; max-height: min(330px, 45vh); }      /* the names offered while somebody writes: over the box, which stands at the end of the page */
+.dlg .sug.chatsug.under { position: static; margin: -6px 0 10px; max-height: 200px; }
+.keepof { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; } .keepof legend { margin-bottom: 7px; padding: 0; font-weight: 600; } .keepof + .hint { margin: 9px 0 14px; }
+.keepon { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 12px 5px 9px; border: 1px solid var(--line); border-radius: 20px; font-size: 14.5px; cursor: pointer; } .keepon:hover { background: var(--hover); }
+.keepon:has(input:checked) { border-color: var(--ink); background: var(--soft); } .keepon input { flex: none; margin: 0; } .keepon span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewmore { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -444,6 +444,8 @@
  "StaysAQuestionGoesThrough": 1500,
  "LinksShownAsTheyWere": 1500,
  "DaysOfChangeShown": 14,
+ "UpdatesOfferedAsSkills": 12,
+ "DaysAnUpdateIsOfferedAsASkill": 14,
  "FactsOnAPage": 50,
  "FactsLookedUpAtOnce": 25,
  "FieldsOfAListShown": 12,
