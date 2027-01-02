@@ -14,7 +14,7 @@ const BROUGHT = skill => (Number(skill) ? `(p.entity_creator = ${MENCH} AND p.bo
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 // The first `most` of what was found. A photo found by what it shows comes after what is named so, and there is often more of that than a page holds: so a fifth of the places is for photos
 const placed = (ranked, most) => { const seen = ranked.filter(r => r.pic).slice(0, Math.ceil(most / 5)), rest = ranked.filter(r => !seen.includes(r)).slice(0, most - seen.length); return ranked.filter(r => seen.includes(r) || rest.includes(r)); };
-const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
+const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo', apps: 'AppsShownInASearch' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
   homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set(), photoLines = { holds: async () => '', told: async () => new Map() }, picture = c => c }) => {      // photoLines: what photos and videos show, in words (apps/3904406.shows.js). picture: the address at which a locked one opens for who reads this
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
@@ -252,7 +252,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       const hidden = (await blocked(q, [APPS_HOME])).get(Number(APPS_HOME));      // (blocked from @apps, apps/6287.js)
       const apps = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, entity_type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, u.cover, u.bio');
       out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
-        .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
+        .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, DEEP.apps)
         .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
     }
     lap('apps');

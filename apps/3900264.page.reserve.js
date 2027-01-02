@@ -61,7 +61,7 @@
       status: body.status || 'confirmed', fare: body.fare || '', cleaning: body.cleaning || '', owner: body.owner || '', note: body.note || '' }); pfnReview(r.preview);
   }
   const pfnFound = () => { const d = pfn.d; return (d.guest ? '<span class="fpill on"><b>' + esc(d.guestName) + '</b></span>' : '')
-    + pfn.found.filter(x => x.h !== d.guest).slice(0, 8).map(x => '<button type="button" class="pfchip" data-pfnguest="' + esc(x.h) + '" data-name="' + esc(x.name) + '">' + esc(x.name) + (x.sub ? ' <small>' + esc(x.sub) + '</small>' : '') + '</button>').join('')
+    + pfn.found.filter(x => x.h !== d.guest).slice(0, nameMany()).map(x => '<button type="button" class="pfchip" data-pfnguest="' + esc(x.h) + '" data-name="' + esc(x.name) + '">' + esc(x.name) + (x.sub ? ' <small>' + esc(x.sub) + '</small>' : '') + '</button>').join('')
     || (d.gq ? '<small class="dim">' + Hx('SayNoGuestByThatName35hk', "No {guest} by that name.") + '</small>' : ''); };
   // what is typed so far, kept while the window is drawn again
   function pfnRead(f) {

@@ -391,7 +391,7 @@
       + (kids.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="' + open + '" aria-controls="' + id + '" title="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '" aria-label="' + Hx('SayTheSpacesUnder9bcf', "The {spaces} under {}", esc(x.name)) + '">' + n(kids.length) + icon('chevron-down') + '</button>' : '') + '</div>'
       + (kids.length ? '<div class="gsub" id="' + id + '"' + (open ? '' : ' hidden') + '>' + kids.map(k => whoSpace(k, on, pub)).join('') + '</div>' : ''); }
   function whoSpacesList(on, pub) {
-    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > spaceMany(), now = many ? on : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, 5) : [], flat = x => whoSpace(x, on, pub, true);
+    const list = mySpaces.list || [], tops = list.filter(x => !x.under || !list.some(y => y.id === x.under)), many = list.length > spaceMany(), now = many ? on : [], often = many ? list.filter(x => x.used && !now.includes(x)).sort((a, b) => b.used - a.used).slice(0, Number(decides('SpacesOfferedFirst'))) : [], flat = x => whoSpace(x, on, pub, true);
     return now.map(flat).join('') + (often.length ? '<p class="wgh">' + Hx('SayTheOnesYouUseMost', "The ones you use most") + '</p>' + often.map(flat).join('') : '') + (now.length || often.length ? '<p class="wgh">' + Hx('SayAllYourSpaces', "All your {spaces}") + '</p>' : '') + tops.map(x => whoSpace(x, on, pub)).join(''); }
   // one page of the menu: what stands above its lines, the field that finds a space among many, and the lines
   function whoPage(id, name, over, lines) {

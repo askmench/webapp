@@ -26,7 +26,7 @@ const { inert } = require('./7704290'), Slack = require('./20307'), MENU = requi
 const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_')), line = (s, most = 400) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 const WHAT = named(own(MENU.AlertsAbout)), HOW = named(own(MENU.AlertWays)), ANSWER = named(own(MENU.AlertAnswers));
-const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace' });
+const MAY = require('../numbers')({ low: 'RatingAnAlertBeginsUnder', few: 'ReviewsAnAlertNeeds', most: 'ThingsInOneAlert', again: ['DaysUntilAnAlertIsSaidAgain', 864e5], rest: ['MinutesBetweenLooksOfAnAlert', 60000], alerts: 'AlertsOfASpace', text: 'LinesOfAnAlertInAText' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
 const CHANNEL = /^[\p{L}\p{N}._-]+$/u;
 
@@ -115,7 +115,7 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, urgent = async
       const w = words(a.what, list, p.runners.has(id)), url = list.length === 1 ? list[0].url : await at(site, a.what, null);
       if (way('email')) await tried('to member ' + id + ' by email', () => mail(id, { kind: 'told', subject: w.title, text: [...w.lines, '', url, '', Sx('SayAnAlertOfSaysSo36zk', "{An alert} of {} says so: {}", p.name, a.title)].join('\n'), site }));
       if (way('phone')) await tried('to member ' + id + ' on a phone', () => tell(id, { title: w.title, body: w.lines.join('\n').slice(0, 300), to: url, tag: 'alert' + a.id }));
-      if (way('text')) await tried('to member ' + id + ' by text', async () => { const to = await phoneOf(id); if (!to) return false; await text(to, [w.title, ...w.lines.slice(0, 3)].join('\n').slice(0, 400) + '\n' + url, site); });
+      if (way('text')) await tried('to member ' + id + ' by text', async () => { const to = await phoneOf(id); if (!to) return false; await text(to, [w.title, ...w.lines.slice(0, MAY.text)].join('\n').slice(0, 400) + '\n' + url, site); });
     }
     const channel = way('slack'); if (channel) await tried('in Slack', async () => {
       const conn = await slackOf(p), c = conn && await client(conn.id); if (!c || !c.say) return false; const open = Sx('SayOpenItOnMench29mp', "Open it on {Mench}"), of = (kind, x) => [conn.id, kind, a.tag, x.of.intent || x.of.entity].join(' '), some = list.slice(0, MAY.most), me = asks && a.what === 'unpaid' ? await member(a.creator) : null;

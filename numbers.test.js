@@ -46,6 +46,8 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
     const lists = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/\bchoices\('([A-Za-z0-9]+)'\)/g)].map(m => m[1])).filter(h => h !== 'x')), choice = v => !!v && typeof v === 'object' && !Array.isArray(v);
     assert.ok(said.size > 400); assert.deepStrictEqual([...said].filter(h => typeof held[h] !== 'number' && !Array.isArray(held[h])), [], 'add it to numbers.test.json, with what it is'); assert.deepStrictEqual([...lists].filter(h => !choice(held[h])), [], 'add its choices to numbers.test.json, each with its number');
     assert.deepStrictEqual(Object.keys(held).filter(h => !said.has(h) && !(choice(held[h]) && lists.has(h))), [], 'nothing asks for it any more');
+    // a file of names takes the later of two in silence, and a number that two things go by is then another for the first of them
+    const own = [...fs.readFileSync(path.join(__dirname, 'numbers.test.json'), 'utf8').replace(/\{[^{}]*\}(?=,)/g, '{}').matchAll(/"([A-Za-z0-9]+)":/g)].map(m => m[1]); assert.deepStrictEqual(own.filter((h, i) => own.indexOf(h) !== i), [], 'there is a number of that name already: give this one a name of its own');
   });
   await test('no number that decides is typed in the code', () => {
     // how the program goes about its own work, or what a standard fixes: no decision of anybody's

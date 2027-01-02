@@ -290,7 +290,7 @@
     if (text.replace(/^[@#]/, '').length < 2) { res.innerHTML = ''; return; }
     let r = null; try { r = await get('/api/search?q=' + encodeURIComponent(text)); } catch (err) { /* nothing found */ }
     if (mine !== ain.turn || !res.isConnected) return;
-    const entities = k === 'intent' ? [] : ((r && r.entities) || []).slice(0, 5), intents = k === 'entity' ? [] : ((r && r.intents) || []).slice(0, 5);
+    const entities = k === 'intent' ? [] : ((r && r.entities) || []).slice(0, nameMany()), intents = k === 'entity' ? [] : ((r && r.intents) || []).slice(0, nameMany());
     res.innerHTML = entities.map(u => ainRow('entity', u)).join('') + intents.map(p => ainRow('intent', p)).join('') || '<p class="dim">' + Hx('SayNothingByThatName5h6z', "Nothing by that name.") + '</p>';
   });
   function ainReady() {

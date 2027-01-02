@@ -27,7 +27,7 @@
    member has looked at needs no such link: a message is seen when a View Intent of it is written (page/inview.js), and the number
    beside Messages is counted by that. */
 const mench = require('../interactions');
-const together = require('../together');
+const together = require('../together'), MAY = require('../numbers')({ emoji: 'EmojisKeptAsRecent' });
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids'), named = require('../named'), { births } = require('./7748583'), phone$ = /** @type {any} */ (require('./3541686.phone'));
 const N = Number, own = (/** @type {Record<string, any>} */ of) => Object.fromEntries(Object.entries(of).filter(([k]) => k));      // (a choice that stands for no choice at all is said by no link)
@@ -52,7 +52,7 @@ const KEEPS = {
   folds: { born: 'FoldedMenus', read: rows => some(rows.map(r => [MENU.of(r.value) === 'menu' ? 'menu' : [APP.of(r.value), MENU.of(APP.rest(r.value))].filter(Boolean).join('.'), r.num === 1]).filter(([k]) => k === 'menu' || /\./.test(String(k)))),
     say: given => { const g = given || {}; return [...(g.menu === true ? [/** @type {Said} */ ([MENU.menu, 1])] : []), ...APP.keys().flatMap(k => ['wide', 'slim'].filter(w => typeof g[k + '.' + w] === 'boolean').map(w => /** @type {Said} */ ([APP.say(k, MENU[w]), N(g[k + '.' + w])])))]; } },
   shut: { born: 'FoldedSpaces', read: rows => list(rows.map(r => idIn(r.value)).filter(Boolean)), say: given => numbers(given).slice(-300).map(id => ['@' + id]) },
-  emoji: { born: 'RecentEmoji', last: true, read: rows => list(rows.map(r => r.face || '').filter(Boolean).reverse()), say: (given, had, { faces }) => [...new Set((Array.isArray(given) ? given : []).filter(isEmoji))].slice(0, 24).map(e => faces.get(e)).filter(Boolean).reverse().map(id => ['@' + id]) },
+  emoji: { born: 'RecentEmoji', last: true, read: rows => list(rows.map(r => r.face || '').filter(Boolean).reverse()), say: (given, had, { faces }) => [...new Set((Array.isArray(given) ? given : []).filter(isEmoji))].slice(0, MAY.emoji).map(e => faces.get(e)).filter(Boolean).reverse().map(id => ['@' + id]) },
   blind: { born: 'ArenaNamesHidden', read: () => true, say: given => given ? [['']] : [] },
   snap: { born: 'SnapWithMyAI', read: () => true, say: given => given ? [['']] : [] },
   phoneAI: { born: 'AgreedToAskAIInAnApp', read: () => true, say: given => given ? [['']] : [] },

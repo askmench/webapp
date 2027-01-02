@@ -172,6 +172,8 @@
   const replyMark = as => { const mark = ((word(as || 'PublicReply') || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : as ? '!#' : '+#'; };
   // Spaces, as somebody chooses among them, and who reads what is kept to some: in more than @SpacesBeforeASearch says, the list is searched
   const spaceMany = () => Number(decides('SpacesBeforeASearch'));
+  // how many lines of a short list stand there before the rest goes behind a press, and how many names are offered while somebody types, wherever they are
+  const lineFirst = () => Number(decides('LinesShownAtFirst')), nameMany = () => Number(decides('NamesSuggestedWhileTyping'));
   const spaceWords = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const whoWay = (x, list = mySpaces.list || []) => { const out = []; for (let t = x; t && t.under; ) { t = list.find(y => y.id === t.under); if (t) out.unshift(t.name); } return out.join(' › '); };
   const whoList = xs => xs.length < 2 ? xs[0] || '' : Tx('SayAnd8uyy', "{} and {}", xs.slice(0, -1).join(', '), xs[xs.length - 1]);

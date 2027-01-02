@@ -187,7 +187,7 @@
       if (e.target.matches('[data-lmfind]')) { find = e.target.value; const q = find.trim(), mine = ++turn; hits = []; $d('.lmlib').scrollTop = 0; drawLib(); if (q.length < 2) return;
         const f = await ask('/api/leftmenu?find=' + encodeURIComponent(q)); if (mine !== turn || !f || !f.found) return; hits = f.found; drawLib(); }
       if (e.target.matches('[data-lmperson]')) { const q = e.target.value.trim(), mine = ++turn, ul = $d('.lmpeople'); if (q.length < 2) { ul.innerHTML = ''; return; }
-        const f = await ask('/api/leftmenu?find=' + encodeURIComponent(q.replace(/^@/, ''))); if (mine !== turn) return; ul.innerHTML = ((f && f.found) || []).filter(u => u.pin === 'entity' && u.space === undefined).slice(0, 6).map(u => '<li><button type="button" data-lmsee="' + esc(u.key.slice(1)) + '">' + avatar(u, 's') + '<span>' + esc(u.name) + '</span> <small class="dim">' + esc(u.key) + '</small></button></li>').join(''); }
+        const f = await ask('/api/leftmenu?find=' + encodeURIComponent(q.replace(/^@/, ''))); if (mine !== turn) return; ul.innerHTML = ((f && f.found) || []).filter(u => u.pin === 'entity' && u.space === undefined).slice(0, nameMany()).map(u => '<li><button type="button" data-lmsee="' + esc(u.key.slice(1)) + '">' + avatar(u, 's') + '<span>' + esc(u.name) + '</span> <small class="dim">' + esc(u.key) + '</small></button></li>').join(''); }
     });
     d.addEventListener('change', e => { const t = e.target;
       if (t.matches('[data-lmofspace]')) return t.value ? turnTo({ of: 'space', space: t.value }) : drawHead();

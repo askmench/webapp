@@ -21,7 +21,7 @@ const Sx = require('../say');                                  // what a turn th
 const CLAIM = 'mench-job-';
 const warns = require('./7949897');                            // when it is late, and when it is stuck, is said by rules on Mench
 // the shortest and the longest a job waits for its turn, whatever Mench says; from when on it has its turn seldom; how soon its first comes then; how long a turn is before it is called stuck
-const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000;
+const LEAST = 2000, LONGEST = 30 * 86400000, SELDOM = 600000, SOON = 240000, TURNS = require('../numbers')({ fail: 'TurnsThatFailInARow' });
 
 const quiet = e => ((e && e.name && e.name !== 'Error' ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 const span = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : Math.round(ms / 60000) + ' min';
@@ -131,13 +131,13 @@ module.exports = ({ now = Date.now, log = () => {}, claims = null, as = (app, wo
     }
   }
   function stop() { for (const j of jobs.values()) { if (j.timer) clearInterval(j.timer); if (j.soon) clearTimeout(j.soon); j.timer = j.soon = null; j.wanted = false; j.begun = 0; } if (heart) clearInterval(heart); if (clock) clearInterval(clock); heart = clock = null; begun = 0; }
-  // 'paused' is said by the caller, who reads Mench. Otherwise: stuck (a turn has gone on far too long), failing (its
-  // last three turns failed), waiting (it has not been set going yet: the server is still starting), late (its time came
+  // 'paused' is said by the caller, who reads Mench. Otherwise: stuck (a turn has gone on far too long), failing (as many of
+  // its last turns failed as @TurnsThatFailInARow says), waiting (it has not been set going yet: the server is still starting), late (its time came
   // and it was not looked at), running, or ok.
   function stand(j) {
     const t = now(), paces = ms => (j.every > 0 ? Math.max(0, ms) / j.every : Infinity), said = warns.of('BackgroundJobs').says({ minutes: j.busy ? (t - j.since) / 60000 : null, running: j.busy ? paces(t - j.since) : null, turns: j.every > 0 && j.run ? paces(t - (j.turned || j.firstAt || j.begun) - 60000) : null });
     if (said.includes('stuck')) return 'stuck';
-    if (j.row >= 3) return 'failing';
+    if (j.row >= TURNS.fail) return 'failing';
     if (j.run && !j.once && !j.timer) return 'waiting';
     return said.includes('late') ? 'late' : j.busy ? 'running' : 'ok';
   }

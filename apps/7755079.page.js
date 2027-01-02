@@ -1,11 +1,11 @@
   /* ---------- emoji: every one of them, by group or by a word ---------- */
   // The ones a member used last are kept on Mench (apps/5736774.keeps.js), a few seconds after the last pick, so that a row of them is written once
   const EMO = { data: null, recent: [], read: false };
-  const emoKeep = () => keepSoon('emoji', EMO.recent, 4000);
+  const emoKeep = () => keepSoon('emoji', EMO.recent, 4000), emoMany = () => Number(decides('EmojisKeptAsRecent'));
   function emoRead() {
     if (EMO.read || !ME) return; EMO.read = true;
     EMO.recent = (ME.kept && ME.kept.emoji) || [];
-    try { const was = JSON.parse(carried('mench.emoji') || 'null'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, 24); emoKeep(); } } catch (e) { /* no list of emoji */ }
+    try { const was = JSON.parse(carried('mench.emoji') || 'null'); if (was && !EMO.recent.length) { EMO.recent = was.filter(x => typeof x === 'string').slice(0, emoMany()); emoKeep(); } } catch (e) { /* no list of emoji */ }
   }
   // Every emoji is an entity on Mench, under its group (apps/7755079.js). One of an edition newer than this device has no picture here, only an empty
   // box, or the parts it is made of side by side: it is left out until the device is brought up to date
@@ -74,7 +74,7 @@
     e.preventDefault();
     const ta = $('ta'), c = pick.dataset.e; if (!ta) return;
     ta.setRangeText(c, ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true }));      // where the cursor is; the list stays open for the next one
-    EMO.recent = [c, ...EMO.recent.filter(x => x !== c)].slice(0, 24);
+    EMO.recent = [c, ...EMO.recent.filter(x => x !== c)].slice(0, emoMany());
     emoKeep();
   });
   document.addEventListener('input', e => { if (e.target.id === 'emoq') emojiList(e.target.value); });

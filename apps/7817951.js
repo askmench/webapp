@@ -39,7 +39,7 @@ const N = Number, FIRST = Symbol('the first link of a change');
 const named = require('../named'), { births } = require('./7748583'), WAY = named(births('SendToListWays')), STAND = named(births('SendToListStates')), NOT = named(births('NotReached'));
 const { whyLost } = require('./42935');
 const SENDS = require('../numbers')({ named: 'PeopleNamedOfASending', first: 'FirstSentToAList', most: 'PeopleOneSendingReaches', wait: ['MinutesBeforeTheRest', 60000], bad: ['PercentThatMayBounce', 0.01],
-  chars: 'CharactersInATextToAList' });
+  chars: 'CharactersInATextToAList', stops: 'RefusedInARowBeforeASendingStops' });
 const TYPED = require('../numbers')({ address: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // how many texts a phone company counts one as: 160 plain letters, or 70 where one is not, and a little less in each of several
@@ -208,7 +208,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
         no = e && e.silent ? 'silent' : 'failed'; if (no === 'failed') { bad++; if (bad === 1) log('[list] #' + note.hashtag + ' did not go to member ' + id + ': ' + say.slice(0, 160)); }
       }
       await write([[o.who, LISTED, { site: o.site, from: id, to: t.one, intent: o.intent, num: o.id, value: no ? NOT[NOT.keys().includes(no) ? no : 'stopped'] : WAY[o.by] }]]); if (!no) sent++;
-      if (bad >= 8) return stand(o, 'failing');      // eight in a row refused: something is wrong with the way itself
+      if (bad >= SENDS.stops) return stand(o, 'failing');      // so many in a row refused: something is wrong with the way itself
       if (!no) await rest(pace[o.by]);
     }
     await stand(o, 'done'); log('[list] #' + note.hashtag + ' went by ' + o.by + ' to ' + sent + ' of the ' + o.people + ' people of @' + list.handle);

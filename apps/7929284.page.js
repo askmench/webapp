@@ -47,7 +47,7 @@
   }
   // one home in two lines at the most: its name, when it was counted, and its items, the short ones first
   function ivRow(x) {
-    const items = [...x.items].sort((a, b) => (ivShort(b) > 0) - (ivShort(a) > 0) || ivItem(a.i).name.localeCompare(ivItem(b.i).name)), some = items.slice(0, 6);
+    const items = [...x.items].sort((a, b) => (ivShort(b) > 0) - (ivShort(a) > 0) || ivItem(a.i).name.localeCompare(ivItem(b.i).name)), some = items.slice(0, Number(decides('ItemsShownOfAHome')));
     const says = [x.with ? Tx('SayWith1333', "with {}", x.with.join(', ')) : x.up, ivCounted(x), x.off ? Tx('SayGenieIsOff', "{Genie} is off") : ''].filter(Boolean).join(' · ');
     return '<li><button type="button" class="ivr" data-ivopen="' + esc(x.h) + '"><span class="ivt"><b>' + esc(x.t) + '</b>' + (says ? '<small>' + esc(says) + '</small>' : '') + '</span>'
       + '<span class="ivcs">' + some.map(i => '<span class="ivc' + (ivShort(i) ? ' short' : '') + '">' + esc(ivItem(i.i).name) + ' <b>' + ivSays(i.now) + (i.should !== null ? '/' + n(i.should) : '') + '</b></span>').join('') + (items.length > some.length ? '<span class="ivc more">+' + n(items.length - some.length) + '</span>' : '') + '</span></button></li>';
@@ -64,7 +64,7 @@
   /* ---------- the checks ---------- */
   // a line for each: how it stands there, the home, what was counted, by whom or who is asked, when, who has it, and its status
   function ivChecks(list) {
-    const chips = x => '<span class="ivcs">' + [...x.counts].sort((a, b) => ivFew(b) - ivFew(a)).slice(0, 6).map(c => '<span class="ivc' + (ivFew(c) ? ' short' : '') + '">' + esc(c.name) + ' <b>' + ivSays(c.n) + (c.should !== null ? '/' + n(c.should) : '') + '</b></span>').join('') + (x.counts.length > 6 ? '<span class="ivc more">+' + n(x.counts.length - 6) + '</span>' : '') + '</span>';
+    const many = Number(decides('ItemsShownOfAHome')), chips = x => '<span class="ivcs">' + [...x.counts].sort((a, b) => ivFew(b) - ivFew(a)).slice(0, many).map(c => '<span class="ivc' + (ivFew(c) ? ' short' : '') + '">' + esc(c.name) + ' <b>' + ivSays(c.n) + (c.should !== null ? '/' + n(c.should) : '') + '</b></span>').join('') + (x.counts.length > many ? '<span class="ivc more">+' + n(x.counts.length - many) + '</span>' : '') + '</span>';
     const what = x => { const t = x.title.startsWith(x.t + ': ') ? x.title.slice(x.t.length + 2) : x.title; return t.slice(0, 1).toUpperCase() + t.slice(1); }, names = list => list.map(u => u.name || u.handle).join(', ');
     const s = repRows('inventory', 'InventoryReportColumns', { what: 'title', listing: 'entity', counted: 'said', by: 'by', at: 'time', given: 'given', state: 'state', does: 'does' }, list, x => ({ title: x.title, what: { t: what(x) }, listing: { t: x.t }, counted: x.counts ? { x: chips(x) } : null, by: x.author ? { t: x.author.name || x.author.handle, h: x.author.handle } : null,
       at: { w: x.at }, given: x.people.length ? { t: names(x.people), h: x.people.length === 1 ? x.people[0].handle : undefined } : null, state: repState(x.state), does: !x.made && x.can && !x.done && x.mine ? { x: '<button type="button" class="btn small" data-ivcount="' + esc(x.task) + '">' + Hx('SayCheckIt', "Check it") + '</button>' } : null }));

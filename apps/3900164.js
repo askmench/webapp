@@ -150,7 +150,7 @@ const HOUR = require('../numbers')({ searches: 'SearchesOfAnImportAnHour', tries
   prices: 'PriceChangesAnHour', changes: 'ChangesSentToAConnectionAnHour' });
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
-  lost: 'MissingRecordsAskedForAtOnce' });
+  lost: 'MissingRecordsAskedForAtOnce', again: 'TimesASyncIsTakenUpAgain' });
 const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] }), MAIL = require('../numbers')({ back: ['DaysOfEmailReadBack', 86400000] });
 module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, keeps = async () => '', limits = [] }) => {
   const { Say, Refuse } = pub;
@@ -1739,11 +1739,11 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         const kept = runs.has(id) ? null : await doing.underWay(at, id), of = kept && await connById(at, id); if (!of) continue;
         // did it write anything since it was last begun?
         const tries = (await mench.interactions(q, { entity_creator: id, id: { over: kept.link } }, '1', '', 1)).length ? 1 : kept.tries + 1;
-        if (tries > 5) {
+        if (tries > READS.again) {
           // a first import waits for its member. An update does not: what it had left is read at each kind's next turn of the clock, and it is said to be
           // over, so the connection is not shown as troubled for a run the restarts of a busy day cut short
-          if (kept.how) { await doing.over(at, of, kept.by).catch(() => {}); log('[pms] the ' + kept.how + ' of connection ' + id + ' was cut short five times by restarts: what it had left is read at its next turn of the clock'); }
-          else log('[pms] the import of connection ' + id + ' was cut short five times without writing anything: left for its member to start again');
+          if (kept.how) { await doing.over(at, of, kept.by).catch(() => {}); log('[pms] the ' + kept.how + ' of connection ' + id + ' was cut short ' + READS.again + ' times by restarts: what it had left is read at its next turn of the clock'); }
+          else log('[pms] the import of connection ' + id + ' was cut short ' + READS.again + ' times without writing anything: left for its member to start again');
           continue;
         }
         const me = { id: kept.by }, all = await pmss(at), conn = (await connectionsOf(me, at, all)).find(c => c.id === id);

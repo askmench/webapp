@@ -56,7 +56,8 @@ const N = Number;
 const { clip, pass, fail, waits, ago, list, shell, Later } = require('./3904955.says');
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
-const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000] });                                        // how long a server may take to start before what waits for its start is a failure
+const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000], stuck: 'SecondsOfAStuckQuestion', open: ['MinutesAWriteMayStandOpen', 60], taken: ['PercentOfConnectionsThatAreALot', 0.01],
+  lost: 'TextsThatMayBeLost', memory: ['PercentOfMemoryThatIsALot', 0.01], held: 'MillisecondsAServerMayBeHeld', average: 'MillisecondsAServerMayBeHeldOnAverage', failed: 'FailedAnswersThatAreMany', share: ['PercentOfFailedAnswers', 0.01] });                                        // how long a server may take to start before what waits for its start is a failure
 // the background jobs as they stand, read once in a run
 const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
@@ -160,9 +161,9 @@ const RUN = {
   },
   async TestDatabaseQuick(x) {
     const rows = await x.q(`SELECT round(extract(epoch FROM now() - query_start)) AS s, left(regexp_replace(query, '\\s+', ' ', 'g'), 80) AS asks FROM pg_stat_activity
-      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND application_name <> $1 AND now() - query_start > interval '30 seconds' ORDER BY query_start LIMIT 5`, [SLOWLY]);      // but for a reading of all of Mench, which takes its time and says so
+      WHERE datname = current_database() AND usename = current_user AND state = 'active' AND pid <> pg_backend_pid() AND application_name <> $1 AND now() - query_start > make_interval(secs => $2) ORDER BY query_start LIMIT 5`, [SLOWLY, LASTS.stuck]);      // but for a reading of all of Mench, which takes its time and says so
     // only the opening words of a question are said: enough to find it, and it holds no value
-    return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanHalfAMinut25sy', "1 question has been running for more than half a minute: {}", rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanHalfAMinu0voi', "{} questions have been running for more than half a minute: {}", rows.length, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
+    return rows.length ? fail((rows.length === 1 ? Sx('Say1QuestionHasBeenRunningForMoreThanSeconds920s', "1 question has been running for more than {} seconds: {}", LASTS.stuck, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')) : Sx('SayQuestionsHaveBeenRunningForMoreThanSeconds3zfw', "{} questions have been running for more than {} seconds: {}", rows.length, LASTS.stuck, rows.map(r => r.s + ' s, "' + String(r.asks).replace(/'[^']*'/g, '\'…\'').slice(0, 60) + '…"').join('; ')))) : pass(Sx('SayNoneIsRunningForLong', "None is running for long"));
   },
 
   async TestDatabaseConnections(x) {
@@ -170,13 +171,13 @@ const RUN = {
       current_setting('max_connections')::int - coalesce(nullif(current_setting('superuser_reserved_connections', true), '')::int, 0) AS most, pg_database_size(current_database()) AS size`);
     const used = N(r.used), most = N(r.most), own = N(r.own), holds = size(N(r.size));
     if (!most) return pass(Sx('SayConnectionsAreInUseTheDatabaseDoesNotSayHowM16e0', "{} connections are in use; the database does not say how many it takes. It holds {}", used, holds));
-    return used > most * 0.85
+    return used > most * LASTS.taken
       ? fail(Sx('SayOfTheConnectionsTheDatabaseTakesAreInUseOfTh1wso', "{} of the {} connections the database takes are in use, {} of them this {site}'s: once all are taken, nothing new can connect, and that includes a new server at the next deploy", used, most, own))
       : pass(Sx('SayOfConnectionsAreInUseOfThemThisSitesTheDatab34wf', "{} of {} connections are in use, {} of them this {site}'s. The database holds {}", used, most, own, holds));
   },
   async TestDatabaseTransactions(x) {
     const rows = await x.q(`SELECT round(extract(epoch FROM now() - xact_start) / 60) AS min, coalesce(nullif(application_name, ''), '') AS by FROM pg_stat_activity
-      WHERE datname = current_database() AND state IN ('idle in transaction', 'idle in transaction (aborted)') AND now() - xact_start > interval '5 minutes' AND pid <> pg_backend_pid() ORDER BY xact_start LIMIT 5`);
+      WHERE datname = current_database() AND state IN ('idle in transaction', 'idle in transaction (aborted)') AND now() - xact_start > make_interval(secs => $1) AND pid <> pg_backend_pid() ORDER BY xact_start LIMIT 5`, [LASTS.open]);
     return rows.length ? fail((rows.length === 1 ? Sx('Say1ChangeToTheDatabaseWasLeftHalfMade3kl2', "1 change to the database was left half made: {}", rows.map(r => Sx('SayMinutesAgoBy0you', "{} minutes ago, by {}", r.min, r.by ? clip(r.by, 40) : Sx('SayAConnectionWithNoName4x3z', "{a connection} with no name"))).join('; ')) : Sx('SayChangesToTheDatabaseWereLeftHalfMade1850', "{} changes to the database were left half made: {}", rows.length, rows.map(r => Sx('SayMinutesAgoBy0you', "{} minutes ago, by {}", r.min, r.by ? clip(r.by, 40) : Sx('SayAConnectionWithNoName4x3z', "{a connection} with no name"))).join('; '))))
       : pass(Sx('SayNoneIsLeftOpen', "None is left open"));
   },
@@ -307,7 +308,7 @@ const RUN = {
     if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No {Twilio} {connection} serves this {site}, so no sign-in code can be sent as a text: connect one in {Connectors} and set the {site} to use it"));
     if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The {connection} @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "{Twilio} did not answer: {}", t.error));
     const f = t.fates, lost = f ? f.lost : 0;
-    if (lost > 4 && lost > f.arrived) return fail(Sx('SayMostTextsDoNotArriveOfTheLastIn30DaysWhatTwi77gj', "Most texts do not arrive: {} of the last {} in 30 days. What {Twilio} says most: {}", lost, lost + f.arrived, f.why || '?'));
+    if (lost > LASTS.lost && lost > f.arrived) return fail(Sx('SayMostTextsDoNotArriveOfTheLastIn30DaysWhatTwi77gj', "Most texts do not arrive: {} of the last {} in 30 days. What {Twilio} says most: {}", lost, lost + f.arrived, f.why || '?'));
     return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "{Twilio} says the account is {}", t.status))
       : pass(Sx('SayTwiliosAccountIsActive6crk', "{Twilio}'s account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the {connection} @{}, and texts go out from {}", t.via, t.from)
         + (f && f.arrived + lost ? Sx('SayIn30DaysTextsArrivedAndDidNot8iyf', ". In 30 days {} texts arrived and {} did not", f.arrived, lost) : '') + (f && f.stopped ? Sx('SayPhonesAnsweredSTOPAndGetNoText6k3a', ". {} phones answered STOP and get no text", f.stopped) : ''));
@@ -381,7 +382,7 @@ const RUN = {
 
   async TestMemoryRoom(x) {
     const u = x.memory(), mb = n => Math.round(n / 1048576), part = u.most ? u.used / u.most : 0;
-    return part > 0.9 ? fail(Sx('SayTheServerUsesOfTheMBItMayUseTheNextLargePage3rsa', "The server uses {} of the {} MB it may use ({} %): the next large page or import may stop it", mb(u.used), mb(u.most), Math.round(part * 100)))
+    return part > LASTS.memory ? fail(Sx('SayTheServerUsesOfTheMBItMayUseTheNextLargePage3rsa', "The server uses {} of the {} MB it may use ({} %): the next large page or import may stop it", mb(u.used), mb(u.most), Math.round(part * 100)))
       : pass(Sx('SayOfMBInUseMBOfItWhatTheCodeItselfHolds52ux', "{} of {} MB in use ({} %), {} MB of it what the code itself holds", mb(u.used), mb(u.most), Math.round(part * 100), mb(u.heap)));
   },
   async TestServerPrompt(x) {
@@ -390,11 +391,11 @@ const RUN = {
     const said = Sx('SayAtMostMsLateInTheLastMinuteMsOnAverage7oqx', "at most {} ms late in the last minute, {} ms on average", l.max, l.mean);
     // a start reads all of Mench and writes what the code names: the server is held up by it, and that ends with the start
     if ((!whole || now - whole < 60000) && now - x.started < LASTS.start) return pass(Sx('SayTheServerIsStartingWhichHoldsItUp6v4s', "The server is starting, which holds it up: {}", said));
-    return l.max > 5000 || l.mean > 250 ? fail(Sx('SayTheServerWasHeldUpByItsOwnWorkAndEveryPageWa91ig', "The server was held up by its own work, and every page waited meanwhile: {}", said)) : pass(said.charAt(0).toUpperCase() + said.slice(1));
+    return l.max > LASTS.held || l.mean > LASTS.average ? fail(Sx('SayTheServerWasHeldUpByItsOwnWorkAndEveryPageWa91ig', "The server was held up by its own work, and every page waited meanwhile: {}", said)) : pass(said.charAt(0).toUpperCase() + said.slice(1));
   },
   async TestAnswersWhole(x) {
     const a = x.answers();
-    return a.bad >= 5 && a.bad > a.total * 0.02
+    return a.bad >= LASTS.failed && a.bad > a.total * LASTS.share
       ? fail(Sx('SayOfTheAnswersOfTheLastMinutesWereAnErrorOfThe35xp', "{} of the {} answers of the last {} minutes were an error of the server. The last: {}", a.bad, a.total, a.minutes, a.last.map(e => e.status + ' ' + e.path).join(', ')))
       : pass(Sx('SayAnswersInTheLastMinutesOfThemAnErrorOfTheSer2vpg', "{} answers in the last {} minutes, {} of them an error of the server", a.total, a.minutes, a.bad) + (a.bad ? ' (' + a.last.map(e => e.status + ' ' + e.path).join(', ') + ')' : '')
         + (a.early ? Sx('SayWereToldTheServerWasNotReadyYetWhileItStarte1y19', ". {} were told the server was not ready yet, while it started", a.early) : ''));

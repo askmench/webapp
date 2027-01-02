@@ -29,7 +29,7 @@ const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require(
 const SETS = 'MaySetUpGuestPages', CHARGES = 'MayChargeDeposits', SEES = 'MayOpenGuestIDs';      // what somebody who runs no space can be given here, in the spaces they are in: each by itself (rights.js)
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
-const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept', tries: 'LinksAGuestMayTry', shown: 'QuestionsOnAGuestPage', acts: 'ActsOfAGuestAnHour' }), DAY = 864e5;
+const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept', tries: 'LinksAGuestMayTry', shown: 'QuestionsOnAGuestPage', acts: 'ActsOfAGuestAnHour', dollars: 'MostDollarsOfAnOffer' }), DAY = 864e5;
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const plus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10), nights = (a, z) => Math.round((Date.parse(z) - Date.parse(a)) / DAY);
@@ -251,7 +251,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
         const tag = String(body.intent || '').trim().replace(/^.*\//, '').replace(/^#/, ''), [i] = tag ? await mench.intents(q, { named: tag, body: mench.SOME }, 'id') : [], a = i && await agreementOf(me, N(i.id)); if (!a) throw new Say(Sx('SayNameTheAgreementByItsHashtagAnIntentYouCanRe6akn', "Name the {agreement} by its {hashtag}: {an intent} you can read"));
         const list = { entity_type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_out: mench.NONE }; await together(pool, async run => { const had = (await mench.links(run, { ...list, intent_in: mench.SOME }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, me.id, had); await mench.write(run, site.id, me.id, LISTED, { entity_out: list.entity_out, entity_in: p.id, intent_in: a.id, replaces: last }); });
       }
-      if (body.step === 'deposit' && on && (!(cents >= 100 && cents <= 1e6))) throw new Say(Sx('SaySayHowMuchBetween1And100000bua', "Say how much, between 1 and 10,000"));
+      if (body.step === 'deposit' && on && (!(cents >= 100 && cents <= MAY.dollars * 100))) throw new Say(Sx('SaySayHowMuchBetween1And32vf', "Say how much, between 1 and {}", MAY.dollars.toLocaleString('en')));
       await said(STEP.id(body.step), p.id, undefined, !on, body.step === 'deposit' && on ? cents : undefined);
     } else throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     log('[gueststay] member ' + me.id + ' set ' + body.do + (body.step ? ' ' + body.step : '') + ' ' + (on ? 'on' : 'off') + ' for space ' + p.id); moved(); return page(me, { space: p.handle });

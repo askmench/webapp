@@ -13,7 +13,7 @@ const mench = require('../interactions'), together = require('../together');
 const Sx = require('../say');
 const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), { scopeOf, inert } = require('./7704290'), { wrote } = require('../rights'), DECIDES = 'MayDecideUpsells';
 const N = Number, low = s => String(s || '').toLowerCase(), line = (s, most) => inert(String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most)), LINE = /^\s*[;:_+.,]?[@#][A-Za-z0-9_.]+/;      // LINE: one that opens with a reference, which wires the intent and is none of its words
-const MOST = require('../numbers')({ title: 'CharactersInAName', about: 'CharactersInAnImportedField', offers: 'OffersOfAProject' });
+const MOST = require('../numbers')({ title: 'CharactersInAName', about: 'CharactersInAnImportedField', offers: 'OffersOfAProject', dollars: 'MostDollarsOfAnOffer' });
 const centsOf = v => { const s = String(v ?? '').trim().replace(',', '.').split(' ')[0]; return s === '' ? 0 : Math.round(N(s) * 100); };      // in hundredths: NaN where what stands there is no number
 
 /* `OFFER`, `SAYS`: the entities of this app, by what the code calls each. `remove(site, me, id, { confirm })`: an intent taken back (apps/31912.js) */
@@ -40,7 +40,7 @@ module.exports = ({ q, pool, pub, OFFER, SAYS, remove = async () => {}, log = ()
   async function write(site, me, p, body) {
     const own = OFFER.id('own'), had = body.own ? (await all(p)).find(o => low(o.tag) === low(body.own)) : null; if (!own) throw new pub.Say(Sx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute.")); if (body.own && !had) throw gone();
     const title = line(body.title, MOST.title), about = String(body.about ?? '').replace(/\r\n?/g, '\n').split('\n').map(l => line(l, MOST.about)).join('\n').slice(0, MOST.about).trim(), cents = centsOf(body.price), by = new Map((p.listings || []).map(l => [low(l.h), l.h])), homes = [...new Set([].concat(body.homes || []).map(h => by.get(low(String(h).replace(/^@/, '')))).filter(Boolean))];
-    if (!title) throw new pub.Say(Sx('SaySayWhatItIs', "Say what it is")); if (!(cents >= 0 && cents <= 1e6) || (cents && cents < 100) || String(body.price ?? '').trim() === '') throw new pub.Say(Sx('SaySayWhatItCosts0OrBetween1And100003y04', "Say what it costs: 0, or between 1 and 10,000"));
+    if (!title) throw new pub.Say(Sx('SaySayWhatItIs', "Say what it is")); if (!(cents >= 0 && cents <= MOST.dollars * 100) || (cents && cents < 100) || String(body.price ?? '').trim() === '') throw new pub.Say(Sx('SaySayWhatItCosts0OrBetween1And6a4o', "Say what it costs: 0, or between 1 and {}", MOST.dollars.toLocaleString('en')));
     if (!had && (await all(p)).length >= MOST.offers) throw new pub.Say(Sx('SayOffersOfItsOwnWhichIsTheMostThereCanBe98zn', "{} offers {} of its own, which is the most there can be", p.name, MOST.offers));
     const text = [title, '', ...(about ? [about, ''] : []), '@' + OFFER.handle('own'), '@' + SAYS.handle('price') + ' ' + (cents / 100).toFixed(2).replace(/\.00$/, ''), ...(body.each === true ? ['@' + SAYS.handle('each')] : []), ...homes.map(h => '@' + h), ';@' + p.handle].join('\n');
     const done = await together(pool, async run => { const r = await pub.writeOne(run, { site, me: { id: me.id, handle: me.handle }, text, ...(had ? { edit: had.id } : {}), trusted: true, closed: true }); if (!had) await mench.write(run, site.id, me.id, LISTED, { entity_out: own, entity_in: p.id, intent_in: N(r.id) }); return r; });

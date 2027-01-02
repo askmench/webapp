@@ -53,14 +53,14 @@
     let title, body;
     if (view === 'month') {
       title = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-      const cells = [], wk = set.weekNumbers;
+      const cells = [], wk = set.weekNumbers, few = Number(decides('DatesShownInADayOfAMonth'));
       days.forEach((d, i) => {
         const key = ymd(d), v = byDay.get(key) || { dates: [], posted: [] }, out = d.getMonth() !== first.getMonth();
         if (wk && i % cols === 0) cells.push('<div class="cwn" aria-hidden="true">' + isoWeek(d) + '</div>');
         const gone = v.dates.length && v.dates.every(aside);
         cells.push('<div class="cday' + (out ? ' out' : '') + (key === today ? ' today' : '') + (key === pick ? ' on' : '') + (gone ? ' gone' : '') + ((i % cols) === cols - 1 ? ' last' : '') + '" role="gridcell">'
           + '<a class="cnum" data-keep href="' + esc(at({ v: 'month', d: key })) + '" aria-label="' + esc(d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })) + (v.dates.length ? Hx('SayDated58ym', ", {} dated", v.dates.length) : '') + '">' + d.getDate() + '</a>'
-          + v.dates.slice(0, 3).map(x => chip(x)).join('') + (v.dates.length > 3 ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - 3) + '</a>' : '')
+          + v.dates.slice(0, few).map(x => chip(x)).join('') + (v.dates.length > few ? '<a class="cmore" data-keep href="' + esc(at({ v: 'day', d: key })) + '">' + Hx('SayMore4ihj', "{} more", v.dates.length - few) + '</a>' : '')
           + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '" title="' + Hx('SayIntentsWritten5dkc', "{} {intents} written", v.posted.length) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>');
       });
       const heads = (wk ? '<div class="chead cwn" role="columnheader">' + Hx('SayWk', "Wk") + '</div>' : '') + days.slice(0, cols).map(d => '<div class="chead" role="columnheader">' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</div>').join('');

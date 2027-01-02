@@ -15,7 +15,7 @@ const { REPLY } = require('../ids');
 const Sx = require('../say');
 const { WHEN } = require('../listorder');
 
-const N = Number, DAY = 86400;
+const N = Number, DAY = 86400, COMES = require('../numbers')({ late: 'MinutesAMessageOfAGuestMayTake', just: 'HoursOfMessagesATestLooksAt' });      // how long what a guest wrote may take to be here, and over how many hours it is looked at
 const clip = (s, most = 600) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
 const pass = (says, figure = '') => ({ ok: true, says: clip(says), figure }), fail = (says, figure = '') => ({ ok: false, says: clip(says), figure });
 const secs = ms => ms < 1000 ? Sx('SayMs502x', "{} ms", Math.round(ms)) : ms < 90000 ? Sx('SayS4n1c', "{} s", ms < 9950 ? (ms / 1000).toFixed(1) : Math.round(ms / 1000)) : ms < 5400000 ? Sx('SayMin1ukc', "{} min", Math.round(ms / 60000)) : Sx('SayH37at', "{} h", Math.round(ms / 360000) / 10);
@@ -112,9 +112,9 @@ const RUN = {
         UNION ALL SELECT r.intent_in, r.num FROM mench.active_links r WHERE r.entity_type = ${REPLY} AND ${WHEN('r')} AND r.num > $3) l
       JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = p.entity_creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
-    const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), late = rows.filter(r => N(r.came) - N(r.sent) > 600), just = rows.filter(r => now - N(r.sent) < 21600), slow = just.filter(r => N(r.came) - N(r.sent) > 600);
-    const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi33rl', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than ten minutes", rows.length, half, late.length);
-    return slow.length >= 3 && slow.length * 2 > just.length ? fail(said + Sx('SayOfTheInTheLastSixHoursDid3jo9', ". Of the {} in the last six hours, {} did", just.length, slow.length), half) : pass(said, half);
+    const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), isLate = r => N(r.came) - N(r.sent) > COMES.late * 60, late = rows.filter(isLate), just = rows.filter(r => now - N(r.sent) < COMES.just * 3600), slow = just.filter(isLate);
+    const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi2n6l', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than {} minutes", rows.length, half, late.length, COMES.late);
+    return slow.length >= 3 && slow.length * 2 > just.length ? fail(said + Sx('SayOfTheInTheLastHoursDid1hwf', ". Of the {} in the last {} hours, {} did", just.length, COMES.just, slow.length), half) : pass(said, half);
   }
 };
 module.exports = { RUN, trial, newcomer };

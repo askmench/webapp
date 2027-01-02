@@ -5,7 +5,7 @@ const mench = require('../interactions'), { made } = require('../memory');
 const Sx = require('../say');
 const often = require('../often'), { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying;
 const commands = require('./7661794'), talks = require('./7723776.conversation'), givenTo = require('../given'), route = require('./5705432'), { sized } = require('./5706584'), { has, LATEST, EACH, ALLOWS } = require('./3467924.makers');
-const { INCLUDE, NEXT, TOP_MODELS: ALL } = require('../ids'), HOUR = require('../numbers')({ drafts: 'DraftsReadAnHour', named: 'DraftsNamedAnHour' }), MENTION_KIND = 'mentions', N = Number;
+const { INCLUDE, NEXT, TOP_MODELS: ALL } = require('../ids'), HOUR = require('../numbers')({ drafts: 'DraftsReadAnHour', named: 'DraftsNamedAnHour', held: ['MinutesAReadingIsHeld', 60000] }), MENTION_KIND = 'mentions', N = Number;
 const skill = require('../skills').reads({
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true }
 });
@@ -117,7 +117,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
   // somebody made it meanwhile. Only what that reading named can be asked for. { handles, made }
   async function draftThings(site, me, { names }) {
     const last = me && lastRead.get(me.id);
-    if (!last || Date.now() - last.at > 1800000) throw new Say(Sx('SayThatReadingIsNoLongerHerePressPublishAgainTo1bul', "That reading is no longer here. Press {[Publish]} again to read the {intent} afresh"));
+    if (!last || Date.now() - last.at > HOUR.held) throw new Say(Sx('SayThatReadingIsNoLongerHerePressPublishAgainTo1bul', "That reading is no longer here. Press {[Publish]} again to read the {intent} afresh"));
     const want = new Set((Array.isArray(names) ? names : []).slice(0, 40).map(n => ranking.key(n))), chosen = last.things.filter(t => want.has(ranking.key(t.name)));
     if (!chosen.length) return { ok: true, handles: [], made: 0 };
     const fresh = chosen.filter(t => !t.found);

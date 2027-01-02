@@ -71,7 +71,7 @@
     mgWait = setTimeout(async () => {
       const got = await ask('/api/suggest?sign=@&q=' + encodeURIComponent(v));
       if (mine !== mgTurn || !got) return;
-      list.innerHTML = got.filter(x => x.name.toLowerCase() !== form.dataset.from.toLowerCase()).slice(0, 6).map(x => '<button type="button" class="mgpick" role="option" data-mgpick="' + esc(x.name) + '">'
+      list.innerHTML = got.filter(x => x.name.toLowerCase() !== form.dataset.from.toLowerCase()).slice(0, nameMany()).map(x => '<button type="button" class="mgpick" role="option" data-mgpick="' + esc(x.name) + '">'
         + avatar({ handle: x.name, name: x.title, cover: x.cover }, 's') + '<span><b>' + esc(x.title || x.name) + '</b> <span class="dim">@' + esc(x.name) + '</span></span></button>').join('');
     }, 150);
   });

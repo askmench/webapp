@@ -149,7 +149,7 @@
   function spacesOffers(typed, to) {
     const say = typed.trim().replace(/\s+/g, ' '), ref = say.startsWith('@'), low = spaceWords(say.replace(/^@/, '')); if (!low) return [];
     const words = w => [spaceWords(w.name), w.handle.toLowerCase()], begins = w => words(w).some(x => x.startsWith(low)), way = w => spacesAbove(w).reverse().map(x => x.name).join(' › ');
-    const near = spacesList().filter(w => !w.saving && !w.archived && words(w).some(x => x.includes(low)) && (!to || spacesFits(w, to))).sort((a, b) => begins(b) - begins(a)).slice(0, 6)
+    const near = spacesList().filter(w => !w.saving && !w.archived && words(w).some(x => x.includes(low)) && (!to || spacesFits(w, to))).sort((a, b) => begins(b) - begins(a)).slice(0, nameMany())
       .map(w => ({ k: to ? 'put' : 'go', w, name: w.name, cover: w.cover, about: to ? (way(w) ? Tx('SayMoveItHereFrom58qq', "Move it here from {}", way(w)) : Tx('SayMoveItHere', "Move it here")) : way(w) || '@' + w.handle }));
     const found = wsBox.for === say ? wsBox.found : [], mine = h => spacesList().some(w => w.handle.toLowerCase() === h.toLowerCase());
     if (ref) { if (!spacesStarts()) return near; const h = say.slice(1), known = found.some(u => u.handle.toLowerCase() === h.toLowerCase());

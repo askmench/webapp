@@ -244,7 +244,7 @@
     setTimeout(async () => {
       if (mine !== tbdSeq) return;
       let items = []; try { items = await get('/api/suggest?sign=%23&q=' + encodeURIComponent(last.slice(1))) || []; } catch (x) { /* no suggestions this time */ }
-      if (mine === tbdSeq && sug.isConnected) sug.innerHTML = items.slice(0, 6).map(x => '<button type="button" class="tbdpick" data-tb-pick="' + esc(x.name) + '"><b>#' + esc(x.name) + '</b> <span class="dim">' + esc(x.title || '') + '</span></button>').join('');
+      if (mine === tbdSeq && sug.isConnected) sug.innerHTML = items.slice(0, nameMany()).map(x => '<button type="button" class="tbdpick" data-tb-pick="' + esc(x.name) + '"><b>#' + esc(x.name) + '</b> <span class="dim">' + esc(x.title || '') + '</span></button>').join('');
     }, 160);
   });
   document.addEventListener('change', e => {
