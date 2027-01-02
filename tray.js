@@ -49,6 +49,8 @@ const genie = require('./apps/7704294.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Licenses can be put in the order they expire in (apps/7676676.page.js)
+    { handle: 'LicensesColumnsExpires', name: 'Expires', cover: 'far fa-calendar-xmark', under: [['LicensesColumns', 4]], bio: 'A column of {Licenses}: the day the {license} of {a listing} ends, as the city says it, or as its {PMS} does.' },
     // a list that is an app, and has more columns than a page is wide for (salTight, apps/7938657.page.list.js)
     { handle: 'ColumnsBeforeATableIsNarrow', name: 'Columns Before a Table Is Narrow', cover: 'far fa-hashtag', under: [['PageLimits', 164, '8']], bio: 'A list that is {an app} and has more columns than this is drawn with narrow ones: their names stand on their side, and a cell shows how its value begins.' },
     // an app that is a list of what stands on Mench (apps/7938657.list.js)
@@ -369,6 +371,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // Licenses is put in the order of any of its columns (apps/7676676.page.js)
+    { intent: 'KeepEveryLicenseRight', was: '- See at one press what has no license, what expires soon, what has expired, and what guests cannot see.', now: '- See at one press what has no {license}, what expires soon, what has expired, and what {guests} cannot see.\n- Press the head of a column to put the {listings} in its order: pressed once, Expires shows first what ended or ends soonest.' },
+    // (said again, in the words it reads in today)
+    { handle: 'SpacesThatShowTheirPeople', was: 'Without this, only whoever opens it reads its list of members.', now: 'Without this, only whoever opens {a space} reads its list of {members}, and only whoever runs a list reads who stands on it.' },
     // Custom Fields is a table of homes, whose cells are changed where they stand (apps/7938657.homes.js)
     { intent: 'CompareEveryCustomField', was: '- A link on each line opens the fields of that listing in your PMS, where they are changed.', now: '- Rest the pointer on a value to read all of it and to see when it was written. Press it to change it: it goes to your {PMS} and is read back from there, as from {Editor}. A cell that is empty is filled in the same way.\n- A link on each line opens the fields of that {listing} in your {PMS}.' },
     { intent: 'CustomFieldsOpenFieldInPMS', by: '', was: 'Leads to the place in your PMS where a field is changed.', now: 'Leads to the fields of {a listing} in your {PMS}. What a field says is changed on this page too, by a press on it.' },
@@ -389,7 +395,6 @@ module.exports = {
     // where somebody stands is told to them, to whoever runs that list and to administrators (spaces.js, UNTOLD)
     { intent: 'KeepPrivateWhatIsPrivate', was: 'Your credentials are locked with', now: "On which lists you stand, such as who came to a camp, is told to you, to whoever runs the list and to the site's {administrators}. Whom you follow is for everyone. Your {credentials} are locked with" },
     { intent: 'ShowAPrivateValueToNobodyElse', by: '', was: 'A credential is opened one at a time', now: 'On which lists somebody stands is told to them, to whoever runs that list and to {administrators}, and whom they follow to everybody. {A credential} is opened one at a time' },
-    { handle: 'SpacesThatShowTheirPeople', was: 'Without this, only whoever opens it reads its list of {members}.', now: 'Without this, only whoever opens {a space} reads its list of {members}, and only whoever runs a list reads who stands on it.' },
     // Cash Flow shows how close its guess was
     { intent: 'SeeWhatComesInAndGoesOut', was: 'One press counts only what is booked.', now: 'One press counts only what is booked.\n- Under the weeks it shows how close that guess was: what it would have said of each past week four weeks before it began, beside what the week came to.' },
     // a week of Cash Flow begins on the day a member's calendar begins one with, and a rule says by which day of a stay its homeowner is paid

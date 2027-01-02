@@ -6,5 +6,5 @@ module.exports = {
   LicensesShow: { _: 'names', '': 'LicensesShowEveryListing', none: 'LicensesShowNoLicense', soon: 'LicensesShowExpiresSoon', expired: 'LicensesShowExpired', cityno: 'LicensesShowNotValidAtTheCity',
     unseen: 'LicensesShowNotShownLive', exempt: 'LicensesShowLicenseExempt', unread: 'LicensesShowNotRead', required: 'LicensesShowLicenseRequired',
     set: 'LicensesShowLicenseSet' },
-  LicensesColumns: { _: 'names', listing: 'Listings', holder: 'LicensesColumnsLicenseHolder', local: 'LicensesColumnsLocal', federal: 'LicensesColumnsProvincialOrFederal' },
+  LicensesColumns: { _: 'names', listing: 'Listings', holder: 'LicensesColumnsLicenseHolder', local: 'LicensesColumnsLocal', expires: 'LicensesColumnsExpires', federal: 'LicensesColumnsProvincialOrFederal' },
 };

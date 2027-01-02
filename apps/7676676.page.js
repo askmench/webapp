@@ -1,4 +1,4 @@
-  /* Licenses. A line a listing: who holds its license, its local and its provincial or federal number with when it expires, and
+  /* Licenses. A line a listing: who holds its license, its local number and when it expires, its provincial or federal number, and
      a column for each of the three channels: on it with a license the live page shows (a check), shows only in part or not at
      all (amber), not read yet (a question mark), on it with no license (red), or not on it (a dash). Each license is what the
      listing's PMS holds: a line opens it to change where its connection may send the change to the PMS, and otherwise to read,
@@ -13,8 +13,9 @@
   // a license's fields a PMS may take a change of: what each is called, and where its value is in what the PMS holds (x.pms)
   const LC_KEYS = { LicenseNumber: [() => Tx('SayLicenseNumber', "{License} number"), 'number'], BookingLicenseNumber: [() => Tx('SayBookingComLicenseNumber3eq3', "{Booking.com} {license} number"), 'booking'], BookingRegistration: [() => Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), 'reg'],
     BookingLicenseExpires: [() => Tx('SayExpires', "Expires"), 'expires'], BookingLicenseHolder: [() => Tx('SayLicenseHolder', "{License holder}"), 'holder'], BookingLicenseExempt: [() => Tx('SayExemption', "Exemption"), 'exempt'] };
-  function lcCell(x, c) {
-    if (!c.on) return '<td class="lc-c off" title="' + esc(Tx('SayNotOn5aqg', "Not on {}", c.name)) + '"><span>–</span></td>';
+  // how a license shows on a channel: a mark, and what it says where the pointer rests
+  function lcMark(x, c) {
+    if (!c.on) return { t: '', x: '<span class="lc-c off" title="' + esc(Tx('SayNotOn5aqg', "Not on {}", c.name)) + '">–</span>' };
     const L = x.license; let cls, mark, said;
     if (x.state === 'unread') { cls = 'unk'; mark = '?'; said = Tx('SayOnItsLicenseIsNotReadFrom44vw', "On {}: its {license} is not read from {}", c.name, lcPms(x)); }
     else if (!L) { cls = 'bad'; mark = '!'; said = Tx('SayOnWithNoLicenseToShow061d', "On {}, with no {license} to show", c.name); }
@@ -26,7 +27,7 @@
     const g = x.pms || {};
     if (c.key === 'bookingcom' && g.exempt) { said = Tx('SayLicenseExempt', "{License} exempt") + ' · ' + (L ? said : lcChanSaid(c)); if (!L) { cls = 'ex'; mark = 'E'; } }
     if (c.key === 'airbnb' && g.airbnb && g.airbnb.length) said += ' · ' + Tx('SayAirbnbRegistration65sc', "{Airbnb} registration: {}", g.airbnb.join('; '));
-    return '<td class="lc-c ' + cls + (c.state === 'live' ? '' : ' notlive') + '" title="' + esc(said) + '">' + (c.page ? '<a href="' + esc(c.page) + '" target="_blank" rel="noopener" aria-label="' + esc(said) + '">' + mark + '</a>' : '<span aria-label="' + esc(said) + '">' + mark + '</span>') + '</td>';
+    const at = ' class="lc-c ' + cls + (c.state === 'live' ? '' : ' notlive') + '" title="' + esc(said) + '" aria-label="' + esc(said) + '">'; return { t: '', v: { bad: 1, warn: 2, unk: 3, ex: 4, good: 5 }[cls], x: c.page ? '<a href="' + esc(c.page) + '" target="_blank" rel="noopener"' + at + mark + '</a>' : '<span' + at + mark + '</span>' };
   }
   const lcFits = x => {
     const s = lc.show, L = x.license;
@@ -39,28 +40,23 @@
     const g = x.pms || {}, w = L && L.holder, hay = low([x.t, x.where, w && w.name, w && w.email, w && w.phone, L && L.local, L && L.also, L && L.fed, g.exempt].filter(Boolean).join(' '));
     return low(lc.q).split(/\s+/).filter(Boolean).every(w$ => hay.includes(w$));
   };
+  /* The table of them is the one of every list (sapTable, apps/7938657.page.js): any column puts it in order, and a press on a line opens its license. The columns are Mench's (@LicensesColumns), and after them each channel has one */
   function lcGrid(r) {
-    const rows = r.rows.filter(lcFits), chans = (r.rows[0] && r.rows[0].channels) || [];
-    const cols = menuChoices('LicensesColumns').filter(e => e.key !== 'listing');      // the listing stands first: the rest are in the order of the list's followers
-    const head = '<thead><tr><th scope="col" class="lc-l">' + esc(menuSay('LicensesColumns', 'listing')) + '</th>' + cols.map(e => '<th scope="col">' + esc(e.name) + '</th>').join('')
-      + chans.map(c => '<th scope="col" class="lc-h"><span class="chv">' + esc(c.name) + '</span></th>').join('') + '</tr></thead>';
-    // a number, and under it when it expires (none: it does not)
-    const num = (v, d, also, city) => (v ? esc(v) : '<span class="dim">–</span>') + (also ? '<small class="dim">' + esc(Tx('SayAlso4zyh', "Also {}", also)) + '</small>' : '')
-      + (city ? '<small class="lcexp' + (city.stands ? '' : ' gone') + '">' + esc(Tx('SayCity00lq', "City: {}", city.state)) + '</small>' : '')
-      + (d ? '<small class="lcexp' + (d < r.today ? ' gone' : d <= lcSoon(r) ? ' soon' : '') + '">' + esc(Tx('SayExpires', "Expires") + ' ' + lcExp(d)) + '</small>' : '');
-    const who = (x, L = x.license) => !L.holder ? '<span class="dim">' + Hx('SayNotNamedIn0pcb', "Not named in {}", esc(lcPms(x))) + '</span>' : esc(L.holder.name) + '<small>' + esc(L.holder.h ? lcKind(L.holder.kind) : Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) + '</small>';
+    const s = sapOf('licenses'), rows = r.rows.filter(lcFits), chans = (r.rows[0] && r.rows[0].channels) || [], small = (t, cls = 'dim') => '<small class="' + cls + '">' + esc(t) + '</small>';
     // a listing with no number: why
     const none = x => x.state === 'unread' ? Hx('SayNotReadFromGiveItsLicensesReadInItsSettings5xn0', "Not read from {}: give its {Licenses} {Read} in its settings", esc('@' + x.from.conn))
       : x.state === 'exempt' ? Hx('SayLicenseExempt', "{License} exempt") : x.from && x.from.can ? Hx('SayNoLicenseInPressToSetIt1ton', "No {license} in {}: press to set it", esc(lcPms(x))) : Hx('SayNoLicenseIn2anp', "No {license} in {}", esc(lcPms(x)));
+    const cell = {
+      // its license page at the PMS, a press away
+      listing: x => ({ t: x.t, x: (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its {license} in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the {license} of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + '<button type="button" class="linkbtn" data-lc="' + esc(x.h) + '" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button>' }),
+      holder: (x, L) => !L ? null : L.holder ? { t: L.holder.name, x: esc(L.holder.name) + small(L.holder.h ? lcKind(L.holder.kind) : Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) } : { t: '', x: '<span class="dim">' + Hx('SayNotNamedIn0pcb', "Not named in {}", esc(lcPms(x))) + '</span>' },
+      local: (x, L) => !L ? { t: '', x: '<span class="lc-none">' + none(x) + '</span>' } : !L.local ? null : { t: L.local, x: esc(L.local) + (L.also ? small(Tx('SayAlso4zyh', "Also {}", L.also)) : '') + (L.city ? small(Tx('SayCity00lq', "City: {}", L.city.state), 'lcexp' + (L.city.stands ? '' : ' past')) : '') },
+      expires: (x, L) => !L || !L.localExp ? null : { t: lcExp(L.localExp), v: L.localExp, x: '<span class="lcexp' + (L.localExp < r.today ? ' past' : L.localExp <= lcSoon(r) ? ' soon' : '') + '">' + esc(lcExp(L.localExp)) + '</span>' },
+      federal: (x, L) => (L && L.fed ? { t: L.fed } : null) }, cols = menuChoices('LicensesColumns').filter(e => cell[e.key]);
+    s.data = { columns: [...cols.map(e => ({ key: e.key, name: e.name, how: 'said' })), ...chans.map(c => ({ key: c.key, name: c.name, how: 'mark' }))] };
+    s.rows = rows.map(x => ({ h: x.h, title: x.t, is: x.state, cells: [...cols.map(e => cell[e.key](x, x.license)), ...x.channels.map(c => lcMark(x, c))] }));
     return '<p class="pfrsum">' + (rows.length === r.rows.length ? Hx('SayListings8f6b', "{} {listings}", n(rows.length)) : Hx('SayOfListingsShown0c5x', "{} of {} {listings} shown", n(rows.length), n(r.rows.length))) + '</p>'
-      + (rows.length ? '<div class="pftable lcgrid"><table>' + head + '<tbody>' + rows.map(x => { const L = x.license;
-        return '<tr class="lc-' + x.state + '" data-lc="' + esc(x.h) + '" tabindex="0" role="button"><th scope="row" class="lc-l" title="' + esc([x.t, x.where, x.room].filter(Boolean).join(' · ')) + '">'
-          // its license page at the PMS, a press away
-          + (x.from && x.from.url ? '<a class="lcpage" href="' + esc(x.from.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayEditItsLicenseIn3p23', "Edit its {license} in {}", lcPms(x))) + '" aria-label="' + esc(Tx('SayEditTheLicenseOfIn151l', "Edit the {license} of {} in {}", x.t, lcPms(x))) + '">' + icon('arrow-up-right-from-square') + '</a>' : '') + esc(x.t) + '</th>'
-          + (L ? cols.map(e => ({ holder: '<td class="lc-who">' + who(x) + '</td>', local: '<td class="lc-n">' + num(L.local, L.localExp, L.also, L.city) + '</td>', federal: '<td class="lc-n">' + num(L.fed) + '</td>' })[e.key]).join('')
-            : !cols.length ? '' : '<td colspan="' + cols.length + '" class="lc-none ' + x.state + '">' + none(x) + '</td>')
-          + x.channels.map(c => lcCell(x, c)).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
-        : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
+      + (rows.length ? '<div class="sap lcgrid" data-sap="licenses"><div id="saptable">' + sapTable(s) + '</div></div>' : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
   }
   // the map of the license holders: each with the listings they hold a license for
   function lcHolders(r) {
@@ -101,12 +97,12 @@
     const r = await get('/api/licenses?day=' + pfToday());
     if (r && r.loading) return pfLoading('Licenses', 'licenses', r);
     if (!r || r.none) return pfNone('Licenses');
-    lc.data = r; lcWatch(r);
+    lc.data = r; lcWatch(r); ready = sapSeen;
     return appHead('Licenses') + '<div class="pf rt lc">' + lcHead(r) + (r.total ? lcBody(r) : empty(Tx('SayNoListingYet', "No {listing} yet"), Tx('SayLicensesAreShownForTheListingsGenieIsOnForTh6qvc', "{Licenses} are shown for the {listings} {Genie} is on for that are active and listed in the {PMS}."))) + '</div>';
   };
-  const lcRedraw = () => { const out = $('lcout'); if (out && lc.data) out.innerHTML = lc.tab === 'holders' ? lcHolders(lc.data) : lcGrid(lc.data); };
-  narrows('licenses', { in: lc, redraw: () => { const box = document.querySelector('.pf.lc'), bar = $('lcout'); if (!box || !bar) return; for (const x of box.querySelectorAll('.lctabs, .pfbarq, #lcout')) x.remove(); box.insertAdjacentHTML('beforeend', lcBody(lc.data)); },
-    keys: { q: {}, show: { of: 'LicensesShow', says: v => menuSay('LicensesShow', v) }, holders: { get: () => (lc.tab === 'holders' ? '1' : ''), set: v => { lc.tab = v ? 'holders' : 'listings'; }, wide: null } } });
+  const lcRedraw = () => { const out = $('lcout'); if (out && lc.data) { out.innerHTML = lc.tab === 'holders' ? lcHolders(lc.data) : lcGrid(lc.data); sapSeen(); } };
+  narrows('licenses', { in: lc, redraw: () => { const box = document.querySelector('.pf.lc'), bar = $('lcout'); if (!box || !bar) return; for (const x of box.querySelectorAll('.lctabs, .pfbarq, #lcout')) x.remove(); box.insertAdjacentHTML('beforeend', lcBody(lc.data)); sapSeen(); },
+    keys: { q: {}, show: { of: 'LicensesShow', says: v => menuSay('LicensesShow', v) }, holders: { get: () => (lc.tab === 'holders' ? '1' : ''), set: v => { lc.tab = v ? 'holders' : 'listings'; }, wide: null }, sort: { wide: null, get: () => sapKeys(sapOf('licenses')).sort.get(), set: v => sapKeys(sapOf('licenses')).sort.set(v) } } });
   // while a connection reads the licenses, the page looks again every few seconds, and shows them when it is done
   function lcWatch(r) {
     clearTimeout(lc.poll);
@@ -155,12 +151,12 @@
   }
   document.addEventListener('click', e => {
     if (!e.target.closest || !document.querySelector('.pf.lc')) return;
-    const show = e.target.closest('[data-lcshow]'), tab = e.target.closest('[data-lctab]'), row = e.target.closest('[data-lc]'), sync = e.target.closest('[data-lcsync]');
+    const show = e.target.closest('[data-lcshow]'), tab = e.target.closest('[data-lctab]'), row = e.target.closest('[data-lc], .lcgrid tr[data-row]'), sync = e.target.closest('[data-lcsync]');
     if (sync) { e.preventDefault(); const d = sync.closest('dialog'); if (d) d.close(); return lcSync(sync); }
     if (show) { lc.show = show.dataset.lcshow; for (const b of document.querySelectorAll('[data-lcshow]')) { const on = b.dataset.lcshow === lc.show; b.classList.toggle('on', on); if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed'); } return lcRedraw(); }
     if (tab) { e.preventDefault(); lc.tab = tab.dataset.lctab; for (const a of document.querySelectorAll('[data-lctab]')) { if (a.dataset.lctab === lc.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); } return lcRedraw(); }
-    if (row && !e.target.closest('a')) { e.preventDefault(); lcOpen(row.dataset.lc); }
+    if (row && !e.target.closest('a')) { e.preventDefault(); lcOpen(row.dataset.lc || row.dataset.row); }
   });
-  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-lc]')) { e.preventDefault(); lcOpen(e.target.dataset.lc); } });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('li[data-lc]')) { e.preventDefault(); lcOpen(e.target.dataset.lc); } });
   document.addEventListener('input', e => { if (e.target.id !== 'lcq') return; lc.q = e.target.value.trim(); lcRedraw(); });
 

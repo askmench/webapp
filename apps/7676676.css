@@ -1,28 +1,25 @@
 /* over Licenses and Channels: the middle of the percentage is the middle of what is said beside it */
 .lc > .rthead { align-items: center; }
-/* Licenses: a line a listing, the license, and a column for each of Airbnb, Vrbo and Booking.com */
-.lcgrid { overflow-x: auto; }
-.lcgrid table { width: 100%; }
-.lcgrid td.lc-n small { display: block; font-size: 11.5px; color: var(--muted); font-variant-numeric: normal; white-space: nowrap; }
-.lcgrid th.lc-l { max-width: 17ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.lcgrid thead th { vertical-align: bottom; font-size: 12.5px; white-space: normal; }
-.lcgrid th.lc-h { text-align: center; min-width: 34px; padding: 6px 4px; }
-.lcgrid .chv { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); font-weight: 600; color: var(--ink); white-space: nowrap; }
-.lcgrid tbody tr[data-lc] { cursor: pointer; }
-.lcgrid tbody tr[data-lc]:hover > *, .lcgrid tbody tr[data-lc]:focus-visible > * { background: var(--hover); }
-.lcgrid td.lc-who small { display: block; color: var(--muted); font-size: 11.5px; }
-.lcgrid td.lc-n { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lcgrid td.lc-none { color: var(--red); font-size: 13px; }
+/* Licenses: its lines in the table of every list (apps/7938657.css), and a mark for each of Airbnb, Vrbo and Booking.com */
+.lcgrid thead th { vertical-align: bottom; }
+.lcgrid tbody tr { cursor: pointer; }
+.lcgrid tbody tr:hover > * { background: var(--hover); }
+.lcgrid td { font-variant-numeric: tabular-nums; }
+.lcgrid td small { display: block; font-size: 11.5px; }
+.lcgrid td .linkbtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lcgrid .lc-none { color: var(--red); font-size: 12.5px; line-height: 1.35; }
+.lcgrid [data-is=unread] .lc-none, .lcgrid [data-is=exempt] .lc-none { color: var(--muted); }
 .lcgrid .lcexp { white-space: nowrap; }
-.lcgrid small.lcexp.soon { color: var(--amber); font-weight: 600; }
-.lcgrid small.lcexp.gone { color: var(--red); font-weight: 600; }
-.lcgrid td.lc-c { text-align: center; padding: 3px 4px; font-weight: 700; }
-.lcgrid td.lc-c a, .lcgrid td.lc-c span { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 50%; color: inherit; }
-.lcgrid td.lc-c.good { color: var(--green); }
-.lcgrid td.lc-c.warn { color: var(--amber); }
-.lcgrid td.lc-c.bad { color: var(--red); }
-.lcgrid td.lc-c.unk, .lcgrid td.lc-c.off { color: var(--muted); font-weight: 400; }
-.lcgrid td.lc-c.notlive a, .lcgrid td.lc-c.notlive span { box-shadow: 0 0 0 1.5px var(--line); }
+.lcgrid .lcexp.soon { color: var(--amber); font-weight: 600; }
+.lcgrid .lcexp.past { color: var(--red); font-weight: 600; }
+.lcgrid .lc-c { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 50%; color: var(--muted); font-weight: 700; text-decoration: none; }
+.lcgrid .lc-c.good { color: var(--green); }
+.lcgrid .lc-c.warn { color: var(--amber); }
+.lcgrid .lc-c.bad { color: var(--red); }
+.lcgrid .lc-c.unk, .lcgrid .lc-c.off { font-weight: 400; }
+.lcgrid .lc-c.notlive { box-shadow: 0 0 0 1.5px var(--line); }
+.lcgrid .lcpage { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 6px; color: var(--muted); font-size: 11px; vertical-align: -2px; }
+.lcgrid .lcpage:hover, .lcgrid .lcpage:focus-visible { color: var(--ink); background: var(--soft); }
 .lc .lcchips { gap: 6px; }
 .lc .lctabs { gap: 6px; padding: 4px 16px 0; }
 .lctabs + .pfbarq { padding-top: 8px; }
@@ -38,14 +35,6 @@
 .lcholders .lcst { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; }
 .lcholders .lcst.soon { color: var(--amber); }
 .lcholders .lcst.expired, .lcholders .lcst.none { color: var(--red); }
-.lcgrid td.lc-who { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; }
-/* Licenses: as the PMS holds them, read only where it takes no change from Mench */
-.lcgrid td.lc-none.unread, .lcgrid td.lc-none.exempt { color: var(--muted); }
-.lcgrid td.lc-none { white-space: normal; max-width: 34ch; font-size: 12.5px; line-height: 1.35; }
-.lcgrid th.lc-l a.lcpage { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 6px; color: var(--muted); font-size: 11px; vertical-align: -2px; }
-.lcgrid th.lc-l a.lcpage:hover, .lcgrid th.lc-l a.lcpage:focus-visible { color: var(--ink); background: var(--soft); }
-.lcgrid td.lc-who small.dim, .lcgrid td.lc-n small.dim { color: var(--muted); }
-.lcgrid td.lc-c.ex { color: var(--muted); font-weight: 700; }
 .rthead [data-lcsync] { flex: none; }
 .lc .lcsrc { list-style: none; margin: -4px 16px 10px; padding: 0; font-size: 13px; color: var(--muted); }
 .lc .lcsrc li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }

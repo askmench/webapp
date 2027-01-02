@@ -43,6 +43,10 @@ dialog.dlg:has(.sapwin) { width: min(760px, calc(100vw - 24px)); }
 .sap .saptab a:has(> .av) { display: flex; align-items: center; gap: 10px; }
 .sap .saptab .av { flex: none; width: 24px; height: 24px; font-size: 11px; }
 .sap .saptab td small { color: var(--muted); }
+.sap .saptab th.mark { width: 34px; padding-inline: 4px; text-align: center; vertical-align: bottom; }
+.sap .saptab th.mark button { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
+.sap .saptab td.mark { padding-inline: 4px; text-align: center; }
+.stack .saptab td.mark { padding: 0; }
 .sap .saptab td[data-salat] { position: relative; cursor: text; }
 .sap .saptab td[data-salat]:hover { background: var(--hover); }
 .sap .salpen { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); padding: 4px; border: 0; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 11px; cursor: pointer; opacity: 0; }
