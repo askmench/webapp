@@ -8,7 +8,7 @@ The other three are its caches. They hold only what is active now, so that every
 - **active_links**
 Photos and videos lie beside them, as files.
 
-[@FourTables](https://s3foundation.s3.us-west-2.amazonaws.com/m/bedb5ff4dfa8ed1a5acdf5b8bac9d841495e54a9b4155178750cc0ef3563b447.mp4)
+[@FourTables](https://s3foundation.s3.us-west-2.amazonaws.com/m/bedb5ff4dfa8ed1a5acdf5b8bac9d841495e54a9b4155178750cc0ef3563b447.mp4) A dark screen with a translucent menu showing lists of interactions, active entities, intents, and links.
 
 #TheDatabaseDesignOfMench @FourTables
 
@@ -19,7 +19,7 @@ An edit is a new interaction that takes the place of the one before, and a remov
 One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
 Three more tables hold what stands now, to be read fast. They can be made again from the interactions at any time.
 
-[@TheTableThatOnlyGrows](https://s3foundation.s3.us-west-2.amazonaws.com/m/92a380e16a9e40e2db84a2f8805071d726455056b3cc7bfb47c1d093d09623a3.mp4)
+[@TheTableThatOnlyGrows](https://s3foundation.s3.us-west-2.amazonaws.com/m/92a380e16a9e40e2db84a2f8805071d726455056b3cc7bfb47c1d093d09623a3.mp4) A dark screen with a translucent menu showing a list of interactions with text and icons.
 
 #WriteEverythingInOnePlace @TheTableThatOnlyGrows @Interactions @stats
 
@@ -37,7 +37,7 @@ Every interaction has the same thirteen fields:
 
 History shows them one by one, to whoever was given that action.
 
-[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4)
+[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4) A dark screen with a translucent menu displaying text and fields about an id and time.
 
 #SeeWhatOneInteractionHolds @ThirteenFields @InteractionType @history
 

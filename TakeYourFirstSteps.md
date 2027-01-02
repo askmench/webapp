@@ -2,7 +2,7 @@
 
 A few presses do everything here. These come first.
 
-[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4) Yellow and white symbols floating against a dark blue background.
 
 #TakeYourFirstSteps @YourPlaceOnMench
 

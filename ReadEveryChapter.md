@@ -29,7 +29,7 @@ Join intents into a path: a course, a guide, a sign-up. Readers take one step at
 
 Ask several AI models in one intent. Each answers in the open and in the same shape, so whoever reads the intent can compare them, idea by idea.
 
-[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4) A dark screen with a flowchart diagram connecting a yellow box with a question mark to three lettered boxes.
 
 #PutOneQuestionToManyAIModels @ThreeModelsAnswer @AIConnectors @ModelArena
 
@@ -56,7 +56,7 @@ Your intents are plain text in an open format. Take them with you whenever you l
 
 One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
-[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4) A white circle icon and a yellow square icon revolving around each other against a dark background with floating particles.
 
 #LearnTheFewPartsOfMench @TwoSigns
 
@@ -110,7 +110,7 @@ Private value: one that is shown only to those it is for.
 
 A few presses do everything here. These come first.
 
-[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4) Yellow and white symbols floating against a dark blue background.
 
 #TakeYourFirstSteps @YourPlaceOnMench
 
@@ -183,7 +183,7 @@ There you can also ask for one email a day with what matters to you: what waits 
 
 An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #WriteIntentsThatLeadSomewhere @ATreeIsMade
 
@@ -226,7 +226,7 @@ It is the same for every field of a form. What a field holds is said by the data
 
 Most AI lives in private chats: one person, one model, one window. On Mench an AI model is an entity like any other. Name one in an intent and it answers under it, where whoever reads the intent can compare, answer and build on it.
 
-[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4) A dark screen with a flowchart diagram connecting a yellow box with a question mark to three lettered boxes.
 
 #AskAnyAIModel @ThreeModelsAnswer
 
@@ -474,7 +474,7 @@ Where two rules disagree, the one from above holds: of whoever runs Mench, then 
 
 The intent where something is decided is also where it gets done.
 
-[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4) A dark screen with a translucent card containing text fields and a green checkmark icon.
 
 #GetWorkDoneAsATeam @ATaskGetsDone
 

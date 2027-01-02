@@ -3,7 +3,7 @@
 A question, something you know, something you want done. One line is enough to begin with, and others can take it from there.
 Your first tree takes two minutes: https://mench.com/slide/MakeYourFirstTree
 
-[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4)
+[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4) A digital network graphic showing connected nodes with symbols branching out on a dark background.
 
 #WriteDownWhatMatters @TreeOfMench
 

@@ -2,7 +2,7 @@
 
 An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #WriteIntentsThatLeadSomewhere @ATreeIsMade
 

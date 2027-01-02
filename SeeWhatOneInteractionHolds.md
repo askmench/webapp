@@ -12,6 +12,6 @@ Every interaction has the same thirteen fields:
 
 History shows them one by one, to whoever was given that action.
 
-[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4)
+[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4) A dark screen with a translucent menu displaying text and fields about an id and time.
 
 #SeeWhatOneInteractionHolds @ThirteenFields @InteractionType @history

@@ -2,7 +2,7 @@
 
 One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
-[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4) A white circle icon and a yellow square icon revolving around each other against a dark background with floating particles.
 
 #LearnTheFewPartsOfMench @TwoSigns
 

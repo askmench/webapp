@@ -2,7 +2,7 @@
 
 It says that two litres of water a day is plenty out there.
 
-[@AStepFromAnAIModel](https://s3foundation.s3.us-west-2.amazonaws.com/m/a128cf95d631f5055fb12a91f4276420bf1f65c2d340c96f11eb1efb07ae4ff9.mp4)
+[@AStepFromAnAIModel](https://s3foundation.s3.us-west-2.amazonaws.com/m/a128cf95d631f5055fb12a91f4276420bf1f65c2d340c96f11eb1efb07ae4ff9.mp4) A dark blue notification card with text and symbol appearing against a dark blue background.
 
 #DecideWhatAnAIWrote @AStepFromAnAIModel @SingleChoice
 

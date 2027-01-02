@@ -2,7 +2,7 @@
 
 The intent where something is decided is also where it gets done.
 
-[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4) A dark screen with a translucent card containing text fields and a green checkmark icon.
 
 #GetWorkDoneAsATeam @ATaskGetsDone
 

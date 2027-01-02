@@ -22,6 +22,6 @@ A step can ask its reader for something, by referencing one of these. Making a f
 
 - @sheet then has a row for every reader and a column for every question.
 
-[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4) A dark screen with a flowchart and a list showing connections between lettered boxes and symbols.
 
 #AskAndReadEveryAnswer @EveryAnswerInOneTable

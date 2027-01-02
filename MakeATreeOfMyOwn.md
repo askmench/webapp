@@ -2,7 +2,7 @@
 
 It takes one question, two answers, and what comes after each. You write plain text, and there is nothing to set up.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #MakeATreeOfMyOwn @ATreeIsMade
 
@@ -24,7 +24,7 @@ Each answer leads to the one tip that helps.
 Let each answer open the next question. “Are you coming on Saturday?” Whoever says yes is asked what they eat. Whoever says no is not.
 Whoever signs in leaves you their answers, and you read them all in one table.
 
-[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4) A dark screen with a flowchart and a list showing connections between lettered boxes and symbols.
 
 #AskPeopleSomething @EveryAnswerInOneTable
 
@@ -67,7 +67,7 @@ Where plain words are not enough, write Markdown, and it shows:
 
 Reference @SingleChoice and the reader takes one of the intents yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.
 
-[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4)
+[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4) A decision tree diagram on a dark background showing a highlighted path about sleeping in a tent.
 
 #LetReadersChooseTheirWay @WayOfTheTent @Choose
 
@@ -95,7 +95,7 @@ A step can ask its reader for something, by referencing one of these. Making a f
 
 - @sheet then has a row for every reader and a column for every question.
 
-[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4) A dark screen with a flowchart and a list showing connections between lettered boxes and symbols.
 
 #AskAndReadEveryAnswer @EveryAnswerInOneTable
 
@@ -104,7 +104,7 @@ A step can ask its reader for something, by referencing one of these. Making a f
 Send its link. Anyone can go through your tree, on a phone or a computer, without an account.
 Other people's trees can lead into yours, and yours into theirs. So nobody has to write the same thing twice.
 
-[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4)
+[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4) Yellow and white branching diagrams with symbols connected by lines on a dark blue background.
 
 #LetOthersBuildOnMyTree @TwoTreesGrowTogether
 
@@ -114,6 +114,6 @@ Six short questions, and it stands, ready to slide through:
 https://mench.com/slide/MakeYourFirstTree
 This walk waits for you here, as you leave it.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #MakeMyFirstTreeNow @ATreeIsMade

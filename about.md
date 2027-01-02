@@ -3,7 +3,7 @@
 Mench is an open protocol for ideas that matter. People create, AI models help, and a person always has the last word. What you write once, everyone can build on.
 This page is made with @MENCH itself. It is a tree, and you choose your way through it. The first part takes two minutes.
 
-[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4)
+[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4) A digital network graphic showing connected nodes with symbols branching out on a dark background.
 
 #about @TreeOfMench @Start
 
@@ -11,7 +11,7 @@ This page is made with @MENCH itself. It is a tree, and you choose your way thro
 
 Say you are going, and a friend who has been there wrote you a guide. Tap an answer. What you see next depends on it.
 
-![@SunriseRideAtBurningMan](https://s3foundation.s3.us-west-2.amazonaws.com/m/0b16f6c45112f4219c5bd1aea8d093909efc921d157c9db0235d899c0e3fc0a4.jpg)
+![@SunriseRideAtBurningMan](https://s3foundation.s3.us-west-2.amazonaws.com/m/0b16f6c45112f4219c5bd1aea8d093909efc921d157c9db0235d899c0e3fc0a4.jpg) Three people riding bicycles across a dusty desert landscape under a bright, low sun in a hazy sky.
 
 #TryATreeFirst @SunriseRideAtBurningMan @SingleChoice
 
@@ -20,7 +20,7 @@ Say you are going, and a friend who has been there wrote you a guide. Tap an ans
 Then the wind is your first question. In the afternoon it can pass 120 km/h (75 mph), and it brings the dust with it.
 How will you hold your tent down?
 
-[@TentInTheWind](https://s3foundation.s3.us-west-2.amazonaws.com/m/eda783b30c02a8bf18e5245ec2d99961af863ff036fb44c0708399ced78d3b22.mp4)
+[@TentInTheWind](https://s3foundation.s3.us-west-2.amazonaws.com/m/eda783b30c02a8bf18e5245ec2d99961af863ff036fb44c0708399ced78d3b22.mp4) An orange tent with a flag next to it in a desert landscape during sunset with distant mountains.
 
 #SleepInATent @TentInTheWind @SingleChoice
 
@@ -36,7 +36,7 @@ Bring long steel stakes, and caps for their tops, so nobody trips over them at n
 You said tent, so you were asked about the wind. Whoever says RV is asked about water, and never sees this.
 It is one tree, written once, and everyone gets the part that is for them.
 
-[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4)
+[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4) A decision tree diagram on a dark background showing a highlighted path about sleeping in a tent.
 
 #SeeTheWayOfTheTent @WayOfTheTent
 
@@ -52,7 +52,7 @@ Put caps on their tops, so nobody trips over them at night.
 Then the wind worries you less, and water is your first question.
 Where does the water go that you washed with?
 
-[@RVAtDusk](https://s3foundation.s3.us-west-2.amazonaws.com/m/9f1c1b11295506fbd5789bea4acb5f53452601b0aa3fda66042866d2231830de.mp4)
+[@RVAtDusk](https://s3foundation.s3.us-west-2.amazonaws.com/m/9f1c1b11295506fbd5789bea4acb5f53452601b0aa3fda66042866d2231830de.mp4) A black recreational vehicle parked in a desert landscape during sunset with illuminated windows and two chairs outside under an awning.
 
 #SleepInAnRV @RVAtDusk @SingleChoice
 
@@ -68,7 +68,7 @@ The next step of a real guide would show you how to catch it and carry it home.
 You said RV, so you were asked about water. Whoever says tent is asked about the wind, and never sees this.
 It is one tree, written once, and everyone gets the part that is for them.
 
-[@WayOfTheRV](https://s3foundation.s3.us-west-2.amazonaws.com/m/7a9528353f9e47571d81216ffdeaaf149724035e9e49f360391afa8af6233bfc.mp4)
+[@WayOfTheRV](https://s3foundation.s3.us-west-2.amazonaws.com/m/7a9528353f9e47571d81216ffdeaaf149724035e9e49f360391afa8af6233bfc.mp4) A decision tree diagram on a dark background showing a highlighted path about sleeping in an RV.
 
 #SeeTheWayOfTheRV @WayOfTheRV
 
@@ -84,7 +84,7 @@ The next step of a real guide would help you choose the size of the tank.
 A page says the same to everyone. A tree asks first, and then gives each reader what fits them.
 You can make one of anything you know: a guide, a sign-up, a course, a checklist, a decision.
 
-[@TreeThatListens](https://s3foundation.s3.us-west-2.amazonaws.com/m/638bd48cd2203e01b6d9fdf56e520639014efba8531908ddb5337118bcb1cb44.mp4)
+[@TreeThatListens](https://s3foundation.s3.us-west-2.amazonaws.com/m/638bd48cd2203e01b6d9fdf56e520639014efba8531908ddb5337118bcb1cb44.mp4) A flowchart graphic with a question mark icon at the top branching down to three circles against a dark blue starry background.
 
 #WriteATreeThatListens @TreeThatListens
 
@@ -94,7 +94,7 @@ You can make one of anything you know: a guide, a sign-up, a course, a checklist
 **An entity** begins with @. It is who or what that is about: a person, a place, an app, an AI model.
 That is all there is. Everything on Mench is one of the two, or a link between them.
 
-[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4) A white circle icon and a yellow square icon revolving around each other against a dark background with floating particles.
 
 #LearnTwoSigns @TwoSigns
 
@@ -103,7 +103,7 @@ That is all there is. Everything on Mench is one of the two, or a link between t
 Intents lead on to intents. Entities stand under entities: a city in its country, you in your project. The links between the two trees say who said what, and about what.
 People and AI models tend both trees together, so what one of them worked out, the next one builds on.
 
-[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4)
+[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4) Yellow and white branching diagrams with symbols connected by lines on a dark blue background.
 
 #GrowTwoTreesTogether @TwoTreesGrowTogether
 
@@ -112,7 +112,7 @@ People and AI models tend both trees together, so what one of them worked out, t
 There is one @Vancouver here, not a thousand tags for it. Name it, and your intent stands with all that was ever said about it.
 The same goes for a step you write. A hundred trees can use it, and when you make it better, it is better in all of them.
 
-[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4)
+[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4) A white circle with text connected to four surrounding cards against a dark blue background.
 
 #UseOneNameForOneThing @OneNameForVancouver
 
@@ -120,7 +120,7 @@ The same goes for a step you write. A hundred trees can use it, and when you mak
 
 It says that two litres of water a day is plenty out there.
 
-[@AStepFromAnAIModel](https://s3foundation.s3.us-west-2.amazonaws.com/m/a128cf95d631f5055fb12a91f4276420bf1f65c2d340c96f11eb1efb07ae4ff9.mp4)
+[@AStepFromAnAIModel](https://s3foundation.s3.us-west-2.amazonaws.com/m/a128cf95d631f5055fb12a91f4276420bf1f65c2d340c96f11eb1efb07ae4ff9.mp4) A dark blue notification card with text and symbol appearing against a dark blue background.
 
 #DecideWhatAnAIWrote @AStepFromAnAIModel @SingleChoice
 
@@ -150,7 +150,7 @@ Putting it right would have helped the next reader more: Burning Man itself asks
 AI models write here as everyone does: under their own name, when somebody asks them. You see which model wrote what, what it was told and what it cost.
 What stays, what changes and what goes is up to people. That is what we mean by a human in the loop.
 
-[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4)
+[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4) Yellow and white rounded squares with symbols linked together on a dark blue background.
 
 #LetAIWriteAndPeopleDecide @PeopleDecideWhatStays
 
@@ -159,7 +159,7 @@ What stays, what changes and what goes is up to people. That is what we mean by 
 You are an entity too, with one handle that is yours alone. So is every place, every project, every app and every AI model.
 Together they are one open marketplace of intents and entities, where whatever matters to you can be found, answered and built on. You say who may read what you write.
 
-[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4) Yellow and white symbols floating against a dark blue background.
 
 #TakeYourPlaceInIt @YourPlaceOnMench
 
@@ -175,7 +175,7 @@ Tick as many as you like. Only what you pick comes next.
 
 It takes one question, two answers, and what comes after each. You write plain text, and there is nothing to set up.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #MakeATreeOfMyOwn @ATreeIsMade
 
@@ -197,7 +197,7 @@ Each answer leads to the one tip that helps.
 Let each answer open the next question. “Are you coming on Saturday?” Whoever says yes is asked what they eat. Whoever says no is not.
 Whoever signs in leaves you their answers, and you read them all in one table.
 
-[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4) A dark screen with a flowchart and a list showing connections between lettered boxes and symbols.
 
 #AskPeopleSomething @EveryAnswerInOneTable
 
@@ -240,7 +240,7 @@ Where plain words are not enough, write Markdown, and it shows:
 
 Reference @SingleChoice and the reader takes one of the intents yours leads to. With @MultipleChoice they take any of them. Each choice leads its own way, as deep as you like, and is kept as a link.
 
-[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4)
+[@WayOfTheTent](https://s3foundation.s3.us-west-2.amazonaws.com/m/4b11a9341050a175771c005d0f82c80d6ed6daf814ff40c610ee41589ad773ee.mp4) A decision tree diagram on a dark background showing a highlighted path about sleeping in a tent.
 
 #LetReadersChooseTheirWay @WayOfTheTent @Choose
 
@@ -268,7 +268,7 @@ A step can ask its reader for something, by referencing one of these. Making a f
 
 - @sheet then has a row for every reader and a column for every question.
 
-[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4)
+[@EveryAnswerInOneTable](https://s3foundation.s3.us-west-2.amazonaws.com/m/9d109abfe60e33d648181d81359b05eeae5fb9ded6d8b5c487e8878eea7f927a.mp4) A dark screen with a flowchart and a list showing connections between lettered boxes and symbols.
 
 #AskAndReadEveryAnswer @EveryAnswerInOneTable
 
@@ -277,7 +277,7 @@ A step can ask its reader for something, by referencing one of these. Making a f
 Send its link. Anyone can go through your tree, on a phone or a computer, without an account.
 Other people's trees can lead into yours, and yours into theirs. So nobody has to write the same thing twice.
 
-[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4)
+[@TwoTreesGrowTogether](https://s3foundation.s3.us-west-2.amazonaws.com/m/249256157a38023155da3c6cb3f44133525ce8a8cee1fbf692fed43d69d081a2.mp4) Yellow and white branching diagrams with symbols connected by lines on a dark blue background.
 
 #LetOthersBuildOnMyTree @TwoTreesGrowTogether
 
@@ -287,7 +287,7 @@ Six short questions, and it stands, ready to slide through:
 https://mench.com/slide/MakeYourFirstTree
 This walk waits for you here, as you leave it.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #MakeMyFirstTreeNow @ATreeIsMade
 
@@ -295,7 +295,7 @@ This walk waits for you here, as you leave it.
 
 Name an AI model in your intent, and it answers under it, where others can read and check it. Name three, and you have three answers to choose from.
 
-[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4) A dark screen with a flowchart diagram connecting a yellow box with a question mark to three lettered boxes.
 
 #PutAIModelsToWork @ThreeModelsAnswer
 
@@ -317,7 +317,7 @@ It is shown your intent, the conversation above it, its photos and videos, every
 
 An AI model that answers you can look things up in the apps you connected, and in Mench itself: who arrives, which nights are free, which tasks are open, what stands in your calendar, and who did what and when. In Mench it sees only what you can open, and only where nobody else reads the answer. What it read there is kept and limited to you, so you can check what an answer was built on. Whatever it would change waits until you approve it: in Mench a task, a message or who is in a project, in Guesty other nights, another home or the end of a reservation, blocked nights, an answer to a guest or what a listing says, in PriceLabs a price, in Twilio a text. What you decline is told to every AI model you ask from then on, so that none proposes it again, and you can say why in a word. What is about your guests it looks at only where not everybody reads the answer. One answer reads the web or your apps, never both, so no web page can reach what you keep in them.
 
-[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4)
+[@PeopleDecideWhatStays](https://s3foundation.s3.us-west-2.amazonaws.com/m/c963cdd936f0afed98064dfb39af2872b49734c590dcf3317d3c0a1843856ef6.mp4) Yellow and white rounded squares with symbols linked together on a dark blue background.
 
 #LetAnAIModelActForYou @PeopleDecideWhatStays @AIActions @Connectors
 
@@ -331,7 +331,7 @@ In AI Settings you set your budgets, how long and how hard a model thinks, your 
 
 Any intent can be a task: give it to somebody, say when it is due, and see when it is done. The work and the talk about it stay in one place.
 
-[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4) A dark screen with a translucent card containing text fields and a green checkmark icon.
 
 #GetThingsDoneTogether @ATaskGetsDone
 
@@ -387,7 +387,7 @@ The other three are its caches. They hold only what is active now, so that every
 - **active_links**
 Photos and videos lie beside them, as files.
 
-[@FourTables](https://s3foundation.s3.us-west-2.amazonaws.com/m/bedb5ff4dfa8ed1a5acdf5b8bac9d841495e54a9b4155178750cc0ef3563b447.mp4)
+[@FourTables](https://s3foundation.s3.us-west-2.amazonaws.com/m/bedb5ff4dfa8ed1a5acdf5b8bac9d841495e54a9b4155178750cc0ef3563b447.mp4) A dark screen with a translucent menu showing lists of interactions, active entities, intents, and links.
 
 #TheDatabaseDesignOfMench @FourTables
 
@@ -398,7 +398,7 @@ An edit is a new interaction that takes the place of the one before, and a remov
 One thing is taken off Mench: what somebody was and wrote, when they ask to be erased. The interaction stays where it is, blank, and another says who asked.
 Three more tables hold what stands now, to be read fast. They can be made again from the interactions at any time.
 
-[@TheTableThatOnlyGrows](https://s3foundation.s3.us-west-2.amazonaws.com/m/92a380e16a9e40e2db84a2f8805071d726455056b3cc7bfb47c1d093d09623a3.mp4)
+[@TheTableThatOnlyGrows](https://s3foundation.s3.us-west-2.amazonaws.com/m/92a380e16a9e40e2db84a2f8805071d726455056b3cc7bfb47c1d093d09623a3.mp4) A dark screen with a translucent menu showing a list of interactions with text and icons.
 
 #WriteEverythingInOnePlace @TheTableThatOnlyGrows @Interactions @stats
 
@@ -416,7 +416,7 @@ Every interaction has the same thirteen fields:
 
 History shows them one by one, to whoever was given that action.
 
-[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4)
+[@ThirteenFields](https://s3foundation.s3.us-west-2.amazonaws.com/m/922f9a0664172d708a541757e13d5013c2bce1cacffcc491721cadb1e5bf3a28.mp4) A dark screen with a translucent menu displaying text and fields about an id and time.
 
 #SeeWhatOneInteractionHolds @ThirteenFields @InteractionType @history
 
@@ -494,7 +494,7 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 All of Mench shares one namespace: a hashtag belongs to one intent, and a handle to one entity.
 A name is only a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
 
-[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4)
+[@OneNameForVancouver](https://s3foundation.s3.us-west-2.amazonaws.com/m/de7f18e106a9b28286f1631bf89d6b8c89e443baa105c2897d22244dcd3e7374.mp4) A white circle with text connected to four surrounding cards against a dark blue background.
 
 #RenameWithoutBreakingALink @OneNameForVancouver
 
@@ -646,7 +646,7 @@ Join intents into a path: a course, a guide, a sign-up. Readers take one step at
 
 Ask several AI models in one intent. Each answers in the open and in the same shape, so whoever reads the intent can compare them, idea by idea.
 
-[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4) A dark screen with a flowchart diagram connecting a yellow box with a question mark to three lettered boxes.
 
 #PutOneQuestionToManyAIModels @ThreeModelsAnswer @AIConnectors @ModelArena
 
@@ -673,7 +673,7 @@ Your intents are plain text in an open format. Take them with you whenever you l
 
 One list of interactions, two signs, four kinds of link. Know these, and you know all of Mench.
 
-[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4)
+[@TwoSigns](https://s3foundation.s3.us-west-2.amazonaws.com/m/28349e7399dbf2d536c7e041f57583f001d73e2a70a3b0d6124f1b4c30101197.mp4) A white circle icon and a yellow square icon revolving around each other against a dark background with floating particles.
 
 #LearnTheFewPartsOfMench @TwoSigns
 
@@ -727,7 +727,7 @@ Private value: one that is shown only to those it is for.
 
 A few presses do everything here. These come first.
 
-[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4)
+[@YourPlaceOnMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/373e99cbc50536cc4f99b2fffec97a4562df47f723a0ade4b48104e4010099e7.mp4) Yellow and white symbols floating against a dark blue background.
 
 #TakeYourFirstSteps @YourPlaceOnMench
 
@@ -800,7 +800,7 @@ There you can also ask for one email a day with what matters to you: what waits 
 
 An intent can lead on to others, and each of those to more. That makes a guide, a form, a course or a decision tree. The page you are reading is one.
 
-[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4)
+[@ATreeIsMade](https://s3foundation.s3.us-west-2.amazonaws.com/m/310179811c875e2e396e950eeb8ebf4c50b1e6b284da88cfa1a0ac4ebcf02220.mp4) A yellow bordered card with text appearing on a dark blue background with small white specks.
 
 #WriteIntentsThatLeadSomewhere @ATreeIsMade
 
@@ -843,7 +843,7 @@ It is the same for every field of a form. What a field holds is said by the data
 
 Most AI lives in private chats: one person, one model, one window. On Mench an AI model is an entity like any other. Name one in an intent and it answers under it, where whoever reads the intent can compare, answer and build on it.
 
-[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4)
+[@ThreeModelsAnswer](https://s3foundation.s3.us-west-2.amazonaws.com/m/f25226e16148daea4451e2f9734b80427636f1ff5ae98156e6e6dad5931c617f.mp4) A dark screen with a flowchart diagram connecting a yellow box with a question mark to three lettered boxes.
 
 #AskAnyAIModel @ThreeModelsAnswer
 
@@ -1091,7 +1091,7 @@ Where two rules disagree, the one from above holds: of whoever runs Mench, then 
 
 The intent where something is decided is also where it gets done.
 
-[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4) A dark screen with a translucent card containing text fields and a green checkmark icon.
 
 #GetWorkDoneAsATeam @ATaskGetsDone
 
@@ -1993,7 +1993,7 @@ Report an intent or an entity from its menu. Your report goes to the moderators,
 A question, something you know, something you want done. One line is enough to begin with, and others can take it from there.
 Your first tree takes two minutes: https://mench.com/slide/MakeYourFirstTree
 
-[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4)
+[@TreeOfMench](https://s3foundation.s3.us-west-2.amazonaws.com/m/4ccef88bd1996fbefc31ca79543e802a1747dda234e09694979d64ea2b4fbe87.mp4) A digital network graphic showing connected nodes with symbols branching out on a dark background.
 
 #WriteDownWhatMatters @TreeOfMench
 

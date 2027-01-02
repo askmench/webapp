@@ -2,7 +2,7 @@
 
 Any intent can be a task: give it to somebody, say when it is due, and see when it is done. The work and the talk about it stay in one place.
 
-[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4)
+[@ATaskGetsDone](https://s3foundation.s3.us-west-2.amazonaws.com/m/c36b0e766b0d434fc3e96487517c0730d30b51d77a8c8142708c7989d9f88073.mp4) A dark screen with a translucent card containing text fields and a green checkmark icon.
 
 #GetThingsDoneTogether @ATaskGetsDone
 
