@@ -13,5 +13,3 @@ Nothing is written to keep it: each of these stands on Mench already, and Story 
 An AI model you ask about a home, a guest or a reservation is told the last days by itself, as long as nobody but you reads the answer, and looks further back where your question needs it.
 
 #ReadAllThatHappenedToAHome @Story
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
