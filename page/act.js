@@ -61,7 +61,7 @@
       if (!ed) return toast(Tx('SayNoLongerExists75oh', "@{} no longer exists", c.entity));
       return late('newEntity', null, ed.entity);
     }
-    if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
+    if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SaySelectRowsThenChooseWhatToDoWithThem0x96', "Select rows, then choose what to do with them")); }
     if (does === 'history') return go(appOn('history', c.link || c.intent || '@' + c.entity));
     if (does === 'linkMap' || does === 'asItWas') return go(appOn(does.toLowerCase(), c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
@@ -90,6 +90,9 @@
         + dlgEnd(entry.name, true), { save: entity ? 'removeEntity' : 'removeIntent', id: r.id, name: r.name });
     } catch (e) { toast(broke(e) ? Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") : e.message); }
   }
+  // The name at the top of an app leads to what the app does: the intent that says so (#SeeWhatEachAppDoes), and the page of its entity where none does
+  document.addEventListener('click', async e => { const a = e.target.closest && e.target.closest('a[data-appdoes]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault();
+    const r = await get('/api/apps/@' + encodeURIComponent(a.dataset.appdoes)).catch(() => null), tag = r && r.says && r.says.hashtag; go(tag ? '/' + tag : a.getAttribute('href')); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
   /* What a window does as its form is saved, by the data-save of the form. What every page can open is said here; what is an app's own is said by the app, as its code comes: saves.merge = … (apps/7688806.page.js).
      Each closes its window and says what was done, or gives back in words what went wrong ('' for the usual ones), which is said under the form, and it can be sent again. */
