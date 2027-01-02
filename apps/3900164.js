@@ -477,10 +477,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const COLS = `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`;
     const line = (list, out = []) => { for (const id of list) { if (opens.has(id) && !p.byId.get(id).archived) out.push(id); line(p.byId.get(id).kids, out); } return out; }, theirs = typed.length < 2 ? line(await spaceOrder(me)).slice(0, 30) : [];
     const rows = typed.length < 2 ? (theirs.length ? await mench.entities(q, { id: theirs, given: { theirs } }, `${COLS}, true AS belongs`, 'array_position(:theirs::bigint[], u.id)') : [])
-      : await q(`SELECT ${COLS}, (u.id = ANY($3::bigint[]) OR ($8::boolean AND u.entity_creator = $1 AND u.id <> ALL($7::bigint[]))) AS belongs FROM mench.active_entities u
-        WHERE ${COMPANY_OK('u', '$1', '$2')} AND (lower(coalesce(u.name, '')) LIKE $4 OR lower(u.handle) LIKE $4)
-        ORDER BY (lower(coalesce(u.name, '')) = $5 OR lower(u.handle) = $5) DESC, (lower(coalesce(u.name, '')) LIKE $6 OR lower(u.handle) LIKE $6) DESC, length(coalesce(u.name, u.handle)), u.id LIMIT 40`,
-      [me.id, at.pmsconnections, [...opens], '%' + typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', typed.toLowerCase(), typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', [...p.byId.keys()], starts]);
+      : await mench.entities(q, { if: `${COMPANY_OK('u', ':me', ':pmsconnections')} AND (lower(coalesce(u.name, '')) LIKE :x OR lower(u.handle) LIKE :x)`, given: { me: me.id, pmsconnections: at.pmsconnections, x: '%' + typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%', x2: [...opens], starts, x3: [...p.byId.keys()], x4: typed.toLowerCase(), x5: typed.toLowerCase().replace(/[%_\\]/g, m => '\\' + m) + '%' } }, `${COLS}, (u.id = ANY(:x2::bigint[]) OR (:starts::boolean AND u.entity_creator = :me AND u.id <> ALL(:x3::bigint[]))) AS belongs`, `(lower(coalesce(u.name, '')) = :x4 OR lower(u.handle) = :x4) DESC, (lower(coalesce(u.name, '')) LIKE :x5 OR lower(u.handle) LIKE :x5) DESC, length(coalesce(u.name, u.handle)), u.id`, 40);
     // the ones the member opens first; whoever runs every space may choose any, and is placed under it; anyone else only their own
     const out = rows.map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover, about: oneLine(u.about, 160), belongs: u.belongs === true, can: u.belongs === true || boss }));
     // with nothing typed, the member's personal space first: a connection made for it is read by them alone
@@ -2277,7 +2274,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function stand(site, { spaces = [], members = [], by = '' } = {}) {
     const at = await ids();
     if (!at.workspaces || !spaces.length) return 0;
-    const find = async h => (await q(`SELECT id, handle FROM mench.active_entities WHERE ${typeof h === 'number' ? 'id = $1' : 'lower(handle) = lower($1)'} ORDER BY id LIMIT 1`, [h]))[0];
+    const find = async h => (await mench.entities(q, { if: typeof h === 'number' ? 'id = :h' : 'lower(handle) = lower(:h)', given: { h } }, 'id, handle', 'id', 1))[0];
     const who = by ? await find(by) : null, bosses = await whoMay('MayRunEverySpace');
     if (!who || !bosses.map(N).includes(N(who.id))) { log('[spaces] the standing spaces were not written: @' + by + ' may not run every space on this Mench'); return 0; }
     const ps = (await Promise.all(spaces.map(find))).filter(Boolean), ms = (await Promise.all(members.map(find))).filter(Boolean);

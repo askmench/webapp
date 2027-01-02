@@ -1545,9 +1545,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     out.kinds.PMSAccount = acct ? 1 : 0;
     // what was brought in as intents: the intents limited to this connection that name the kind, a long one counted once (by its first part)
     const intentKinds = [...at.kind].filter(([k]) => M.KINDS[k].as === 'intent'), part = at.field.get('PartNumber') || 0;
-    const posted = intentKinds.length ? await q(`SELECT l.entity_in AS kind, count(DISTINCT l.intent_in) AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('l.intent_in', '$3')} AND p.body IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.entity_type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) GROUP BY 1`, [intentKinds.map(x => x[1]), MENTION, connId, part]) : [];
+    const posted = intentKinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: intentKinds.map(x => x[1]), entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME, if: `${OWNED('l.intent_in', ':connId')} AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = :part AND x.entity_type = :mention AND x.entity_out IS NULL AND x.intent_out IS NULL)`, by: '1', given: { connId, part, mention: MENTION } }, 'l.entity_in AS kind, count(DISTINCT l.intent_in) AS n') : [];
     out.intents = 0;
     for (const [k, id] of intentKinds) { const r = posted.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; out.intents += out.kinds[k]; }
     const people = Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => at.kind.get(k));
@@ -1643,8 +1641,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const words = async r => String(r.body || '');
     const split = text => { const at$ = text.indexOf('\n\n'), head = at$ < 0 ? text : text.slice(0, at$), body = at$ < 0 ? '' : text.slice(at$ + 2).replace(/\n@\d+\s*$/, '');      // the last line may name the language the site read it in
       return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
-    const more = await q(`SELECT l.intent_out AS head, p.id, p.entity_creator AS creator, p.body, (SELECT x.value FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = $3 AND x.entity_type = $4 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
-      FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.entity_type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
+    const more = await mench.links(q, { with: { p: 'intent_in' }, intent_out: ids$, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: OWNED('p.id', ':connId'), given: { connId, part, mention: MENTION } }, 'l.intent_out AS head, p.id, p.entity_creator AS creator, p.body, (SELECT x.value FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = :part AND x.entity_type = :mention AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n');
     const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.entity_type AS type, l.value', listOrder.LEADS('l'));
     const entities = new Map((await mench.entities(q, { id: [...new Set(links.map(l => N(l.entity_in)))] }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator`)).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));

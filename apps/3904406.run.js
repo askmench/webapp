@@ -158,7 +158,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
     // run since it was found owed
     const waited = (await loopWaits([loop.intent])).get(loop.intent), its = await lines.read(loop.intent), does = born => its.does.some(d => d.born === born);
-    const [was] = states.lists.length ? await q(`SELECT l.num, l.entity_creator AS creator, l.entity_out AS stood FROM mench.active_links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND ${NOT_CUT('$3', '$4', '$5')} AND l.entity_creator <> ALL($6::bigint[]) ORDER BY l.id + 0 DESC LIMIT 1`, [loop.intent, states.lists, states.of.cut || 0, states.run, loops.CUT + '%', await happenedIds()]) : [];
+    const [was] = states.lists.length ? await mench.links(q, { intent_out: loop.intent, entity_creator: { not: await happenedIds() }, if: `${onLists('l', ':lists::bigint[]')} AND ${NOT_CUT(':x', ':run', ':x2')}`, given: { lists: states.lists, x: states.of.cut || 0, run: states.run, x2: loops.CUT + '%' } }, 'l.num, l.entity_creator AS creator, l.entity_out AS stood', 'l.id + 0 DESC', 1) : [];
     if (!byHand && was && Number(was.num) >= minute) return null;
     // the least minutes between two runs of one loop, where its writer set it (@AILoopEvery, in their AI Harness): the schedule is kept, and a run that comes sooner is passed over
     if (!byHand && was) { const every = (await ai.harnessOf(me).catch(() => ({}))).loopEvery; if (every && minute - Number(was.num) < every) return null; }
@@ -391,8 +391,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   // is a part of the loop's work alone, and takes no run of its times away
   async function loopLast(intents) {
     const states = await runStates(), out = new Map(); if (!states.lists.length || !intents.length) return out;
-    for (const r of await q(`SELECT DISTINCT ON (l.intent_out) l.intent_out, l.id, l.num, l.value, l.entity_out FROM mench.active_links l
-      WHERE ${onLists('l', '$1::bigint[]')} AND l.intent_out = ANY($2::bigint[]) AND ${NOT_CUT('$3', '$4', '$5')} AND l.entity_creator <> ALL($6::bigint[]) ORDER BY l.intent_out, l.id DESC`, [states.lists, intents, states.of.cut || 0, states.run, loops.CUT + '%', await happenedIds()])) out.set(Number(r.intent_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.entity_out)) || '' });
+    for (const r of await mench.links(q, { intent_out: intents, entity_creator: { not: await happenedIds() }, if: `${onLists('l', ':lists::bigint[]')} AND ${NOT_CUT(':x', ':run', ':x2')}`, given: { lists: states.lists, x: states.of.cut || 0, run: states.run, x2: loops.CUT + '%' } }, 'DISTINCT ON (l.intent_out) l.intent_out, l.id, l.num, l.value, l.entity_out', 'l.intent_out, l.id DESC')) out.set(Number(r.intent_out), { id: Number(r.id), num: Number(r.num), value: r.value, state: states.at.get(Number(r.entity_out)) || '' });
     return out;
   }
   // the minute up to which a loop is owed nothing: when its intent was last written, or when it was last set going again
@@ -404,7 +403,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
     loopsOf: () => loopLinks(), lastOf: intents => loopLast(intents), pausedOf: intents => loopPaused(intents), floorOf: loop => loopFloor(loop),
     // how many times the run of that minute was already found cut off: each time left a view that says so
-    cutsOf: async (loop, num) => { const s = await runStates(); return s.lists.length ? Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')} AND l.num = $3 AND NOT (${NOT_CUT('$4', '$5', '$6')})`, [loop.intent, s.lists, num, s.of.cut || 0, s.run, loops.CUT + '%']))[0].n) : 0; },
+    cutsOf: async (loop, num) => { const s = await runStates(); return s.lists.length ? Number((await mench.links(q, { intent_out: loop.intent, num, if: `${onLists('l', ':lists::bigint[]')} AND NOT (${NOT_CUT(':x', ':run', ':x2')})`, given: { lists: s.lists, x: s.of.cut || 0, run: s.run, x2: loops.CUT + '%' } }, 'count(*)::int AS n'))[0].n) : 0; },
     // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
     writeCut: async (loop, view, { state, value }) => {
       const s = await runStates(), id = s.of[state] || 0, app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!s.run) throw new Error('@LoopRun is not on Mench');
@@ -543,8 +542,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   /** How each of these loops did in the last days (@DaysALoopIsJudgedBy), for its line in the list and its page: Map(intent → { days, runs, did, part, not, none, cost: US dollars }) @param {number[]} intents */
   async function loopsLately(intents) {
     const states = await runStates(); if (!states.lists.length || !intents.length) return new Map();
-    const [rows, costs] = await Promise.all([q(`SELECT l.intent_out AS intent, l.entity_out AS stood, CASE WHEN l.entity_out = $3 THEN coalesce(l.value, '') END AS value, count(*)::int AS n FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id
-      WHERE l.intent_out = ANY($2::bigint[]) AND ${onLists('l', '$1::bigint[]')} AND c.time > now() - make_interval(days => $4) GROUP BY 1, 2, 3`, [states.lists, intents, states.run, LOOPS.days]), ai.paidForEach(intents, LOOPS.days).catch(() => new Map())]);
+    const [rows, costs] = await Promise.all([mench.links(q, { with: { c: 'id' }, intent_out: intents, if: `${onLists('l', ':lists::bigint[]')} AND c.time > now() - make_interval(days => :days)`, by: '1, 2, 3', given: { lists: states.lists, days: LOOPS.days, run: states.run } }, `l.intent_out AS intent, l.entity_out AS stood, CASE WHEN l.entity_out = :run THEN coalesce(l.value, '') END AS value, count(*)::int AS n`), ai.paidForEach(intents, LOOPS.days).catch(() => new Map())]);
     return new Map([...loops.counted(intents, rows.map(r => ({ ...r, state: states.at.get(Number(r.stood)) })))].map(([i, t]) => [i, { days: LOOPS.days, ...t, cost: costs.get(i) || 0 }]));
   }
   /** What the loops of a member did between two moments, those that did something first: [{ id, runs, did, part, not, none, cost, at, said: what the last run said that did something, or could not }]. One that did not run is none of them @param {any} me @param {number} from @param {number} to */

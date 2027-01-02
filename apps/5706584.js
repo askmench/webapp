@@ -197,13 +197,9 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
     const ids = await rankIds();
     if (!ids) return null;
     const mine = me ? me.id : 0;
-    const [has] = await q(`SELECT 1 AS n FROM mench.active_links l JOIN mench.active_links k ON k.intent_in = l.intent_in AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL
-      WHERE l.intent_out = $1 AND l.entity_type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL LIMIT 1`, [intentId, REPLY, ids.things]);
+    const [has] = await mench.links(q, { with: { l2: { on: { intent_in: 'intent_in' }, entity_in: ids.things, entity_out: mench.NONE, intent_out: mench.NONE } }, intent_out: intentId, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, '1 AS n', '', 1);
     if (!has) return null;
-    const replies = await q(`SELECT a.id, a.hashtag, a.entity_creator AS creator, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in JOIN mench.active_entities u ON u.id = a.entity_creator
-      WHERE l.intent_out = $1 AND l.entity_type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL
-        AND ((${OPEN.replace('$L', '$3').replace(/p\.id/g, 'a.id')}) OR a.entity_creator = $4 OR ${GRANTED('a', '$4', mine)})
-      ORDER BY a.id`, [intentId, REPLY, LIMITS, mine]);
+    const replies = await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator' }, intent_out: intentId, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `((${OPEN.replace('$L', ':limits').replace(/p\.id/g, 'p.id')}) OR p.entity_creator = :mine OR ${GRANTED('p', ':mine', mine)})`, given: { limits: LIMITS, mine } }, `p.id, p.hashtag, p.entity_creator AS creator, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'p.id');
     if (!replies.length) return null;
     const t = await pub.types(q), kinds = t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id);
     const refs = await mench.links(q, { intent_in: replies.map(r => r.id), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: kinds }, 'l.intent_in, l.entity_in, l.value', `l.intent_in, ${listOrder.LEADS('l')}`);

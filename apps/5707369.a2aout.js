@@ -75,8 +75,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   async function agentsAmong(me, ids) {
     if (!me || !me.id || !ids.length) return [];
     const app = (await idsOf(q, [BORN.app]))[BORN.app]; if (!app) return [];
-    const rows = await q(`SELECT DISTINCT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out AND u.entity_creator = $4
-      WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.entity_type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL LIMIT 12`, [app, ids, INCLUDE, me.id]);
+    const rows = await mench.links(q, { with: { u: { on: { id: 'entity_out' }, entity_creator: me.id } }, entity_in: app, entity_out: ids, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id', '', 12);
     const out = [];
     for (const { id } of rows) {
       const r = await pms.reach(N(id)).catch(() => null), adapter = r ? pms.adapterOf(r.conn) : null;

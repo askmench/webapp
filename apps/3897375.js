@@ -302,10 +302,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function answersOf(run, taskIds, stepIds) {
     const out = new Map();
     if (!taskIds.length || !stepIds.length) return out;
-    for (const r of await run(`SELECT c.intent_out AS task, s.intent_out AS step, p.hashtag, p.entity_creator AS creator, p.id FROM mench.active_links c
-        JOIN mench.active_links s ON s.intent_in = c.intent_in AND s.entity_type = $4 AND s.entity_in IS NULL AND s.entity_out IS NULL
-        JOIN mench.active_intents p ON p.id = c.intent_in
-      WHERE c.intent_out = ANY($1::bigint[]) AND c.entity_type = ANY($3::bigint[]) AND c.entity_in IS NULL AND c.entity_out IS NULL AND s.intent_out = ANY($2::bigint[]) ORDER BY p.id`, [taskIds.map(String), stepIds.map(String), ANSWERS, NEXT]))
+    for (const r of await mench.links(run, { with: { l2: { on: { intent_in: 'intent_in' }, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, p: 'intent_in' }, intent_out: taskIds.map(String), entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, 'l2.intent_out': stepIds.map(String) }, 'l.intent_out AS task, l2.intent_out AS step, p.hashtag, p.entity_creator AS creator, p.id', 'p.id'))
       out.set(String(r.task) + ':' + String(r.step), { comment: r.hashtag, by: N(r.creator), id: String(r.id) });
     return out;
   }

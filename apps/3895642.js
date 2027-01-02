@@ -62,12 +62,10 @@ module.exports = ({ T, ai, followTypes, members, q, social, lines }) => {
   // It is read from everything they ever wrote, and the foot of the menu asks for it on every page: given as it was while it is read anew
   const closeTo = me => made('whom ' + me + ' is close to', async () => {
     const near = new Map(), add = (rows, times) => { for (const r of rows) near.set(Number(r.id), (near.get(Number(r.id)) || 0) + Math.min(Number(r.n), 10) * times); };
-    add(await q(`SELECT f2.entity_in AS id, count(*) AS n FROM mench.active_links f1 JOIN mench.active_links f2 ON f2.entity_out = f1.entity_in AND f2.entity_type = $1 AND f2.intent_in IS NULL AND f2.intent_out IS NULL
-      WHERE f1.entity_type = $1 AND f1.entity_out = $2 AND f1.intent_in IS NULL AND f1.intent_out IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [social.TYPE.follow, me]), 3);
+    add(await mench.links(q, { with: { l2: { on: { entity_out: 'entity_in' }, entity_type: social.TYPE.follow, alone: true } }, entity_type: social.TYPE.follow, entity_out: me, alone: true, by: '1' }, 'l2.entity_in AS id, count(*) AS n', '2 DESC', 400), 3);
     add(await q(`SELECT p.entity_creator AS id, count(*) AS n FROM (SELECT intent_in FROM mench.active_links WHERE entity_in = $1 AND entity_type = ANY($2) AND intent_in IS NOT NULL ORDER BY id DESC LIMIT 2000) l JOIN mench.active_intents p ON p.id = l.intent_in
       GROUP BY 1 ORDER BY 2 DESC LIMIT 400`, [me, [T.agree, T.save, T.start, T.cont]]), 2);
-    add(await q(`SELECT o.entity_creator AS id, count(*) AS n FROM mench.active_intents p JOIN mench.active_links l ON l.intent_in = p.id AND l.entity_type = $2 AND l.intent_out IS NOT NULL JOIN mench.active_intents o ON o.id = l.intent_out
-      WHERE p.entity_creator = $1 GROUP BY 1 ORDER BY 2 DESC LIMIT 200`, [me, T.reply]), 2);
+    add(await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_type: T.reply, intent_out: mench.SOME }, p2: 'l.intent_out' }, entity_creator: me, by: '1' }, 'p2.entity_creator AS id, count(*) AS n', '2 DESC', 200), 2);
     return near;
   }, { of: [me], behind: true });
   return { tofollow };

@@ -46,8 +46,9 @@ const bared = /** @param {string} t */ t => { let s = t.trim(); while (s.startsW
     @param {(hole: string) => boolean} [numbered] whether what a hole says names a value of the question by its number */
 function read(sql, holes, args, bare = () => '', valued = () => true, numbered = () => false) {
   const t = sql.replace(/'(?:[^']|'')*'|\s+/g, x => (x[0] === "'" ? x : ' ')).trim(); if (!/^SELECT\b/i.test(t)) no('not a reading of a table'); if (/--|\/\*/.test(sql.replace(/'(?:[^']|'')*'/g, ''))) no('a note inside it');
+  const numbers = new Set([...(t + ' ' + holes.join(' ')).matchAll(/\$(\d+)/g)].map(m => Number(m[1])));
   const parts = tops(t, /(?:FROM|WHERE|GROUP BY|ORDER BY|LIMIT|HAVING|UNION|OFFSET|FOR UPDATE|FOR SHARE|INTERSECT|EXCEPT|WINDOW)\b/iy), words = parts.map(p => p.word), at = /** @param {string} w */ w => { const i = words.indexOf(w); return i < 0 ? '' : t.slice(parts[i].end, i + 1 < parts.length ? parts[i + 1].at : t.length).trim(); };
-  const HAS = ['FROM', 'WHERE', 'GROUP BY', 'ORDER BY', 'LIMIT']; if (words.join(' ') !== HAS.filter(w => words.includes(w)).join(' ') || !words.includes('FROM')) no('not one plain question');
+  const HAS = ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY', 'LIMIT']; if (words.join(' ') !== HAS.filter(w => words.includes(w)).join(' ') || !words.includes('FROM')) no('not one plain question');
   const value = /** @param {string} v @returns {string} */ v => { const m = /^\$(\d+)$/.exec(v), h = /^\u0001(\d+)\u0002$/.exec(v);
     if (m) { if (!args) no('its values are not beside it'); const e = /** @type {string[]} */ (args)[Number(m[1]) - 1]; if (e === undefined) no('a value is missing'); return e; }
     if (h) { const e = holes[Number(h[1])]; if (!valued(e)) no('a piece of SQL where a value would stand: ' + e.slice(0, 60)); return e; }
@@ -56,10 +57,11 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
   // the table, and what is read beside it
   const from = split(at('FROM'), /(?:LEFT JOIN|INNER JOIN|JOIN)\b/iy), kinds = tops(at('FROM'), /(?:LEFT JOIN|INNER JOIN|JOIN)\b/iy).map(x => x.word), named = /** @type {Map<string, string>} */ (new Map()), taken = new Set();
   const table = /** @param {string} x */ x => { const m = /^mench\.(?:active_(entities|intents|links)|(interactions))(?: (?:AS )?(\w+))?$/i.exec(x); return m ? { of: m[1] || m[2], as: m[3] || '' } : no('not a table of Mench by itself'); };
-  const main = table(from[0]), a = LETTER[main.of]; taken.add(a); if (main.as) named.set(main.as, a);
-  const beside = from.slice(1).map((x, i) => { const [what, on, ...more] = split(x, /ON\b/iy); if (!on || more.length) no('joined in a way of its own'); const b = table(what), m = new RegExp('^' + COL + ' = ' + COL + '$').exec(bared(on)); if (!m || !b.as) no('joined in a way of its own');
-    const [, x1, c1, x2, c2] = /** @type {RegExpExecArray} */ (m), way = x1 === b.as && c1 === 'id' ? [x2, c2] : x2 === b.as && c2 === 'id' ? [x1, c1] : no('joined in a way of its own');
-    let as = b.as[0] === LETTER[b.of] && !taken.has(b.as) ? b.as : LETTER[b.of]; for (let n = 2; taken.has(as); n++) as = LETTER[b.of] + n; taken.add(as); named.set(b.as, as); return { as, left: kinds[i] === 'LEFT JOIN', to: way }; });
+  const main = table(from[0]), a = LETTER[main.of], main$ = a; taken.add(a); if (main.as) named.set(main.as, a);
+  const beside = from.slice(1).map((x, i) => { const [what, on, ...more] = split(x, /ON\b/iy); if (!on || more.length) no('joined in a way of its own'); const b = table(what), ties = /** @type {[string, string, string][]} */ ([]), rest = /** @type {string[]} */ ([]); if (!b.as) no('joined in a way of its own');
+    for (const c of split(bared(on), /AND\b/iy).map(bared)) { const m = new RegExp('^' + COL + ' = ' + COL + '$').exec(c), [, x1, c1, x2, c2] = m || [], way = !m ? null : x1 === b.as && x2 !== b.as && COLUMNS.has(c2) ? [c1, x2, c2] : x2 === b.as && x1 !== b.as && COLUMNS.has(c1) ? [c2, x1, c1] : null; if (way && !ties.some(t => t[0] === way[0])) ties.push(/** @type {any} */ (way)); else rest.push(c); }
+    if (!ties.length) no('joined in a way of its own');
+    let as = b.as[0] === LETTER[b.of] && !taken.has(b.as) ? b.as : LETTER[b.of]; for (let n = 2; taken.has(as); n++) as = LETTER[b.of] + n; taken.add(as); named.set(b.as, as); return { as, left: kinds[i] === 'LEFT JOIN', ties, rest }; });
   // a table goes by the letter of interactions.js: in the text, in a question inside it that has no such name of its own, and in what another module is told ('b.body')
   const moved = [...named].filter(([x, y]) => x !== y), re = moved.length ? new RegExp('(?<![\\w.])(' + moved.map(x => x[0]).join('|') + ')\\.', 'g') : null, inside = moved.length ? new RegExp('([\'"`])(' + moved.map(x => x[0]).join('|') + ')(?=[.\'"`])', 'g') : null;
   /* the values a text names by number ($3, in it or in what it is told by another module) are named after what they are: :me */
@@ -75,11 +77,12 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
       else if (moved.length && !plain && !/^[\w.]+\('\w+(?:\.\w+)?'[^`]*\)$/.test(h)) no('another name for a table, beside a rule that may say it');
       if (/\$\d/.test(h)) { if (/`/.test(h)) no('a value numbered in a rule put together'); h = h.replace(/\$(\d+)/g, (_, n) => name(n)); } holes[i] = h; }
     return (re ? x.replace(re, (_, k) => named.get(k) + '.') : x).replace(/\$(\d+)/g, (_, n) => name(n)); };
-  const col = /** @param {string | undefined} x @param {string} c */ (x, c) => { const to = x ? named.get(x) || no('a table that is not there: ' + x) : a; if (!COLUMNS.has(c)) no('no column: ' + c); return to === a ? c : to + '.' + c; };
-  const many = /** @type {string[]} */ ([]), some = /** @type {string[]} */ ([]), where = /** @type {[string, string][]} */ ([]), rules = /** @type {string[]} */ ([]), put = /** @param {string} k @param {string} v */ (k, v) => { where.push([k, v]); };
-  if (beside.length) put('with', '{ ' + beside.map(b => (b.left ? "'" + b.as + "?'" : b.as) + ": '" + col(b.to[0], b.to[1]) + "'").join(', ') + ' }');
+  const many = /** @type {string[]} */ ([]), some = /** @type {string[]} */ ([]), ruled = /** @type {string[]} */ ([]);
   const THAN = /** @type {Record<string, string>} */ ({ '>': 'over', '>=': 'from', '<': 'under', '<=': 'upto', LIKE: 'like', 'NOT LIKE': 'unlike', '~': 'match', '!~': 'unmatch' }), PUT = ' (>=|<=|>|<|NOT LIKE|LIKE|!~|~) ';
-  const conds = words.includes('WHERE') ? split(at('WHERE'), /AND\b/iy).map(bared) : [];
+  /* What is to hold of a table, `a` in what it is said in: of the one that is asked, or of one beside it @param {string} a @param {string[]} conds */
+  const holds = /** @param {string} a @param {string[]} conds @param {[string, string][]} [where] */ (a, conds, where = []) => {
+  const rules = /** @type {string[]} */ ([]), put = /** @param {string} k @param {string} v */ (k, v) => { where.push([k, v]); };
+  const col = /** @param {string | undefined} x @param {string} c */ (x, c) => { const to = x ? named.get(x) || no('a table that is not there: ' + x) : a !== main$ ? no('a column of no table, beside another') : a; if (!COLUMNS.has(c)) no('no column: ' + c); return to === a ? c : to + '.' + c; };
   if (conds.some(c => /\bBETWEEN\b/i.test(c))) no('between two values');
   // a link between two entities: both conditions, wherever they stand
   const lone = new Set(); for (const c of conds) { const m = new RegExp('^' + COL + ' IS NULL$', 'i').exec(c); if (m && m[2] === 'intent_in' && conds.some(d => d.toLowerCase() === ((m[1] ? m[1] + '.' : '') + 'intent_out is null').toLowerCase())) { lone.add(c); lone.add((m[1] ? m[1] + '.' : '') + 'intent_out IS NULL'); } }
@@ -91,6 +94,7 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
     if ((m = /^\u0001(\d+)\u0002$/.exec(c)) && bare(holes[Number(m[1])])) { const x = bare(holes[Number(m[1])]); put(col(x === '-' ? undefined : x, 'intent_in').replace('intent_in', 'alone'), 'true'); continue; }
     if (is(COL + ' IS NULL')) put(col(m[1], m[2]), 'mench.NONE');
     else if (is(COL + ' IS NOT NULL')) put(col(m[1], m[2]), 'mench.SOME');
+    else if (is(COL + ' (?:= ANY|(?:<>|!=) ALL)\\(' + VAL + '\\)') && m[3][0] === "'") raw(c);      // (a list that is written as a text stays one)
     else if (is(COL + ' = ANY\\(' + VAL + '\\)')) { many.push(col(m[1], m[2])); put(col(m[1], m[2]), value(m[3])); }
     else if (is(COL + ' (?:<>|!=) ALL\\(' + VAL + '\\)')) { many.push(col(m[1], m[2])); put(col(m[1], m[2]), '{ not: ' + value(m[3]) + ' }'); }
     else if (is(COL + ' IN \\(' + VAL + '(?:, ?' + VAL + ')*\\)')) { some.push(col(m[1], m[2])); put(col(m[1], m[2]), '[' + /\((.*)\)$/.exec(c)[1].split(/, ?/).map(value).join(', ') + ']'); }
@@ -101,19 +105,25 @@ function read(sql, holes, args, bare = () => '', valued = () => true, numbered =
     else if (is(COL + PUT + VAL)) put(col(m[1], m[2]), '{ ' + THAN[m[3].toUpperCase()] + ': ' + value(m[4]) + ' }');
     else raw(c);
   }
-  { const named = new Set([...(t + ' ' + holes.join(' ')).matchAll(/\$(\d+)/g)].map(m => Number(m[1]))); if ((args || []).some((_, i) => !named.has(i + 1))) no('a value that only a rule of another module names'); }
-  const what = said(t.slice(6, parts[0].at).trim()), order = said(at('ORDER BY')), by = said(at('GROUP BY')), limit = at('LIMIT');
-  if (/[)\u0002] ?\u0001|[\w.]\u0001|\u0002\w|(?<!\b(?:AND|OR|NOT|LIKE|IN|THEN|ELSE|WHEN|ON|SELECT|WHERE|BY)) \u0001/i.test((' AND ' + rules.join(' AND ')).replace(/'(?:[^']|'')*'/g, '').replace(/([=<>~|+*(,-]) \u0001/g, '$1AND \u0001'))) no('a rule put together from pieces');
-  if (rules.length && /(?<![:\w]):[a-z]/i.test(rules.join(' ').replace(/(?<![:\w]):(\w+)/g, (m, k) => (given.has(k) ? '' : m)).replace(/'[^']*'/g, ''))) no('a colon in a rule');
-  return { of: main.of, a, where, many, some, rule: rules.join(' AND '), given: [...given], what, order, by, holes, limit: limit ? (/^\u0001\d+\u0002$/.test(limit) ? holes[Number(limit.slice(1, -1))] : value(limit)) : '' };
+  ruled.push(...rules); return { where, rule: rules.join(' AND ') };
+  };
+  const key = /** @param {[string | undefined, string]} x */ ([x, c]) => { const to = x ? named.get(x) || no('a table that is not there: ' + x) : a; if (!COLUMNS.has(c)) no('no column: ' + c); return to === a ? c : to + '.' + c; }, begins = /** @type {[string, string][]} */ ([]);
+  if (beside.length) begins.push(['with', '{ ' + beside.map(b => { const ties = b.ties.map(([c, x, y]) => [c, key([x, y])]), its = holds(b.as, b.rest); if (b.ties.some(t => !COLUMNS.has(t[0]))) no('no column: ' + b.ties[0][0]);
+    return (b.left ? "'" + b.as + "?'" : b.as) + ': ' + (ties.length === 1 && ties[0][0] === 'id' && !b.rest.length ? "'" + ties[0][1] + "'" : '{ on: { ' + ties.map(([c, to]) => c + ": '" + to + "'").join(', ') + ' }' + its.where.map(x => ', ' + pair(x)).join('') + (its.rule ? ', if: ' + quoted(its.rule, holes) : '') + ' }'); }).join(', ') + ' }']);
+  const { where, rule } = holds(a, words.includes('WHERE') ? split(at('WHERE'), /AND\b/iy).map(bared) : [], begins);
+  if ((args || []).some((_, i) => !numbers.has(i + 1))) no('a value that only a rule of another module names');
+  const what = said(t.slice(6, parts[0].at).trim()), order = said(at('ORDER BY')), by = said(at('GROUP BY')), having = said(at('HAVING')), limit = at('LIMIT');
+  if (/[)\u0002] ?\u0001|[\w.]\u0001|\u0002\w|(?<!\b(?:AND|OR|NOT|LIKE|IN|THEN|ELSE|WHEN|ON|SELECT|WHERE|BY)) \u0001/i.test((' AND ' + ruled.join(' AND ')).replace(/'(?:[^']|'')*'/g, '').replace(/([=<>~|+*(,-]) \u0001/g, '$1AND \u0001'))) no('a rule put together from pieces');
+  if (ruled.length && /(?<![:\w]):[a-z]/i.test(ruled.join(' ').replace(/(?<![:\w]):(\w+)/g, (m, k) => (given.has(k) ? '' : m)).replace(/'[^']*'/g, ''))) no('a colon in a rule');
+  return { of: main.of, a, where, many, some, rule, given: [...given], what, order, by, having, holes, limit: limit ? (/^\u0001\d+\u0002$/.test(limit) ? holes[Number(limit.slice(1, -1))] : value(limit)) : '' };
 }
 
 /* ---------- a source, read and written ---------- */
 const quoted = /** @param {string} t @param {string[]} holes */ (t, holes) => { const one = /^\u0001(\d+)\u0002$/.exec(t); if (one) return holes[Number(one[1])]; const h = /[\u0001']/.test(t); return h ? '`' + t.replace(/[\\`]/g, '\\$&').replace(/\n/g, '\\n').replace(/\$\{/g, '\\${').replace(HOLE, (_, i) => '${' + holes[Number(i)] + '}') + '`' : "'" + t.replace(/\\/g, '\\\\') + "'"; };
+const pair = /** @param {[string, string]} x */ ([k, v]) => (k === v && !k.includes('.') ? k : (/^[a-z_]\w*$/i.test(k) ? k : "'" + k + "'") + ': ' + v);
 /** @param {ReturnType<typeof read>} x @param {string} ask @param {string[]} holes */
 function call(x, ask, holes) {
-  const key = /** @param {string} k */ k => (/^[a-z_]\w*$/i.test(k) ? k : "'" + k + "'"), one = /** @param {[string, string]} x */ ([k, v]) => (k === v && !k.includes('.') ? k : key(k) + ': ' + v);
-  const obj = [...x.where.map(one), ...(x.rule ? ['if: ' + quoted(x.rule, holes)] : []), ...(x.by ? ['by: ' + quoted(x.by, holes)] : []), ...(x.given.length ? ['given: { ' + x.given.map(one).join(', ') + ' }'] : [])];
+  const one = pair, obj = [...x.where.map(one), ...(x.rule ? ['if: ' + quoted(x.rule, holes)] : []), ...(x.by ? ['by: ' + quoted(x.by, holes)] : []), ...(x.having ? ['having: ' + quoted(x.having, holes)] : []), ...(x.given.length ? ['given: { ' + x.given.map(one).join(', ') + ' }'] : [])];
   const rest = [x.what === '*' && !x.order && !x.limit ? '' : quoted(x.what, holes), x.order || x.limit ? quoted(x.order, holes) : '', x.limit].filter((v, i, all) => v || all.slice(i + 1).some(Boolean));
   return 'mench.' + x.of + '(' + ask + ', {' + (obj.length ? ' ' + obj.join(', ') + ' ' : '') + '}' + rest.map(v => ', ' + v).join('') + ')';
 }
@@ -131,7 +141,7 @@ function questions(src) {
   // the rules of this file that name a value by its number ($2): what they mean rests on the question they stand in
   const counted = new Set(), counts = /** @param {any} n @returns {boolean} */ n => !!n && (n.type === 'Literal' ? typeof n.value === 'string' && /\$\d/.test(n.value) : n.type === 'TemplateLiteral' ? n.quasis.some((/** @type {any} */ x) => /\$\d/.test(x.value.cooked)) || n.expressions.some(counts)
     : n.type === 'Identifier' ? counted.has(n.name) : n.type === 'ConditionalExpression' ? counts(n.consequent) || counts(n.alternate) : n.type === 'BinaryExpression' ? n.operator === '+' && (counts(n.left) || counts(n.right)) : n.type === 'ArrowFunctionExpression' ? n.body.type !== 'BlockStatement' && counts(n.body)
-      : n.type === 'CallExpression' && (counts(n.callee) || (n.callee.type === 'MemberExpression' && n.callee.property.name === 'replace' && (counts(n.callee.object) || n.arguments.some(counts)))));
+      : n.type === 'CallExpression' && (counts(n.callee) || n.arguments.some(counts) || (n.callee.type === 'MemberExpression' && counts(n.callee.object))));
   for (let turn = 0; turn < 3; turn++) { const see = /** @param {any} n */ n => { if (!n || typeof n.type !== 'string') return; if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && counts(n.init)) counted.add(n.id.name); for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(see); else if (v && typeof v.type === 'string') see(v); } }; see(ast); }
   const numbered = /** @param {string} h */ h => { const names = h.replace(/'[^']*'/g, '').match(/(?<![.\w$])[A-Za-z_$][\w$]*/g) || []; return names.some(x => counted.has(x)); };
   const text = /** @param {any} n */ n => (n && n.type === 'Literal' && typeof n.value === 'string' ? { sql: n.value, holes: [] } : n && n.type === 'TemplateLiteral' ? { sql: n.quasis.map((/** @type {any} */ x, /** @type {number} */ i) => x.value.cooked + (i < n.expressions.length ? '\u0001' + i + '\u0002' : '')).join(''), holes: n.expressions.map((/** @type {any} */ e) => src.slice(e.start, e.end)) } : null);

@@ -58,12 +58,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
   // the task of each booking: the newest task of `me` that references the booking and @Unassigned, by booking id
   async function tasksOf(k, me, bookingIds) {
     if (!bookingIds.length || !k.todo) return new Map();
-    const rows = await q(`SELECT DISTINCT ON (b.entity_in) b.entity_in AS booking, p.hashtag FROM mench.active_intents p
-        JOIN mench.active_links b ON b.intent_in = p.id AND b.entity_type = $4 AND b.entity_in = ANY($3::bigint[]) AND b.intent_out IS NULL AND b.entity_out IS NULL
-      WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.entity_creator = $1)
-        AND EXISTS (SELECT 1 FROM mench.active_links u WHERE u.intent_in = p.id AND u.entity_in = $2 AND u.intent_out IS NULL AND u.entity_out IS NULL)
-        AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $5 AND t.intent_out IS NULL AND t.entity_out IS NULL)
-      ORDER BY b.entity_in, p.id DESC`, [me ? me.id : 0, k.list, bookingIds, MENTION, k.todo]);
+    const rows = await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_type: MENTION, entity_in: bookingIds, intent_out: mench.NONE, entity_out: mench.NONE } }, body: mench.SOME, if: '(:x::bigint = 0 OR p.entity_creator = :x) AND EXISTS (SELECT 1 FROM mench.active_links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.intent_out IS NULL AND t.entity_out IS NULL)', given: { x: me ? me.id : 0, list: k.list, todo: k.todo } }, 'DISTINCT ON (l.entity_in) l.entity_in AS booking, p.hashtag', 'l.entity_in, p.id DESC');
     return new Map(rows.map(r => [N(r.booking), r.hashtag]));
   }
   // the spaces of the member, and who administers each: connection id → [{ space, admins: [{ id, handle }] }]

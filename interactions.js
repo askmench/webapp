@@ -24,9 +24,11 @@
                   named: 'Ann'       by its handle or its hashtag, capitals aside; or one of these: ['Ann', 'Bo']
                   alone: true        a link, or an interaction, that ties two entities and no intent
                   with: { u: 'entity_out' }     who or what a link ties, read beside it: its columns are u.handle, in `what` and in `where`. 'u?': where there is one
+                  with: { l2: { on: { entity_out: 'entity_in' }, entity_type: 4230, alone: true } }      the same of any table, by a letter of it and a number: each of its rows whose column
+                                     `on` says is that column of one read before it, and of which the rest holds, said as it is here
                   if: 'sql'          a rule in SQL: what the lines above cannot say, or another module does (who may read: spaces.js, readers.js)
                   given: { me: 5 }   the values that `if`, `what` or `order` name as :me
-                  by: 'l.entity_in'  one row for each of these, as GROUP BY has it
+                  by: 'l.entity_in'  one row for each of these, as GROUP BY has it; `having`: only those of which this rule holds
      order      as SQL says it: 'id DESC', UNDER('l') (listorder.js)
 
    Writing. Nothing is changed or taken away: a change is a new interaction that says which one it replaces (`replaces`). One at a time, or a list in its order:
@@ -53,21 +55,21 @@ const whole = /** @param {string} v */ v => { let deep = 0; for (const [w] of v.
 /** A question as the database is asked it: [the statement, what it is sent with]
     @param {string} a @param {Record<string, any>} where @param {string} what @param {string} [order] @param {number} [limit] @returns {[string, any[]]} */
 function asked(a, where, what, order = '', limit) {
-  const args = /** @type {any[]} */ ([]), put = /** @param {any} v */ v => '$' + args.push(v); let beside = '', rules = ''; const rule = /** @param {string} sql */ sql => { rules += (rules ? ' AND ' : ' WHERE ') + sql; };
-  const at = /** @param {string} k */ k => (k.includes('.') ? k : a + '.' + k), list = /** @param {string} k */ k => (TEXT.has(k.slice(k.indexOf('.') + 1)) ? '::text[]' : '::bigint[]');
-  /** @param {string} k @param {any} v @returns {string} */
-  const is = (k, v) => KINDS.has(k.slice(k.lastIndexOf('.') + 1)) && kind(v) ? at(k) + kind(v) : v === SOME ? at(k) + ' IS NOT NULL' : v === NONE ? at(k) + ' IS NULL' : Array.isArray(v) ? at(k) + ' = ANY(' + put(v) + list(k) + ')'
-    : v && typeof v === 'object' && !(v instanceof Date) ? Object.entries(v).map(([how, x]) => how !== 'not' ? at(k) + ' ' + THAN[how] + ' ' + put(x) : Array.isArray(x) ? at(k) + ' <> ALL(' + put(x) + list(k) + ')' : at(k) + ' <> ' + put(x)).join(' AND ')
-    : at(k) + ' = ' + put(v);
-  for (const [k, v] of Object.entries(where)) {
-    const own = k.lastIndexOf('.') + 1, t = own ? k.slice(0, own - 1) : a, key = k.slice(own);
-    if (key === 'with') for (const [to, col] of Object.entries(v)) { const b = to.replace('?', ''); beside += (to.endsWith('?') ? ' LEFT' : '') + ' JOIN mench.' + TABLE[b[0]] + ' ' + b + ' ON ' + b + '.id = ' + at(col); }
-    else if (key === 'alone') { if (v) rule(t + '.intent_in IS NULL AND ' + t + '.intent_out IS NULL'); }
-    else if (key === 'named') rule('lower(' + t + '.' + NAME[t[0]] + ')' + (Array.isArray(v) ? ' = ANY(' + put(v.map(x => String(x).toLowerCase())) + '::text[])' : ' = ' + put(v === undefined || v === null ? null : String(v).toLowerCase())));
-    else if (key === 'if') rule(whole(v));
-    else if (key !== 'given' && key !== 'by') rule(is(k, v));
-  }
-  const sql = 'SELECT ' + what + ' FROM mench.' + TABLE[a[0]] + ' ' + a + beside + rules + (where.by ? ' GROUP BY ' + where.by : '') + (order ? ' ORDER BY ' + order : '') + (limit === undefined || limit === null ? '' : ' LIMIT ' + Math.floor(limit));
+  const args = /** @type {any[]} */ ([]), put = /** @param {any} v */ v => '$' + args.push(v), list = /** @param {string} k */ k => (TEXT.has(k.slice(k.indexOf('.') + 1)) ? '::text[]' : '::bigint[]'); let beside = '';
+  /** @param {string} at @param {any} v @returns {string} */
+  const is = (at, v) => KINDS.has(at.slice(at.lastIndexOf('.') + 1)) && kind(v) ? at + kind(v) : v === SOME ? at + ' IS NOT NULL' : v === NONE ? at + ' IS NULL' : Array.isArray(v) ? at + ' = ANY(' + put(v) + list(at) + ')'
+    : v && typeof v === 'object' && !(v instanceof Date) ? Object.entries(v).map(([how, x]) => how !== 'not' ? at + ' ' + THAN[how] + ' ' + put(x) : Array.isArray(x) ? at + ' <> ALL(' + put(x) + list(at) + ')' : at + ' <> ' + put(x)).join(' AND ')
+    : at + ' = ' + put(v);
+  /** what is to hold of a table, one rule after another: of the one that is asked, or of one read beside it @param {string} a @param {Record<string, any>} where @returns {string[]} */
+  const rules = (a, where) => Object.entries(where).flatMap(([k, v]) => {
+    const own = k.lastIndexOf('.') + 1, t = own ? k.slice(0, own - 1) : a, key = k.slice(own), at = /** @param {string} x */ x => (x.includes('.') ? x : a + '.' + x);
+    if (key === 'with') { for (const [to, way] of Object.entries(v)) { const b = to.replace('?', ''), { on, ...more } = typeof way === 'string' ? { on: { id: way } } : way; beside += (to.endsWith('?') ? ' LEFT' : '') + ' JOIN mench.' + TABLE[b[0]] + ' ' + b + ' ON ' + [...Object.entries(on || {}).map(([col, is]) => b + '.' + col + ' = ' + at(is)), ...rules(b, more)].join(' AND '); } return []; }
+    if (key === 'alone') return v ? [t + '.intent_in IS NULL AND ' + t + '.intent_out IS NULL'] : [];
+    if (key === 'named') return ['lower(' + t + '.' + NAME[t[0]] + ')' + (Array.isArray(v) ? ' = ANY(' + put(v.map(x => String(x).toLowerCase())) + '::text[])' : ' = ' + put(v === undefined || v === null ? null : String(v).toLowerCase()))];
+    return key === 'if' ? [whole(v)] : key === 'given' || key === 'by' || key === 'having' ? [] : [is(t + '.' + key, v)];
+  }), hold = rules(a, where);
+  const sql = 'SELECT ' + what + ' FROM mench.' + TABLE[a[0]] + ' ' + a + beside + (hold.length ? ' WHERE ' + hold.join(' AND ') : '') + (where.by ? ' GROUP BY ' + where.by : '') + (where.having ? ' HAVING ' + where.having : '') + (order ? ' ORDER BY ' + order : '') + (limit === undefined || limit === null ? '' : ' LIMIT ' + Math.floor(limit));
+  if ((sql.match(/\$\d+/g) || []).length !== args.length) throw new Error('a rule of this question names a value by its number, which says another one here: ' + sql.slice(0, 300));
   const given = where.given || {}, put1 = /** @type {Record<string, string>} */ ({});
   return [where.given ? sql.replace(/(?<![:\w]):([a-z]\w*)/gi, (m, k) => (Object.hasOwn(given, k) ? put1[k] = put1[k] || put(given[k]) : m)) : sql, args];
 }

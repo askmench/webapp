@@ -14,7 +14,7 @@ function world({ parked = [], also = [], listed = [], tasksHad = {}, states = {}
   const appended = [], made = [], said = [], set = [];
   const q = async (sql, args) => {
     if (/SELECT id, entity_out FROM mench.active_links l WHERE l\.entity_in = \$1 AND l\.entity_type = \d+/.test(sql)) return listed.map(([id, link]) => ({ id: link, entity_out: id }));
-    if (/DISTINCT ON \(b.entity_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[2].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
+    if (/DISTINCT ON \(l.entity_in\)/.test(sql)) return Object.entries(tasksHad).filter(([b]) => args[0].includes(Number(b))).map(([b, h]) => ({ booking: b, hashtag: h }));
     if (/SELECT id, handle FROM mench.active_entities u WHERE u\.id = ANY/.test(sql)) return [{ id: LIST, handle: 'Unassigned' }, { id: DUE, handle: 'DueDate' }];
     return [];
   };

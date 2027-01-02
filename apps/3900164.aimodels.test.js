@@ -9,7 +9,7 @@ async function world(has = []) {
   born.forget(); const wrote = [], asked = [], ring = { now: 'k1', keys: new Map([['k1', KEY.key]]) };
   const q = async (sql, args) => {
     if (/ AS born, c\.id/.test(sql)) return Object.entries(AT).filter(([h]) => args[0].includes('@' + h.toLowerCase())).map(([h, id]) => ({ born: h.toLowerCase(), id, live: true }));
-    if (/p\.entity_in AS app/.test(sql)) return has.filter(x => x.who === args[2]).map(x => ({ id: 700, handle: 'MyChatGPT', name: 'My ChatGPT', cover: '', app: 50, model: 'gpt-x', key: 'locked', keyed: 800 })); return [];
+    if (/l2\.entity_in AS app/.test(sql)) return has.filter(x => x.who === args[0]).map(x => ({ id: 700, handle: 'MyChatGPT', name: 'My ChatGPT', cover: '', app: 50, model: 'gpt-x', key: 'locked', keyed: 800 })); return [];
   };
   const app = { id: 50, handle: 'ChatGPT', name: 'ChatGPT', service: { who: 'OpenAI', models: async key => { asked.push(key); return { models: ['gpt-x'], first: 'gpt-x' }; } } };
   const m = models({ q, log: () => {}, home: 1, pool: { connect: async () => ({ query: async (sql, args) => { if (args) wrote.push(args); return { rows: [] }; }, release() {} }) }, keys: async () => ring, freeHandle: async () => 'Made', pub: { Say: require('../publish').Say, Refuse: require('../publish').Refuse }, versions: async () => [], apps: async () => [app], tries: () => true, last: new Map(), features: { offered: async () => [] }, defaultSays: async () => undefined });

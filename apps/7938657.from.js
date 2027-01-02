@@ -48,11 +48,7 @@ module.exports = ({ q, born, opens }) => {
     const t = await at(); if (!t.reportsthatcannotwait) return [];
     const names = (/** @type {string} */ a) => `${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL`, seen = new Set();
     // from the few answers that say so, to what was written with one of them
-    return (await q(`SELECT p.hashtag AS tag, split_part(p.body, E'\\n', 1) AS title, split_part(o.body, E'\\n', 1) AS why, c.time, ARRAY(SELECT u.handle FROM mench.active_links h JOIN mench.active_entities u ON u.id = h.entity_in WHERE h.intent_in = p.id AND ${names('h')}) AS names
-      FROM mench.active_links m JOIN mench.active_intents o ON o.id = m.intent_in JOIN mench.active_links n ON n.intent_out = o.id AND n.entity_type = ${NEXT} AND n.intent_in <> o.id
-        JOIN mench.active_intents p ON p.id = n.intent_in AND p.body IS NOT NULL JOIN mench.interactions c ON c.id = p.id
-      WHERE m.entity_in = $1 AND ${names('m')} AND c.time > $2
-      ORDER BY p.id LIMIT ${N(SHOWS.rows) || 1}`, [t.reportsthatcannotwait, new Date(N(since) || 0)])).filter(r => !seen.has(r.tag) && !!seen.add(r.tag)).map(r => ({ tag: r.tag, title: r.title || '', why: r.why || '', names: r.names || [], time: new Date(r.time).toISOString() }));
+    return (await mench.links(q, { with: { p: 'intent_in', l2: { on: { intent_out: 'p.id' }, entity_type: NEXT, if: 'l2.intent_in <> p.id' }, p2: { on: { id: 'l2.intent_in' }, body: mench.SOME }, c: 'p2.id' }, entity_in: t.reportsthatcannotwait, 'c.time': { over: new Date(N(since) || 0) }, if: names('l') }, `p2.hashtag AS tag, split_part(p2.body, E'\\n', 1) AS title, split_part(p.body, E'\\n', 1) AS why, c.time, ARRAY(SELECT u.handle FROM mench.active_links h JOIN mench.active_entities u ON u.id = h.entity_in WHERE h.intent_in = p2.id AND ${names('h')}) AS names`, 'p2.id', N(SHOWS.rows) || 1)).filter(r => !seen.has(r.tag) && !!seen.add(r.tag)).map(r => ({ tag: r.tag, title: r.title || '', why: r.why || '', names: r.names || [], time: new Date(r.time).toISOString() }));
   }
   return { task, cleaning, urgent };
 };

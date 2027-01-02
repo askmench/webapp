@@ -49,8 +49,7 @@ module.exports = (/** @type {any} */ { q, read, chats, faces }) => {
   const HOLDS = (/** @type {string} */ what) => `to_tsvector('simple', coalesce(p.body, '')) @@ to_tsquery('simple', ${what})`;
   /** The messages that hold all of these words: Map(its number → { of: the first one of its conversation, or 0, text, who: the line that says who wrote it, all: it was not read through }) @param {string[]} words @returns {Promise<Map<number, any>>} */
   async function written(words) {
-    const rows = await q(`SELECT p.id, l.intent_out AS of, CASE WHEN count(*) OVER () <= ${MOST.read} THEN p.body END AS body FROM mench.active_intents p
-      LEFT JOIN mench.active_links l ON l.intent_in = p.id AND l.entity_type = ${REPLY} AND ${listOrder.WHEN('l')} AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE ${HOLDS('$1')}`, [asked(words)]), out = new Map();
+    const rows = await mench.intents(q, { with: { 'l?': { on: { intent_in: 'id' }, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: listOrder.WHEN('l') } }, if: HOLDS(':x'), given: { x: asked(words) } }, `p.id, l.intent_out AS of, CASE WHEN count(*) OVER () <= ${MOST.read} THEN p.body END AS body`), out = new Map();
     for (const r of rows) { const id = N(r.id), of = N(r.of) || 0; if (r.body === null) { out.set(id, { of, all: true }); continue; }
       const x = of || r.body.includes('\n\n[') ? read(r.body) : null; out.set(id, { of, text: x ? x.words : bare(r.body), who: x ? [of ? '' : x.title, x.who].join(' ') : '' }); }
     return out;

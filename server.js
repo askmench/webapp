@@ -466,8 +466,7 @@ const menuCount = menuNumbers({
   CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)), CountWhatWaitsForYou: async (site, me, { day }) => atWork.waiting(site, me, day),
   CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; }, CountGenieTestsFailed: async (site, me) => { const r = genieHealth.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
-  CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.entity_creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
+  CountIntentsSaved: async (site, me) => Number((await mench.links(q, { with: { p: 'intent_in' }, entity_type: T.save, entity_in: me.id, entity_out: mench.NONE, if: `(${OPEN.replace('$L', ':limits')} OR p.entity_creator = :me OR :x OR ${GRANTED('p', ':me', me.id)})`, given: { limits: LIMITS, me: me.id, x: opensAny(me) } }, 'count(*)::int AS n'))[0].n),
   CountTasksOpen: toDo(async (site, me) => { const r = await tasks.list(site, me); if (!r || !Array.isArray(r.tasks)) return null;      // (done: a status @CompletedTasks lists, apps/3897375.js)
     const away = new Set((r.spaces || []).filter(w => w.archived).map(w => w.handle.toLowerCase())); return r.tasks.filter(t => t.forMe && !t.archived && !(t.space && away.has(t.space.handle.toLowerCase())) && !t.done).length; }),
   CountApps: async (site, me) => appStore.count(site, me),
@@ -685,13 +684,7 @@ const gates = () => made('the pages for members', async () => {
 });
 
 const formSettings = () => made('the settings of forms', async () => {
-  const rows = await q(`SELECT pl.entity_out AS form, s.id, s.handle, s.name, coalesce(s.cover, '') AS cover, split_part(coalesce(s.bio, ''), E'\n', 1) AS about, fl.value AS says,
-      (SELECT dl.entity_in FROM mench.active_links dl JOIN mench.active_links dd ON dd.entity_in = $3 AND dd.entity_out = dl.entity_in AND dd.entity_type = $2 AND dd.intent_in IS NULL AND dd.intent_out IS NULL
-        WHERE dl.entity_out = s.id AND dl.entity_type = $2 AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS kind
-    FROM mench.active_links pl JOIN mench.active_links fl ON fl.entity_in = pl.entity_out AND fl.entity_type = $2 AND fl.intent_in IS NULL AND fl.intent_out IS NULL JOIN mench.active_entities s ON s.id = fl.entity_out
-    WHERE pl.entity_in = $1 AND pl.entity_type = $2 AND pl.intent_in IS NULL AND pl.intent_out IS NULL
-      AND EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = $4 AND x.entity_out = s.id AND x.entity_type = $2 AND x.intent_in IS NULL AND x.intent_out IS NULL)
-    ORDER BY pl.entity_out, ${listOrder.UNDER('fl')}`, [ID.FORMS, pub.INCLUDE, DATA_TYPES, FORM_SETTINGS]);
+  const rows = await mench.links(q, { with: { l2: { on: { entity_in: 'entity_out' }, entity_type: pub.INCLUDE, alone: true }, u: 'l2.entity_out' }, entity_in: ID.FORMS, entity_type: pub.INCLUDE, alone: true, if: 'EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :form_settings AND x.entity_out = u.id AND x.entity_type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL)', given: { form_settings: FORM_SETTINGS, include: pub.INCLUDE, data_types: DATA_TYPES } }, `l.entity_out AS form, u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\n', 1) AS about, l2.value AS says, (SELECT dl.entity_in FROM mench.active_links dl JOIN mench.active_links dd ON dd.entity_in = :data_types AND dd.entity_out = dl.entity_in AND dd.entity_type = :include AND dd.intent_in IS NULL AND dd.intent_out IS NULL WHERE dl.entity_out = u.id AND dl.entity_type = :include AND dl.intent_in IS NULL AND dl.intent_out IS NULL ORDER BY ${listOrder.UNDER('dd')} LIMIT 1) AS kind`, `l.entity_out, ${listOrder.UNDER('l2')}`);
   const kinds = new Map((await mench.links(q, { with: { u: 'entity_out' }, entity_in: DATA_TYPES, entity_type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, l.value AS sample')).map(d => [Number(d.id), { k: fieldLines.KIND[Number(d.id)] || 'text', handle: d.handle, name: d.name, sample: d.sample || '' }]));
   const forms = {};
   for (const r of rows) {
@@ -797,9 +790,7 @@ async function meant(said) {
 // profile and the same lists serve both. A kind placed under @OrganizationTypes counts at once; placing an entity under a
 // kind makes it one. Lower-case handles, so the page can tell any entity it is handed by its handle.
 async function orgHandles() {
-  return (await q(`SELECT DISTINCT lower(u.handle) AS h FROM mench.active_links k JOIN mench.active_links m ON m.entity_in = k.entity_out JOIN mench.active_entities u ON u.id = m.entity_out
-    WHERE k.entity_in = $1 AND k.entity_type = ANY($2) AND k.entity_out IS NOT NULL AND k.intent_in IS NULL AND k.intent_out IS NULL
-      AND m.entity_type = ANY($2) AND m.intent_in IS NULL AND m.intent_out IS NULL ORDER BY 1`, [LEGEND.orgTypes, [ID.INCLUDE, ID.PIN_ENTITY]])).map(r => r.h);      // placed: Include or Pin
+  return (await mench.links(q, { with: { l2: { on: { entity_in: 'entity_out' } }, u: 'l2.entity_out' }, entity_in: LEGEND.orgTypes, entity_type: [ID.INCLUDE, ID.PIN_ENTITY], entity_out: mench.SOME, alone: true, 'l2.entity_type': [ID.INCLUDE, ID.PIN_ENTITY], 'l2.alone': true }, 'DISTINCT lower(u.handle) AS h', '1')).map(r => r.h);      // placed: Include or Pin
 }
 // The server's main cache: everything a page names and lists, made of what the memory holds of Mench (memory.js), so drawing a menu
 // asks the server nothing. It carries a mark of its own, `mark`, which a page is told as it is sent: /api/pulse repeats it, so an open page
@@ -1669,7 +1660,7 @@ function wrote() { kept.wrote(); const r = reader.getStore(); if (r && r.lists) 
 async function limitedOf(ids) {
   const list = [...new Set((ids || []).filter(Boolean).map(String))];
   if (!list.length) return new Set();
-  return new Set((await q(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND NOT (${OPEN.replace('$L', '$2')})`, [list, LIMITS])).map(r => String(r.id)));
+  return new Set((await mench.intents(q, { id: list, if: `NOT (${OPEN.replace('$L', ':limits')})`, given: { limits: LIMITS } }, 'p.id')).map(r => String(r.id)));
 }
 // Which of these intents this member may open, by the intent's own links: the ones they wrote, and the ones that name them.
 async function mayOpen(rows, me) {
@@ -1677,7 +1668,7 @@ async function mayOpen(rows, me) {
   if (!me || !rows.length) return out;
   for (const r of rows) if (Number(r.creator) === me.id) out.add(String(r.id));
   const ids = rows.filter(r => !out.has(String(r.id))).map(r => r.id);
-  if (ids.length) for (const r of await q(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1) AND ${GRANTED('p', '$2', me.id)}`, [ids, me.id])) out.add(String(r.id));
+  if (ids.length) for (const r of await mench.intents(q, { id: ids, if: GRANTED('p', ':me', me.id), given: { me: me.id } }, 'p.id')) out.add(String(r.id));
   return out;
 }
 const guestWords = require('./apps/3541686');                // (its pure part: what a text or a call says of how its guest is reached)
@@ -1824,7 +1815,7 @@ const fontFiles = require('./apps/42582.fontfiles')({ offered: async () => { con
 const iconFiles = require('./apps/3898679.iconfiles')({ log: line => console.error('[icons] ' + line) });      // and the icons
 const homePage = require('./apps/14565')({ q, title: pub.TITLE_PLAIN('p.body'), open: OPEN.replace('$L', ':limits'), limits: LIMITS, esc: s => esc(s) });      // what stands under the left menu of Mench's own home page
 const covers = require('./apps/14565.covers')({ q, pool, walk: (site, tag) => api.discover(site, tag, null), look: (site, me, typed) => listBar.look(me, { of: '@' + site.handle, list: ID.VIEWS, type: ID.PIN, q: typed }), reads: OPEN.replace('$L', ':limits'), limits: LIMITS, home: () => HOME.id, named: async h => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === h); return s ? siteBy(s.id) : null; }, Say: pub.Say, log: line => console.log('[home] ' + line),
-  cards: ids => reader.run({ me: null }, async () => present(await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = ANY($1) AND ${OPEN.replace('$L', '$2')}`, [ids, LIMITS]))) });      // the trees a site opens on, as covers
+  cards: ids => reader.run({ me: null }, async () => present(await mench.intents(q, { id: ids, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD))) });      // the trees a site opens on, as covers
 const discoveryApps = require('./apps/7989085')({ q, closed: b => !!appShut(null, b) });      // which app a tree opens in, as a member or a site chose
 // Unique per Entity: the fields that follow @UniquePerEntity hold values no two entities share (apps/7660794.js)
 const uniq = require('./apps/7660794')({ q, born });
@@ -2334,7 +2325,7 @@ const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAdd
   parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), inPlay: (me, ids) => skills.inPlay(me, ids), numbers: ids => numbersOfApps.of(ids), loops: (me, app) => loopTiles(me, app), goals: me => goals.tiles(me), rules: me => rules.tiles(me), aims: (me, ids) => goals.aims(me, ids),
     agents: me => ai.agents.shelf(me), agent: (me, id, clock, whose) => ai.agents.one(me, id, clock, whose), working: (...ids) => ai.agents.store.working(...ids), holding: id => ai.agents.store.holding(id), listed: ids => ai.agents.store.listed(ids), shelved: (me, names) => ai.agents.shelved(me, names), waits: me => adds.shown(me), updates: id => updates.of(id),
     shutOn: site => leadPages.shutOn(site), connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
-    reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
+    reads: async id => { const rows = await mench.intents(q, { id, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
 const hasView = b => b === 'home' || hasPage(b, true), viewless = (kind, ids) => leftmenu.viewless(q, kind, ids, hasView);
 // The agent that welcomes whoever signs in on a site for the first time, with a message (apps/7694826.greet.js). `welcomed`: whoever asks who they are is spoken to, where they have to be, and told where that stands
@@ -4340,8 +4331,7 @@ const serve = async (req, res) => {
       const name = mediaName, me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, mine = me ? me.id : 0;
       const no = (code, say) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }); return res.end(say); };
       const [f] = await mench.entities(q, { if: `u.cover LIKE '%/' || :name AND ${IS_FILE()}`, given: { name } }, 'u.id, u.handle, u.entity_creator AS creator', '', 1);
-      const may = f && ((mine && Number(f.creator) === mine) || (await q(`SELECT 1 FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL
-        AND (${OPEN.replace('$L', '$3')} OR ($2 > 0 AND (p.entity_creator = $2 OR ${GRANTED('p', '$2', mine)}))) LIMIT 1`, [f.id, mine, LIMITS])).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
+      const may = f && ((mine && Number(f.creator) === mine) || (await mench.links(q, { with: { p: 'intent_in' }, entity_in: f.id, entity_out: mench.NONE, intent_out: mench.NONE, if: `(${OPEN.replace('$L', ':limits')} OR (:mine > 0 AND (p.entity_creator = :mine OR ${GRANTED('p', ':mine', mine)})))`, given: { limits: LIMITS, mine } }, '1', '', 1)).length > 0 || (await mench.entities(q, { if: 'lower(cover) = lower(:handle)', given: { handle: '@' + f.handle } }, '1', '', 1)).length > 0);
       const kept = !may && !!me && /\.(zip|json)$/.test(name) && await myData.fileMay(me, name);      // the file of an import (apps/7663199.js): its member's alone
       if (!may && !kept) return me ? no(404, Sx('SayNotFound', "Not found")) : no(401, Sx('SaySignInToSeeThis', "Sign in to see this"));
       return await sendSealed(req, res, name, kept);

@@ -55,8 +55,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     for (const r of rows) score.set(Number(r.intent), (score.get(Number(r.intent)) || 0) + W8.get(Number(r.type)) * Number(r.n));
     const REPLIES = ANSWERS, out = await leftOut();
     // only open intents that stand on their own, as For You shows them
-    const ok = score.size ? await q(`SELECT p.id, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${IS_OPEN('p', '$1')} AND ${TELLS('p', '$4')}
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()], out]) : [];
+    const ok = score.size ? await mench.intents(q, { id: [...score.keys()], body: mench.SOME, if: `${IS_OPEN('p', ':limits')} AND ${TELLS('p', ':out')} AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY(:replies))`, given: { limits: LIMITS, out, replies: REPLIES } }, 'p.id, p.entity_creator AS creator') : [];
     const intents = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
     // the hashtags referenced most, by intents anybody can read: what somebody wrote for a few does not show in a number either. (Which were referenced twice at all is asked first: most of what is written in a day
     // is referenced once, or is a message to a guest, and who may read each took the database nine seconds)
@@ -109,9 +108,9 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // A site that opens on covers opens on what it pins alone, in the order it was given
   async function feed(site, before) {
     const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as Mench says a page is (@ItemsPerPage)
-    const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $1 AND l.entity_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY ${site.covers ? listOrder.UNDER('l') : 'l.id DESC'} LIMIT ${site.covers ? BATCH : 10}`, [T.pin, site.id, LIMITS]);
+    const pinned = await mench.links(q, { with: { p: 'intent_out' }, entity_type: T.pin, entity_in: site.id, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, `${CARD}, true AS pinned`, site.covers ? listOrder.UNDER('l') : 'l.id DESC', site.covers ? BATCH : 10);
     if (site.covers) return { intents: await present(pinned), more: null };
-    const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $1 AND l.intent_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${listOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
+    const led = pinned.length ? await mench.links(q, { with: { p: 'intent_out' }, entity_type: T.next, intent_in: pinned.map(x => x.id), if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD, `l.intent_in, ${listOrder.LEADS('l')}`, 40) : [];
     const top = [...pinned, ...led].map(x => x.id);
     const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.active_intents p
       WHERE p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_type = $1 AND l.entity_in = $2 AND l.intent_in IS NOT NULL) AND NOT p.id = ANY($4) AND ${OPEN.replace('$L', '$3')}${paging ? ' AND p.id < $5' : ''}
@@ -160,7 +159,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     if (tab === 'trending') {
       const t = await trending(site, hiddenFrom);
       const at = Math.max(0, Math.min(400, N(/^\d{1,3}$/.test(arg('before') || '') ? arg('before') : 0))), ids = t.ids.slice(at, at + PER);
-      const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
+      const rows = ids.length ? await mench.intents(q, { id: ids, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD) : [];
       const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
       for (const c of cards) { const n = t.score.get(c.id); if (n) c.why = n.say; }
       const mutedT = await mutedOf(mine0);
@@ -274,7 +273,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     }
     const whys = (feedOrders.get(key) || {}).whys || new Map();
     const ids = order.slice(at, at + PER);
-    const rows = ids.length ? await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = ANY($2) AND ${OPEN.replace('$L', '$1')}`, [LIMITS, ids]) : [];
+    const rows = ids.length ? await mench.intents(q, { id: ids, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, CARD) : [];
     const byId = new Map(rows.map(r => [N(r.id), r])), cards = await present(ids.map(id => byId.get(id)).filter(Boolean), { embeds: 'else' });
     await whyOf(cards, whys, { me, site, follows, tags });
     if (me) for (const c of cards) c.fewer = true;      // each carries Show fewer like this

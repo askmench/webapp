@@ -115,8 +115,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
       const p = intents.get(String(m.intent_in)); if (p) p.marks.set(N(m.entity_in), String(m.value ?? '').trim());
     }
     // the currency an intent names: an entity Mench lists under @PaymentCurrency, whose place there says its code (CAD)
-    for (const c of await q(`SELECT m.intent_in, upper(btrim(c.value)) AS code FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = $3 AND c.entity_out = m.entity_in AND c.entity_type = $4 AND c.intent_in IS NULL AND c.intent_out IS NULL
-        WHERE m.entity_type = $1 AND m.intent_in = ANY($2::bigint[]) AND m.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
+    for (const c of await mench.links(q, { with: { l2: { on: { entity_out: 'entity_in' }, entity_in: CURRENCIES, entity_type: INCLUDE, alone: true } }, entity_type: TYPE.mention, intent_in: ids, intent_out: mench.NONE, 'l2.value': { match: '^\\s*[A-Za-z]{3}\\s*$' } }, 'l.intent_in, upper(btrim(l2.value)) AS code', 'l.id')) {
       const p = intents.get(String(c.intent_in)); if (p && !p.currency) p.currency = c.code;
     }
     return { root: String(root), intents, starts, rule };

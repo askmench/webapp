@@ -99,8 +99,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, asks = async () => new Map(), 
         row[key] = cell.t || cell.c ? cell : 1;
       }
       // an answer written as an intent of the member's own, linked to the question
-      const answers = await q(`SELECT l.intent_out, l.entity_creator AS creator, b.id AS bid, left(b.body, 20000) AS body FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_in AND b.entity_creator = l.entity_creator
-          WHERE l.entity_type = $1 AND l.intent_out = ANY($2) AND l.entity_creator = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL AND l.intent_in <> $4 ORDER BY l.id`, [T.next, intentCols, members, intent]), shut = await limitedOf(answers.map(r => r.bid));
+      const answers = await mench.links(q, { with: { p: { on: { id: 'intent_in', entity_creator: 'entity_creator' } } }, entity_type: T.next, intent_out: intentCols, entity_creator: members, entity_in: mench.NONE, entity_out: mench.NONE, intent_in: { not: intent } }, 'l.intent_out, l.entity_creator AS creator, p.id AS bid, left(p.body, 20000) AS body', 'l.id'), shut = await limitedOf(answers.map(r => r.bid));
       for (const r of answers) {
         if (!all && !ownIntent(N(r.intent_out))) continue;
         const row = cells.get(N(r.creator)), key = 'p' + r.intent_out, cell = row[key] && row[key] !== 1 ? row[key] : {};

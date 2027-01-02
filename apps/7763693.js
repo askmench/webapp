@@ -230,8 +230,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     await email(id, subject, lines.join('\n\n')).catch(e => log('member ' + id + ' was not emailed: ' + e.message));
   }
   // The task that whoever runs every space was given for a site (the newest one that names both the list and the site)
-  const taskOf = async c => { const k = await ids(), [t] = await q(`SELECT p.hashtag FROM mench.active_links a JOIN mench.active_links b ON b.intent_in = a.intent_in JOIN mench.active_intents p ON p.id = a.intent_in
-      WHERE a.entity_in = $1 AND b.entity_in = $2 AND a.entity_out IS NULL AND a.intent_out IS NULL AND b.entity_out IS NULL AND b.intent_out IS NULL AND EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = $3) ORDER BY p.id DESC LIMIT 1`, [k.waiting, c.site, k.due]); return t ? t.hashtag : ''; };
+  const taskOf = async c => { const k = await ids(), [t] = await mench.links(q, { with: { l2: { on: { intent_in: 'intent_in' } }, p: 'intent_in' }, entity_in: k.waiting, 'l2.entity_in': c.site, entity_out: mench.NONE, intent_out: mench.NONE, 'l2.entity_out': mench.NONE, 'l2.intent_out': mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = :due)', given: { due: k.due } }, 'p.hashtag', 'p.id DESC', 1); return t ? t.hashtag : ''; };
   async function toAdmins(c, why) {
     const say = why === 'none' ? Sx('SayIsProvedAndWaitsForOurHostNoRenderConnection4qr3', "{} is proved and waits for our host: no {Render} {connection} of {an administrator} serves {Mench}. Connect one in {Connectors}, and it goes on by itself.", c.host)
       : why === 'read' ? Sx('SayIsProvedAndWaitsForOurHostTheRenderConnectio85rt', "{} is proved and waits for our host: the {Render} {connection} may only read. Set its services to {Read and write} in {Connectors}, and it goes on by itself.", c.host)

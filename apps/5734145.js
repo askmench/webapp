@@ -111,7 +111,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   /* The spaces drawn at the top for a member: those with no space above them that they open. Everyone sees the spaces under one in
      the same order; the order of the ones at the top is each member's own, as @SpaceOrder says it of them: a link
      for each space they sorted, its number the space and its value the place. What they never sorted stands after, as the list of spaces has it. [{ id, num, link }] */
-  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await q(`SELECT l.id, l.num AS space, l.value FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [at.teamorder, me.id])).map(l => [N(l.space), { id: N(l.space), num: N(l.value) || 0, link: N(l.id) }])); };
+  const sorted = async me => { const at = await ids(); return new Map(!at.teamorder ? [] : (await mench.links(q, { entity_out: me.id, if: saysOf('l', ':teamorder'), given: { teamorder: at.teamorder } }, 'l.id, l.num AS space, l.value', 'l.id')).map(l => [N(l.space), { id: N(l.space), num: N(l.value) || 0, link: N(l.id) }])); };
   function top(p, how, mine) {
     const rows = [...p.byId.values()].filter(t => how.opens.has(t.id) && !spaces.above(p, t.id).some(a => how.opens.has(a))), own = t => mine.get(t.id) || { id: t.id, num: 0, link: 0 };
     const [sorted, rest] = [t => own(t).num, t => !own(t).num].map(f => rows.filter(f)), order = (list, at) => listOrder.under(list.map(t => ({ ...at(t), t }))).map(x => own(x.t));      // (two with one number: the newer first, as in every list)
@@ -151,7 +151,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       @param {any[]} list @param {any[]} fields */
   async function goesBy(list, fields) {
     const p = await spaces.now(), down = await comesDown(), line = new Map(list.map(id => [N(id), [N(id), ...spaces.above(p, N(id))]])), all = [...new Set([...line.values()].flat())], said = new Map(), out = new Map(); if (!all.length || !fields.length) return out;
-    for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`, [all, fields.map(N)]))
+    for (const l of await mench.links(q, { with: { u: 'num' }, entity_out: all, if: saysAnyOf('l', ':x::bigint[]'), given: { x: fields.map(N) } }, `l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, 'l.id'))
       said.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
     for (const [id, up] of line) for (const f of fields.map(N)) { const at = (down.has(f) ? up : [id]).find(x => said.has(f + ':' + x)); if (at) out.set(f + ':' + id, { ...said.get(f + ':' + at), from: at === id ? 0 : at }); }
     return out;
@@ -341,7 +341,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       mustRun(t); if (!at.archivedtasks) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
       if (t.archived === (what === 'archive')) return { ok: true, already: true, handle: t.handle, interactions: 0 };
       const interactions = await write(async run => { if (what === 'archive') { await add(run, site, me, IN, { entity_in: at.archivedtasks, entity_out: t.id }); return 1; }
-        const rows = await run(`SELECT l.id FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2`, [at.archivedtasks, t.id]); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
+        const rows = await mench.links(run, { entity_out: t.id, if: saysOf('l', ':archivedtasks'), given: { archivedtasks: at.archivedtasks } }, 'l.id'); for (const l of rows) await take(run, site, me, l.id); return rows.length; });
       return done((what === 'archive' ? 'put away' : 'brought back') + ' space ' + t.id, { handle: t.handle, interactions });
     }
     // A new space like this one: its name (and "copy"), picture and description, and the same people, under the same space where

@@ -158,9 +158,7 @@ const intentsUnder = async (run, id) => { const says = await marks(run); return 
 async function onSite(run, siteId) {
   const ids = await born.idsOf(run, [KINDS.site, KINDS.space]), kinds = [ids[KINDS.site.toLowerCase()], ids[KINDS.space.toLowerCase()]].map(x => N(x) || 0), out = { kinds, site: null, spaces: new Map() };
   if (!siteId || !kinds.some(Boolean)) return out;
-  const found = await run(`SELECT u.id, u.handle, u.name, k.entity_in AS kind, ARRAY(SELECT f.entity_out FROM mench.active_links f WHERE f.entity_in = u.id AND f.entity_type = $4 AND f.entity_out IS NOT NULL AND ${LIVE('f')} ORDER BY f.id) AS spaces
-    FROM mench.active_links k JOIN mench.active_links s ON s.entity_in = $1 AND s.entity_out = k.entity_out AND s.entity_type = $3 AND ${LIVE('s')} JOIN mench.active_entities u ON u.id = k.entity_out
-    WHERE k.entity_in = ANY($2::bigint[]) AND k.entity_type = $3 AND ${LIVE('k')} ORDER BY (SELECT max(e.id) FROM mench.active_links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id`, [N(siteId), kinds.filter(Boolean), INCLUDE, FOLLOW]);
+  const found = await mench.links(run, { with: { l2: { on: { entity_out: 'entity_out' }, entity_in: N(siteId), entity_type: INCLUDE, alone: true }, u: 'entity_out' }, entity_in: kinds.filter(Boolean), entity_type: INCLUDE, alone: true, given: { follow: FOLLOW } }, `u.id, u.handle, u.name, l.entity_in AS kind, ARRAY(SELECT f.entity_out FROM mench.active_links f WHERE f.entity_in = u.id AND f.entity_type = :follow AND f.entity_out IS NOT NULL AND ${LIVE('f')} ORDER BY f.id) AS spaces`, '(SELECT max(e.id) FROM mench.active_links e WHERE e.entity_in = u.id) DESC NULLS LAST, u.id');
   const held = await under(run, found.map(u => N(u.id)));
   for (const u of found) { const m = { entity: { id: N(u.id), handle: u.handle, name: u.name || u.handle }, ...held.get(N(u.id)) };
     if (N(u.kind) === kinds[0]) out.site = out.site || m; else for (const t of (u.spaces || []).map(N)) if (!out.spaces.has(t)) out.spaces.set(t, { ...m, space: t }); }

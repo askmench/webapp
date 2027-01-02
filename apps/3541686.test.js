@@ -18,7 +18,7 @@ const mench$ = ({ threads, homes = {}, guests = {}, views = [], writes = [], nam
   if (/SELECT id, handle, coalesce/.test(sql) && args[0].some(id => names[id])) return args[0].filter(id => names[id]).map(id => ({ id, handle: names[id], name: names[id], cover: '' }));
   const kindOf = t => t.kind || 50, of = ids => threads.filter(t => ids.map(Number).includes(t.id)), about = t => [[t.home, 53], [t.guest, 55], ...(t.stays || []).map(id => [id, 54]), ...(t.ways || []).map(id => [id, null])].filter(x => x[0]);
   if (/ AS kind,/.test(sql)) return threads.map(t => ({ intent: t.id, kind: kindOf(t), source: t.by || 7, began: t.old ? null : '1.1', act: t.last + ':0', done: !!t.done }));
-  if (/ AS thing /.test(sql)) return of(args[0]).flatMap(t => about(t).map(([u, thing]) => ({ intent: t.id, u, thing })));
+  if (/ AS thing /.test(sql)) return of(args[1]).flatMap(t => about(t).map(([u, thing]) => ({ intent: t.id, u, thing })));
   if (/DISTINCT ON \(l\.intent_in, l\.entity_out, l\.entity_creator\)/.test(sql)) return of(args[0]).flatMap(t => (t.said$ || []).map(([list, creator, value, whom = creator], i) => ({ id: t.id * 10 + i, intent: t.id, list, creator, whom, value })));
   if (/ AS list, l\.num, l\.value /.test(sql)) return of(args[0]).flatMap(t => [...(t.came || []).map(u => ({ intent: t.id, u, list: 800, num: 1 })), ...(t.gone ? [{ intent: t.id, u: 62, value: String(t.gone) }] : [])]);
   if (/ AS "to"/.test(sql)) return views.map(v => ({ id: v.id, hashtag: 'V' + v.id, creator: v.creator || 1, body: [v.name, '', '@99', ...(v.lines || [])].join('\n'), to: v.to || [v.creator || 1] }));

@@ -127,7 +127,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
   // whom it is about, for whoever may ask: { u, own }
   async function subject(me, ref) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    const s = String(ref ?? '').trim().replace(/^@/, ''), [u] = await q(`SELECT id, version, handle, name, cover, entity_creator AS creator FROM mench.active_entities WHERE ${!s || /^\d{1,18}$/.test(s) ? 'id = $1' : 'lower(handle) = lower($1)'} ORDER BY id LIMIT 1`, [s || me.id]);
+    const s = String(ref ?? '').trim().replace(/^@/, ''), [u] = await mench.entities(q, { if: !s || /^\d{1,18}$/.test(s) ? 'id = :id' : 'lower(handle) = lower(:id)', given: { id: s || me.id } }, 'id, version, handle, name, cover, entity_creator AS creator', 'id', 1);
     if (!u) throw new Say(Sx('SayThereIsNoSuchMember', "There is no such {member}"));
     const own = N(u.id) === N(me.id);
     if (!own && !may(me, ACTION)) throw new pub.Refuse(refused());

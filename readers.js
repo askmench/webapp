@@ -121,7 +121,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', rea
     if (says && !(parsed.refs.some(r => r.as && LIMITS.includes(N(r.as.id)) && p.byId.has(at(r))) && !spaces.farOf(parsed.refs.map(at)))) return [];
     const to = [...new Set(parsed.refs.filter(r => r.sign === '#' && !r.creates && r.node && r.as && ANSWERS.includes(N(r.as.id))).map(r => N(r.node.id)))].slice(0, 20);
     if (!to.length) return [];
-    const closed = await run(`SELECT p.id, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND NOT ${OPEN.replace('$L', '$2')} AND (p.entity_creator = $3 OR $4 OR ${GRANTED('p', '$3', me.id)}) ORDER BY p.id`, [to, LIMITS, me.id, await opens(me)]);
+    const closed = await mench.intents(run, { id: to, if: `NOT ${OPEN.replace('$L', ':limits')} AND (p.entity_creator = :me OR :x OR ${GRANTED('p', ':me', me.id)})`, given: { limits: LIMITS, me: me.id, x: await opens(me) } }, 'p.id, p.entity_creator AS creator', 'p.id');
     const out = new Map();
     for (const c of closed) for (const x of await of(c, me, run)) if ((x.stop || !says) && !out.has(x.line.toLowerCase())) out.set(x.line.toLowerCase(), x);
     return [...out.values()];
@@ -139,7 +139,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', rea
   /** The same, for the window of a reply to the intent of this hashtag: the lines, and whom they name. Empty for an open intent,
       for a visitor, and for an intent that is not open to them. */
   async function to(tag, me) {
-    const [p] = me ? await q(`SELECT p.id, p.entity_creator AS creator FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1) AND (p.entity_creator = $2 OR $3 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$2', me.id)})`, [String(tag || '').replace(/^#/, ''), me.id, await opens(me), LIMITS]) : [];
+    const [p] = me ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), if: `(p.entity_creator = :me OR :x OR ${OPEN.replace('$L', ':limits')} OR ${GRANTED('p', ':me', me.id)})`, given: { limits: LIMITS, me: me.id, x: await opens(me) } }, 'p.id, p.entity_creator AS creator') : [];
     const all = p ? await of(p, me) : [], kept = all.filter(x => !x.stop), stop = all.find(x => x.stop);
     return { ok: true, id: p ? N(p.id) : 0, lines: kept.map(x => x.line), names: kept.map(x => x.name), n: await count(all, me) || undefined, stop: stop ? stop.line : undefined };      // (stop: what is added as it is published, where it goes no further than its space; the window counts by it)
   }
@@ -204,7 +204,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT = () => 'false', rea
   }
   async function readBy(them, ids, run) {
     const want = [...new Set(ids.map(N).filter(Boolean))]; if (!want.length) return new Set();
-    const may = new Set((await run(`SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND ${OPEN.replace('$L', '$2')}`, [want, LIMITS])).map(r => N(r.id))); let rest = want.filter(id => !may.has(id));
+    const may = new Set((await mench.intents(run, { id: want, if: OPEN.replace('$L', ':limits'), given: { limits: LIMITS } }, 'p.id')).map(r => N(r.id))); let rest = want.filter(id => !may.has(id));
     if (them.open || !rest.length || !(them.who || []).length) return may;
     // reader after reader, each with one question (whom a reader stands with is worked out once for a question: spaces.js), until no intent is left
     const each = async who => { for (const w of who) { if (!rest.length) break; await spaces.ready(w); rest = (await mench.intents(run, { id: rest, if: `(p.entity_creator = :w OR ${GRANTED('p', ':w', w)})`, given: { w } }, 'p.id')).map(r => N(r.id)); } for (const id of rest) may.add(id); return may; };

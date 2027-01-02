@@ -90,9 +90,7 @@ module.exports = ({ q, pool, born, Say = Error, Refuse = Error, said = null }) =
   /** @param {number[]} ids */
   async function heard(ids) {
     const k = await at(), out = new Map(); if (!ids.length || !k.is || !k.yes || !k.no) return out;
-    for (const r of await q(`SELECT p.id, u.id AS who, u.handle, u.name, s.entity_out AS say, s.value AS words, i.time FROM mench.active_links m JOIN mench.active_intents p ON p.id = m.intent_in JOIN mench.active_links w ON w.intent_in = p.id AND w.entity_type = ${INCLUDES_ANY} AND w.entity_out IS NULL AND w.intent_out IS NULL JOIN mench.active_entities u ON u.id = w.entity_in
-        LEFT JOIN mench.active_links s ON s.intent_in = p.id AND s.entity_in = u.id AND ${onLists('s', '$3::bigint[]')} LEFT JOIN mench.interactions i ON i.id = s.id
-      WHERE m.entity_in = $1 AND ${bare('m')} AND p.id = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $4 AND ${bare('t')}) ORDER BY p.id, s.id`, [k.is, ids.map(N), [k.yes, k.no], k.todo])) {
+    for (const r of await mench.links(q, { with: { p: 'intent_in', l2: { on: { intent_in: 'p.id' }, entity_type: INCLUDES_ANY, entity_out: mench.NONE, intent_out: mench.NONE }, u: 'l2.entity_in', 'l3?': { on: { intent_in: 'p.id', entity_in: 'u.id' }, if: onLists('l3', ':x::bigint[]') }, 'c?': 'l3.id' }, entity_in: k.is, 'p.id': ids.map(N), if: `${bare('l')} AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND ${bare('t')})`, given: { x: [k.yes, k.no], todo: k.todo } }, 'p.id, u.id AS who, u.handle, u.name, l3.entity_out AS say, l3.value AS words, c.time', 'p.id, l3.id')) {
       const list = out.get(N(r.id)) || out.set(N(r.id), []).get(N(r.id)), x = { id: N(r.who), handle: r.handle, name: r.name || r.handle, say: !r.say ? '' : N(r.say) === k.yes ? 'yes' : 'no', words: r.words || undefined, at: r.time || undefined }, had = list.findIndex(y => y.id === x.id);
       if (had < 0) list.push(x); else list[had] = x; }      // (of two, the newer one holds)
     return out;

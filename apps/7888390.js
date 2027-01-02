@@ -59,8 +59,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
       Null where the intent is no plan written for this member @param {any} me @param {number} id */
   async function read(me, id) {
     const t = await at(); if (!t.job || !t.now || !me || !me.id) return null;
-    const [p] = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, r.intent_out AS asked, o.hashtag AS question FROM mench.active_intents p JOIN mench.active_links r ON r.intent_in = p.id AND r.entity_type = ${REPLY} AND ${ONE('r')} JOIN mench.active_intents o ON o.id = r.intent_out AND o.entity_creator = ${N(me.id)}
-      WHERE p.id = $1 AND p.body IS NOT NULL AND ${PLAN('p', t, me)} ORDER BY r.id LIMIT 1`, [N(id)]);
+    const [p] = await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_type: REPLY, if: ONE('l') }, p2: { on: { id: 'l.intent_out' }, entity_creator: N(me.id) } }, id: N(id), body: mench.SOME, if: PLAN('p', t, me) }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, l.intent_out AS asked, p2.hashtag AS question', 'l.id', 1);
     if (!p || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) return null;
     const [w] = await writersOf([N(p.creator)], await apps()); if (!w) return null;
     const led = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, entity_type: NEXT, 'p.body': mench.SOME, if: ONE('l'), given: { step: t.step } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :step AND k.entity_out IS NULL AND k.intent_out IS NULL) AS step', listOrder.LEADS('l'));

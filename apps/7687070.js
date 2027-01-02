@@ -220,7 +220,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const p = await spaces.now(), t = spaces.find(p, body.space), how = await spaces.of(me), lent = { decide: APPROVES, make: MAKES, paid: MAKES }[what];
     if (!t || !(how.runs.has(t.id) || (lent && inside(me, lent, how, t.id)))) throw new Refuse(!t || !how.opens.has(t.id) ? Sx('SayOnlyWhoeverRunsThisSpaceAndMembersWhoWereGiv0kmd', "Only whoever runs this {space}, and {members} who were given it, see its {payroll}") : lent ? no(t.name) : Sx('SayOnlyWhoeverRunsTheSpaceDoesThis', "Only whoever runs the {space} does this"));
     // what a field says of a person for this project
-    const removeAll = async (run, field, who) => { for (const l of await run(`SELECT l.id FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 AND l.num = $3 ORDER BY l.id`, [field, who, t.id])) await mench.takeBack(run, site.id, me.id, N(l.id)); };
+    const removeAll = async (run, field, who) => { for (const l of await mench.links(run, { entity_out: who, num: t.id, if: saysOf('l', ':field'), given: { field } }, 'l.id', 'l.id')) await mench.takeBack(run, site.id, me.id, N(l.id)); };
     const link = async (run, field, value, who) => mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: who, num: t.id, value });
     const person = async () => { const h = low(body.person), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); return { id: N(u.id), handle: u.handle, name: u.name }; };
     if (what === 'staff') return staffAct(site, me, k, t, await person(), body, removeAll, link);

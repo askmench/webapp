@@ -230,7 +230,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   const mineIds = async (me, run = q) => (await importsOf(me, run)).map(x => x.id);
   // the intent that holds one conversation of the member's, and the intents it leads to in order
   async function rootOf(run, me, mine, kind, blind) {
-    const [r] = mine.length ? await run(`SELECT l.intent_in AS intent, l.entity_in AS imp, l.value FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = ANY($1::bigint[]) AND ${MARKED('l', KINDS[kind], '$2')} AND l.entity_creator = $3 AND p.entity_creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1`, [mine, [blind], me.id]) : [];
+    const [r] = mine.length ? await mench.links(run, { with: { p: 'intent_in' }, entity_in: mine, entity_creator: me.id, 'p.entity_creator': me.id, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: MARKED('l', KINDS[kind], ':x'), given: { x: [blind] } }, 'l.intent_in AS intent, l.entity_in AS imp, l.value', 'l.id', 1) : [];
     if (!r) return null;
     const leads = (await mench.links(run, { intent_in: r.intent, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_out', listOrder.LEADS(''))).map(x => N(x.intent_out));
     return { intent: N(r.intent), imp: N(r.imp), mark: String(r.value), leads };
@@ -249,8 +249,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     if (body.lines) { const K = await keys(), mine = await mineIds(me), all = []; for (const kind of LISTS) all.push(...(await listsOf(q, me, mine, K, p.key, kind)).lists); return { ok: true, lines: [...await linesOf(q, all)], left: await leftToday(me) }; }
     const kind = KINDS[body.kind] ? body.kind : 'chat', ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, MOST.ids).map(x => String(x).slice(0, 300)), K = await keys(), mine = await mineIds(me);
     const by = new Map(ids.map(id => [blindOf(K, me, p.key, kind, id), id])), out = {};
-    if (by.size && mine.length) for (const r of await q(`SELECT ${BLIND('l.value')} AS blind, (SELECT count(*) FROM mench.active_links n WHERE n.intent_in = l.intent_in AND n.entity_type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL)::int AS n
-        FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND ${MARKED('l', KINDS[kind], '$2')} AND l.entity_creator = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL`, [mine, [...by.keys()], me.id, NEXT]))
+    if (by.size && mine.length) for (const r of await mench.links(q, { entity_in: mine, entity_creator: me.id, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: MARKED('l', KINDS[kind], ':x'), given: { x: [...by.keys()], ext: NEXT } }, `${BLIND('l.value')} AS blind, (SELECT count(*) FROM mench.active_links n WHERE n.intent_in = l.intent_in AND n.entity_type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL)::int AS n`))
       if (by.has(r.blind)) out[by.get(r.blind)] = Math.max(out[by.get(r.blind)] || 0, r.n);
     return { ok: true, have: out, left: await leftToday(me) };
   }
@@ -419,8 +418,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
             SELECT b.id, b.body, b.entity_creator AS creator, (SELECT time FROM mench.interactions c WHERE c.id = b.id) AS at FROM mench.active_intents b WHERE b.id IN (SELECT id FROM t) AND b.body IS NOT NULL ORDER BY b.id LIMIT 400`, [r.id, REPLY]);
         const kept = await open(under.filter(x => ids.has(N(x.creator)) || N(x.creator) === me.id), me);      // what somebody else wrote under it is theirs, and is left out
         const ideas = new Map();
-        const led = kept.length ? await open(await q(`SELECT l.intent_in AS up, b.id, b.body, b.entity_creator AS creator FROM mench.active_links l JOIN mench.active_intents b ON b.id = l.intent_out JOIN mench.active_intents a ON a.id = l.intent_in AND a.entity_creator = b.entity_creator
-            WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND b.body IS NOT NULL ORDER BY l.intent_in, ${listOrder.LEADS('l')}`, [kept.filter(x => ids.has(N(x.creator))).map(x => x.id), NEXT]), me) : [];
+        const led = kept.length ? await open(await mench.links(q, { with: { p: 'intent_out', p2: { on: { id: 'intent_in', entity_creator: 'p.entity_creator' } } }, intent_in: kept.filter(x => ids.has(N(x.creator))).map(x => x.id), entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME }, 'l.intent_in AS up, p.id, p.body, p.entity_creator AS creator', `l.intent_in, ${listOrder.LEADS('l')}`), me) : [];
         const more = await said(led.map(x => x.body), false);
         led.forEach((x, i) => { if (more[i]) { if (!ideas.has(String(x.up))) ideas.set(String(x.up), []); ideas.get(String(x.up)).push(more[i]); } });
         const mineWords = await said(kept.filter(x => N(x.creator) === me.id).map(x => x.body), true), theirs = await said(kept.filter(x => N(x.creator) !== me.id).map(x => x.body), false);
@@ -443,9 +441,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
   async function conversation(site, me, tag) {
     mayUse(me);
     const list = await importsOf(me), name = String(tag || '').replace(/^#/, '');
-    const [p] = list.length && /^[A-Za-z0-9]{1,55}$/.test(name) ? await q(`SELECT p.id, p.hashtag, p.body, i.entity_in AS imp, i.value FROM mench.active_intents p
-        JOIN mench.active_links i ON i.intent_in = p.id AND i.entity_in = ANY($2::bigint[]) AND i.entity_creator = $3 AND i.entity_out IS NULL AND i.intent_out IS NULL AND ${MARK.at('i.value', 'c', 'd')}
-      WHERE lower(p.hashtag) = lower($1) AND p.entity_creator = $3 AND p.body IS NOT NULL ORDER BY i.id LIMIT 1`, [name, list.map(x => x.id), me.id]) : [];
+    const [p] = list.length && /^[A-Za-z0-9]{1,55}$/.test(name) ? await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_in: list.map(x => x.id), entity_creator: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: MARK.at('l.value', 'c', 'd') } }, named: name, entity_creator: me.id, body: mench.SOME }, 'p.id, p.hashtag, p.body, l.entity_in AS imp, l.value', 'l.id', 1) : [];
     if (!p) throw new Say(Sx('SayThatIsNotAConversationYouBroughtIn', "That is not {a conversation} you brought in"));
     const m = markRead(p.value) || { kind: 'c', at: 0 }, imp = list.find(x => x.id === N(p.imp)), prov = imp ? await provider(me, imp.provider) : null;
     const apps = await ai.apps().catch(() => []), isAi = new Set(apps.map(a => N(a.id))), names = new Map(apps.map(a => [N(a.id), a.name]));

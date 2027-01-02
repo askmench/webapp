@@ -151,7 +151,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.active_links m JOIN mench.active_links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.entity_type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
+    const rows = await mench.links(q, { with: { l2: { on: { intent_in: 'intent_in' }, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: INCLUDES_ANY } }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE }, 'DISTINCT l2.entity_in AS company');
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;

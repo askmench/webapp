@@ -124,7 +124,7 @@ test('an intent names no intent that is not open to its writer, by its hashtag, 
   await assert.rejects(social([{ id: 5, handle: null }]).guard(me, 'Look at **#OurPrices**'), /#OurPrices is not open to you/, 'and by the name it was named by, never by the one it goes by now');
   await assert.rejects(social([{ id: 6, handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
   await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];
-  assert.deepStrictEqual([args[1], args[4]], [[6, 5], 77]); assert.match(sql, /p\.entity_creator = \$1 OR OPEN\(\$4\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$5/, 'what the intent names already stays');
+  assert.deepStrictEqual([args[1], args[4]], [[6, 5], 77]); assert.match(sql, /p\.entity_creator = \$3 OR OPEN\(\$4\) OR GRANTED\(p,\$3\)/); assert.match(sql, /had\.intent_in = \$5/, 'what the intent names already stays');
   const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
 });
 test('a list that asks who may read an intent names it for that reader, so whoever may open it sees what it is', () => {

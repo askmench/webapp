@@ -47,7 +47,7 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const q = async (sql, args) => {
     if (/SELECT DISTINCT entity_in FROM mench\.active_links l WHERE l\.intent_in = \$1/.test(sql)) return /@TripDesk/i.test(intents.get(args[0]).body) ? [{ entity_in: CONN.id }] : [];
     if (/SELECT DISTINCT p\.id, p\.entity_creator AS creator FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
-    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return args[1].includes(CONN.id) && args[3] === CONN.creator ? [{ id: CONN.id }] : [];
+    if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return args[2].includes(CONN.id) && args[0] === CONN.creator ? [{ id: CONN.id }] : [];
     if (/SELECT p\.id, p\.hashtag, p\.body, p\.entity_creator AS creator FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(args[0]); return p ? [{ ...p }] : []; }
     const wrote = writes(sql, args, c => { if (c.replaces) { const l = links.find(x => x.id === Number(c.replaces)); if (l) l.gone = true; return ++nextId; } links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), standing = () => links.filter(l => !l.gone && fits(sql, args)(l)); if (wrote) return wrote;
     if (/^SELECT id FROM mench\.active_links l WHERE /.test(sql)) return standing();

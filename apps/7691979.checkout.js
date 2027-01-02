@@ -273,7 +273,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   async function sleptIn(b, elsewhere, zone, nowAt, by) {
     if (!begun(b, nowAt, by)) return false;
     const E = await idsOf(q, ['PMSReservationStatus', 'Listings']), lists = [b.taken === false && E.pmsreservationstatus, elsewhere && E.listings].map(N).filter(Boolean), bare = l => `${l}.entity_type = ${INCLUDE} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
-    const said = await q(`SELECT max(c.time) AS at FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
+    const said = await mench.links(q, { with: { c: 'id', l2: { on: { entity_out: 'entity_in' }, entity_in: lists, if: bare('l2') } }, entity_out: b.id, if: bare('l'), by: 'l2.entity_in' }, 'max(c.time) AS at');
     return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at, by);
   }
 

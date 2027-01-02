@@ -25,7 +25,7 @@ module.exports = ({ q, idsOf }) => {
     return { found: !!list, reading: of(ids.pointsdiscovering), written: of(ids.pointsdiscovered) };
   });
   // how often the intents of a member were gone through by others: of a writer whose intents are read a great deal it takes a moment, so the last count is given while it is made anew
-  const gone = id => made('how often the intents of ' + id + ' were gone through', async () => Number((await q(`SELECT count(DISTINCT (l.entity_in, l.intent_in)) AS n FROM mench.active_intents p JOIN mench.active_links l ON l.intent_in = p.id AND l.entity_type = ANY($2) WHERE p.entity_creator = $1 AND p.stats ?| $3::text[] AND l.entity_in <> $1`, [id, GONE, GONE.map(String)]))[0].n), { of: [id], behind: true });
+  const gone = id => made('how often the intents of ' + id + ' were gone through', async () => Number((await mench.intents(q, { with: { l: { on: { intent_in: 'id' }, entity_type: GONE } }, entity_creator: id, 'l.entity_in': { not: id }, if: 'p.stats ?| :x::text[]', given: { x: GONE.map(String) } }, 'count(DISTINCT (l.entity_in, l.intent_in)) AS n'))[0].n), { of: [id], behind: true });
   // One member's: { points, reading, written }, the last two saying how many of them each side earned
   async function of(id) {
     const w = await worthNow(); if (!w.found) return null;

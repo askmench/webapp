@@ -170,11 +170,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     // the reasons written on the old intents and taken back with them
     const reasons = await mench.interactions(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.interactions v WHERE v.entity_type = :removal AND v.replaces = c.id)', given: { list: [reason], removal: REMOVAL } }, 'c.id, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
     // the suggested tasks that answered them: still there, and answering nothing live
-    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.entity_domain AS domain, p.entity_creator AS creator, p.body FROM mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in AND p.body IS NOT NULL
-      WHERE c.entity_type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id)
-        AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = c.intent_in AND a.entity_type = $1 AND a.intent_out IS NOT NULL)
-      ORDER BY c.intent_in, c.id DESC`, [REPLY, olds, marker]) : [];
+    const tasks = marker ? await mench.interactions(q, { with: { p: { on: { id: 'intent_in' }, body: mench.SOME } }, entity_type: REPLY, intent_out: olds, intent_in: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = c.intent_in AND m.entity_in = :marker AND m.entity_out IS NULL AND m.intent_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = c.intent_in AND a.entity_type = :reply AND a.intent_out IS NOT NULL)', given: { marker, reply: REPLY } }, 'DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.entity_domain AS domain, p.entity_creator AS creator, p.body', 'c.intent_in, c.id DESC') : [];
     const done = new Set();
     for (const r of reasons) {
       const intent = to.get(N(r.intent_in)); if (!intent) continue;

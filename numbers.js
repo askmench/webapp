@@ -73,8 +73,7 @@ async function ask(q) {
     const laid = (process.env.MENCH_DEV && heldOf().get(h)) || [], ids = laid.length ? await born.idsOf(q, laid.map(x => x.born)) : {}; of.set(h, laid.filter(x => ids[x.born]).map(x => ({ ...x, id: N(ids[x.born]) }))); if (!(of.get(h) || []).length) missing.push(lists.get(h) || h);
   }
   // (its list is asked for too: that is how the memory knows that a change of one of its lines is a change of this)
-  const rows = list ? await q(`SELECT l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value FROM mench.active_links g JOIN mench.active_links l ON l.entity_in = g.entity_out JOIN mench.active_entities u ON u.id = l.entity_out
-    WHERE g.entity_in = $1 AND g.entity_type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [list]) : [];
+  const rows = list ? await mench.links(q, { with: { l2: { on: { entity_in: 'entity_out' } }, u: 'l2.entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true, 'l2.entity_type': INCLUDE, 'l2.alone': true }, `l2.entity_in AS list, l2.entity_out AS id, ${born.BORN('u')} AS born, l2.value`, 'l2.id') : [];
   for (const r of rows) { const n = readOf(r.value); if (n !== null) now.set(low(r.born), n); }
   const without = [...asked.keys()].filter(h => !now.has(h));
   if (without.length) {                                        // the last Mench ever had for one that has none today

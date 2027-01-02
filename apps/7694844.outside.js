@@ -12,6 +12,7 @@
 // here by fixed rules (a .docx is a few texts in a zip). A PDF is made by the reader's own browser, which has the letters of
 // every language where this server has none: the page is laid out for paper, and the button opens the browser's own window.
 'use strict';
+const mench = require('../interactions');
 const crypto = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const colors = require('./7888518');
@@ -155,14 +156,13 @@ module.exports = ({ q, sign, list }) => {
   // the copy an address opens, while its link stands and the copy is its member's still: { intent, by, since }, or null
   async function open(token) {
     const id = await linkOf(token), t = id ? await list() : 0; if (!t) return null;
-    const [r] = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out JOIN mench.active_entities u ON u.id = p.entity_creator JOIN mench.interactions c ON c.id = l.id
-      WHERE l.id = $1 AND ${onList('l', '$2')} AND l.entity_in = l.entity_creator AND l.entity_creator = p.entity_creator AND p.body IS NOT NULL`, [id, t]);
+    const [r] = await mench.links(q, { with: { p: 'intent_out', u: 'p.entity_creator', c: 'id' }, id, 'p.body': mench.SOME, if: `${onList('l', ':t')} AND l.entity_in = l.entity_creator AND l.entity_creator = p.entity_creator`, given: { t } }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, coalesce(nullif(u.name, ''), u.handle) AS name, c.time`);
     return r ? { intent: { id: N(r.id), hashtag: r.hashtag, body: r.body, creator: N(r.creator), version: r.version }, by: r.name, since: r.time } : null;
   }
   // the links that stand at these copies: Map(copy → its address' last part)
   async function standing(me, intents) {
     const t = await list(), out = new Map(); if (!t || !intents.length) return out;
-    for (const r of await q(`SELECT l.id, l.intent_out FROM mench.active_links l WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.entity_creator = $2 AND l.intent_out = ANY($3::bigint[]) ORDER BY l.id`, [t, me.id, intents])) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
+    for (const r of await mench.links(q, { entity_in: me.id, entity_creator: me.id, intent_out: intents, if: onList('l', ':t'), given: { t } }, 'l.id, l.intent_out', 'l.id')) out.set(N(r.intent_out), { id: N(r.id), token: await tokenOf(r.id) });
     return out;
   }
   return { open, tokenOf, standing };

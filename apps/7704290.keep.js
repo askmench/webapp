@@ -80,8 +80,7 @@ module.exports = ({ q, pool, pub, born, Say, Refuse, said, made, homes, brings, 
   /** Those of these projects whose people work on a home, by the tasks there that name it: [ids] @param {{ all: { id: any }[] }[]} its @param {number[]} among */
   async function working(its, among) {
     const t = await brings(), { todo } = await ids(), bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`; if (!its.length || !among.length || !todo) return [];
-    return (await q(`SELECT DISTINCT s.entity_in AS id FROM mench.active_links h JOIN mench.active_links k ON k.intent_in = h.intent_in AND k.entity_in = $2 AND k.entity_type = ${MENTION} AND ${bare('k')} JOIN mench.active_links s ON s.intent_in = h.intent_in AND s.entity_in = ANY($3::bigint[]) AND s.entity_type = ANY($4::bigint[]) AND ${bare('s')}
-      WHERE h.entity_in = ANY($1::bigint[]) AND h.entity_type = ${MENTION} AND h.intent_in IS NOT NULL AND ${bare('h')}`, [its.flatMap(x => x.all.map(y => N(y.id))), todo, among, [...t.about, ...t.kept]])).map(r => N(r.id)).sort((a, b) => among.indexOf(a) - among.indexOf(b));
+    return (await mench.links(q, { with: { l2: { on: { intent_in: 'intent_in' }, entity_in: todo, entity_type: MENTION, if: bare('l2') }, l3: { on: { intent_in: 'intent_in' }, entity_in: among, entity_type: [...t.about, ...t.kept], if: bare('l3') } }, entity_in: its.flatMap(x => x.all.map(y => N(y.id))), entity_type: MENTION, intent_in: mench.SOME, if: bare('l') }, 'DISTINCT l3.entity_in AS id')).map(r => N(r.id)).sort((a, b) => among.indexOf(a) - among.indexOf(b));
   }
   // whether everybody in a project reads an intent already
   const readBy = async (me, space, id) => (await readers.tells(await readers.everyone({ by: N(me.id), limits: INCLUDES_ANY + ':' + space + ':' }), [id])).has(id);

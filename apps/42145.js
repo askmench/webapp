@@ -60,9 +60,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // `site` is the site being visited: the profiles pinned to that site come first, and open. `only`: one of its profiles alone, by its number
   async function of(run, me, u, site, only = 0) {
     const id = N(u.id), out = { profiles: [], count: 0 };
-    const dyn = await run(`SELECT DISTINCT ON (d.entity_out) d.entity_out AS id, x.handle, x.name FROM mench.active_links m
-        JOIN mench.active_links d ON d.entity_in = $2 AND d.entity_out = m.entity_in AND d.entity_type = ANY($3) AND ${LIVE('d')} JOIN mench.active_entities x ON x.id = d.entity_out
-      WHERE m.entity_out = $1 AND m.entity_type = ANY($3) AND ${LIVE('m')}`, [id, DYNAMIC_ENTITIES, PLACED]);
+    const dyn = await mench.links(run, { with: { l2: { on: { entity_out: 'entity_in' }, entity_in: DYNAMIC_ENTITIES, entity_type: PLACED, alone: true }, u: 'l2.entity_out' }, entity_out: id, entity_type: PLACED, alone: true }, 'DISTINCT ON (l2.entity_out) l2.entity_out AS id, u.handle, u.name');
     const universal = only ? [] : (await mench.links(run, { entity_in: UNIVERSAL, entity_type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id));
     if (!dyn.length && !universal.length) return out;
     const dynOf = new Map(dyn.map(d => [N(d.id), d]));
@@ -260,12 +258,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // fields with their data types, and the fields that are not shown because Mench gives them no data type this code asks for.
   async function survey() {
     const kinds = (await mench.links(q, { entity_in: [DATA_TYPES, ALL_TYPES, CHOICE_TYPES], entity_type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)).filter(t => t !== DATA_TYPES && t !== CHOICE_TYPES);
-    const rows = await q(`SELECT pu.handle AS profile, cu.handle, c.entity_out AS id,
-        EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $2 AND d.entity_out = c.entity_out AND d.entity_type = ANY($4) AND ${LIVE('d')}) AS dynamic,
-        EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = $3 AND s.entity_out = c.entity_out AND s.entity_type = ANY($4) AND ${LIVE('s')}) AS field,
-        (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.active_links t JOIN mench.active_entities tu ON tu.id = t.entity_in WHERE t.entity_out = c.entity_out AND t.entity_in = ANY($5::bigint[]) AND t.entity_type = ANY($4) AND ${LIVE('t')}) AS types
-      FROM mench.active_links p JOIN mench.active_entities pu ON pu.id = p.entity_out JOIN mench.active_links c ON c.entity_in = p.entity_out AND c.entity_type = ANY($4) AND ${LIVE('c')} JOIN mench.active_entities cu ON cu.id = c.entity_out
-      WHERE p.entity_in = $1 AND p.entity_type = ANY($4) AND ${LIVE('p')} ORDER BY ${listOrder.UNDER('p')}, ${listOrder.UNDER('c')}`, [PROFILES, DYNAMIC_ENTITIES, FIELDS, PLACED, kinds]);
+    const rows = await mench.links(q, { with: { u: 'entity_out', l2: { on: { entity_in: 'entity_out' }, entity_type: PLACED, alone: true }, u2: 'l2.entity_out' }, entity_in: PROFILES, entity_type: PLACED, alone: true, given: { dynamic_entities: DYNAMIC_ENTITIES, placed: PLACED, fields: FIELDS, kinds } }, `u.handle AS profile, u2.handle, l2.entity_out AS id, EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = :dynamic_entities AND d.entity_out = l2.entity_out AND d.entity_type = ANY(:placed) AND ${LIVE('d')}) AS dynamic, EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = :fields AND s.entity_out = l2.entity_out AND s.entity_type = ANY(:placed) AND ${LIVE('s')}) AS field, (SELECT string_agg(tu.handle || ':' || t.entity_in, '+' ORDER BY t.id) FROM mench.active_links t JOIN mench.active_entities tu ON tu.id = t.entity_in WHERE t.entity_out = l2.entity_out AND t.entity_in = ANY(:kinds::bigint[]) AND t.entity_type = ANY(:placed) AND ${LIVE('t')}) AS types`, `${listOrder.UNDER('l')}, ${listOrder.UNDER('l2')}`);
     const by = new Map(), menuOf = await menuTypes();
     for (const r of rows) { const e = by.get(r.profile) || { entities: [], fields: [], out: [] }; by.set(r.profile, e);
       if (r.dynamic) { e.entities.push('@' + r.handle); continue; }

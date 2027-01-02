@@ -139,7 +139,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const at = await born.idsOf(q, [SKILL, UPDATES, TRADE, 'ConnectorGroups', 'AIApps', 'apps']), id = h => [N(at[h.toLowerCase()])].filter(Boolean), under = async list => (list.length ? ids(await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')) : []);
     const ours = new Set(await under(id('apps'))), trade = new Set(); let front = own ? await under(id(TRADE)) : []; for (let d = 0; d < DEEP && front.length; d++) { front.forEach(x => trade.add(x)); front = (await under(front)).filter(x => !trade.has(x)); }
     const others = (await under([...await under(id('ConnectorGroups')), ...id('AIApps')])).filter(x => !ours.has(x) && !trade.has(x)), says = (a, list) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_in = ANY(${list}::bigint[]) AND ${names(a)})`;
-    return ids(await q(`SELECT p.id FROM mench.active_intents p WHERE p.entity_creator = $1 AND ${says('l', '$2')} AND NOT ${says('n', '$3')} AND NOT (${says('s', '$4')} AND ${says('o', '$5')})`, [HOME, keep, id(UPDATES), id(SKILL), others]));
+    return ids(await mench.intents(q, { entity_creator: HOME, if: `${says('l', ':keep')} AND NOT ${says('n', ':x')} AND NOT (${says('s', ':x2')} AND ${says('o', ':others')})`, given: { keep, x: id(UPDATES), x2: id(SKILL), others } }, 'p.id'));
   }
   // The basic entities and the interactions that carry them. `taken`: the sites that come too, by number: every one Mench gives a domain (a fork made inside this database, below), or the one the file was asked for with,
   // which brings what is its own (`own`). Without any, a fork starts with the home site alone.
@@ -183,8 +183,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     // (the agents everybody may ask stand in a group, and each group comes whole. What a member made for themselves stands in none)
     const groups = (await placed('entity_in', [called$(AGENTS)])).map(r => S$(r.id)), agents = (await placed('entity_in', groups)).map(r => S$(r.id)), whole = id => WHOLE.test(born$.get(id)) || groups.includes(id);
     // the left menu of a site that goes along is a list of its own
-    const menus = own && taken.length ? await q(`SELECT DISTINCT a.entity_out AS id FROM mench.active_links a JOIN mench.active_links b ON b.entity_out = a.entity_out AND b.entity_in = $2 WHERE a.entity_in = ANY($1::bigint[]) AND a.entity_type = $3 AND b.entity_type = $3
-      AND num_nonnulls(a.intent_in, a.intent_out, b.intent_in, b.intent_out) = 0`, [taken, called$(MENU), INCLUDE]) : []; for (const r of menus) keep.add(S$(r.id));
+    const menus = own && taken.length ? await mench.links(q, { with: { l2: { on: { entity_out: 'entity_out' }, entity_in: called$(MENU) } }, entity_in: taken, entity_type: INCLUDE, 'l2.entity_type': INCLUDE, if: 'num_nonnulls(l.intent_in, l.intent_out, l2.intent_in, l2.intent_out) = 0' }, 'DISTINCT l.entity_out AS id') : []; for (const r of menus) keep.add(S$(r.id));
     for (let front = [...keep]; front.length;) {
       const now = new Set(front), got = [...await placed('entity_in', front.filter(whole)), ...versions.filter(r => now.has(S$(r.list)))];
       front = [...new Set(got.map(r => S$(r.id)))].filter(id => !keep.has(id) && !people.has(id) && !theirs.has(id)); front.forEach(id => keep.add(id));

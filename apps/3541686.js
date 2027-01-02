@@ -454,8 +454,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     for (const l of await mench.links(q, { entity_out: about, entity_in: F, entity_creator: trusted, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.value', 'l.id')) f[F.indexOf(N(l.entity_in))] = String(l.value || '');
     const when = v => (v ? Date.parse(/T/.test(v) ? v : v.slice(0, 10) + 'T12:00:00Z') : NaN), from = when(f[0]), to = when(f[1]); if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
     const list = idsOf ? N((await idsOf(q, ['PMSReservationStatus']).catch(() => ({}))).pmsreservationstatus) : 0;
-    const [s] = list ? await q(`SELECT coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_links k ON k.entity_in = $2 AND k.entity_out = l.entity_in AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL JOIN mench.active_entities u ON u.id = l.entity_in
-      WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id + 0 DESC LIMIT 1`, [about, list]) : [];
+    const [s] = list ? await mench.links(q, { with: { l2: { on: { entity_out: 'entity_in' }, entity_in: list, entity_type: INCLUDE, alone: true }, u: 'entity_in' }, entity_out: about, entity_type: INCLUDE, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id + 0 DESC', 1) : [];
     await bookings.read(q); return { in: new Date(from).toISOString(), out: new Date(to).toISOString(), guests: N(f[2]) || undefined, sure: !!s && bookings.wasSure(s.name) };
   }
   // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in Mench's history. [{ who, at, upto: the second it was read at }]
