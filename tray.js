@@ -337,6 +337,8 @@ module.exports = {
     { intent: 'ConnectWhatYouUse', was: 'How an app is asked can be said in an intent too: #DescribeAConnector.', now: 'How an {app} is asked can be said in {an intent} too, with what it may be told to do once you say yes, and how it tells {Mench} the moment something happens: #DescribeAConnector.' },
     { intent: 'LetWorkRunByItself', was: 'and it runs each time that does.', now: 'and it runs each time that does. A connected {app} starts one too, as it brings in something new or changes something: @WhenAnAppBringsSomethingNew, @WhenAnAppChangesSomething.' },
     { intent: 'LetAnAIModelActForYou', was: 'in PriceLabs a price, in Twilio a text.', now: 'in {PriceLabs} a price, in {Twilio} a text, and in any {app} that {an intent} describes what that {intent} says it can be told to do.' },
+    // Hostaway is the second PMS that can be connected (its description, above)
+    { handle: 'PMSConnectors', was: 'Guesty is the first it can connect.', now: '{Guesty} is the first it can connect, and Hostaway the second.' },
     // the top line is the total payout of the PMS, and every other amount a part of it
     { handle: 'UpcomingAmountsTotalIncome', was: 'Total income', now: 'Total payout' },
     { handle: 'UpcomingAmountsTotalIncome', was: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the', now: 'What the host is paid for the whole stay, its cleaning, its fees and its taxes with it, as the' },
@@ -551,6 +553,211 @@ module.exports = {
       words: 'Each line names a fact and the property Wikidata has for it. Add a line, and that fact is held against Wikidata from the next round on. Take one away, and it is left as it stands.\n\nA number is brought up to date by itself. One thing, several things and an address wait for a yes.\n\na number is @@Population: P1082\n\none is @@ChiefExecutive: P169\none is @@ChairedBy: P488\none is @@DirectedBy: P1037\none is @@Capital: P36\none is @@HomeStadium: P115\none is @@PlaysInLeague: P118\none is @@ConservationStatus: P141\n\nseveral are @@BoardMembers: P3320\n\nan address is @@OfficialSite: P856' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // how Hostaway is asked, what it can be told to do and what it tells (docs/connector.md)
+    { key: 'RunHomesThatAreAtHostaway', by: '', title: 'Run homes that are at Hostaway from here', refs: ['PMSImporter'],
+      words: `Every home comes in with its address, its price and what it says of itself. So do the {reservations} of the last two years and all that are to come, with who stays, the nights that were closed by hand, every {conversation}, every {review} and the people of the account. Hostaway tells of a new {reservation} and a new {message} the moment it comes.
+
+{Messages} answers a {guest} there, by the booking site, by email, by text or by WhatsApp. {Calendar} closes nights and opens them again, a {reservation} is called off in its window, and a {review} is answered once you say yes to the words.
+
+@@ConnectorSpeaksTo @@Hostaway
+@@ConnectorSaidAt https://api.hostaway.com/documentation
+@@ConnectorAddress https://api.hostaway.com/v1
+@@ConnectorToken /accessTokens?grant_type=client_credentials&client_id={{@@PMSAccountID}}&client_secret={{@@PMSAPIKey}}&scope=general
+@@ConnectorAMinute 600
+@@ConnectorQuestion @@PMSAccountID Account ID: on the page where the key is made, above it
+@@ConnectorQuestion @@PMSAPIKey API key: shown once, when it is made
+@@ConnectorTry /listings?limit=1
+@@ConnectorRowID {{@@PMSAccountID}}
+@@ConnectorRowName {{@@PMSAccountID}}
+
+@@ConnectorList @@TeamUsers /users?limit=100&offset={{from}}
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorRowName firstName + lastName
+@@ConnectorEvery 1440
+@@PMSFullName firstName + lastName, email
+@@PMSFirstName firstName
+@@PMSLastName lastName
+@@PMSEmail email
+@@PMSPhone phone
+
+@@ConnectorList @@Listings /listings?limit=100&offset={{from}}
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorRowName internalListingName, name
+@@ConnectorEvery 60
+@@ConnectorOne /listings/{{id}} result
+@@PMSNickname internalListingName, name
+@@PMSTitle externalListingName, name
+@@PMSSummary description
+@@PMSHouseRules houseRules
+@@PMSRoomType roomType
+@@ConnectorMeans entire_home: Entire home/apt, private_room: Private room, shared_room: Shared room
+@@PMSActive specialStatus
+@@ConnectorMeans archived: No
+@@PMSAddress address
+@@PMSStreet street
+@@PMSCity city
+@@PMSState state
+@@PMSPostalCode zipcode
+@@PMSCountry country, countryCode
+@@PMSLatitude lat
+@@PMSLongitude lng
+@@PMSTimezone timeZoneName
+@@PMSAccommodates personCapacity
+@@PMSBedrooms bedroomsNumber
+@@PMSBeds bedsNumber
+@@PMSBathrooms bathroomsNumber
+@@PMSCheckInTime checkInTimeStart
+@@PMSCheckOutTime checkOutTime
+@@PMSBasePrice price
+@@PMSCurrency currencyCode
+@@PMSCleaningFee cleaningFee
+@@PMSSecurityDeposit refundableDamageDeposit
+@@PMSExtraPersonFee priceForExtraPerson
+@@PMSGuestsIncluded guestsIncluded
+@@PMSMinNights minNights
+@@PMSMaxNights maxNights
+@@PMSCancellationPolicy cancellationPolicy
+@@PMSPicture listingImages.0.url, thumbnailUrl
+@@PMSPictures listingImages.url
+@@PMSAirbnbLink airbnbListingUrl
+@@PMSVrboLink vrboListingUrl
+
+@@ConnectorList @@PMSLicenses /listings?limit=100&offset={{from}}
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorEvery 1440
+@@PMSLicenseNumber propertyLicenseNumber
+
+@@ConnectorList @@Guests /reservations?limit=100&departureStartDate={{today-730}}&afterId={{next?}}
+@@ConnectorRows result
+@@ConnectorNext result.-1.id
+@@ConnectorRowID id
+@@ConnectorRowName guestName
+@@ConnectorEvery 360
+@@ConnectorOne /reservations/{{id}} result
+@@PMSFullName guestName, guestFirstName + guestLastName
+@@PMSFirstName guestFirstName
+@@PMSLastName guestLastName
+@@PMSEmail guestEmail
+@@PMSPhone phone
+@@PMSAddress guestAddress
+@@PMSCity guestCity
+@@PMSPostalCode guestZipCode
+@@PMSCountry guestCountry
+@@PMSPicture guestPicture
+
+@@ConnectorList @@Reservations /reservations?limit=100&departureStartDate={{today-730}}&afterId={{next?}}
+@@ConnectorRows result
+@@ConnectorNext result.-1.id
+@@ConnectorRowID id
+@@ConnectorRowName confirmationCode, guestName
+@@ConnectorEvery 60
+@@ConnectorOne /reservations/{{id}} result
+@@PMSConfirmationCode confirmationCode, channelReservationId, id
+@@PMSReservationStatus status
+@@ConnectorMeans new: Confirmed, modified: Confirmed, ownerStay: Confirmed, cancelled: Canceled, pending: Reserved, awaitingPayment: Awaiting Payment, declined: Declined, expired: Expired, inquiry: Inquiry, inquiryPreapproved: Inquiry, inquiryDenied: Declined, inquiryTimedout: Expired, inquiryNotPossible: Declined
+@@Channels channelName
+@@ConnectorMeans airbnbOfficial: Airbnb, bookingcom: Booking.com, homeaway: Vrbo, homeawayical: Vrbo, vrboical: Vrbo, expedia: Expedia, direct: Direct, bookingengine: Direct, wordpress: Direct, tripadvisorical: Tripadvisor, marriott: Marriott, google: Google, customIcal: Manual
+@@PMSSource channelName
+@@PMSGuestName guestName
+@@PMSCheckInDate arrivalDate
+@@PMSCheckOutDate departureDate
+@@PMSNights nights
+@@PMSGuestsCount numberOfGuests
+@@PMSAdults adults
+@@PMSChildren children
+@@PMSInfants infants
+@@PMSPets pets
+@@PMSPlannedArrival checkInTime
+@@PMSPlannedDeparture checkOutTime
+@@PMSBookedAt reservationDate
+@@PMSCanceledAt cancellationDate
+@@PMSCanceledBy cancelledBy
+@@PMSCurrency currency
+@@PMSAccommodationFare airbnbListingBasePrice
+@@PMSCleaningFare cleaningFee, airbnbListingCleaningFee
+@@PMSSubtotal totalPrice - taxAmount
+@@PMSTotalTaxes taxAmount
+@@PMSHostServiceFee channelCommissionAmount, airbnbListingHostFee
+@@PMSHostPayout airbnbExpectedPayoutAmount
+@@PMSBalanceDue remainingBalance
+@@PMSFullyPaid isPaid
+@@ConnectorMeans 1: Yes, 0: No
+@@PMSGuestNotes guestNote
+@@PMSOtherNotes hostNote
+@@Listings listingMapId
+@@Guests id
+
+@@ConnectorList @@PMSBlocks /listings/{{each}}/calendar?startDate={{first}}&endDate={{last}}&includeResources=1
+@@ConnectorEach @@Listings
+@@ConnectorRows result
+@@ConnectorEvery 120
+@@PMSBlockedFrom date
+@@PMSBlockedBecause note
+@@Reservations reservations.id
+@@ConnectorShut status blocked, mblocked
+@@ConnectorTaken status reserved, mreserved, pending
+
+@@ConnectorList @@Conversations /conversations?limit=100&offset={{from}}&includeResources=1
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorRowName recipientName
+@@ConnectorEvery 60
+@@ConnectorRowChanged messageReceivedOn, messageSentOn
+@@ConnectorOne /conversations/{{id}}?includeResources=1 result
+@@Channels Reservation.channelName
+@@ConnectorMeans airbnbOfficial: Airbnb, bookingcom: Booking.com, homeaway: Vrbo, homeawayical: Vrbo, vrboical: Vrbo, expedia: Expedia, direct: Direct, bookingengine: Direct, wordpress: Direct, tripadvisorical: Tripadvisor, marriott: Marriott, google: Google, customIcal: Manual
+@@Listings listingMapId
+@@Reservations reservationId
+@@Guests reservationId
+@@ConnectorMessages /conversations/{{id}}/messages?limit=100&offset={{from}}
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorSays body
+@@ConnectorSentAt date, sentChannelDate, insertedOn
+@@ConnectorByGuest isIncoming
+@@ConnectorVia communicationType
+@@ConnectorFiles attachments.url
+@@ConnectorAnswer POST /conversations/{{id}}/messages
+@@ConnectorAsks {"body": "{{words}}", "communicationType": "{{way}}"}
+@@ConnectorRowID result.id
+@@ConnectorWays channel: Booking site, email: Email, sms: Text, whatsapp: WhatsApp
+
+@@ConnectorList @@GuestReviews /reviews?type=guest-to-host&limit=100&offset={{from}}
+@@ConnectorRows result
+@@ConnectorRowID id
+@@ConnectorEvery 360
+@@ConnectorOne /reviews/{{id}} result
+@@PMSReviewRating rating
+@@Channels channelId
+@@ConnectorMeans 2018: Airbnb, 2005: Booking.com, 2002: Vrbo, 2007: Expedia, 2000: Direct, 2013: Direct, 2019: Marriott, 2022: Google
+@@Guests reservationId
+@@Listings listingMapId
+@@Reservations reservationId
+@@ConnectorSays publicReview
+@@ConnectorSentAt submittedAt, insertedOn, departureDate
+@@ConnectorBy guestName
+@@ConnectorReply revieweeResponse
+
+@@ConnectorChange @@PMSBlocks PUT /listings/{{@@Listings}}/calendar
+@@ConnectorAsks {"startDate": "{{first}}", "endDate": "{{last}}", "isAvailable": {{free}}, "note": "{{why?}}"}
+@@ConnectorChange @@Reservations @@PMSReservationCanceled PUT /reservations/{{@@Reservations}}/statuses/cancelled
+@@ConnectorAsks {"cancelledBy": "{{by}}"}
+@@ConnectorChange @@GuestReviews POST /reviews/{{@@GuestReviews}}/respond Answer a review where everybody reads it. It can be answered once, and only while it stands at Airbnb, Booking.com or Vrbo. words: the answer, as the guest and everybody else will read it
+@@ConnectorAsks {"revieweeResponse": "{{words}}"}
+
+@@ConnectorCalls POST /webhooks/unifiedWebhooks
+@@ConnectorAsks {"isEnabled": 1, "url": "{{address}}", "login": "mench", "password": "{{secret}}"}
+@@ConnectorRowID result.id
+@@ConnectorCallsEnd DELETE /webhooks/unifiedWebhooks/{{id}}
+@@ConnectorSigned Authorization: Basic mench:{{secret}}
+@@ConnectorCall @@Reservations data.id, data.reservationId event: reservation.created, reservation.updated
+@@ConnectorCall @@Conversations data.conversationId event: message.received
+
+@@ConnectorStep Open Settings in Hostaway, then Hostaway API
+@@ConnectorStep Press Create, and copy the key: it is shown once` },
     { key: 'ReadAllThatHappenedToAHome', title: 'Read all that happened to a home, {a guest} or {a reservation}', refs: ['Story'], after: 'SeeWhatEachAppDoes', words: 'Every home, every {guest} and every {reservation} has a story: all that happened to it, the newest first, with when and by whom. Press {Story} in the window of {a listing}, {a guest} or {a reservation}, or in {Home File}.\n\n- {Reservations}: made, moved, called off or put in another home, the arrival and the departure.\n- {Messages}: of a home a line for each {guest} and day, of {a guest} and of {a reservation} each {message}, with the photos that came with it.\n- {Tasks}: cleanings, repairs and anything else that was to be done there, who has it and when it was done.\n- {Reviews}, as they were written.\n- Changes: what a price, a rule or a date was before, and who changed it from here.\n\nNothing is written to keep it: each of these stands on {Mench} already, and {Story} puts it in order. So you see there what you may see where it stands, and nothing more.\n\n{An AI model} you ask about a home, {a guest} or {a reservation} is told the last days by itself, as long as nobody but you reads the answer, and looks further back where your question needs it.' },
     ...genie.intents,
     // one thing more for agents there are (apps/7694826.md)
