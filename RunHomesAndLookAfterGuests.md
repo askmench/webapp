@@ -262,10 +262,12 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - It is read by the AI model you chose, with your own key. Each answer says what the guest wants, which skill and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.
 - Where no skill fits, it answers from what is known of the listing and the stay, and of what is near: the closest grocery stores, pharmacy, station, airport and sights, with how far each is. It names what is left for a person.
 - A few rules beat every skill, such as never promising a refund. What comes under one always waits for a person.
-- What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
-- A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
+- What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project, then the one that comes with Genie, which knows most of what guests want from the first day.
+- A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Set both in the tab that lists what guests want. Where nobody said it, the answer waits for you.
 - What a guest is told depends on who they are: anyone who asks, a guest with a confirmed reservation, or one whose stay is near. You decide which fact each of them may know, in @GenieMayTell.
 - Answers wait for whoever may write to guests: change one, send it, or set it aside.
+- A message that nobody read as it came is found within ten minutes, and read. A text to a number of yours is read too, where no assistant answers it and its writer is known from a reservation.
+- A review of a guest is read as well. It is answered in public, where it stands, so what Genie drafts is for you to copy.
 - Whoever runs the project, or was given it, as Superpowers says, can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
@@ -282,7 +284,8 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 How Genie AI answers has two halves. The first is here: what guests want, from the broad to the precise. The second is what Genie AI does about it: the skill of your project that answers it.
 
 - Genie AI finds the most precise line a message is about, and answers by the skill beside it.
-- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project. Of two, the newer one.
+- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project, then the one that comes with Genie. Of two, the newer one.
+- Genie comes with a skill for most of what guests want. Fill in your own values, such as the hours an early check-in is free, write your own where your rule is another, and leave out what is not yours.
 - A want without a skill of its own is answered by the one of the want above it.
 - Change a line here, or write one more under it, and Genie AI goes by it from the next message on.
 
@@ -1294,3 +1297,24 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 - @MenchTests stands below, so whoever opens it sees on one page whether all of it works.
 
 #CheckThatEveryHomeIsLookedAfter @GenieTests
+
+## See how each guest who arrives soon gets in
+
+Every guest who arrives in the next days, day by day, with what is written down to let them in. Access is a tab of Reservations.
+
+- A guest with no way in stands out, and so does one whose reservation names a building and none of its units yet.
+- What counts is what Genie tells a guest near their stay: the check-in instructions, the key code, and the custom fields you chose for it.
+- Only which of them are filled in is shown, and never a code.
+- The number beside the tab counts who arrives soon with no way in.
+
+#SeeHowEachGuestGetsIn @Access
+
+## Show each owner what their homes brought in
+
+Every owner with their homes and the month. Open one for their month, stay by stay, and print it or keep it as a PDF. Owners is a tab of Financials.
+
+- Each stay says its dates, its nights, what the guest paid, and how much of that was cleaning and taxes.
+- The figures are the same as in Monthly Report.
+- What you pay an owner of it is not worked out here: your PMS does not say what you agreed on.
+
+#ShowEachOwnerTheirMonth @Owners

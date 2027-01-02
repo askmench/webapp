@@ -65,6 +65,9 @@ a listing has @PMSGettingAround: publicDescription.transit
 a listing has @PMSOtherThingsToNote: publicDescription.notes
 a listing has @PMSHouseRules: publicDescription.houseRules
 a listing has @PMSGuestInteraction: publicDescription.interactionWithGuests
+a listing has @PMSHostName: hostName
+a listing has @PMSHouseManual: houseManual
+a listing has @PMSTrashCollectedOn: trashCollectedOn
 a listing has @PMSCleaningInstructions: cleaning.instructions
 a listing has @PMSBasePrice: prices.basePrice
 a listing has @PMSWeekendPrice: prices.weekendBasePrice

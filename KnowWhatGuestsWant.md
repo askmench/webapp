@@ -3,7 +3,8 @@
 How Genie AI answers has two halves. The first is here: what guests want, from the broad to the precise. The second is what Genie AI does about it: the skill of your project that answers it.
 
 - Genie AI finds the most precise line a message is about, and answers by the skill beside it.
-- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project. Of two, the newer one.
+- For one want there is one skill in one home. The nearest answers: one for the listing, then one for its building, then one for the whole project, then the one that comes with Genie. Of two, the newer one.
+- Genie comes with a skill for most of what guests want. Fill in your own values, such as the hours an early check-in is free, write your own where your rule is another, and leave out what is not yours.
 - A want without a skill of its own is answered by the one of the want above it.
 - Change a line here, or write one more under it, and Genie AI goes by it from the next message on.
 
