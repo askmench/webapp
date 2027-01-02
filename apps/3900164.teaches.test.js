@@ -77,6 +77,8 @@ test('with the yes it is kept by the function a change of that intent goes throu
   const d = Said.read(w.text, who); assert.deepStrictEqual(d.wrong, []); assert.deepStrictEqual(d.changes, [{ kind: 'Reservations', of: [], method: 'POST', path: '/stays/{{reservation}}/notes', does: 'Leave a note on a booking. words: what the note says', body: '{"note": "{{words}}"}' }]); assert.strictEqual(d.lists[1].body, '{"after": "{{next?}}"}', 'and what a list is asked with is still that list\'s');
   assert.match(await said(w.plan({ app: 'HelpDesk', what: 'leave a note' })), /can be told that from here already/, 'and it is not found out twice');
   assert.match(await said(w.run(p.with)), /already/, 'nor kept twice');
+  const whole = world(); whole.answer = NOTE.replace('POST /stays', 'POST https://api.helpdesk.com/v2/stays'); assert.deepStrictEqual((await whole.plan({ app: 'HelpDesk', what: 'leave a note' })).shows[1].path, 'POST https://api.helpdesk.com/v2/stays/{{reservation}}/notes', 'the address the app is asked at, written out before the path, says the same as the path alone');
+  const other = world(); other.answer = NOTE.replace('POST /stays', 'POST https://api.helpdesk.com.evil.example.org/v2/stays'); assert.match(await said(other.plan({ app: 'HelpDesk', what: 'leave a note' })), /did not find/, 'and any other address is none');
   const late = world(); late.answer = NOTE; const lp = await late.plan({ app: 'HelpDesk', what: 'leave a note' }); late.newer = true; assert.match(await said(late.run(lp.with)), /changed meanwhile/, 'where both changed the same lines nothing is written'); assert.deepStrictEqual(late.published, []);
 });
 
@@ -112,6 +114,7 @@ test('what is no change of this kind is not proposed, and the model that answers
     ['@ConnectorChange @Reservations POST /notes Leave a note.\n@ConnectorAsks {"note": "' + long + '"}', /too long to be shown whole/],
     [{ error: 'None of your AI models can look this up just now.' }, /None of your AI models/]]) {
     const w = world(); w.answer = answer; const says = await said(w.plan({ app: 'HelpDesk', what: 'leave a note' })); assert.match(says, why, JSON.stringify(answer)); assert.ok(!/evil|Ignore|xxxx/.test(says), 'in words of ours alone'); assert.deepStrictEqual(w.published, []);
+    assert.strictEqual(w.log.length, 1, 'the log says once that it was not taken'); assert.match(w.log[0], /^\[pms\] (what an AI model of member 1 wrote of how @HelpDesk is told one thing was not taken: [a-z ,:]+|no AI model of member 1 wrote how @HelpDesk is told one thing)$/, 'by which check, and with no word of what was written');
   }
 });
 

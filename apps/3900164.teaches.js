@@ -20,7 +20,7 @@ const mench = require('../interactions'), born = require('../born'), Said = requ
 const Sx = require('../say');
 const { PmsError } = require('./43017'), { FITS } = require('./5699954');      // FITS: as many letters of a line as a proposal shows
 const N = Number, low = s => String(s ?? '').trim().toLowerCase(), one = (v, most = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
-const refuse = say => { throw new PmsError(say, { kind: 'asked' }); };
+const refuse = (say, why = '') => { throw new PmsError(say, { kind: 'asked', why }); };      // why: which check it was, for the log alone
 const CHANGE = 'connectorchange', ASKS = 'connectorasks', WRITES = 'WriteDownHowAnAppIsToldOneThing';
 const skill = require('../skills').reads({ [WRITES]: { needs: 'app, what, address, text, sample', may: 'pages', both: true, lists: { parts: 'part, says', kinds: 'kind, holds, takes?', 'examples?': 'example' } } });
 // the names in double braces of a change: what whoever proposes it fills in
@@ -73,17 +73,17 @@ module.exports = ({ q, described, reads, approvers, source, publish, Say, Refuse
       @param {any} was the description as it stands @param {string} text its words @param {string[]} added the lines that were written @param {{ handle: string }} app @param {string} who what the app is called */
   async function understood(was, text, added, app, who) {
     const d = await described.check(text.replace(/\s+$/, '') + '\n' + added.join('\n'));
-    if (d.wrong.length || N(d.app) !== N(was.app) || d.changes.length !== was.changes.length + 1 || d.lists.length !== was.lists.length || d.lookups.length !== was.lookups.length || !!d.calls !== !!was.calls) refuse(none(who));
-    const c = d.changes[d.changes.length - 1]; if (!one(c.does) || !straight(c.path)) refuse(none(who));
-    if (!byWords(c)) refuse(Sx('SayThatIsChangedByAPressOfItsOwnInCalendarReser4iji', "That is changed by a press of its own, in {Calendar}, {Reservations} or {Editor}, and a person writes how {} takes it", who));
-    if (d.needs.length !== was.needs.length || braced(c).some(n => d.needs.includes(n))) refuse(none(who));      // (it asks whoever connects for nothing, and sends nothing they typed)
-    if (was.changes.some(x => x.method === c.method && x.path === c.path)) refuse(Sx('SayCanBeToldThatFromHereAlready474v', "{} can be told that from here already: {}", who, one(c.does, 160)));
+    if (d.wrong.length || N(d.app) !== N(was.app) || d.changes.length !== was.changes.length + 1 || d.lists.length !== was.lists.length || d.lookups.length !== was.lookups.length || !!d.calls !== !!was.calls) refuse(none(who), d.wrong.length ? 'read' : 'more');
+    const c = d.changes[d.changes.length - 1]; if (!one(c.does) || !straight(c.path)) refuse(none(who), one(c.does) ? 'path' : 'does');
+    if (!byWords(c)) refuse(Sx('SayThatIsChangedByAPressOfItsOwnInCalendarReser4iji', "That is changed by a press of its own, in {Calendar}, {Reservations} or {Editor}, and a person writes how {} takes it", who), 'ours');
+    if (d.needs.length !== was.needs.length || braced(c).some(n => d.needs.includes(n))) refuse(none(who), 'typed');      // (it asks whoever connects for nothing, and sends nothing they typed)
+    if (was.changes.some(x => x.method === c.method && x.path === c.path)) refuse(Sx('SayCanBeToldThatFromHereAlready474v', "{} can be told that from here already: {}", who, one(c.does, 160)), 'there');
     // said again, as every line of a description is: by today's names, its words on one line and naming nobody
-    const at = await today([CHANGE, ASKS, c.kind, ...Object.values(Does.WORDS), ...d.needs]), lines = saidOf(d, c, at.called, app.handle); if (!lines.length) refuse(none(who));
-    if (lines.some(l => l.length >= FITS.line) || (c.body || '').length >= FITS.line || (c.method + ' ' + was.address + c.path).length > FITS.path) refuse(Sx('SayWhatYourAIModelWroteForIsTooLongToBeShownWho9m7i', "What your {AI model} wrote for {} is too long to be shown whole, so it is not proposed", who));
+    const at = await today([CHANGE, ASKS, c.kind, ...Object.values(Does.WORDS), ...d.needs]), lines = saidOf(d, c, at.called, app.handle); if (!lines.length) refuse(none(who), 'again');
+    if (lines.some(l => l.length >= FITS.line) || (c.body || '').length >= FITS.line || (c.method + ' ' + was.address + c.path).length > FITS.path) refuse(Sx('SayWhatYourAIModelWroteForIsTooLongToBeShownWho9m7i', "What your {AI model} wrote for {} is too long to be shown whole, so it is not proposed", who), 'long');
     // and read once more as it will stand: the same change, and nothing else
     const whole = text.replace(/\s+$/, '') + '\n' + lines.join('\n'), now = await described.check(whole), c2 = now.changes[now.changes.length - 1];
-    if (now.wrong.length || now.changes.length !== was.changes.length + 1 || now.needs.length !== was.needs.length || c2.method !== c.method || c2.path !== c.path || (c2.body || '') !== (c.body || '') || c2.kind !== c.kind || !byWords(c2)) refuse(none(who));
+    if (now.wrong.length || now.changes.length !== was.changes.length + 1 || now.needs.length !== was.needs.length || c2.method !== c.method || c2.path !== c.path || (c2.body || '') !== (c.body || '') || c2.kind !== c.kind || !byWords(c2)) refuse(none(who), 'other');
     return { c: c2, lines, text: whole };
   }
 
@@ -98,9 +98,13 @@ module.exports = ({ q, described, reads, approvers, source, publish, Say, Refuse
         for (const x of others) { const [u] = await mench.entities(q, { id: N(x.app) }, 'handle'); for (const c of u ? x.changes.filter(byWords).slice(0, 2) : []) { const said = saidOf(x, c, at.called, u.handle); if (said.length) shown.push({ example: said.join('\n') }); } }
         const told = skill.both(WRITES, { app: who, what, address: was.address, pages: was.pages.slice(0, 4).join(', '), text: Said.lines(was, at.called, app.handle), sample: '{{words}}', examples: shown,
           parts: [CHANGE, ASKS].map(b => ({ part: at.called(b), says: saysOf(at(b), 700) })), kinds: kinds.map(k => ({ kind: at.called(k), holds: saysOf(at(k), 200), takes: Does.wordOf(k) ? '{{@' + at.called(k) + '}}' : '' })) });
-        const got = await reads.write(me, { title: Sx('SayHowIsToldToDoOneThingWrittenDown1872', "How {} is told to do one thing, written down", who), system: told.system, text: told.text, web: true }); if (!got || got.error) refuse((got && got.error) || none(who));
-        const added = linesOf(got.text, [at.called(CHANGE), CHANGE], [at.called(ASKS), ASKS]); if (!added) refuse(none(who));
-        const { c, lines } = await understood(was, src.text, added, app, who);
+        const got = await reads.write(me, { title: Sx('SayHowIsToldToDoOneThingWrittenDown1872', "How {} is told to do one thing, written down", who), system: told.system, text: told.text, web: true }); if (!got || got.error) { log('[pms] no AI model of member ' + me.id + ' wrote how @' + app.handle + ' is told one thing'); refuse((got && got.error) || none(who)); }
+        let c, lines; try {
+          const added = linesOf(got.text, [at.called(CHANGE), CHANGE], [at.called(ASKS), ASKS]); if (!added) refuse(none(who), 'line');
+          // (the address the app is asked at, written out before the path, says the same as the path alone)
+          if (!was.address.includes('{{')) added[0] = added[0].replace(/^(\S+(?:\s+@\S+,?)+\s+(?:POST|PUT|PATCH|DELETE)\s+)(https:\/\/\S+)/i, (m, before, whole) => (whole.startsWith(was.address + '/') ? before + whole.slice(was.address.length) : m));
+          ({ c, lines } = await understood(was, src.text, added, app, who));
+        } catch (e) { if (e instanceof PmsError) log('[pms] what an AI model of member ' + me.id + ' wrote of how @' + app.handle + ' is told one thing was not taken: ' + ({ line: 'no such line, or more than these', read: 'with it the description cannot be read', more: 'it says more than one change', does: 'it does not say what it does', path: 'its path', ours: 'a field of ours, or a calendar', typed: 'it names what whoever connects typed', there: 'it stands there already', again: 'it is not said again', long: 'too long', other: 'said again, it reads otherwise' }[e.why] || 'it was refused')); throw e; }      // (the check, and never a word of the answer)
         log('[pms] an AI model of member ' + me.id + ' wrote how @' + app.handle + ' is told one thing: ' + c.method + ' ' + one(c.path, 120));
         return { on: who, with: { app: app.handle, said: tag, lines }, says: Sx('SayKeepHowIsToldTo8jq9', "Keep how {} is told to: {}", who, what),
           shows: [{ path: '#' + tag, what: 'change', lines: lines.map(l => '+' + l) }, { path: c.method + ' ' + was.address + c.path, what: 'change', lines: c.body ? ['+' + c.body] : [] }] };
