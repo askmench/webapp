@@ -360,7 +360,7 @@ module.exports = {
     { intent: 'LetWorkRunByItself', was: 'and it runs each time that does.', now: 'and it runs each time that does. A connected {app} starts one too, as it brings in something new or changes something: @WhenAnAppBringsSomethingNew, @WhenAnAppChangesSomething.' },
     { intent: 'LetAnAIModelActForYou', was: 'in PriceLabs a price, in Twilio a text.', now: 'in {PriceLabs} a price, in {Twilio} a text, and in any {app} that {an intent} describes what that {intent} says it can be told to do.' },
     // Hostaway is the second PMS that can be connected (its description, above)
-    { handle: 'PMSConnectors', was: 'Guesty is the first it can connect.', now: '{Guesty} is the first it can connect, and Hostaway the second.' },
+    { handle: 'PMSConnectors', was: '{Guesty} is the first it can connect.', now: '{Guesty} is the first it can connect, and Hostaway the second.' },
     // the top line is the total payout of the PMS, and every other amount a part of it
     { handle: 'UpcomingAmountsTotalIncome', was: 'Total income', now: 'Total payout' },
     { handle: 'UpcomingAmountsTotalIncome', was: 'What the whole stay comes to, its cleaning, its fees and its taxes with it, as the', now: 'What the host is paid for the whole stay, its cleaning, its fees and its taxes with it, as the' },
