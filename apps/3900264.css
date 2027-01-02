@@ -4,8 +4,8 @@
 .pfdate input[type=number] { width: 110px; }
 /* making a booking at the PMS: the window's rows, the guest it finds, and what is read back before it is made */
 .pfnkind { margin: 4px 0 12px; }
-.pfnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
-.pfnrow.four { grid-template-columns: repeat(4, 1fr); }
+.pfnrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(172px, 100%), 1fr)); align-items: start; gap: 10px; margin: 10px 0; }
+.pfnrow.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pfng { margin: 12px 0; }
 .pfng .pfnrow, .pfng .pfnfind { flex: 1 1 100%; margin: 4px 0 0; }
 .pfng label.fl { display: grid; gap: 5px; align-items: stretch; }
@@ -19,7 +19,7 @@
 .pfnwarn { color: var(--red); }
 .pfcsee td { padding-right: 10px; vertical-align: top; }
 .pfcwho, form[data-pfcform] .pfchips { padding-left: 0; padding-right: 0; }
-@media (max-width: 560px) { .pfnrow.four { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .pfnrow.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pfcalnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; }
 .pfcalnav b { min-width: 180px; text-align: center; }
 .pfcalnav select.field { width: auto; padding: 6px 10px; }

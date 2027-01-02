@@ -80,8 +80,9 @@
   function ctxAdd(d) {
     const u = d.entity; if (!d.signedIn || d.told.machine) return '';
     const space = u.space ? '<option value=";@' + esc(u.handle) + '">' + esc(u.name) + '</option>' : '';
-    return '<form class="ctxadd" data-ctxremember novalidate><label for="ctxrem">' + Hx('SayRememberThat', "Remember that") + '</label><input class="field" id="ctxrem" name="text" maxlength="' + longest('CharactersInALineAnAppAdds') + '" autocomplete="off" placeholder="' + (u.you ? Hx('SayIWantShortAnswersInPlainWords3xkv', "I want short answers, in plain words") : Hx('SayWhatAnAIModelShouldKnowOf86em', "What {an AI model} should know of {}", esc(u.name))) + '">'
-      + '<select class="field" name="who" aria-label="' + esc(W('WhoCanReadIt')) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>' + holdsPick('ctxholds')
+    return '<form class="ctxadd" data-ctxremember novalidate>' + asForm('Context', {
+        words: q => '<label for="ctxrem">' + esc(q.t) + '</label><input class="field" id="ctxrem" name="text" maxlength="' + longest('CharactersInALineAnAppAdds') + '" autocomplete="off" placeholder="' + (u.you ? q.says : Hx('SayWhatAnAIModelShouldKnowOf86em', "What {an AI model} should know of {}", esc(u.name))) + '">',
+        who: q => '<select class="field" id="ctxwho" name="who" aria-label="' + esc(q.t) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>' }) + holdsPick('ctxholds')
       + '<button class="btn">' + Hx('SayRemember', "Remember") + '</button></form>';
   }
   const ctxMore = d => { const u = d.entity; if (!d.signedIn || d.told.machine) return '';
@@ -160,7 +161,7 @@
     if (f.matches('[data-ctxfind]')) { const v = String(f.elements.of.value || '').trim(); return go(ctxAt(!v || /^[@#]/.test(v) ? v : '@' + v)); }
     if (f.matches('[data-ctxtry]')) { ctx.asked = String(f.elements.asked.value || '').trim(); ctx.all = false; return ctxAgain(); }
     // remembered: one intent, as if it were typed in the writing window, so that its readers and its references are what they are anywhere
-    const words = String(f.elements.text.value || '').trim(), who = f.elements.who.value, u = (ctx.data || {}).entity, b = f.querySelector('button'); if (!u || !words || b.disabled) return f.elements.text.focus();
+    const words = String(f.elements.text.value || '').trim(), who = typedIn('ctxwho') ?? ';@' + ME.handle, u = (ctx.data || {}).entity, b = f.querySelector('button'); if (!u || !words || b.disabled) return f.elements.text.focus();
     b.disabled = true;
     const ends = holdsLine(new FormData(f)); if (f.elements.holds.value && !ends) { b.disabled = false; return f.elements.holdsday.focus(); }
     const r = await post('/api/intents', { text: words + '\n' + [who === ';@' + u.handle && u.space ? '' : '@' + u.handle, ends, who].filter(Boolean).join('\n') }).catch(e2 => ({ ok: false, error: e2.message })); b.disabled = false;

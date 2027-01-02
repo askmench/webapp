@@ -241,6 +241,15 @@ File: `apps/6287.layer.js`.
 - The same window asked for twice is shown once.
 - A new report of a home (Request Fix, Order Supply, Log Expense, a check of Inventory, a payroll) is written in a window wherever it is asked for: a button with `data-report="<the app>"` opens it, and `data-home` says the home it is about (`apps/7938657.page.reports.js`, `apps/7929278.md`).
 
+## A window asks what its form on Mench asks
+
+What an app asks somebody to fill in is a tree of intents (`apps/6016312.trees.js`, `/forms`), and the window of that app asks the same questions: `asForm` (`page/asks.js`).
+
+- **The window says how each question is answered, and nothing of what it is asked in.** `asForm('Calendar', { title: q => flq(q, 'evtitle', '<input …>'), 'start end': (a, b) => … })` draws a field for each part of what is sent, by the name it has under `@WhereAnswersGo`. The question, the words under it, whether it has to be answered (`data-need`), the order and which ones there are come from the tree, so a question that is said anew, moved or left out there is so in the window too. Where a question hangs on the answer to another, the tree says so as well: `{ kind: 'owner' }` is handed over, and what that kind of stay is asked comes back.
+- **The words come with the code of the app**, as its names and menus do (`told`, `pageparts.js`): `words` (`apps/6016312.trees.js`) reads them from the first tree of the app everybody may read. Where there is none on a Mench, each part is asked for by the name of its entity. A page that is open has them anew the moment Mench changes.
+- **What has to be answered is, before anything is sent** (`formLeft`): the window says which question is left, and its field is ready to be written in. A window that is not sent as a form asks it itself.
+- **Not every window is one.** Signing in, a key or a password, a search and its filters, an intent or a message being written, and a sheet whose cells are changed where they stand have no tree. Log Expense has one for each country, each for those who work there, and asks in the words of the ones its reader may read (`says`).
+
 ## The Left Menu window
 
 One window changes every left menu (`apps/7661209.page.js`, `@LeftMenuEditor`). It opens from the cog at the foot of the open menu and from the cog at the end of a phone's bar, for whoever may change a menu there (*Who may change which menu*, below), and from *Change the left menu* in a site's Website Settings, for that site. Nobody else has a cog. It opens on their own menu, or where that is not theirs to change, on the site's or on the first of their spaces.

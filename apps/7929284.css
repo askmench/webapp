@@ -48,8 +48,8 @@
 .ivall { background: var(--soft); }
 #ckitems { display: grid; gap: 12px; }
 #ckitems:empty { display: none; }
-.ex .ckhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
-.ckhead > span { font-size: var(--t-medium); font-weight: 650; }
+.ex .ckhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.ckhead > span { flex: 1 1 200px; font-size: var(--t-medium); font-weight: 650; } .ckhead small { display: block; color: var(--muted); font-size: var(--t-fine); font-weight: 400; }
 .ckhead .btn { flex: none; white-space: nowrap; }
 .ivform .ivn { flex-wrap: nowrap; }
 .ivform .ivnt { flex: 1 1 0; }

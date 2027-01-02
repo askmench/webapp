@@ -31,8 +31,9 @@
 
    Such an intent counts where an administrator or the site was the last to write it, as one behind @AppForm does; of an app with code, every such intent is a form of it.
 
-   It is filled in at two places and sent to one: on the page of its app, all of it at once, and walked on Mench, one intent at a time (apps/44328.page.js). There nothing is written while somebody goes through it: at its
-   end everything is shown once more, and sent. The page of the app asks in the words of the first of its trees that its reader may read (says), and in the site's own where there is none. */
+   It is filled in at two places and sent to one: in the window of its app, all of it at once, and walked on Mench, one intent at a time (apps/44328.page.js). There nothing is written while somebody goes through it: at its
+   end everything is shown once more, and sent. The window asks in the words of the first of its trees that everybody may read, in its order, and only what it asks (words; asForm, page/asks.js): so a question is said anew, moved
+   or left out on Mench, and both follow. Where each tree is kept to some, as those of Log Expense are, the app asks in the words of the ones its reader may read (says). */
 const fs = require('fs'), path = require('path'), mench = require('../interactions'), { made } = require('../memory'), ID = require('../ids'), { MENUS, births } = require('./7748583');
 const entities = require('../entities');
 const N = Number, WAITS = 4000;
@@ -56,6 +57,20 @@ function bound(steps, parts) {
   return out;
 }
 
+/** What a form asks, in the order its tree leads, for each way through it: [[the part of what is sent, the question, what stands under it, 1 where it has to be answered, the answers it hangs on by their part ({ kind: 'owner' }), the
+    heading it stands under with its words]], each as long as it says something. A question two answers lead to stands there for each of them, in the order of that way; an answer the code has no key for is no condition
+    @param {{ root: any, kids: Map<string, string[]>, steps: any[] }} f as apps/7938657.js reads it @param {any[]} parts as in bound */
+function laid(f, parts) {
+  const { fields, values } = bound(f.steps, parts), by = new Map(f.steps.map(s => [String(s.id), s])), out = [], had = new Set(), to = id => f.kids.get(String(id)) || [];
+  const walk = (id, when, over, met) => {
+    const s = by.get(String(id)); if (!s || met.includes(s)) return; const way = [...met, s], part = fields[s.hashtag], line = [part, s.title, s.text || '', s.need ? 1 : 0, Object.keys(when).length ? when : 0, over || 0], key = JSON.stringify([s.hashtag, when]);
+    if (part && !had.has(key)) { had.add(key); while (!line[line.length - 1]) line.pop(); out.push(line); }
+    if (s.options) for (const o of s.options) { const is = (values[s.hashtag] || {})[o.hashtag]; for (const k of to(o.id)) walk(k, part && is !== undefined ? { ...when, [part]: is } : when, over, way); }
+    else for (const k of to(s.id)) walk(k, when, s.kind === 'words' || s.kind === 'counts' ? [s.title, s.text || ''] : over, way);
+  };
+  walk(f.root, {}, null, []); return out;
+}
+
 /** @param {any} at what the server hands over: `said`: apps/7938657.js; `from`: what the lists that are a member's own hold, by what it is a form of and the handle the list was born with ({ Calendar: { PMSCalendars: async me => [{ h, t }] } }); `can`: whether
     a member has anything to fill it in for, by what it is a form of; `wordOf` and `placeOf`: what an app is called today, and where its page is */
 module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf }) => {
@@ -67,7 +82,7 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
     const apps = new Map((await mench.links(q, { with: { u: 'entity_in' }, entity_out: tree.kids.map(k => k.id), entity_type: ID.INCLUDE, value: '@' + field }, `l.entity_out AS id, ${born.BORN('u')} AS app`, 'l.id')).map(r => [N(r.id), r.app])), at = new Map(tree.kids.map(k => [k.born, k]));
     const menus = [...new Set(tree.kids.flatMap(k => k.kids.map(p => MENU.get(p.born))).filter(Boolean))], keys = new Map(menus.map(m => [m.toLowerCase(), births(m)])), ids = await born.idsOf(q, [...keys.values()].flatMap(Object.values));
     const entries = b => keys.has(b) ? new Map(Object.entries(keys.get(b)).map(([k, h]) => [N(ids[String(h).toLowerCase()]), k])) : undefined;
-    return new Map(Object.keys(CODED).map(key => [key, at.get(('AnswersOf' + key).toLowerCase())]).filter(([, k]) => k && k.kids.some(p => p.value)).map(([key, k]) => [key, { app: apps.get(k.id) || key, parts: k.kids.filter(p => p.value).map(p => ({ part: p.value.trim(), id: p.id, kind: KIND.get(p.id), menu: entries(p.born) })) }]));
+    return new Map(Object.keys(CODED).map(key => [key, at.get(('AnswersOf' + key).toLowerCase())]).filter(([, k]) => k && k.kids.some(p => p.value)).map(([key, k]) => [key, { app: apps.get(k.id) || key, parts: k.kids.filter(p => p.value).map(p => ({ part: p.value.trim(), id: p.id, name: p.name, kind: KIND.get(p.id), menu: entries(p.born) })) }]));
   }, { of: [] });
   /** Every tree that is a form of an app, by the number of its first intent: { key: what it is a form of, app, coded, parts, kept: the spaces its first intent is kept to } */
   const look = () => made('the trees that are forms of the apps', async () => {
@@ -99,6 +114,16 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
     }
     return out.length ? out : undefined;
   }
+  /** What the windows of the apps ask, by what each is a form of: in the words of the first of its trees that everybody may read (laid), or by the name of the entity of each part where there is none. The page is told it with the code of the
+      app (pageparts.js) @returns {Promise<Record<string, any[]>>} */
+  const words = () => made('what the windows of the apps ask', async () => {
+    const out = {}, trees = [...await look()].filter(([, x]) => x.coded);
+    for (const [key, { parts }] of await goes()) {
+      out[key] = parts.map(p => [p.part, p.name || p.part]);
+      for (const [root, x] of trees) if (x.key === key) { const f = await said.form(await whose(root, x)); if (await said.fills(f, null, true)) { out[key] = laid(f, parts); break; } }
+    }
+    return out;
+  }, { of: [] });
   /** A form as somebody with no account fills it in, on a page of its app (apps/5699101.pages.js), of the first of its trees that everybody may read: { title, steps: [{ h: its hashtag, t, about, kind, need, part: what of it is sent it answers, '' for one
       the code knows nothing of, time, options: what is chosen among, by name }] }. undefined where there is none @param {string} key */
   async function anybody(key) {
@@ -115,6 +140,6 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
       const s = f.steps[0]; out.push({ hashtag: s.hashtag, title: s.title, app: { key: x.app, ...where(x) }, kept: x.kept && x.kept.map(k => k.t), steps: f.steps.length - 1, asks: f.steps.filter(y => y.kind !== 'intro' && y.kind !== 'words').length }); }));
     return { ok: true, forms: out.sort((a, b) => a.app.name.localeCompare(b.app.name) || a.title.localeCompare(b.title)) };
   }
-  return { walk, says, anybody, all, look };
+  return { walk, says, words, anybody, all, look };
 };
-Object.assign(module.exports, { bound, CODED });
+Object.assign(module.exports, { bound, laid, CODED });

@@ -120,7 +120,7 @@
     if (first) { first.focus(); if (first.hasAttribute('tabindex')) d.scrollTop = 0; }      // (a part of the window that only holds what is filled in is not what it is scrolled to)
     return d;
   }
-  const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
+  const fl = (id, label, input, hint, need) => '<label class="fl" for="' + id + '"' + (need ? ' data-need' : '') + '><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
   const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + (button ? Hx('SayCancel', "Cancel") : esc(W('Back'))) + '</button>'
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
   const sayIn = (form, text) => {

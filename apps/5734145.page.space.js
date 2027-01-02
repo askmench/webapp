@@ -101,19 +101,20 @@
     const d = el.dataset, set = d.wsprof !== undefined, said = set ? dpRead(el) : null; if (set && !said) return;
     spaceSave(w, () => ({ space: w.handle, ...(set ? { do: 'settings', ...said, confirmed: true } : { do: 'role', member: d.wsrole, role: el.value }) }), () => toast(set ? Tx('SaySaved', "Saved") : Tx('SayRoleChanged', "Role changed")));
   });
-  // A new space: an entity like any other, in the same window as a new entity, written by the member who makes it and
-  // placed under @Space with its maker as its first member.
+  // A new space: an entity like any other, with its handle and its picture as the window of a new entity has them, written by the member who makes it and placed under @Space with its maker as its first member, and under a space they run
+  // where they say so. It asks what its form on Mench asks (asForm, page/asks.js)
   async function newSpace() {
     if (!ME) return go(loginFor());
-    const cover = await late('coverField', 'nu_cover', { cover: (word('PictureOfASpace') || {}).cover, name: '' }, true);
-    dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'),
-      fl('nu_name', W('username'), '<input class="field" id="nu_name" name="name" maxlength="' + longest('CharactersInTheNameOfASpace') + '" autocomplete="off" required>')
-      + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
-      + cover
-      + fl('nu_bio', W('EntityBio'), '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="' + longest('CharactersInADescription') + '"></textarea>')
+    const [cover, list] = await Promise.all([late('coverField', 'nu_cover', { cover: (word('PictureOfASpace') || {}).cover, name: '' }, true), late('spaceData').catch(() => null)]), runs = (list || []).filter(w => w.runs);
+    dialog(Tx('SayNewSpace', "New {space}"), pic('workspace', 'folder-open'), asForm('Workspaces', {
+      name: q => flq(q, 'nu_name', '<input class="field" id="nu_name" name="name" maxlength="' + longest('CharactersInTheNameOfASpace') + '" autocomplete="off">')
+        + fl('nu_handle', W('entityhandle'), '<div class="tagin"><span>@</span><input id="nu_handle" name="handle" data-handle data-was="" maxlength="55" autocomplete="off" autocapitalize="off" spellcheck="false"></div><span class="hsay" role="status" aria-live="polite"></span>', Hx('SayLettersAndDigitsMadeFromTheNameWhenYouMoveOn3j0l', "Letters and digits. Made from the name when you move on from it; change it if you like."))
+        + cover,
+      bio: q => flq(q, 'nu_bio', '<textarea class="field" id="nu_bio" name="bio" rows="3" maxlength="' + longest('CharactersInADescription') + '"></textarea>'),
+      under: q => (runs.length ? flq(q, 'nu_under', '<select class="field" id="nu_under" name="under"><option value="">' + Hx('SayNone', "None") + '</option>' + runs.map(w => '<option value="' + esc(w.handle) + '">' + '\u00a0\u00a0'.repeat(w.depth || 0) + esc(w.name) + '</option>').join('') + '</select>') : '') })
       + dlgEnd(Tx('SayMakeTheSpace', "Make the {space}")), { save: 'newspace' });
   }
   saves.newspace = async (form, d) => {
-    const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio') }); if (!r.ok) return r.error || '';
+    const r = await post('/api/spaces', { do: 'new', name: d.get('name'), handle: d.get('handle'), cover: d.get('cover'), bio: d.get('bio'), under: d.get('under') || undefined }); if (!r.ok) return r.error || '';
     $('dlg').close(); toast(Tx('SayNewSpace', "New {space}"), '/@' + r.handle, '@' + r.handle); go(appOn('tasks', '@' + r.handle));
   };

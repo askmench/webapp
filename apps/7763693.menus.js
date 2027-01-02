@@ -3,7 +3,7 @@
 // for, how far a domain is, the records it needs and who keeps them. What Mench is, in full: https://mench.com/about
 module.exports = {
   // (its page lists every kind Mench places there, apps/7763693.js: these three are the ones it has first words of its own for)
-  SiteKinds: { _: 'tips', community: 'SiteKindsACommunity', manager: 'SiteKindsPropertyManagement', personal: 'SiteKindsAPersonOrAProject' },
+  SiteKinds: { _: 'server', community: 'SiteKindsACommunity', manager: 'SiteKindsPropertyManagement', personal: 'SiteKindsAPersonOrAProject' },
   DomainStages: { _: 'names tips', records: 'DomainStagesYourDNSRecords', host: 'DomainStagesOurHost', certificate: 'DomainStagesItsCertificate', live: 'DomainStagesLive' },
   DomainRecordParts: { _: 'names', type: 'DomainRecordPartsType', name: 'DomainRecordPartsName', value: 'DomainRecordPartsValue', now: 'DomainRecordPartsNow' },
   DomainProviders: { _: 'names tips all' }      // whichever stand there: a line of #TellWhoKeepsTheDNSOfADomain says by which name servers one is told

@@ -844,6 +844,7 @@ async function legendRead() {
     lists: { forms: await listUnder(ID.FORMS), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? listUnder(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnIntent: await appsOnIntent().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the intent (appsOnIntent)
     about: await explained().catch(() => ''),                                         // the intent that says what Mench is, for the button of the home page that leads to it
+    asks: await forms.words().catch(e => { console.error('[forms] ' + e.message); return (legendHeld.data || {}).asks; }),      // what the windows of the apps ask, in the words of the forms they are on Mench (asForm, page/asks.js)
     limits: await pub.types(q).then(t => Object.fromEntries(['@', '#'].flatMap(sign => [...t.ref[sign]].filter(([, x]) => LIMITS.includes(x.id)).map(([prefix, x]) => [prefix + sign, limits.does(x.id)])))),      // the signs that say who may read an intent, each by what it asks (limitSay, page/intents.js)
     look: sheet().v,                                                                    // the stylesheet of now: a page that is open takes it when a color changed (page/shell.js, designOwn)
     // every menu, each a tree of entities on Mench read whole: the page draws a menu from its tree and types nothing of it

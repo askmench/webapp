@@ -2052,7 +2052,7 @@ button.automore:hover { background: none; }
 .ex .exchosen span { display: grid; }
 .ex .exchosen small { color: var(--muted); font-size: var(--t-fine); }
 .ex .exf > small { color: var(--muted); font-size: var(--t-fine); line-height: 1.4; }
-.ex .extwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ex .extwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .ex .exsay { margin: 0; font-size: var(--t-small); }
 .ex .exsay.bad { color: var(--red); }
 

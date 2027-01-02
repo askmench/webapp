@@ -71,13 +71,12 @@
       + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-dsclose>' + Hx('SayClose', "Close") + '</button>' + (open ? '<button class="btn">' + Hx('SayKeepWhatIsTicked', "Keep what is ticked") + '</button>' : '') + '</div></form>';
   }
   function dsHtml(d) {
-    const model = d.connected ? agModel(ds.to, d.choices, 'id="dsto" name="to" aria-label="' + Hx('SayTheModelThatReads', "The {model} that reads") + '"') : '';
     return appHead('Distill') + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + '<div class="ags">' + (ds.one ? dsOne(ds.one) : ds.pre ? dsPre(ds.pre) : '<form class="agnew dsnew" data-dsread novalidate><h2 class="sec"><span>' + Hx('SayDistillSomething', "Distill something") + '</span></h2>'
-        + fl('dsfrom', Tx('SayWhatToRead', "What to read"), '<textarea class="field" id="dsfrom" name="from" rows="3" maxlength="' + d.most.paste + '" placeholder="' + Hx('SayTheHashtagOfAnIntentAWebAddressOrTheWordsThe3p1j', "The #{hashtag} of {an intent}, a web address, or the words themselves") + '">' + esc(ds.from) + '</textarea>',
-          Hx('SayAnIntentIsReadWithTheConversationOrTheDocume0aq1', "{An intent} is read with the {conversation} or the document it is in. Nothing is asked of {a model} until you have seen what will be read."))
-        + (!d.calls ? '' : '<div class="dsrec"><button type="button" class="btn small line" data-dsrec' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + icon('microphone') + ' ' + Hx('SayChooseARecordingOfACall', "Choose a recording of a call") + '</button><input type="file" id="dsrec" accept="audio/*,video/*" hidden><label class="saptick"><input type="checkbox" name="call"' + (ds.call ? ' checked' : '') + '><span>' + Hx('SayTheseAreTheWordsOfACall', "These are the words of a call") + '</span></label></div>')
-        + (d.connected ? fl('dsto', Tx('SayReadBy', "Read by"), model) : '<p class="hint">' + Hx('SayItReadsOnceYouHaveConnectedAnAIModelWithYour91p6', "It reads once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+        + asForm('Distill', {
+            from: q => flq(q, 'dsfrom', '<textarea class="field" id="dsfrom" name="from" rows="3" maxlength="' + d.most.paste + '">' + esc(ds.from) + '</textarea>', Hx('SayAnIntentIsReadWithTheConversationOrTheDocume0aq1', "{An intent} is read with the {conversation} or the document it is in. Nothing is asked of {a model} until you have seen what will be read."))
+              + (!d.calls ? '' : '<div class="dsrec"><button type="button" class="btn small line" data-dsrec' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + icon('microphone') + ' ' + Hx('SayChooseARecordingOfACall', "Choose a recording of a call") + '</button><input type="file" id="dsrec" accept="audio/*,video/*" hidden><label class="saptick"><input type="checkbox" name="call"' + (ds.call ? ' checked' : '') + '><span>' + Hx('SayTheseAreTheWordsOfACall', "These are the words of a call") + '</span></label></div>'),
+            to: q => (d.connected ? flq({ ...q, need: false }, 'dsto', agModel(ds.to, d.choices, 'id="dsto" name="to" aria-label="' + esc(q.t) + '"')) : '<p class="hint">' + Hx('SayItReadsOnceYouHaveConnectedAnAIModelWithYour91p6', "It reads once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>') })
         + '<p class="err" data-msg role="alert">' + esc(ds.said) + '</p>' + (ds.busy ? '<p class="ksbusy" role="status">' + icon('spinner') + ' ' + esc(ds.busy) + '</p>' : '')
         + '<div class="dlgbtns"><button class="btn line"' + (d.connected && !ds.busy ? '' : ' disabled') + '>' + Hx('SaySeeWhatWillBeRead', "See what will be read") + '</button></div></form>')
       + '<h2 class="sec"><span>' + Hx('SayYourDistillations', "Your distillations") + '</span></h2>'
@@ -138,7 +137,7 @@
     if (!read && !keep) return;
     e.preventDefault(); if (!ds.data || ds.busy) return;
     if (read) {
-      ds.from = read.elements.from.value.trim(); ds.to = read.elements.to ? read.elements.to.value : ''; if (!ds.from) return read.elements.from.focus();
+      ds.from = (typedIn('dsfrom') || '').trim(); ds.to = typedIn('dsto') || ''; if (!ds.from) return;
       ds.said = ''; ds.busy = Tx('SayLookingAtWhatWillBeRead', "Looking at what will be read"); await dsAgain();
       const r = await dsSend({ do: 'read', from: ds.from, to: ds.to }); ds.busy = '';
       if (!r.ok) ds.said = r.error; else ds.pre = r;

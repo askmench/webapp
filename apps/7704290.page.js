@@ -227,23 +227,23 @@
     else if (end) { e.preventDefault(); skEnd(end); }
   });
   /* ---------- the form that adds a skill ---------- */
+  // (it asks what its form on Mench asks: asForm, page/asks.js)
   const sk = { form: false, busy: false, only: [], scope: 'every', space: '', hot: -1, want: '', wants: null, draft: { name: '', when: '', how: '' } };
   const skSpaces = () => (skKnown.data ? skKnown.data.spaces : []).filter(s => !s.core), skListings = () => (skKnown.data ? skKnown.data.listings : []).filter(l => l.in.includes(sk.space));      // the spaces a skill can be added for, and the listings of the one chosen
   const skTitle = h => { const l = skKnown.data && skKnown.data.listings.find(x => x.h === h); return l ? l.t : ''; };
   function skForm() {
     const all = skSpaces(), d = sk.draft; if (!all.some(s => s.handle === sk.space)) sk.space = (all.find(s => s.handle === st.group) || all[0] || {}).handle || '';
-    const p = all.find(s => s.handle === sk.space) || {}, homes = skListings(); sk.only = sk.only.filter(h => homes.some(l => l.h === h));
+    const p = all.find(s => s.handle === sk.space) || {}, homes = skListings(), field = (q, input) => '<label class="skf"' + q.must + '><span>' + esc(q.t) + '</span>' + (q.says ? '<small>' + q.says + '</small>' : '') + input + '</label>'; sk.only = sk.only.filter(h => homes.some(l => l.h === h));
     return '<form class="skform" id="skform" novalidate>'
-      + (all.length > 1 ? '<label class="skf"><span>' + Hx('SaySpace', "{Space}") + '</span><select class="field" data-skspace>' + all.map(s => '<option value="' + esc(s.handle) + '"' + (s.handle === sk.space ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>' : '')
-      + '<label class="skf"><span>' + Hx('SayWhatTheGuestWants', "What the {guest} wants") + '</span><select class="field" id="skwant">' + skWants() + '</select><small id="skthere">' + skThere() + '</small></label>'
-      + '<label class="skf"><span>' + Hx('SayName', "Name") + '</span><input class="field" id="skname" type="text" maxlength="' + longest('CharactersInTheNameOfASkill') + '" autocomplete="off" value="' + esc(d.name) + '" placeholder="' + Hx('SayLateCheckout', "Late checkout") + '"></label>'
-      + '<label class="skf"><span>' + Hx('SayWhenItApplies', "When it applies") + '</span><small>' + Hx('SayTheSituationOrTheQuestionItAnswersInASentenc99k7', "The situation or the question it answers, in a sentence or two. {Genie} matches {a guest}'s {message} to it.") + '</small>'
-      + '<textarea class="field" id="skwhen" rows="2" maxlength="' + longest('CharactersInWhenASkillApplies') + '" placeholder="' + Hx('SayAGuestAsksToLeaveLaterThanTheCheckoutTime', "{A guest} asks to leave later than the checkout time") + '">' + esc(d.when) + '</textarea></label>'
-      + '<label class="skf"><span>' + Hx('SayWhatGenieSaysOrDoes5ey1', "What {Genie} says or does") + '</span><small>' + Hx('SayWhatHoldsTrueAndHowToAnswerGenieAnswersFromT3v7e', "What holds true, and how to answer. {Genie} answers from this and never beyond it.") + '</small>'
-      + '<textarea class="field" id="skhow" rows="7" maxlength="' + longest('CharactersInHowASkillAnswers') + '" placeholder="' + Hx('SayCheckoutIsAt11AmALaterCheckoutIsFreeUntil1Pm3ddn', "Checkout is at 11 am. A later checkout is free until 1 pm when nobody arrives that day…") + '">' + esc(d.how) + '</textarea></label>'
-      + '<fieldset class="skf skscope"><legend>' + esc(W('SkillAppliesTo')) + '</legend>'
-      + menuPairs('SkillAppliesTo', {}, { every: [esc(p.name || '')] }).map(([k, name]) => '<label class="skopt"><input type="radio" name="skscope" value="' + k + '"' + (sk.scope === k ? ' checked' : '') + (k === 'only' && !homes.length ? ' disabled' : '') + '><span>' + name + '</span></label>').join('')
-      + '<div id="skonly"' + (sk.scope === 'only' ? '' : ' hidden') + '>' + skOnly() + '</div></fieldset>'
+      + asForm('GenieAI', {
+          space: q => (all.length > 1 ? field(q, '<select class="field" data-skspace>' + all.map(s => '<option value="' + esc(s.handle) + '"' + (s.handle === sk.space ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select>') : '')
+            + '<label class="skf"><span>' + Hx('SayWhatTheGuestWants', "What the {guest} wants") + '</span><select class="field" id="skwant">' + skWants() + '</select><small id="skthere">' + skThere() + '</small></label>',
+          name: q => field(q, '<input class="field" id="skname" type="text" maxlength="' + longest('CharactersInTheNameOfASkill') + '" autocomplete="off" value="' + esc(d.name) + '">'),
+          when: q => field(q, '<textarea class="field" id="skwhen" rows="2" maxlength="' + longest('CharactersInWhenASkillApplies') + '" placeholder="' + Hx('SayAGuestAsksToLeaveLaterThanTheCheckoutTime', "{A guest} asks to leave later than the checkout time") + '">' + esc(d.when) + '</textarea>'),
+          how: q => field(q, '<textarea class="field" id="skhow" rows="7" maxlength="' + longest('CharactersInHowASkillAnswers') + '" placeholder="' + Hx('SayCheckoutIsAt11AmALaterCheckoutIsFreeUntil1Pm3ddn', "Checkout is at 11 am. A later checkout is free until 1 pm when nobody arrives that day…") + '">' + esc(d.how) + '</textarea>'),
+          listings: q => '<fieldset class="skf skscope"><legend>' + esc(q.t) + '</legend>'
+            + menuPairs('SkillAppliesTo', {}, { every: [esc(p.name || '')] }).map(([k, name]) => '<label class="skopt"><input type="radio" name="skscope" value="' + k + '"' + (sk.scope === k ? ' checked' : '') + (k === 'only' && !homes.length ? ' disabled' : '') + '><span>' + name + '</span></label>').join('')
+            + '<div id="skonly"' + (sk.scope === 'only' ? '' : ' hidden') + '>' + skOnly() + '</div></fieldset>' })
       + (p.runs ? '' : '<p class="hint">' + Hx('SayWhoeverRunsApprovesItBeforeItIsUsed596f', "Whoever runs {} approves it before it is used.", esc(p.name || '')) + '</p>') + '<div class="skgo"><p class="exsay" id="sksay" role="status" hidden></p><button class="btn line" type="button" data-skcancel>' + Hx('SayCancel', "Cancel") + '</button><button class="btn" type="submit" id="skadd">' + icon('check') + ' ' + Hx('SayAddTheSkill', "Add the {skill}") + '</button></div></form>';
   }
   // what guests want, to choose from: the tree of the space, read as the form opens. What is chosen says what is there already

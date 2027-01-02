@@ -127,17 +127,18 @@
     const o = a.offered || {}, groups = ((stApps.data || {}).groups || []).filter(g => g.agents), row = body => '<div class="agr"><span class="agl">' + Hx('SayEverybodyMayAskIt', "Everybody may ask it") + '</span>' + body + '</div>', offer = say => '<select class="field agspace" data-agall aria-label="' + Hx('SayCategory', "Category") + '">' + adOptions(groups, o.group || '') + '</select><button type="button" class="btn small line" data-agoffer="' + esc(a.handle) + '">' + say + '</button>';
     return o.state === 'waits' ? row('<span class="dim">' + adWaitsFor() + '</span>') : o.state === 'there' ? row('<span>' + Hx('SayYes', "Yes") + '</span>') : o.state === 'changed' ? row('<span class="dim">' + Hx('SayYesAsItStoodWhenItWasApprovedWhatYouChangedS18cb', "Yes, as it stood when it was approved. What you changed since is yours alone.") + '</span>' + offer(Hx('SayOfferWhatYouChanged', "Offer what you changed"))) : groups.length ? row(offer(Hx('SayOfferIt', "Offer it"))) : '';
   }
-  // the window that makes one: a name, what it is for, and who answers as it
+  // the window that makes one: a name, what it is for, and who answers as it, as its form on Mench asks for them (asForm, page/asks.js)
   async function agMake(from = null) {      // from: the agent it is begun from: { handle, name, about, cover }
     const r = await get('/api/customagents').catch(e => ({ ok: false, error: e.message })); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (!stApps.data) await stRead(); const say = from ? '<p class="hint">' + Hx('SayItGoesByWhateverGoesByAndByWhatYouChangeOrAd2fhh', "It goes by whatever {} goes by, and by what you change or add. {} stays as it is.", '<b>' + esc(from.name) + '</b>', esc(from.name)) + '</p>' : adSay('agent', x => { for (const [k, v] of [['agname', x.name], ['agabout', x.about], ['ag_group', x.group]]) if (v && $(k)) $(k).value = v; });
     const d = agWindow(); d.setAttribute('aria-label', Tx('SayANewAgent', "A new {agent}"));
     d.innerHTML = '<form class="sortform" data-agnew' + (from ? ' data-agorigin="' + esc(from.handle) + '"' : '') + ' novalidate><div class="dhead"><b>' + Hx('SayANewAgent', "A new {agent}") + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + say
-      + fl('agname', Tx('SayName', "Name"), '<input class="field" id="agname" name="name" maxlength="' + r.most.name + '" autocomplete="off" placeholder="' + Hx('SaySuchAsContractReviewer9ppt', "Such as Contract Reviewer") + '">')
-      + fl('agabout', Tx('SayWhatItIsFor', "What it is for"), '<textarea class="field" id="agabout" name="about" rows="4" maxlength="' + r.most.about + '" placeholder="' + Hx('SayWhoItIsWhatItDoesHowItAnswers000s', "Who it is, what it does, how it answers") + '"></textarea>', Hx('SayToldToTheModelAsItsRoleEachTimeItAnswersAsTh2vd6', "Told to the {model} as its role, each time it answers as this {agent}."))
-      + (r.connected ? fl('agto', Tx('SayAnswersWith', "Answers with"), agModel('', r.choices, 'id="agto" name="to"')) : '<p class="hint">' + Hx('SayItAnswersOnceYouHaveConnectedAnAIModelWithYo77a8', "It answers once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>')
+      + asForm('CustomAgents', {
+          name: q => flq(q, 'agname', '<input class="field" id="agname" name="name" maxlength="' + r.most.name + '" autocomplete="off">'),
+          about: q => flq(q, 'agabout', '<textarea class="field" id="agabout" name="about" rows="4" maxlength="' + r.most.about + '"></textarea>'),
+          to: q => (r.connected ? flq(q, 'agto', agModel('', r.choices, 'id="agto" name="to"')) : '<p class="hint">' + Hx('SayItAnswersOnceYouHaveConnectedAnAIModelWithYo77a8', "It answers once you have connected {an AI model} with your own key in {}.", '<a href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</p>') })
       + adFor('ag', stApps.data.groups.filter(g => g.agents), adYes('agent')) + '<p class="err" data-msg role="alert"></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + Hx('SayCancel', "Cancel") + '</button><button class="btn">' + Hx('SayMakeTheAgent', "Make the {agent}") + '</button></div></form>';
-    if (from) { $('agname').value = Tx('SayOf0d97', "{} of {}", from.name, ME.name || ME.handle).slice(0, r.most.name); $('agabout').value = from.about || ''; }
+    if (from) for (const [k, v] of [['agname', Tx('SayOf0d97', "{} of {}", from.name, ME.name || ME.handle).slice(0, r.most.name)], ['agabout', from.about || '']]) if ($(k)) $(k).value = v;
     if (!d.open) d.showModal();
   }
   // ...and what shows at once as it is pressed or chosen, with the page read again behind it
@@ -215,7 +216,7 @@
     const f = make || save, msg = f.querySelector('[data-msg]'), btn = f.querySelector('button.btn:not(.line)'); if (btn.disabled) return;
     btn.disabled = true; msg.textContent = '';
     const shares = !!make && !!$('ag_for') && $('ag_for').checked, all = shares ? $('ag_group').value : ''; if (shares && !all) { btn.disabled = false; msg.textContent = Tx('SayChooseACategory', "Choose a category"); return; }
-    const r = await post('/api/customagents', make ? { do: 'new', name: f.elements.name.value, about: f.elements.about.value, to: f.elements.to ? f.elements.to.value : '', from: f.dataset.agorigin || undefined } : { do: 'intents', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
+    const r = await post('/api/customagents', make ? { do: 'new', name: typedIn('agname'), about: typedIn('agabout'), to: typedIn('agto') || '', from: f.dataset.agorigin || undefined } : { do: 'intents', agent: f.dataset.agnsave, text: f.elements.text.value }).catch(() => null);
     if (!r || !r.ok) { btn.disabled = false; msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     { const d = $('agndlg'); if (d && d.open) d.close(); }
     stApps.at = 0; stApps.data = null; if (all) { await adOffer(r.agent, all); return go(appOn('apps', '@' + r.agent)); }

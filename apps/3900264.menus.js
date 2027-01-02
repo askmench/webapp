@@ -34,8 +34,6 @@ module.exports = {
     awaiting_payment: 'NewReservationStatesAwaitingPayment', inquiry: 'NewReservationStatesInquiryHoldsNoNights' },
   NewReservationGuest: { _: 'names', none: 'NewReservationGuestNobodyNamed', owner: 'NewReservationGuestTheOwner', same: 'NewReservationGuestTheSameGuest',
     find: 'NewReservationGuestAGuestYouAlreadyHave', new: 'NewReservationGuestANewGuest' },
-  NewReservationGuests: { adults: 'NewReservationGuestsAdults', children: 'NewReservationGuestsChildren', infants: 'NewReservationGuestsInfants',
-    pets: 'NewReservationGuestsPets' },
   NewReservationReview: { what: 'NewReservationReviewWhat', listing: 'NewReservationReviewListing', nights: 'NewReservationReviewNights', who: 'NewReservationReviewWhoStays',
     owner: 'NewReservationReviewOwner', guest: 'NewReservationReviewGuest', state: 'NewReservationReviewState', price: 'NewReservationReviewPrice',
     skip: 'NewReservationReviewPassedOver', note: 'NewReservationReviewNote', through: 'NewReservationReviewThrough' },

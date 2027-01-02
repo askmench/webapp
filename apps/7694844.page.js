@@ -27,11 +27,12 @@
     const f = sr.form, opt = (v, cur, text) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + text + '</option>';
     return appHead('ShareResults') + (d.app.about ? '<p class="note dim">' + esc(d.app.about) + '</p>' : '')
       + '<div class="ags">' + (sr.pre ? srPre(sr.pre) : '<form class="agnew srnew" data-srread novalidate><h2 class="sec"><span>' + Hx('SayShareSomething', "Share something") + '</span></h2>'
-        + fl('srfrom', Tx('SayWhatToShare', "What to share"), '<input class="field" id="srfrom" name="from" maxlength="62" autocomplete="off" placeholder="#" value="' + esc(f.from) + '">', Hx('SayTheHashtagOfAnIntentAnAnswerOrAnyIntentOfACo3pjn', "The #{hashtag} of {an intent}: an answer, or any {intent} of {a conversation} or a run."))
-        + fl('srscope', W('ShareHowMuch'), '<select class="field" id="srscope" name="scope">' + menuOpts('ShareHowMuch', f.scope) + '</select>')
-        + fl('srto', W('ShareWith'), '<select class="field" id="srto" name="to">' + menuPairs('ShareWith').filter(([k]) => k !== 'space' || d.spaces.length).map(([k, name]) => opt(k, f.to, name)).join('') + '</select>')
-        + '<div data-srspace' + (f.to === 'space' ? '' : ' hidden') + '>' + fl('srspace', Tx('SayWhichSpace', "Which {space}"), '<select class="field" id="srspace" name="space">' + d.spaces.map(p => opt(p.handle, f.space, esc(p.name))).join('') + '</select>', Hx('SayItsMembersCanReadTheCopy68yg', "Its {members} can read the copy.")) + '</div>'
-        + '<div data-srpeople' + (f.to === 'people' ? '' : ' hidden') + '>' + fl('srpeople', Tx('SayTheirHandles6v4w', "Their @{handles}"), '<input class="field" id="srpeople" name="people" autocomplete="off" placeholder="@" value="' + esc(f.people) + '">', Hx('SayUpToWithASpaceBetweenThem81tt', "Up to {}, with a space between them.", n(d.most.people))) + '</div>'
+        + asForm('ShareResults', {
+            from: q => flq(q, 'srfrom', '<input class="field" id="srfrom" name="from" maxlength="62" autocomplete="off" placeholder="#" value="' + esc(f.from) + '">'),
+            scope: q => flq(q, 'srscope', '<select class="field" id="srscope" name="scope">' + menuOpts('ShareHowMuch', f.scope) + '</select>'),
+            'to.kind': q => flq(q, 'srto', '<select class="field" id="srto" name="to">' + menuPairs('ShareWith').filter(([k]) => k !== 'space' || d.spaces.length).map(([k, name]) => opt(k, f.to, name)).join('') + '</select>'),
+            'to.space': q => flq(q, 'srspace', '<select class="field" id="srspace" name="space">' + d.spaces.map(p => opt(p.handle, f.space, esc(p.name))).join('') + '</select>', Hx('SayItsMembersCanReadTheCopy68yg', "Its {members} can read the copy.")),
+            'to.people': q => flq(q, 'srpeople', '<input class="field" id="srpeople" name="people" autocomplete="off" placeholder="@" value="' + esc(f.people) + '">', Hx('SayUpTo9c39', "Up to {}.", n(d.most.people))) }, { 'to.kind': f.to })
         + '<label class="srck"><input type="checkbox" name="context"' + (f.context ? ' checked' : '') + '> <span>' + Hx('SayWithTheContextBehindIt', "With the {context} behind it") + '</span></label>'
         + '<p class="hint">' + Hx('SayTheCopyThenLeadsToTheContextIntentsTheAnswer9tue', "The copy then leads to the {context} {intents} the answers were told, where those are open to everyone. {Context} with a limit on it is never shared.") + '</p>'
         + '<p class="err" data-msg role="alert">' + esc(sr.said) + '</p><div class="dlgbtns"><button class="btn line"' + (sr.busy ? ' disabled' : '') + '>' + Hx('SaySeeWhatWillBeShared', "See what will be shared") + '</button></div></form>')
@@ -58,8 +59,8 @@
   const srAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
   const srSend = async body => { const r = await post('/api/shareresults', body).catch(() => null); if (!r || (!r.ok && !r.ask)) return { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; return r; };
   const srBody = () => { const f = sr.form; return { from: f.from, scope: f.scope, context: f.context, to: { kind: f.to, space: f.space, people: f.people } }; };
-  document.addEventListener('change', e => { const f = e.target.id === 'srto' ? e.target.closest('form[data-srread]') : null; if (!f) return;      // the audience chosen shows what it needs: a space, or names
-    f.querySelector('[data-srspace]').hidden = e.target.value !== 'space'; f.querySelector('[data-srpeople]').hidden = e.target.value !== 'people'; });
+  const srRead = f => { const was = sr.form, at = (id, or) => (typedIn(id) ?? or).trim(); sr.form = { from: at('srfrom', was.from), scope: at('srscope', was.scope), to: at('srto', was.to), space: at('srspace', was.space), people: at('srpeople', was.people), context: f.elements.context.checked }; };
+  document.addEventListener('change', e => { const f = e.target.id === 'srto' ? e.target.closest('form[data-srread]') : null; if (f) { srRead(f); srAgain(); } });      // the audience chosen is asked what it needs: a space, or names
   document.addEventListener('click', async e => {
     const cancel = e.target.closest('[data-srcancel]'), go = e.target.closest('[data-srgo]'), rm = e.target.closest('[data-srremove]'), cp = e.target.closest('[data-srcopy]'), ln = e.target.closest('[data-srlink]');
     if (!sr.data || !(cancel || go || rm || cp || ln)) return;
@@ -89,8 +90,7 @@
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-srread]') ? e.target : null; if (!f) return;
     e.preventDefault(); if (!sr.data || sr.busy) return;
-    sr.form = { from: f.elements.from.value.trim(), scope: f.elements.scope.value, to: f.elements.to.value, space: f.elements.space ? f.elements.space.value : '', people: f.elements.people.value.trim(), context: f.elements.context.checked };
-    if (!sr.form.from) return f.elements.from.focus();
+    srRead(f); if (!sr.form.from) return;
     sr.busy = true; const r = await srSend({ do: 'read', ...srBody() }); sr.busy = false;
     if (!r.ok) sr.said = r.error; else { sr.said = ''; sr.pre = r; }
     return srAgain();

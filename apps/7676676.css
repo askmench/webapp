@@ -44,6 +44,7 @@
 .lcform .lcline > span { flex: 0 0 13em; color: var(--muted); font-size: var(--t-small); }
 .lcform .lcline b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .lcform .lcline small { color: var(--muted); font-weight: 400; }
+.lcform .fl { margin-top: 12px; }
 .lcform .lcwhere { margin-top: 12px; }
 .lcform .lcgo { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 @media (max-width: 560px) { .lcform .lcline { flex-direction: column; gap: 2px; } .lcform .lcline > span { flex: none; } }

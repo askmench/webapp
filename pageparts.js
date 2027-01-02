@@ -127,7 +127,7 @@ function map(root = __dirname) {
      viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js), or for a part of one (PART_VIEWS)
      pages()      the apps a page is drawn of, by the handles their entities were born with
      address(id)  where the page asks for an app's own code: by the version it knows, so a browser keeps it for as long as that app's code stays as it is. (…, 'css') its styles: the server says the colors of now after it */
-let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, pages: string[], code: string, names?: { by: Map<string, string>, about: Set<string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
+let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, pages: string[], code: string, names?: { by: Map<string, string>, about: Set<string>, asks: Map<string, string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
 /** @returns {NonNullable<typeof made>} */
 function now() {
   if (made && !process.env.MENCH_DEV) return made;
@@ -148,11 +148,13 @@ const sent = (id = '', words) => { const all = /** @type {Buffer} */ (now().sent
 const said = () => now().said, shared = () => now().code;
 const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase()), pages = () => now().pages;
 const address = (/** @type {string} */ id, kind = 'js') => '/app.' + id + '.' + kind + '?v=' + said().v[id];
-// Who says each name in the code, in lower case, read once: `by` name → '' where a shared part does or the parts of several apps, the id of the app whose parts alone do. `about`: the ones a part asks what they say of themselves (ofItself, page/start.js)
+// Who says each name in the code, in lower case, read once: `by` name → '' where a shared part does or the parts of several apps, the id of the app whose parts alone do. `about`: the ones a part asks what they say of themselves (ofItself, page/start.js).
+// `asks`: in the same way, the forms a window draws in the words of their tree (asForm, page/asks.js), by what each is a form of
 function names() {
   const at = now(); if (at.names) return at.names;
-  const by = new Map(), about = new Set(); for (const [id, code] of at.sent) { const app = id.split('.')[0], text = code.toString(); for (const n of new Set(text.toLowerCase().match(/[a-z][a-z0-9_]*/g))) { const had = by.get(n); by.set(n, had === undefined || had === app ? app : ''); } for (const m of text.matchAll(/\bofItself\('(\w+)'\)/g)) about.add(m[1].toLowerCase()); }
-  return (at.names = { by, about });
+  const by = new Map(), about = new Set(), asks = new Map(), says = (/** @type {Map<string, string>} */ of, /** @type {string} */ n, /** @type {string} */ app) => { const had = of.get(n); of.set(n, had === undefined || had === app ? app : ''); };
+  for (const [id, code] of at.sent) { const app = id.split('.')[0], text = code.toString(); for (const n of new Set(text.toLowerCase().match(/[a-z][a-z0-9_]*/g))) says(by, n, app); for (const m of text.matchAll(/\bofItself\('(\w+)'\)/g)) about.add(m[1].toLowerCase()); for (const m of text.matchAll(/\basForm\('(\w+)'/g)) says(asks, m[1], app); }
+  return (at.names = { by, about, asks });
 }
 const GOES = [/\blongest\('(\w+)'\)/g, /\bdecides\('(\w+)'\)/g];      // how a part says a number of Mench (page/start.js)
 /** The numbers of Mench the page goes by, by the handles they were born with, as a part writes them out: longest('CharactersInAName') */
@@ -164,14 +166,15 @@ const measures = () => [...new Set([...now().sent.values()].flatMap(code => GOES
      tree    the menus, in the same way
      most    the numbers a page goes by, such as how long a name may be (longest, page/start.js) and from which rating on a score is good (decides, there too)
      lists   what the window New offers, which comes with it (WRITING)
+     asks    what a window asks, in the words of the form it is on Mench (asForm, page/asks.js)
    A name that no part says is told to nobody. `always`: the ones every page needs though no part spells them: the rows of tabs, the apps whose page is said on Mench */
 const WRITING = '44403';
 /** @param {any} data @param {Iterable<string>} [always] */
 function told(data, always = []) {
-  const { by, about } = names(), keep = new Set([...always].map(k => k.toLowerCase())), own = /** @type {Map<string, any>} */ (new Map([[WRITING, { lists: data.lists }]])), every = { ...data, words: {}, tree: {}, most: {}, lists: undefined, mark: undefined };
-  const put = (/** @type {string} */ kind, /** @type {string} */ k, /** @type {any} */ x) => { const app = keep.has(k) || /^icon/.test(k) ? '' : by.get(k); if (app === undefined) return; if (app && !own.has(app)) own.set(app, {}); const at = app ? own.get(app) : every; (at[kind] = at[kind] || {})[k] = x; };
+  const { by, about, asks } = names(), keep = new Set([...always].map(k => k.toLowerCase())), own = /** @type {Map<string, any>} */ (new Map([[WRITING, { lists: data.lists }]])), every = { ...data, words: {}, tree: {}, most: {}, asks: undefined, lists: undefined, mark: undefined };
+  const put = (/** @type {string} */ kind, /** @type {string} */ k, /** @type {any} */ x, app = keep.has(k) || /^icon/.test(k) ? '' : by.get(k)) => { if (app === undefined) return; if (app && !own.has(app)) own.set(app, {}); const at = app ? own.get(app) : every; (at[kind] = at[kind] || {})[k] = x; };
   for (const [k, w] of Object.entries(data.words)) put('words', k, /^icon/.test(k) ? { handle: w.handle, cover: w.cover } : { handle: w.handle, name: w.name, cover: w.cover, about: about.has(k) ? w.about : undefined });
-  for (const [k, t] of Object.entries(data.tree)) put('tree', k, t); for (const [k, n] of Object.entries(data.most || {})) put('most', k, n);
+  for (const [k, t] of Object.entries(data.tree)) put('tree', k, t); for (const [k, n] of Object.entries(data.most || {})) put('most', k, n); for (const [k, list] of Object.entries(data.asks || {})) put('asks', k, list, asks.get(k));
   return { every, own };
 }
 /* The two as a browser reads them: a script every page asks for, and the first words of an app's code (tell in page/start.js). tools/proof.js reads them back */

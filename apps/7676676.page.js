@@ -10,9 +10,8 @@
   const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'TeamUsers' ? Tx('SayMember', "{Member}") : k === 'LicenseHolders' ? Tx('SayLicenseHolder', "{License holder}") : '';
   const lcChanSaid = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const lcPms = x => (x.from && x.from.pms) || Tx('SayThePMS0ymo', "the {PMS}");
-  // a license's fields a PMS may take a change of: what each is called, and where its value is in what the PMS holds (x.pms)
-  const LC_KEYS = { LicenseNumber: [() => Tx('SayLicenseNumber', "{License} number"), 'number'], BookingLicenseNumber: [() => Tx('SayBookingComLicenseNumber3eq3', "{Booking.com} {license} number"), 'booking'], BookingRegistration: [() => Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), 'reg'],
-    BookingLicenseExpires: [() => Tx('SayExpires', "Expires"), 'expires'], BookingLicenseHolder: [() => Tx('SayLicenseHolder', "{License holder}"), 'holder'], BookingLicenseExempt: [() => Tx('SayExemption', "Exemption"), 'exempt'] };
+  // a license's fields a PMS may take a change of: where the value of each is in what the PMS holds (x.pms)
+  const LC_KEYS = { LicenseNumber: 'number', BookingLicenseNumber: 'booking', BookingRegistration: 'reg', BookingLicenseExpires: 'expires', BookingLicenseHolder: 'holder', BookingLicenseExempt: 'exempt' };
   // how a license shows on a channel: a mark, and what it says where the pointer rests
   function lcMark(x, c) {
     if (!c.on) return { t: '', x: '<span class="lc-c off" title="' + esc(Tx('SayNotOn5aqg', "Not on {}", c.name)) + '">–</span>' };
@@ -135,9 +134,10 @@
     const where = !src ? '' : src.perm === 'none' ? Hx('SayDoesNotReadLicensesGiveItsLicensesReadIn5c2z', "{} does not read {licenses}: give its {Licenses} {Read} in {}.", esc('@' + src.conn), '<a class="u" href="' + esc(urlOf('pms')) + '">' + esc(W('PMSImporter')) + '</a>')
       : src.can ? Hx('SayReadFromThroughAChangeMadeHereIsSentToAndRea0203', "Read from {} through {}. A change made here is sent to {} and read back from it.", esc(pms), esc('@' + src.conn), esc(pms))
       : Hx('SayReadFromThroughWhichTakesNoChangeOfALicenseF2abh', "Read from {} through {}, which takes no change of {a license} from {Mench} here. Change it in {}, then press {[Synchronize]}.", esc(pms), esc('@' + src.conn), esc(pms));
+    const takes = src && src.can ? (src.keys || []).filter(k => LC_KEYS[k]) : [], field = (k, q) => flq(q, 'lc' + k, '<input class="field" id="lc' + k + '" name="' + k + '"' + (k === 'BookingLicenseExpires' ? ' type="date"' : '') + ' value="' + esc(g[LC_KEYS[k]] || '') + '">');
     const body = '<div class="lcform">' + (said || '<p class="dim">' + (x.state === 'unread' ? Hx('SayNotReadYet8ehd', "Not read yet.") : Hx('SayHoldsNoLicenseForThisListing6hhx', "{} holds no {license} for this {listing}.", esc(pms))) + '</p>')
-      // what this PMS takes a change of, each as it holds it now
-      + (src && src.can ? (src.keys || []).filter(k => LC_KEYS[k]).map(k => fl('lc' + k, LC_KEYS[k][0](), '<input class="field" id="lc' + k + '" name="' + k + '"' + (k === 'BookingLicenseExpires' ? ' type="date"' : '') + ' value="' + esc(g[LC_KEYS[k][1]] || '') + '">')).join('') : '')
+      // what this PMS takes a change of, each as it holds it now, in the words of the form that says the license of a listing (asForm, page/asks.js). An exemption that form does not ask for
+      + asForm('Licenses', Object.fromEntries(takes.map(k => ['set.' + k, q => field(k, q)]))) + (takes.includes('BookingLicenseExempt') ? field('BookingLicenseExempt', { t: Tx('SayExemption', "Exemption") }) : '')
       + '<p class="hint lcwhere">' + icon(src && src.can ? 'pen' : 'lock') + ' ' + where + '</p>'
       + '<p class="lcgo">' + (src && src.url ? '<a class="btn small line" href="' + esc(src.url) + '" target="_blank" rel="noopener">' + icon('arrow-up-right-from-square') + ' ' + Hx('SayEditTheLicenseIn21m3', "Edit the {license} in {}", esc(pms)) + '</a> ' : '')
       + ((r.sources || []).some(c => c.own && c.perm !== 'none') ? '<button type="button" class="btn small line" data-lcsync>' + icon('rotate') + ' ' + Hx('SaySynchronize', "Synchronize") + '</button>' : '') + '</p></div>';
