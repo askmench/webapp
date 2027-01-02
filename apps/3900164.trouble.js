@@ -39,16 +39,30 @@ module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {
       const b = bad.get(conn.id), x = had.get(conn.id);
       if (!b && x) { if (well.has(conn.id)) { await write(run => mench.write(run, site, site, REMOVAL, { replaces: x.link })); await settle(conn).catch(e => log('[pms] the task of connection ' + conn.id + ' was not finished: ' + String(e && e.message).slice(0, 160))); log('[pms] connection ' + conn.id + ' works again'); n++; } else bad.set(conn.id, { ...x, told: true }); continue; }
       if (!b || b.told || now() - b.since < (b.how === 'wait' ? TELLS.wait : TELLS.key)) continue;
-      b.told = true; if (x && x.how === b.how) continue;
-      await write(run => mench.write(run, site, site, INCLUDE, { entity_in: at.pmstrouble, entity_out: conn.id, num: Math.floor(b.since / 1000), value: REPAIR.say(b.how, b.says), ...(x ? { replaces: x.link } : {}) }));
+      b.told = true; const kept = x && x.how === b.how; if (kept && !b.kept) continue;      // (kept: said on Mench as it happened, and nobody asked about it yet)
+      if (!kept) await write(run => mench.write(run, site, site, INCLUDE, { entity_in: at.pmstrouble, entity_out: conn.id, num: Math.floor(b.since / 1000), value: REPAIR.say(b.how, b.says), ...(x ? { replaces: x.link } : {}) }));
       await ask(conn, b).catch(e => log('[pms] nobody was asked to repair connection ' + conn.id + ': ' + String(e && e.message).slice(0, 160))); n++;
       log('[pms] connection ' + conn.id + ' has not worked since ' + new Date(b.since).toISOString() + ': ' + b.says);
     }
     return n;
   }
+  /** What is wrong is said on Mench as it happens, where whoever is there was told already (a sign-in its app refused): a server that starts a minute later says it too.
+      Nobody is asked by this; whoever is still to be asked is asked after the minutes, as for anything else */
+  async function keep(at, conn) {
+    const b = bad.get(conn.id); if (!b || !at.pmstrouble) return false;
+    const x = (await read(at)).get(conn.id), site = home(); if (x && x.how === b.how && x.says === b.says) return false;
+    await write(run => mench.write(run, site, site, INCLUDE, { entity_in: at.pmstrouble, entity_out: conn.id, num: Math.floor(b.since / 1000), value: REPAIR.say(b.how, b.says), ...(x ? { replaces: x.link } : {}) }));
+    b.kept = true; return true;
+  }
+  /** It works again, and Mench says so at once: what was said of it is taken back, and a task that asked for it is finished */
+  async function mended(at, conn) {
+    right(conn); const x = at.pmstrouble ? (await read(at)).get(conn.id) : null; if (!x) return false;
+    const site = home(); await write(run => mench.write(run, site, site, REMOVAL, { replaces: x.link })); await settle(conn).catch(e => log('[pms] the task of connection ' + conn.id + ' was not finished: ' + String(e && e.message).slice(0, 160)));
+    return true;
+  }
   /** what its page is told: { since, how, says }, or nothing */
   const says = conn => { const b = bad.get(conn.id); return b ? { since: new Date(b.since).toISOString(), how: b.how, says: b.says } : undefined; };
-  return { wrong, right, look, says };
+  return { wrong, right, keep, mended, look, says };
 };
 
 /* What asks for somebody at a connection is a task: written by the site itself, given to them and read by them alone. One for each connection and each reason (`list`: @PMSTrouble or @KeptByNobody, which

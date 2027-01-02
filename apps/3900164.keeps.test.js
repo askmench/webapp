@@ -61,6 +61,11 @@ const people = (inOps = { 51: 'admin', 55: 'member' }) => spaces.stub([{ id: 1, 
     // what its app answers as its member comes back from signing in is repaired by a sign-in, whatever kind of answer it was; an app that did not answer then repairs itself
     const c1 = conn(11), c2 = conn(12); t.wrong(c1, no('refused', 'The Gmail API has to be switched on'), true); t.wrong(c2, no('network', 'Google did not answer'), true);
     assert.deepStrictEqual([t.says(c1).how, t.says(c1).says, t.says(c2).how], ['signin', 'The Gmail API has to be switched on', 'wait']); t.right(c1); assert.strictEqual(t.says(c1), undefined);
+    // and it is said on Mench at once, so that a server that starts a minute later says it too. Nobody is asked before the minutes, and then once; a finished sign-in takes it back
+    const k = stand(), t1 = watch(k), c3 = conn(13); t1.wrong(c3, no('refused', 'The Gmail API has to be switched on'), true); assert.strictEqual(await t1.keep(at, c3), true); assert.strictEqual(await t1.keep(at, c3), false, 'once');
+    assert.match(k.links[0].value, /^@\d+ The Gmail API has to be switched on$/); assert.deepStrictEqual(k.asked, []); const t2 = watch(k); assert.strictEqual(await t2.look(at, [c3]), 0); assert.deepStrictEqual([t2.says(c3).how, t2.says(c3).says], ['signin', 'The Gmail API has to be switched on']);
+    k.t += 11 * MINUTE; assert.strictEqual(await t1.look(at, [c3]), 1); assert.strictEqual(await t1.look(at, [c3]), 0); assert.deepStrictEqual([k.asked, k.links.length], [[[13, 'signin']], 1], 'asked once, and said once');
+    assert.strictEqual(await t2.mended(at, c3), true); assert.deepStrictEqual([k.links, k.ended, t2.says(c3)], [[], [13], undefined]); assert.strictEqual(await t2.mended(at, c3), false);
     t.wrong(conn(10), new Error('of our own')); assert.strictEqual(t.says(conn(10)), undefined, 'what went wrong here is no word of the app\'s');
   });
   await test('what asks is a task of the site\'s own, read by those it is given to, in which nothing an app answered is a reference; one at a time, and it is finished', async () => {

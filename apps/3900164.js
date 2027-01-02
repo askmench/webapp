@@ -893,7 +893,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     let got, account;
     const creds = await credsOf(conn), kept = await heldOf(at, conn);
     try { got = await adapter.signin.exchange(creds, String(query.code).slice(0, 2000), returnTo(st.o), { waits: kept && kept.w, iss: String(query.iss || '').slice(0, 400) }); account = await adapter.account(adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: got.token, creds })); }
-    catch (e) { if (e instanceof PmsError) { trouble.wrong(conn, e, true); log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished (' + (e.kind || '') + (e.status ? ' ' + e.status : '') + '): ' + String(e.message).slice(0, 200)); } if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn); throw e; }
+    catch (e) { if (e instanceof PmsError) { trouble.wrong(conn, e, true); await trouble.keep(at, conn).catch(x => log('[pms] what the sign-in of connection ' + conn.id + ' came to was not kept: ' + String(x && x.message).slice(0, 160))); log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished (' + (e.kind || '') + (e.status ? ' ' + e.status : '') + '): ' + String(e.message).slice(0, 200)); } if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn); throw e; }
     // signed in again: it has to be the account this connection was made for, or two mailboxes would be written as one
     const wasId = await accountOf(conn);
     if (wasId && wasId !== account.id) log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished: it was to another account than the one this connection reads');
@@ -917,7 +917,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
           await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) });
       });
     } catch (e) { if (e instanceof Say) { log('[pms] the sign-in of connection ' + conn.id + ' at @' + conn.pms.handle + ' was not finished: that account is another connection of this member already'); return back(false, e.message, conn); } throw e; }
-    accounts.delete(conn.id); moved(); trouble.right(conn);
+    accounts.delete(conn.id); moved(); await trouble.mended(at, conn).catch(x => log('[pms] what was wrong with connection ' + conn.id + ' was not taken back: ' + String(x && x.message).slice(0, 160)));
     log('[pms] member ' + me.id + ' signed connection ' + conn.id + ' in at @' + conn.pms.handle);
     // and what it holds since the day the member chose is brought in at once: that is what connecting a mailbox asks for
     // (one whose connector was just built, and never tried, is tried with this sign-in first, and what it holds is brought in after that)
