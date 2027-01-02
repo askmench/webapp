@@ -27,7 +27,7 @@ const RT = require('./3900252.ratings');
 const born = require('../born'), given = require('../given');
 
 const READS = require('../numbers')({ once: 'QuestionsAboutReviewsAtOnce' });
-module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {}, goesTo = async () => null }) => {
   const { Say } = pub, N = Number, NOTE_EVERY = 6;
   const runs = new Map();                                    // member → the run under way, or the last one: kept while the server runs
   const brief = r => r ? { state: r.state, started: r.started, finished: r.finished || null, of: r.of, done: r.done, asked: r.asked, tasks: r.tasks, reasons: r.reasons, left: r.left, why: r.why || undefined, by: r.model || undefined } : null;
@@ -133,8 +133,9 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       if (!isTask) {
         const [p] = await mench.intents(q, { id: t.intent }, 'body'); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();
-        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on
-        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n' + given.now.mark + me.id, edit: t.intent, trusted: true });
+        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on. Where their company said where such tasks go, it is open to that space too (goesTo: apps/3897375.makers.js)
+        const to = await goesTo(me).catch(() => null);
+        await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n' + given.now.mark + me.id + (to ? '\n;@' + to.id : ''), edit: t.intent, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
       }
     } else if (what === 'dismiss') {

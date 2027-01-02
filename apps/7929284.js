@@ -224,7 +224,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     for (const [i, x] of homes.entries()) {
       if (x.of.some(l => open.has(low(l.h)))) { had++; continue; }
       const text = [Sx('SayCountItsInventory6zwh', "{}: count its {inventory}", inert(x.top[0].t)), ...(note ? ['', inert(note)] : []), '', '@' + x.of.find(l => l.id === x.on).h, '@' + named.get(at.report), given.now.mark + who.handle].join('\n');
-      try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: may(me, 'MayGoPastLimits') }); made++; }
+      try { await tasks.create(site, me, { text, private: true, space: p.byId.get(at$[i]).handle, due: body.due || undefined, importing: may(me, 'MayGoPastLimits'), maker: 'Inventory' }); made++; }
       catch (e) { if (!made || !(e instanceof pub.Say)) throw e; return { ok: true, made, had, left: homes.length - made - had, why: e.message }; }      // (as many as an hour allows)
     }
     log('[inventory] member ' + me.id + ' asked ' + N(who.id) + ' for ' + made + ' reports (' + had + ' open already)');

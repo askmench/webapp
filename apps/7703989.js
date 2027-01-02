@@ -142,7 +142,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
         '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > x.day ? x.in : x.day),      // (its day of today is the one at that home)
         ...who.admins.map(a => given.now.mark + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
       try {
-        const made = await tasks.create(site, me, { text, private: true, importing: true });
+        const made = await tasks.create(site, me, { text, private: true, importing: true, maker: 'Unassigned', near: who.spaces.length ? who.spaces[0].handle : '' });      // (where its company said so, it goes to a space: apps/3897375.makers.js)
         report.tasks.push({ hashtag: made.hashtag, booking: x.h, to: who.admins.map(a => a.handle), spaces: who.spaces.map(p => p.handle) });
       } catch (e) { report.notes.push(Sx('SayNoTaskWasMadeFor66hw', "no {task} was made for {}: {}", x.code || x.h, String(e && e.message || e).slice(0, 100))); }
     }

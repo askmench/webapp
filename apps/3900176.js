@@ -2115,7 +2115,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
         n.why === 'nopage' ? Sx('SayItHasNoPageAddressOnSoItsLiveRatingCannotBeR5hwk', "It has no page address on {}, so its live {rating} cannot be read: add the address in {Channels}.", chan) : n.why === 'gone' ? Sx('SayItsPageOnWasNotThereWhenItWasLastOpened90n9', "Its page on {} was not there when it was last opened ({}).", chan, inert(n.gone || '')) : '', n.pms ? Sx('SayThePMSSays4f81', "The {PMS} says {}.", inert(n.pms)) : '',
         n.kind === 'missing' ? Sx('SayConnectItToOrSetTheCellToNotApplicableInChan85md', "Connect it to {}, or set the cell to not applicable in {Channels} if it does not qualify.", chan) : ''].filter(Boolean).join(' ');
       const text = [title, ...(why ? ['', why] : []), '', '@' + t.o.handle, '@' + (handles.get(t.cid) || t.cid), '@' + (handles.get(K.task) || 'ChannelTask'), given.now.mark + who.handle].join('\n');
-      await tasks.create(site, me, { text, private: true, space: ws, importing: may(me, 'MayGoPastLimits') });
+      await tasks.create(site, me, { text, private: true, space: ws, importing: may(me, 'MayGoPastLimits'), maker: 'ChannelTask' });
       made++;
     }
     log('[portfolio] member ' + me.id + ' made ' + made + ' Channels tasks in @' + ws + ' (' + had + ' open already)');

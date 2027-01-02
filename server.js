@@ -2833,7 +2833,7 @@ const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, por
 const rebook = require('./apps/3900264.change')({ q, pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
 // Ratings read for what lies behind them (apps/3900252.ratingsread.js): on the member's own key, as a run they start
 const cleaned = require('./apps/3900252.cleaned')({ q, pool, portfolio, members, born, engine: pms.engine, called: (me, rows) => calledFor(me, rows), log: m => console.log(m) });      // whose cleaning each review is of
-const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; } });
+const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, portfolio, log: m => console.log(m), moved: () => { beat.at = 0; }, goesTo: me => tasks.makers.of('Reviews', me) });
 // Every rating that comes in is read (@JobNewRatings): for each member who has read their ratings before, the ones not
 // read yet are read, as a press on "Read them" would, on the member's own AI key (their budgets and rests hold). A member
 // who has never read theirs is left to press it once: that is what says their key may be spent on it.
@@ -3652,7 +3652,7 @@ const DOORS = new Map(Object.entries({
     manage: managing,                                                     // changing Mench by hand: manage/entity/<id>, manage/link/<id>/remove ...
     // tasks, loops and what the server does by itself
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
-    'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/rules': (site, me, body) => tasks.goes.say(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body), dayplan: (site, me, body) => dayPlan.plan(site, me, body),
+    'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/rules': (site, me, body) => tasks.goes.say(site, me, body), 'tasks/makers': (site, me, body) => tasks.makers.say(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body), dayplan: (site, me, body) => dayPlan.plan(site, me, body),
     'tasks/message': (site, me, body) => saidTasks.make(site, me, body), 'tasks/time': (site, me, body) => tasks[body.remove ? 'removeTime' : body.entry ? 'changeTime' : 'addTime'](site, me, body.remove ? { ...body, entry: body.remove } : body),
     'loops/run': (site, me, body) => loopNow(me, body), 'loops/says': (site, me, body) => loopSays(site, me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/limit': (site, me, body) => loopLimit(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     // AI models, on the member's own connection
@@ -3862,7 +3862,7 @@ const READS = new Map(Object.entries({
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
     readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this intent, and which AI answers it: its window says both before it is published
       return { ok: true, lines: r.lines, names: r.names, n: r.n, stop: r.stop, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
-    tasks: (site, me, arg, rest) => !rest[0] ? (arg('rules') ? tasks.goes.page(me, arg('rules')) : tasks.list(site, me)) : rest[1] === 'history' ? tasks.history(site, me, decodeURIComponent(rest[0])) : tasks.one(site, me, decodeURIComponent(rest[0])).then(t => saidTasks.from(me, t)).then(t => saidTasks.kin(me, t)).then(t => workload.beside(me, t)),
+    tasks: (site, me, arg, rest) => !rest[0] ? (arg('rules') ? tasks.goes.page(me, arg('rules')) : arg('makers') ? tasks.makers.list(me) : tasks.list(site, me)) : rest[1] === 'history' ? tasks.history(site, me, decodeURIComponent(rest[0])) : tasks.one(site, me, decodeURIComponent(rest[0])).then(t => saidTasks.from(me, t)).then(t => saidTasks.kin(me, t)).then(t => workload.beside(me, t)),
     'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (apps/7691979.checkout.js)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),

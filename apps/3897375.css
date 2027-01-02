@@ -453,6 +453,11 @@ dd .tterm b { font-weight: 600; }
 .toff { color: var(--red); font-size: 12.5px; }
 td .toff, dd .toff { display: block; margin-top: 2px; }
 /* what the tasks of a space go by (3897375.page.rules.js) */
+/* what makes tasks by itself, and where its tasks go: the window behind the gear (3897375.page.makers.js) */
+.tmakers ul { margin: 0; padding: 0; list-style: none; } .tmakers li { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--line); } .tmakers li:first-child { border-top: 0; }
+.tmwho { display: flex; align-items: flex-start; gap: 10px; min-width: 0; } .tmwho > span { display: grid; gap: 2px; min-width: 0; } .tmwho a { color: inherit; } .tmwho small, .tmakers li > small { color: var(--muted); font-size: 13px; }
+.tmto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .tmto .field { flex: 1 1 200px; max-width: 320px; }
+.tcog { margin-left: 8px; }
 .trules ul { margin: 0; padding: 0; list-style: none; } .trules li { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); } .trules li:first-child { border-top: 0; padding-top: 4px; }
 .trules li > div { display: grid; flex: 1; gap: 6px; min-width: 0; } .trules li > div > a { font-weight: 600; color: inherit; } .trules li.off > div > a { color: var(--muted); } .trules small { color: var(--muted); font-size: 13.5px; line-height: 1.45; } .trules .lmesw { margin-top: 2px; }
 .trules label { display: flex; align-items: center; gap: 10px; font-size: 14px; } .trules label .field { width: 84px; } .trules small .u { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

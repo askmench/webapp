@@ -273,7 +273,7 @@
     ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t.r, wsSeen ? n0 : ws.n); tasksTake(r, at);
     const side = sideKeep();
     ready = () => { side(); tasksDrawn(); tasksWin(open); };
-    return appHead('tasks', '', taskNew()) + tasksHtml(tk.data);
+    return appHead('tasks', '', taskNew() + makersCog()) + tasksHtml(tk.data);
   }
   // Another list of the same tasks, or one of them opened or shut, is drawn at once from what is here: every list is one part of the same reading, which goes on being read again as Mench moves
   function tasksBeside(arg, mine, page) {

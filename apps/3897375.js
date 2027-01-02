@@ -142,6 +142,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return k;
   });
   const goes = require('./3897375.rules')({ q, pool, pub, by: ruledBy, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // when a task can be finished, when its clock starts and stops, and who reads a new one
+  const makers = require('./3897375.makers')({ q, pool, pub, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // what makes tasks by itself, and the space its tasks go to where somebody said so
   const ready = async () => { const [k] = await Promise.all([ids(), goes.look()]); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "{Tasks} are being prepared. Try again in a minute")); return k; };
   // the rules a page goes by itself, as somebody presses (3897375.page.atonce.js), in a space or (0) in none
   const rulesTold = space => Object.fromEntries(['sealed', 'starts', 'kept'].map(what => [what, goes.at(space).when(what)]));
@@ -953,6 +954,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   kept to its space; one that is in no space and names nobody that way is its author's alone. false: everyone
   //                   can read it. Left out: as the rules say (3897375.rules.js), but for a step, which is read by whoever reads the task it is under, and for what is brought in
   //   mine            true: given to its writer (the Me chip of the page), as a +@ line of its own
+  //   maker           what makes it, where an app or a loop does and asks where its tasks go: the handle that maker was born with, one of those under
+  //                   @WhatMakesTasks (3897375.makers.js). `near`: the space it belongs to where its maker puts it in none, so that the right company is asked
   //   under           the hashtag of a task this one is a step of: this task takes its space, its limits and the
   //                   people it is given to, and is added to it as a step. Its creator adds a step to it, and whoever
   //                   runs its space.
@@ -1009,6 +1012,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (body.due && !lines.some(lineFor(dueH))) add('@' + dueH + ' ' + dayOf(body.due, 'due'));
     // its space: one it names on a line of its own is one of the author's, and when it names none it is in the one it was
     // written in. (One named within its words is named, as any entity is: whose it is, is not asked)
+    // what makes tasks by itself asks where this one goes (3897375.makers.js, `maker`: the handle it was born with): a space its company said takes the place of the one it would choose
+    // itself (`space`, or `near`: the one it belongs to and is not put in), where its writer has that space in front of them
+    if (body.maker && !parent) { const own = byHandle.get(handleOf(body.space || body.near || '').toLowerCase()), to = await makers.of(body.maker, me, own ? own.id : 0).catch(() => null), w = to && byHandle.get(to.handle.toLowerCase()); if (w && usable(w)) body = { ...body, space: w.handle }; }
     const said = handlesIn(lines.join('\n')), inText = [...said].filter(h => byHandle.has(h)), put = lines.map(refOf).filter(r => r && !r.rest && byHandle.has(r.handle)).map(r => r.handle);
     if (!parent && !body.importing) for (const h of put) if (!usable(byHandle.get(h))) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", (byHandle.get(h).handle)));
     let home = inText.map(h => byHandle.get(h)).find(usable);
@@ -1419,7 +1425,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, goes, again: (...a) => repeats.next(...a), known: ids, states, standing: standOf, undone, comesTo, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
+  return { STATES, goes, makers, again: (...a) => repeats.next(...a), known: ids, states, standing: standOf, undone, comesTo, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), aided (one of those is an agent, which works for whoever wrote it), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), there (the spaces it is in that they open), priv (it has a

@@ -29,6 +29,7 @@
  "apps/3897375.page.mass.js",
  "apps/3897375.page.add.js",
  "apps/3897375.page.rules.js",
+ "apps/3897375.page.makers.js",
  "page/meant.js",
  "page/markdown.js",
  "page/intents.js", "page/covers.js",
