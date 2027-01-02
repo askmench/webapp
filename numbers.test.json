@@ -943,6 +943,7 @@
  "RulesGenieIsToldOfAPlace": 14,
  "LawPagesLookedAtInARun": 160,
  "DaysBetweenLooksAtALawPage": 7,
+  "DescriptionsShownToAModel": 2,
  "RulesReadTwiceInARun": 60,
  "RulesReadTwiceInAQuestion": 6,
  "QuestionsOnTheLawAtOnce": 4,
