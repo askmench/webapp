@@ -1,4 +1,9 @@
 {
+  "MillisecondsAnAppMayTakeToOpen": 1000,
+  "DaysOfOpeningsLookedAt": 7,
+  "OpeningsUntilAnAppIsJudged": 20,
+  "ShareOfOpeningsInTime": 80,
+  "SlowPagesHeardFromOneAddressAnHour": 100,
   "ErrorsHeardFromOneAddressAnHour": 20,
   "PagesCountedFromOneAddressAnHour": 600,
   "LinesShownOfAStatement": 4,

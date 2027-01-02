@@ -1,6 +1,7 @@
 [
  "page/start.js",
  "page/broke.js",
+ "page/opens.js",
  "page/icons.js",
  "page/renderers.js",
  "page/alike.js",

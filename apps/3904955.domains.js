@@ -4,6 +4,7 @@
 'use strict';
 const Sx = require('../say');
 const { pass, fail, list, shell, heard } = require('./3904955.says');
+const { behind } = require('./3904955.slow');
 const LOOKS = require('../numbers')({ days: 'DaysACertificateIsToHold', slow: ['SecondsAPageMayTake', 1000], late: ['MinutesUntilNewCodeIsLive', 60000] });
 const marks = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }, asHTML = v => String(v || '').toLowerCase().replace(/[&<>"']/g, c => marks[c]);
 
@@ -51,6 +52,13 @@ const RUN = {
     const at = all.findIndex(c => c.sha.startsWith(x.code())), c = all[0], first = at < 0 ? all.at(-1) : all[at - 1];      // (the first change after the code that runs: others may have come since, and a stuck deploy is as old as the first that waits for it)
     return !at ? pass(Sx('SayTheNewestCodeThereIsRuns7xvp', "The newest code there is runs: {}", x.code())) : x.now() - first.at < LOOKS.late ? pass(Sx('SayNewerCodeIsOnItsWayAndRunsUntilItIsHere1lut', "Newer code is on its way: {}, and {} runs until it is here", c.sha.slice(0, 7), x.code()))
       : fail(Sx('SayNewerCodeHasWaitedForMinutesAndStillRunsTheD0p09', "Newer code has waited for {} minutes, and {} still runs: the deploy failed or is stuck. {Render} says why", Math.round((x.now() - first.at) / 60000), x.code()));
+  },
+  // how the apps opened for whoever used them in the last days, as their browsers say it (3904955.slow.js): one that kept people waiting too often is named, the worst first
+  async TestAppsOpenInTime(x) {
+    const all = await x.opened(), secs = (/** @type {number} */ ms) => Math.round(ms / 100) / 10; if (!all) return pass(Sx('SayNobodyOpenedAnAppSinceThisIsLookedAt', "Nobody opened {an app} since this is looked at"));
+    const late = behind(all), says = a => Sx('SayOf100TimesOpenedTimes2ryy', "{} {} of 100 times, opened {} times", a.name, a.share, a.opened) + (a.late ? ' (' + [Sx('SayHalfOfTheSlowOnesTookNoMoreThanS3abo', "half of the slow ones took no more than {} s", secs(a.half)), a.on && Sx('SayMostOn54zg', "most on {}", a.on), a.first && Sx('SayOfAsTheFirstPageOfAVisit5smb', "{} of {} as the first page of a visit", a.first, a.late)].filter(Boolean).join(', ') + ')' : '');
+    const whole = Sx('SayInTheLastDaysOf100OpeningsStoodWithinSOfInAl3mdp', "In the last {} days {} of 100 openings stood within {} s, of {} in all", all.days, all.share, secs(all.ms), all.opened);
+    return late.length ? fail(whole + '. ' + Sx('SayTheseAppsFallBehind995q', "These {apps} fall behind: {}", late.slice(0, 10).map(says).join('; '))) : pass(whole + (all.late ? '. ' + Sx('SayTheSlowest39l7', "The slowest: {}", says(all.apps[0])) : ''));
   },
   // (asked last: how long each page of this run took to say what it reads)
   TestPagesAreQuick: Object.assign(async (x, m) => {

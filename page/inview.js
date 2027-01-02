@@ -96,8 +96,9 @@
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.
     appPage = appOf(name);
     const on = STAYS.has(name) && /\D/.test(arg || '') ? '' : String(arg || '').split(/[?#]/)[0];
+    let stands = () => {};
     { const at = name + ':' + on.toLowerCase();
-      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || onAnIntent(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
+      if (at !== render.at) { render.at = at; stands = watchOpening(appPage, mine); appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || onAnIntent(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
     playsIn(name);                                            // how many skills are in play in it: asked beside what the page shows
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
@@ -106,7 +107,7 @@
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
     // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
-    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) { waits.read = Date.now(); waitAnew(); return own; } heard = said; }
+    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) { stands(); waits.read = Date.now(); waitAnew(); return own; } heard = said; }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = waitFor(name); tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     else if (!drawnPage) setTimeout(() => { if (mine === turn && !drawnPage && !$('main').firstChild) { $('main').innerHTML = waitFor(name); tabsDrawn(); } }, 250);      // (the first page of a visit, where what it shows is a while on its way)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
@@ -119,7 +120,7 @@
       drawPage(html); read = said.join('\n'); grown = false; drawnPage = page;
       skillBar(name, mine); tabsDrawn();
       if (ready) ready(); narrowSay(); narrowed.told();
-      watchMore(); shownOver(began);
+      watchMore(); shownOver(began); stands();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; const ours = broke(e); if (mine === turn) { drawnPage = page; $('main').innerHTML = e.lacks ? (APP_VIEWS[name] ? appHead(APP_VIEWS[name]) : head(SITE.name)) + notGiven(e.lacks.power) : head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), ours ? Tx('SaySomethingInThisPageBrokeItWasReportedWithout4nb5', "Something in this page broke. It was reported, without your name. Try again in a moment.") : Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
     finally { if (mine === turn) { render.where = location.pathname + location.search; if (going) pageBar(false); waits.read = Date.now(); waitAnew(); } }      // (a page may have put its own address right)

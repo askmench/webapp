@@ -9,13 +9,15 @@
      No fault of the code, and not told: an answer that did not come, was cut off or is none, which each browser says in words of its own; and an Error the page throws itself, with words for the reader. Nor is what another script did,
      such as an extension: the error has to come from a line of ours */
   const brokeHad = new Set(), FAULT = /^(?:Type|Reference|Range|Syntax|URI|Internal|NotFound|InvalidState|InvalidCharacter|HierarchyRequest|DataClone|IndexSize)Error$/, NO_WAY = /JSON|fetch|load failed|networkerror|network|internet|offline|cancell?ed|abort|timed out|hostname|secure connection/i;
+  // what a page tells of itself and of nobody: without the cookie that says who is signed in, and whether the screen is touched, which tells an iPad from a Mac. Where it does not arrive it is told the next time
+  const unnamed = (path, body) => { fetch(path, { method: 'POST', credentials: 'omit', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, touch: navigator.maxTouchPoints > 1 }) }).catch(() => {}); };
   function broke(e, at) {
     try {
       const says = String((e && e.message) || (at && at.message) || ''), is = String((e && e.name) || (/\b\w+Error\b/.exec(says) || [''])[0]), ours = location.origin + '/app'; if (!FAULT.test(is) || NO_WAY.test(says)) return false;
       const lines = String((e && e.stack) || '').split('\n').map(l => /([\w-]+:\/\/\S+?):(\d+)(?::\d+)?\)?$/.exec(l)).filter(Boolean).map(m => [m[1], Number(m[2])]); if (!lines.length && at && at.filename) lines.push([at.filename, at.lineno]);
       if (!lines.length || !lines[0][0].startsWith(ours)) return false; if (brokeHad.has(lines[0].join())) return true; brokeHad.add(lines[0].join());
       let app = ''; try { app = appPage; } catch (x) { /* before the page has begun */ }
-      fetch('/api/broke', { method: 'POST', credentials: 'omit', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ is, says: says.replace(/"([^"]*)"/g, (all, word) => (/^[\w$]+$/.test(word) ? all : '""')).slice(0, 300), at: lines.filter(([file]) => file.startsWith(ours)).slice(0, 12).map(([file, line]) => [file.slice(location.origin.length), line]), app, touch: navigator.maxTouchPoints > 1 }) }).catch(() => { /* it is told the next time */ }); return true;
+      unnamed('/api/broke', { is, says: says.replace(/"([^"]*)"/g, (all, word) => (/^[\w$]+$/.test(word) ? all : '""')).slice(0, 300), at: lines.filter(([file]) => file.startsWith(ours)).slice(0, 12).map(([file, line]) => [file.slice(location.origin.length), line]), app }); return true;
     } catch (x) { return false; }
   }
   addEventListener('error', e => { if (e.message) broke(e.error, e); }); addEventListener('unhandledrejection', e => broke(e.reason));

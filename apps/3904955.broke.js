@@ -67,7 +67,7 @@ const placesIn = (/** @type {string} */ kind) => { const i = kind.indexOf(IN), b
 
 /** `came`: one more error of a kind is heard (3904955.errors.js). `app`: the number of an app, by the handle it was born with, or 0. `device`: what kind of phone or computer a browser is on, as it says with every request, among the keys of the menu DeviceKinds
     @param {{ came: (kind: string, at: { of: number, app: number, on: string }) => any, app: (born: string) => Promise<any>, device?: (agent: any, touched: boolean) => string, now?: () => number }} at */
-module.exports = ({ came, app, device = deviceOf, now = Date.now }) => {
+const pages = ({ came, app, device = deviceOf, now = Date.now }) => {
   const hears = often(() => MAY.address, { now });
   /** POST /api/broke { is, says, at: [[address, line], …], app, touch }: something broke on a page. It answers the same whatever becomes of it, so it tells nobody what is kept @param {any} body @param {{ from: string, agent?: any }} by */
   async function told(body, { from, agent }) {
@@ -84,4 +84,4 @@ module.exports = ({ came, app, device = deviceOf, now = Date.now }) => {
 function deviceOf(agent, touched) {
   const a = String(agent || ''); return /iPhone|iPod/.test(a) ? 'iphone' : /iPad/.test(a) || (/Macintosh/.test(a) && touched) ? 'ipad' : /Android/.test(a) ? 'android' : /Macintosh/.test(a) ? 'mac' : /Windows/.test(a) ? 'windows' : 'other';
 }
-Object.assign(module.exports, { words, placeOf, within, placesIn, deviceOf });
+module.exports = Object.assign(pages, { words, placeOf, within, placesIn, deviceOf });
