@@ -133,7 +133,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
       if (!isTask) {
         const [p] = await mench.intents(q, { id: t.intent }, 'body'); if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
         await undo();
-        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on. Where their company said where such tasks go, it is open to that space too (goesTo: apps/3897375.makers.js)
+        // it becomes a task as any intent does, by referencing @todo, and is given to whoever made it one (+@), theirs to hand on. Where a space they are in, or one above it, said where such tasks go, it is open to that space too (goesTo: apps/3897375.makers.js)
         const to = await goesTo(me).catch(() => null);
         await pub.publish(pool, q, { site, me: { id: me.id, admin: false }, text: String(p.body).replace(/\s+$/, '') + '\n@' + K.todo + '\n' + given.now.mark + me.id + (to ? '\n;@' + to.id : ''), edit: t.intent, trusted: true });
         log('[ratings] member ' + me.id + ' made a suggested task a task');
