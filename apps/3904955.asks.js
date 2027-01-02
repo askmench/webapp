@@ -15,7 +15,12 @@ module.exports = ({ q, ids, members, ways, spaces, as, repo, now = Date.now, ask
       res.on('data', d => { size += d.length; if (size < 1048576) parts.push(d); }); res.on('end', () => done({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8'), to: String(res.headers.location || ''), until: cert && cert.valid_to ? Date.parse(cert.valid_to) : 0 })); });
     r.setTimeout(4500, () => r.destroy(new Error('no answer'))); r.on('error', e => done({ status: 0, why: String(e.code || e.message || e).slice(0, 80) })); r.end(); });
   /** an address of a site from outside: { ok, status, why, days: how many more its certificate holds, or null } */
-  const outside = host => kept('host ' + host, async () => { const r = await get(host, '/healthz'); return { ok: r.status >= 200 && r.status < 400, status: r.status, why: r.why || '', days: r.until ? Math.floor((r.until - now()) / 86400000) : null }; });
+  const outside = host => kept('host ' + host, async () => {
+    let r = await get(host, '/healthz');
+    // A connection reset can be momentary: try a fresh connection once before keeping the result for five minutes.
+    if (r.why === 'ECONNRESET') { await new Promise(done => setTimeout(done, 500)); r = await get(host, '/healthz'); }
+    return { ok: r.status >= 200 && r.status < 400, status: r.status, why: r.why || '', days: r.until ? Math.floor((r.until - now()) / 86400000) : null };
+  });
   /** the last changes of the code on `main`, newest first: [{ sha, at }], or null where GitHub does not say */
   const newest = () => kept('code', async () => { const r = await get('api.github.com', '/repos/' + repo + '/commits?sha=main&per_page=40', { accept: 'application/vnd.github+json' });
     try { const rows = JSON.parse(r.text); return Array.isArray(rows) && rows.length ? rows.map(c => ({ sha: String(c.sha), at: Date.parse(c.commit.committer.date) })) : null; } catch (e) { return null; } });
