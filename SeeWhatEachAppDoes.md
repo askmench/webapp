@@ -166,6 +166,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
 - Over the box where you answer a guest, Saved Replies offers the saved replies its connection brought in, each as it reads for this home and this stay: the name of the guest, the dates and the home stand in their places, by a rule and with no AI model. What no fact fills in stays in double braces for you to fill in, and the answer does not go while one is left. An answer that went out of a saved reply says which.
+- Press Not for the Guest under your answer, and another box stands in its place. What you write there stands in the conversation for whoever reads it with you, and is sent to nobody. Name an user with an @ and their name, and the conversation is given to them and waits again.
 - The photos and files they send stand with their message. One press reports it as something to be mended.
 - What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
@@ -3366,6 +3367,7 @@ Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after
 - Say on which day of a month you pay rent and homeowners. A line of the same skill has homeowners paid by the day a stay ended, and not by the day it began. It is kept as a skill of your project.
 - What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
 - What is not booked yet counts as likely: as many reservations as were booked in the last 13 weeks, at what those brought in. It is a guess, and every number says how much of it is. One press counts only what is booked.
+- Under the weeks it shows how close that guess was: what it would have said of each past week four weeks before it began, beside what the week came to.
 - Look at one currency alone, or at all of them together at the market rate of the day.
 - It is shown to whoever runs a project its homes are in, and to members who were given to see what homes earn. What is planned and what is in the bank is changed by whoever runs the project, and by nobody else.
 

@@ -9,6 +9,7 @@ Cash Flow, a tab of Financials, looks 13 weeks ahead and says what is left after
 - Say on which day of a month you pay rent and homeowners. A line of the same skill has homeowners paid by the day a stay ended, and not by the day it began. It is kept as a skill of your project.
 - What is overdue is in no week, since nobody knows when it comes. It is told by itself, with a way to it. Write down by which day a payout is to come, and the week of that day has it.
 - What is not booked yet counts as likely: as many reservations as were booked in the last 13 weeks, at what those brought in. It is a guess, and every number says how much of it is. One press counts only what is booked.
+- Under the weeks it shows how close that guess was: what it would have said of each past week four weeks before it began, beside what the week came to.
 - Look at one currency alone, or at all of them together at the market rate of the day.
 - It is shown to whoever runs a project its homes are in, and to members who were given to see what homes earn. What is planned and what is in the bank is changed by whoever runs the project, and by nobody else.
 
