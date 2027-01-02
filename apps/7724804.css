@@ -22,3 +22,4 @@
 .spvp li small { display: block; }
 .spvh li { font-size: .92em; }
 @media (max-width: 560px) { .spvm { grid-template-columns: auto 1fr; } .spvc { grid-column: 1 / -1; text-align: left; } .spvd { font-size: 16px; } }
+.spvwas { margin: 0 0 8px; font-size: 14px; }

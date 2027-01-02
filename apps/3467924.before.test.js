@@ -1,0 +1,35 @@
+// The answer that is there already, before an AI model is asked the same once more (apps/3467924.before.js). Run: node --test apps/3467924.before.test.js
+// With a scratch PostgreSQL database named in MENCH_TEST_PG it is looked for on a real Mench. What Mench is, in full: https://mench.com/about
+'use strict';
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path'), skills = require('../skills'), is = assert.deepStrictEqual;
+const B = require('./3467924.before'), { keysIn, same } = B; skills.stub();
+skills.put('NameANoteFromItsTitle', 'leave out: a, an, the, i, my, is, are, do, does, can, could, please, to, of, in, at, for, on, and\npass over: \nstop before: \nsay little: how, what, not, today, tomorrow'); skills.put('KnowWhichWordsMeanTheSame', 'A line for each thing\n\ncoffee maker: coffee machine, Nespresso\nheating: heater, furnace');
+
+test('two questions are the same where all but the small words are, in any order and whatever else a thing is called', () => {
+  const both = (a, b, ai = new Set(['claude'])) => same(keysIn(a, ai), keysIn(b, ai));
+  is([both('How do I turn on the heater at Harbour House?', 'How can I turn the furnace on, at @HarbourHouse'), both('@Claude What is the price of linen?', 'the price of linen is what\n;@Ann\n;@Claude'), both("What's the code?", 'What is the code')], [true, true, true]);
+  is([both('Who arrives today?', 'Who arrives tomorrow?'), both('Is smoking allowed?', 'Is smoking not allowed?'), both('Book 2 nights', 'Book 3 nights'), both('Descale the Nespresso', 'Descale the Nespresso at Harbour House'), both('What does @Ann do', 'What does @Bo do')], [false, false, false, false, false]);
+});
+
+if (process.env.MENCH_TEST_PG) test('on a Mench: found by whoever may read it, with who asked and who answered, as long as it holds', async () => {
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, mench = require('../interactions'), ID = require('../ids'), born = require('../born'), pub = require('../publish'), named = require('../named'), { SAYS } = require('./3895805.tally');
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
+    const H = {}, E = async (h, id = null, mark = '') => (H[h] = N((await q('SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id', ['@' + h + '\n' + mark + '\n' + h, id]))[0].id)), under = (up, one) => q('SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)', [up, H[one]]);
+    for (const [h, id, kind, mark] of [['Mention', ID.MENTION, ID.MENTIONS, '@'], ['IncludesAny', ID.INCLUDES_ANY, ID.MENTIONS, ';@'], ['Reply', ID.REPLY, ID.IDEAS, '+#']]) if (!(await mench.entities(q, { id }, 'id')).length) { await E(h, id, mark); await under(kind, h); }
+    await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`); for (const h of ['AskedWithOwnKey', 'AskedWithSharedKey', 'OffTheRecord', 'ActionRounds', 'InputTokens', 'Claude', 'ClaudeOpus9', 'HarbourHouse', 'Ann', 'Bo']) await E(h); born.forget(); await named.look(q);
+    let made = 0; const link = (type, o) => q('SELECT mench.append(12274, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7)', [o.by || 12274, type, o.ui || null, o.uo || null, o.pi || null, o.po || null, o.v || null]), says = async (by, text, to = []) => { const id = N((await q('SELECT mench.append(12274, $1, 12273, p_value => $2) AS id', [H[by], '#Q' + ++made + '\n' + text + to.map(h => '\n;@' + H[h]).join('')]))[0].id); for (const h of to) await link(ID.INCLUDES_ANY, { by: H[by], ui: H[h], pi: id }); return id; };
+    const answer = async (to, text, who, for$ = []) => { const id = await says('ClaudeOpus9', text + '\n@' + H.InputTokens + ' 900', for$); await link(ID.REPLY, { by: H.ClaudeOpus9, pi: id, po: to }); await link(ID.MENTION, { by: H.ClaudeOpus9, ui: H[who], pi: id, v: '@' + H.AskedWithOwnKey }); return id; };
+    const read = new Map(), may = async (them, ids) => new Set(ids.filter(id => !read.has(id) || read.get(id) === them.who[0])), over = new Map(); let later = 0;
+    const b = B({ q, pub, bodies: async rows => new Map(rows.map(r => [String(r.id), r.body])), quiet: async () => new Set([H.InputTokens]), says: SAYS, models: async () => [{ handle: 'Claude' }], tells: may, gone: async () => over, past: async () => new Map(), ids: async () => ({ off: H.OffTheRecord, rounds: H.ActionRounds }), now: () => Date.now() + later }), of = (who, text, more) => b.of({ id: H[who], handle: who }, { text, ...more });
+    const q1 = await says('Ann', 'How do I descale the Nespresso at @' + H.HarbourHouse + '?', ['Ann', 'Claude']), a1 = await answer(q1, 'With its own liquid\nTwice, and rinse it after. Ask @' + H.Bo, 'Ann', ['Ann', 'Claude']); read.set(q1, H.Ann); read.set(a1, H.Ann);
+    const got = await of('Ann', 'How can I descale the coffee maker at Harbour House'); is([got.id, got.by.handle, got.text, got.more, got.asked.text, got.asked.mine, got.talk], [a1, 'Claude', 'With its own liquid\nTwice, and rinse it after. Ask @Bo', undefined, 'How do I descale the Nespresso at @HarbourHouse?', true, ['Claude']]);
+    is([await of('Bo', 'How do I descale the Nespresso at @HarbourHouse?'), await of('Ann', 'How do I clean the Nespresso at @HarbourHouse?'), await of('Ann', 'And why?'), await of(null, 'How do I descale the Nespresso at Harbour House?').catch(() => null)], [null, null, null, null], 'for whoever may read it alone, and no other question');
+    // one that everybody may read is found by everybody, with who asked it; and where something was looked up for it, for an hour alone
+    const q2 = await says('Bo', 'Which days does the city collect the garbage?\n@' + H.Claude), a2 = await answer(q2, 'On Tuesdays', 'Bo'), two = await of('Ann', '@Claude Which days does the city collect the garbage'); is([two.id, two.by.handle, two.asked.mine, two.asked.by.handle, two.talk], [a2, 'ClaudeOpus9', undefined, 'Bo', undefined]);
+    await link(ID.MENTION, { by: H.ClaudeOpus9, ui: H.ActionRounds, pi: a2, v: '2' }); later = 30 * 60000; assert.ok(await of('Ann', 'Which days does the city collect the garbage?')); later = 2 * 3600000; is(await of('Ann', 'Which days does the city collect the garbage?'), null); later = 0;
+    // none that gave way to another, none of its own question, and none that was asked off the record
+    over.set(a2, 1); is(await of('Ann', 'Which days does the city collect the garbage?'), null); over.clear(); is(await of('Ann', 'Which days does the city collect the garbage?', { not: q2 }), null);
+    await link(ID.MENTION, { ui: H.OffTheRecord, pi: q2 }); is(await of('Ann', 'Which days does the city collect the garbage?'), null);
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+});

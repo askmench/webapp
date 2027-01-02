@@ -13,6 +13,7 @@
      fits     whether a text holds what somebody asks for, for what an AI model looks up (apps/5699954.pages.js, apps/5699954.lookin.js)
      query    the same for the database, which Search asks (apps/7256.js)
      also     what else each of these words is said by, for the search of Messages (apps/3541686.find.js); `one` says such a way to the database
+     among    what two texts are compared by, asked of the database: which were written of the same (apps/3467924.before.js)
 
    A word counts in all its forms: clean is cleaned and cleaning too, and booking is not book. Several words may be one ("air conditioning"), and the longest that is there counts. A word stands in one line alone: where two have it, the first does. What
    means something else as often (range, sheet) is left out on Mench. */
@@ -29,19 +30,19 @@ const stand = (/** @type {string[]} */ words, /** @type {string[][]} */ way, i =
 
 /** @param {(word: string) => string} stem one word in its forms is one word */
 module.exports = stem => {
-  /** @type {{ said: string, at: Map<string, { ones: string[], forms: string[][], of: One }[]> }} */ let held = { said: '', at: new Map() };
+  /** @type {{ said: string, at: Map<string, { ones: string[], forms: string[][], of: One }[]>, by: Map<string, One> }} */ let held = { said: '', at: new Map(), by: new Map() };
   // every way to say something, by the first word of it in its one form, the longest first. Made once for each change of the intent
   function ways() {
     const said = skill.has(KEY) ? skill(KEY) : ''; if (said === held.said) return held.at;
-    /** @type {typeof held.at} */ const at = new Map(), had = new Set();
+    /** @type {typeof held.at} */ const at = new Map(), by = new Map(), had = new Set();
     for (const [name, line] of skill.entries(KEY)) {
-      /** @type {One} */ const of = { name, said: [], ways: [], forms: [] };
+      /** @type {One} */ const of = { name, said: [], ways: [], forms: [] }; by.set(name, of);
       for (const written of [name, ...line.words.split(',')]) {
         const way = tokens(written), ones = way.map(stem), forms = way.map(w => formsOf(w, way.length > 1)), key = way.join(' '); if (!way.length) continue; of.said.push(written.trim()); of.ways.push(way); of.forms.push(forms);
         if (!had.has(key)) { had.add(key); at.set(ones[0], [...(at.get(ones[0]) || []), { ones, forms, of }]); }
       }
     }
-    for (const l of at.values()) l.sort((a, b) => b.ones.length - a.ones.length); held = { said, at }; return at;
+    for (const l of at.values()) l.sort((a, b) => b.ones.length - a.ones.length); held = { said, at, by }; return at;
   }
   /** These words taken apart: [{ words: those it is made of, of: the thing they mean, where a line of Mench has it }]. `near`: what a line says with -ing is there by its stem too, as it is where two texts are compared by any other word (to book is a booking)
       @param {string[]} words @param {boolean} [near] @returns {{ words: string[], of?: One }[]} */
@@ -66,6 +67,8 @@ module.exports = stem => {
     return { query: asked(1), names: asked(3),
       also: all.flatMap(p => (p.of ? [{ typed: p.words.join(' '), words: p.of.said.filter((w, i) => is(/** @type {One} */ (p.of).ways[i]) !== is(p.words)) }] : [])) };
   }
+  /** What a text is compared by (keys), as a question to the same indexes: each of them in any of its forms, or by any word that means it @param {string[]} keys */
+  const among = keys => keys.map(k => { const of = k[0] === '=' && held.by.get(k.slice(1)); return of ? '(' + of.forms.map(one).join(' | ') + ')' : k.endsWith('y') ? '(' + k + ':* | ' + k.slice(0, -1) + 'ies)' : k + ':*'; }).join(' & ');
   /** the intent that says so, by the hashtag it wears today */ const at = () => skills.at(KEY);
-  return { keys, fits, query, also, one, at };
+  return { keys, fits, query, also, one, among, at };
 };

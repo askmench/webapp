@@ -3,7 +3,7 @@
      (@ContextDepth, written into the intent as a line when it is chosen here), and what is held back; the button that publishes says what that is
      taken to cost. Opened, it says who answers and what each part comes to. Looking asks no AI and writes nothing.
      A press on the x of one of them takes it away: nothing of it is told for this intent and for what its writer asks after it there, its writer among them, and the words stay as they are (apps/7723776.goesby.js). `off`: what was pressed away so, or null while nothing was */
-  const spv = { data: null, key: '', open: false, timer: 0, turn: 0, error: '', off: null };
+  const spv = { data: null, before: null, key: '', open: false, timer: 0, turn: 0, error: '', off: null };
   const spvKey = () => { const ta = $('ta'); return ta ? JSON.stringify([fullText(ta.value), draft.reply || '', !!draft.pub, spv.off]) : ''; };
   const spvSaid = () => (spv.off ? { off: spv.off, adds: [] } : undefined);      // what goes with the intent as it is published
   // the row, drawn with the plan of the intent (writing.js, plan), and read where the words changed since
@@ -24,7 +24,8 @@
     const gone = x => '<button type="button" class="ctxu spvgone" data-spvon="' + esc(x.handle) + '" title="' + (x.asks ? Hx('SayItIsToldNothingAboutYouAndLooksNothingUpPres0ykl', "It is told nothing about you, and looks nothing up. Press to be told about again") : Hx('SayItIsToldNothingOfPressToPutItBack2jjd', "It is told nothing of {}. Press to put it back", esc(x.name))) + '">' + (x.asks ? pic('OffTheRecord', 'eye-slash') + '<span>' + esc(W('OffTheRecord')) + '</span>' : icon('eye-slash') + '<s>' + esc(x.name) + '</s>') + '</button>';
     const depth = r.depth && r.depth.choices.length ? '<select class="field spvd" data-spvdepth aria-label="' + esc(r.depth.name) + '" title="' + esc(r.depth.about) + '">' + r.depth.choices.map((c, i) => '<option value="' + esc(c.handle) + '"' + (i + 1 === r.depth.now ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' : '';
     const pics = ((r.parts || []).find(p => p.key === 'shows') || { n: 0 }).n;      // (the word "attached" attaches nothing: with none, it is said)
-    return '<div class="spvrow"><button type="button" class="linkish" data-spvmore aria-expanded="' + spv.open + '">' + icon(spv.open ? 'chevron-up' : 'chevron-down') + ' ' + Hx('SayWhatTheyAreTold', "What they are told") + '</button><span class="spvs">' + (r.context || []).map(chip).join('') + ((r.goes || {}).off || []).map(gone).join('') + '</span>' + depth + '<span class="dim">' + Hx('SayAboutTokens8r9c', "about {} tokens", cxTokens(Number((r.total || {}).tokens) || 0)) + ' · ' + (pics ? ctxPics(pics) : Hx('SayNoPictureOrVideo0dbv', "no picture or video")) + '</span></div>'
+    const was = spv.before, had = was ? '<p class="spvwas">' + answeredSays(was) + ': <a class="at" href="/' + esc(was.tag) + '" target="_blank" rel="noopener">' + esc(was.text.split('\n')[0]) + '</a></p>' : '';      // (the same was asked before: the answer is a press away, before it is asked once more)
+    return had + '<div class="spvrow"><button type="button" class="linkish" data-spvmore aria-expanded="' + spv.open + '">' + icon(spv.open ? 'chevron-up' : 'chevron-down') + ' ' + Hx('SayWhatTheyAreTold', "What they are told") + '</button><span class="spvs">' + (r.context || []).map(chip).join('') + ((r.goes || {}).off || []).map(gone).join('') + '</span>' + depth + '<span class="dim">' + Hx('SayAboutTokens8r9c', "about {} tokens", cxTokens(Number((r.total || {}).tokens) || 0)) + ' · ' + (pics ? ctxPics(pics) : Hx('SayNoPictureOrVideo0dbv', "no picture or video")) + '</span></div>'
       + (r.note ? '<p class="warn">' + esc(r.note) + '</p>' : '') + (held ? '<ul class="spvh">' + held + '</ul>' : '') + (spv.open ? spvMore(r) : '');
   }
   function spvMore(r) {
@@ -46,8 +47,9 @@
     const key = spvKey(), mine = ++spv.turn; if (!key) return; spv.key = key;
     const r = await post('/api/sendpreview', { text: fullText($('ta').value), public: draft.pub || undefined, goes: spvSaid() }).catch(() => null);
     if (mine !== spv.turn || !$('ta')) return; spv.data = r && r.ok ? r : null; spvDraw();
+    const b = spv.data && !draft.edit && !draft.reply && (spv.data.asks || []).some(x => !x.stop) ? await post('/api/ai/before', { text: fullText($('ta').value) }).catch(() => null) : null; if (mine !== spv.turn || !$('ta') || !(b && b.before) && !spv.before) return; spv.before = b && b.before || null; spvDraw();
   }
-  const spvEnd = () => { clearTimeout(spv.timer); Object.assign(spv, { data: null, key: '', open: false, off: null, turn: spv.turn + 1 }); };      // the window closed: the next intent starts with none
+  const spvEnd = () => { clearTimeout(spv.timer); Object.assign(spv, { data: null, before: null, key: '', open: false, off: null, turn: spv.turn + 1 }); };      // the window closed: the next intent starts with none
   document.addEventListener('click', e => { if (!e.target.closest('[data-spvmore]')) return; e.preventDefault(); spv.open = !spv.open; spvDraw(); });
   // one of them pressed away, or put back
   document.addEventListener('click', e => {

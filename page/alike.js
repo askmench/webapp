@@ -46,6 +46,8 @@
     if (!(s >= 60)) return Tx('SayJustNow7at0', "just now");
     return s < 3600 ? (m === 1 ? Tx('Say1MinuteAgo90be', "1 minute ago") : Tx('SayMinutesAgo3j8p', "{} minutes ago", n(m))) : s < 86400 ? (h === 1 ? Tx('Say1HourAgo3kgw', "1 hour ago") : Tx('SayHoursAgo1d5r', "{} hours ago", n(h)))
       : s < 31536000 ? (d === 1 ? Tx('Say1DayAgo1v9r', "1 day ago") : Tx('SayDaysAgo3c6z', "{} days ago", n(d))) : (y === 1 ? Tx('Say1YearAgo4ak2', "1 year ago") : Tx('SayYearsAgo2xeu', "{} years ago", n(y))); };
+  // who asked the same before, when, and who answered it: over the box of a conversation with an AI model, and in the window of a new intent (apps/3467924.before.js)
+  const answeredSays = b => { const day = '<time datetime="' + esc(b.time) + '" title="' + esc(new Date(b.time).toLocaleString()) + '">' + esc(agoWords(b.time)) + '</time>', who = '<b>' + esc(b.by.name) + '</b>'; return b.asked.mine ? Hx('SayYouAskedThisAndAnswered0b23', "You asked this {}, and {} answered", day, who) : Hx('SayAskedThisAndAnswered7jwt', "{} asked this {}, and {} answered", '<b>' + esc(b.asked.by.name) + '</b>', day, who); };
   // when a key was last used: how long ago, or the day alone, where that is all that is kept (apps/3901682.keys.js)
   const usedWhen = t => /^\d{4}-\d{2}-\d{2}$/.test(t) ? dueLabel(t) : agoWords(t);
   const pmsAgo = t => ago(t) === 'now' ? Hx('SayJustNow7at0', "just now") : Hx('SayAgo072k', "{} ago", esc(ago(t)));

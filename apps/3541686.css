@@ -218,6 +218,11 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ncrewb .ic { width: 14px; height: 14px; }
 .btn.ncrewb[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .ncrew { max-height: 46vh; overflow-y: auto; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+/* the answer that is there already, over the box (apps/3541686.page.asked.js) */
+.chatasked { margin: 0 0 8px; }
+.chatasked .aq { align-items: center; }
+.askedtext { margin-top: 8px; max-height: 190px; overflow: auto; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.askedtext p { margin-top: 2px; white-space: pre-line; }
 /* what an AI model goes by, over the box (apps/3541686.page.goes.js): one line, which scrolls sideways where it is longer than the box */
 .chatgoes { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 13px; }
 .goessay { flex: none; color: var(--muted); }

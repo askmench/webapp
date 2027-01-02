@@ -62,6 +62,8 @@ function keysOf(text) {
   const { little } = lists();
   return new Set(meant.keys(plain(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], w => (w.length > 2 || !/^[a-z0-9]+$/.test(w)) && !little.has(w)));
 }
+/** The same of every word but those that only hold a sentence together ("leave out"): two questions that have all of these in common ask the same (apps/3467924.before.js) @param {string} text */
+const allOf = text => { const { small } = lists(); return new Set(meant.keys(plain(text).toLowerCase().replace(/'s\b/g, '').replace(/'/g, '').match(/[\p{L}\p{N}]+/gu) || [], w => !small.has(w))); };
 // The three words a whole intent keeps coming back to, in the order it first uses them: what names an intent whose title does not
 // (a picture, words in another alphabet), and what finds the entities and intents an AI may refer to
 function wordsOf(text, title) {
@@ -85,4 +87,4 @@ function nameOf(text, title) {
 /** What an intent is called where there is one line for it: by its hashtag, or by its title where the hashtag says nothing of it, being made at random: for an intent
     kept to some (publish.js), or by the platform before this one @param {string} tag @param {string} [title] */
 const calledBy = (tag, title) => (title && /^(?:S[0-9a-f]{14}|(?=[a-z]*\d)[a-z0-9]{8})$/.test(tag) ? title : '#' + tag);
-module.exports = { titleTag, wordsOf, nameOf, keysOf, KEY, calledBy, meant };
+module.exports = { titleTag, wordsOf, nameOf, keysOf, allOf, KEY, calledBy, meant };
