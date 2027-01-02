@@ -81,7 +81,7 @@ const grouped = (rows, of) => { const out = new Map(); for (const r of rows) { c
 // and Mench answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
-const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
+const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage', photos: 'PhotosAtAStepOfATask' });
 module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, learned = async () => undefined, keptOf = async (me, rows) => rows, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, asking = () => '', agents = { among: async () => new Set(), named: async () => [], near: async () => [] }, ruledBy = null, remove }) => {      // (ruledBy: whose rules hold for everybody (3897375.rules.js), and remove: takes an intent away (apps/31912.js); asking: how this member reads, where they are who asks, signed in on the site, and '' for anybody else; reports: what this member can report of the home a task names; comes: who comes next to that home; learned: what is known there, and keptOf: of some updates, the skill each was kept as (7704290.keep.js); called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
@@ -1068,7 +1068,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // what a person wrote stays words: an @ or a # in it does not reference anything (as an AI's answer is kept, apps/3467924.js)
     const words = v => pub.inert(pub.clean(String(v ?? '')).trim());
     // the photos and videos: entities that stand for files, at least as many as the step says
-    const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
+    const files = [...new Set((Array.isArray(body.files) ? body.files : []).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))]; if (files.length > MAY.photos) throw new Say(Sx('SayAnAnswerHoldsPhotosAndVideosAtTheMost1if9', "An answer holds {} photos and videos at the most", MAY.photos));
     if (a.inputs.includes('file')) {
       const need = Math.max(a.required ? 1 : 0, a.min || 0);
       const real = asSent(files, files.length ? await q(`SELECT u.handle FROM mench.active_entities u WHERE lower(u.handle) = ANY($1)` + (IS_FILE ? ` AND ${IS_FILE()}` : ''), [files.map(h => h.toLowerCase())]) : []);

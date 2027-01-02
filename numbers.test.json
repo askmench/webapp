@@ -988,6 +988,7 @@
   "EarlierPasswordsKept": 10,
   "HoursBetweenLooksForANewerVersion": 6,
   "NamesShownOfAPage": 12,
+  "PhotosAtAStepOfATask": 40,
   "RunsTheCodeMayStillTake": 14,
   "FacesInARow": 4,
   "SpacesNamedInARow": 4,

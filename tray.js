@@ -47,6 +47,7 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'PhotosAtAStepOfATask', name: 'Photos at a Step of {a Task}', cover: 'far fa-images', under: [['FileLimits', 10, '40']], bio: 'How many photos and videos the answer to one {step} of {a task} holds, such as those of a home after its cleaning. Whoever adds more is told how many were left out.' },
     // the check of the code asks its writer whether it may go faster (apps/3904406.codecheck.js)
     { handle: 'RunsTheCodeMayStillTake', name: 'Runs the Code May Still Take', cover: 'far fa-hashtag', under: [['LoopLimits', 82, '14']], bio: 'Where the check of the code needs more runs than this to have read all of it once, it asks whoever wrote its {loop} whether it may read twice as many parts each time.' },
     // how many faces, places and files stand there or go in at once: numbers that had no name of their own in the code

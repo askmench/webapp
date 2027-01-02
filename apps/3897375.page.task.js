@@ -313,7 +313,7 @@
     }
     if (!e.target.matches('[data-tansfile]') || !e.target.files.length) return;
     const lim = SITE.uploads, count = f.querySelector('[data-tanscount]'), err = f.querySelector('[data-tanserr]'), thumbs = f.querySelector('.tansthumbs');
-    const list = [...e.target.files].slice(0, 20); e.target.value = '';
+    const most = Number(decides('PhotosAtAStepOfATask')), all = [...e.target.files], list = all.slice(0, Math.max(0, most - st.files.length)); e.target.value = '';
     st.busy++;
     try {
     for (let i = 0; i < list.length; i++) {
@@ -328,6 +328,7 @@
       st.files.push({ handle: r.handle, url });
       if (thumbs && thumbs.isConnected) thumbs.insertAdjacentHTML('beforeend', url ? '<img src="' + esc(url) + '" alt="">' : '<span class="tansfile">' + icon('image') + '</span>');
     }
+    if (all.length > list.length) { err.classList.remove('soon'); err.textContent = Tx('SayWereLeftOutAnAnswerHoldsPhotosAndVideosAtThe1bwh', "{} were left out: an answer holds {} photos and videos at the most", n(all.length - list.length), n(most)); }
     } catch (e) { err.classList.remove('soon'); err.textContent = Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); }
     finally { st.busy--; }
     const now = $('tdlg') && $('tdlg').querySelector('form.tans[data-tans="' + CSS.escape(f.dataset.tans) + '"] [data-tanscount]');
