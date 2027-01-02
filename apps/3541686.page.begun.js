@@ -2,7 +2,7 @@
      It waits in its conversation: on this page, whichever conversation is opened meanwhile, and on Mench, for every device of whoever writes it, once they stopped for a moment or left it
      (apps/3541686.marks.js, begun). Nobody else is told what it says. Whoever may answer the same guest sees that somebody is writing (`writing`, below), so that no two of them answer one: so an answer to a guest is kept as soon as it is
      begun, and every other minute while they go on writing. `said`: of each conversation that is kept so, what Mench held of it when it was asked or told last, and `at` when it was told. */
-  const chatDraft = new Map(), chatBegun = { said: new Map(), at: new Map(), soon: 0, due: 0, rest: 8000, first: 700, again: 120000 }, ofGuest = key => /^in:/i.test(key);
+  const chatDraft = new Map(), chatBegun = { said: new Map(), at: new Map(), soon: 0, due: 0, get rest() { return decides('SecondsAMessageBegunRestsBeforeItIsKept') * 1000; }, first: 700, again: 120000 }, ofGuest = key => /^in:/i.test(key);
   // A conversation was opened, or read again: what was begun in it elsewhere stands in its box, but where something else was written here since
   function begunTake(key, r) {
     if (!r.keeps) return; const had = chatBegun.said.get(key), here = chatDraft.get(key) || '', now = standsOff(r.begun); if (chatBegun.sent === key && now === had) return;

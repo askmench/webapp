@@ -11,7 +11,7 @@
    Nothing is written for it: what a task answers and when it was finished say all of it. That the conversation is done is said of it as ever, and a mark beside that says up to when it was dealt with (3541686.marks.js). */
 const mench = require('../interactions'), pub = require('../publish'), listOrder = require('../listorder'), { onList } = require('../listed');
 const { REPLY } = require('../ids');
-const N = Number, DAY = 86400, FAR = 400, BORN = { action: 'ActionGuestTaskDone', list: 'Finished' };      // FAR: as many days as are looked back where no rule says how long a guest's message waits
+const N = Number, DAY = 86400, MAY = require('../numbers')({ far: 'DaysLookedBackForATaskOfAGuest' }), BORN = { action: 'ActionGuestTaskDone', list: 'Finished' };      // MAY.far: as many days as are looked back where no rule says how long a guest's message waits
 
 /** @typedef {{ id: number, no: number, at: number }} Done a task, the number of the link that says it is finished, and when that was said, in seconds */
 /** Which of these still ask: none that was finished before somebody wrote in the conversation or said that it is done, both in seconds. Pure @param {Done[]} tasks @param {number} wrote @param {number} over @returns {Done[]} */
@@ -26,7 +26,7 @@ module.exports = (/** @type {{ q: Mench.Query, idsOf: any, reads: (me: any) => s
   async function of(me, days) {
     const at = await idsOf(q, Object.values(BORN)), action = N(at[BORN.action.toLowerCase()]) || 0, list = N(at[BORN.list.toLowerCase()]) || 0, out = new Map(); if (!action || !list) return out;
     if (!begun || begun.id !== action) { const [r] = await mench.interactions(q, { id: action }, 'floor(extract(epoch FROM c.time))::bigint AS at'); begun = { id: action, at: N(r && r.at) || 0 }; }
-    const since = Math.max(begun.at, Math.floor(now() / 1000) - Math.min(days, FAR) * DAY);
+    const since = Math.max(begun.at, Math.floor(now() / 1000) - Math.min(days, MAY.far) * DAY);
     // (of the links only those of these days are looked at: the first interaction of them says from which number on they stand. One that says anew what was said before them has the time of that)
     for (const r of await q(`SELECT DISTINCT coalesce(h.intent_out, a.intent_out) AS of, p.id, l.id AS no, floor(extract(epoch FROM c.time))::bigint AS at FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_intents p ON p.id = l.intent_in
         JOIN mench.active_links a ON a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL
@@ -44,4 +44,4 @@ module.exports = (/** @type {{ q: Mench.Query, idsOf: any, reads: (me: any) => s
   }
   return { of, told };
 };
-Object.assign(module.exports, { asks, near, FAR });
+Object.assign(module.exports, { asks, near, far: () => MAY.far });

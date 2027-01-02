@@ -47,7 +47,7 @@ module.exports = (/** @type {any} */ { q, pub, bodies, quiet, says, models, tell
       WHERE to_tsvector('simple', coalesce(p.body, '')) @@ to_tsquery('simple', $1) AND length(p.body) < ${LONG} AND p.id <> $2 AND c.time > now() - make_interval(days => ${MOST.days})
         AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = a.id AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5))
         AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $6)
-      ORDER BY a.id DESC LIMIT ${LOOKED}`, [naming.meant.among(plain), N(not), N(at.rounds), ANSWERS, ASKS(), N(at.off)]);
+      ORDER BY a.id DESC LIMIT ${LOOKED}`, [naming.meant.among(plain), N(not), N(at.rounds) || 0, ANSWERS, ASKS(), N(at.off) || 0]);      // (a Mench that holds one of the two no more, or not yet, asks by none)
     if (!rows.length) return null;
     const read = await named(rows.map((/** @type {any} */ r) => said(r.body))), hit = rows.filter((/** @type {any} */ r, /** @type {number} */ i) => same(want, keysIn(read[i], put)) && (!r.looked || now() - new Date(r.time).getTime() < MOST.hours * HOUR)); if (!hit.length) return null;
     const [open, away, over] = await Promise.all([tells({ who: [N(me.id)] }, hit.flatMap((/** @type {any} */ r) => [N(r.id), N(r.answer)])), gone(), past()]), out = (/** @type {number} */ id) => !open.has(id) || away.has(id) || over.has(id);

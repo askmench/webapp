@@ -13,16 +13,16 @@
    Whoever is not told how the other side is reached finds nobody by it: the line that says who wrote a message is looked through only for whoever is told (@MayReadContacts). */
 const mench = require('../interactions'), listOrder = require('../listorder'), { SAYS } = require('../db/keep');
 const { INCLUDE, REPLY } = require('../ids'), { meant } = /** @type {any} */ (require('./7697939'));
-const N = Number, MOST = require('../numbers')({ read: 'MessagesASearchReads', typed: 'CharactersInASearchOfMessages' });
-const SHORT = 3, WORDS = 6, BEFORE = 16;      // from how many letters on a word may be the beginning of another; how many words are looked for; and how much is shown before what was found: a word or two, so that it stands in a narrow list too
+const N = Number, MOST = require('../numbers')({ read: 'MessagesASearchReads', typed: 'CharactersInASearchOfMessages', words: 'WordsASearchOfMessagesLooksFor', short: 'LettersAWordBeginsAnotherFrom', before: 'CharactersShownBeforeWhatWasFound' });
+// (MOST.short: from how many letters on a word may be the beginning of another; MOST.words: how many words are looked for; MOST.before: how much is shown before what was found, a word or two, so that it stands in a narrow list too)
 const plain = (/** @type {any} */ s) => /^[ -~]*$/.test(String(s));
 
 /** The words that are looked for, in small letters, each once, and none of one letter: an address and a number with a point in it are one word each, as they are in the index. Pure @param {any} typed @returns {string[]} */
-const wordsOf = typed => [...new Set(String(typed || '').toLowerCase().match(/[^\s<>()"',;:!?&|*\\]+@[^\s<>()"',;:!?&|*\\]+\.\p{L}+|[\p{L}\p{N}]+(?:\.[\p{L}\p{N}]+)*/gu) || [])].filter(w => w.length > 1 || !plain(w)).slice(0, WORDS);
+const wordsOf = typed => [...new Set(String(typed || '').toLowerCase().match(/[^\s<>()"',;:!?&|*\\]+@[^\s<>()"',;:!?&|*\\]+\.\p{L}+|[\p{L}\p{N}]+(?:\.[\p{L}\p{N}]+)*/gu) || [])].filter(w => w.length > 1 || !plain(w)).slice(0, MOST.words);
 /** What was typed as it is kept in a view: one space between two words, and no more than Mench says. Pure @param {any} typed */
 const cleaned = typed => String(typed || '').replace(/[\u2060\u200b]/g, '').replace(/\s+/g, ' ').trim().slice(0, MOST.typed);
 // (a word of one or two letters is found as it stands: "li" is a name, and the beginning of a hundred words. Not so in a script whose words are that short)
-const begins = (/** @type {string} */ w) => w.length >= SHORT || !plain(w);
+const begins = (/** @type {string} */ w) => w.length >= MOST.short || !plain(w);
 /** Where each of these words stands in a text, or null where one does not. Pure @param {string} text @param {string[]} words @returns {number[] | null} */
 function found(text, words) {
   const low = String(text || '').toLowerCase(), END = '(?![\\p{L}\\p{N}])', ways = meant.also(words), at = words.map((w, i) => { const same = ways[i].map((/** @type {string[][]} */ way) => way.map(w => '(?:' + w.join('|') + ')').join('[^\\p{L}\\p{N}]+')), m = new RegExp('(?<![\\p{L}\\p{N}])(?:' + w.replace(/[.+*?^${}()|[\]\\/]/g, '\\$&') + (begins(w) ? '' : END) + (same.length ? '|(?:' + same.join('|') + ')' + END : '') + ')', 'u').exec(low); return m ? m.index : -1; });
@@ -30,7 +30,7 @@ function found(text, words) {
 }
 /** The part of a text in which these words stand, on one line, as the list shows it. Pure @param {string} text @param {string[]} words @param {number} most */
 function around(text, words, most) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim(), low = t.toLowerCase(), some = found(t, words) || words.map(w => low.indexOf(w)).filter(i => i >= 0), at = some.length ? Math.min(...some) : 0, word = t.indexOf(' ', at - BEFORE - 1) + 1, from = at <= BEFORE ? 0 : word && word <= at ? word : at - BEFORE;
+  const t = String(text || '').replace(/\s+/g, ' ').trim(), low = t.toLowerCase(), some = found(t, words) || words.map(w => low.indexOf(w)).filter(i => i >= 0), at = some.length ? Math.min(...some) : 0, before = MOST.before, word = t.indexOf(' ', at - before - 1) + 1, from = at <= before ? 0 : word && word <= at ? word : at - before;
   return (from ? '… ' : '') + t.slice(from, from + most) + (from + most < t.length ? ' …' : '');
 }
 /** The same as the index is asked, which keeps the sign of a number with it (+1 778…). Pure @param {string[]} words */

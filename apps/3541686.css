@@ -254,6 +254,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .goesmore .ic, .goesmore i { width: 12px; height: 12px; font-size: 12px; }
 #goesadd { flex: 1 0 150px; max-width: 260px; min-height: 28px; padding: 2px 10px; font-size: 13px; }
 @media (max-width: 690px) { #goesadd { font-size: 16px; } }
+.chatmeant { gap: 6px; margin: 0 0 8px; }      /* what the words under it name with no @ (page/meant.js) */
 .chatwho { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 7px; font-size: 13px; color: var(--muted); }
 .chatwho > .ic { flex: none; width: 12px; height: 12px; margin-top: 4px; }
 .chatwho > span { min-width: 0; }      /* (a long name in it is cut short, and the page stays as wide as the phone) */

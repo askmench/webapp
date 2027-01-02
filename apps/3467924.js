@@ -44,13 +44,15 @@ const skill = require('../skills').reads({
   ShowANoteWithWhatItReferences: { needs: 'role, review, intent, member, words, thread, tree, together, loop, files, entities, connections', may: 'tree shows, by' },
   ShowAConversationFromItsFirstNote: { lists: { intents: 'intent, by, answers?, you?, short?, gap?, hidden?, words, parts?, about?', 'intents.ideas': 'idea, says', 'intents.proposals?': 'says, done?, refused?, declined?, waits?, passed?, came?' }, may: 'files' },
   GoOnWithAConversation: { may: 'about' }, 
-  TellTheTalksBeforeThisOne: { needs: 'member', lists: { talks: 'day, last, words, answer?' } },
+  TellTheTalksBeforeThisOne: { needs: 'member', lists: { talks: 'day, last, words, answer?, own?, whom?, theirs?' } },      // (own: a talk with this very one; whom and theirs: the other one it was with, and how that one answered)
   MakeOnlyWhatAReplyAsksFor: { needs: 'made', may: 'pictures, videos', holds: ['"from"', '"change"', '"extend"'] },
   SayWhatAnAICannotSee: { lines: { photo: '', 'photo by address': '', 'photo not shown': '', 'voice note': '', video: '', 'video too large': '', 'video not read': '', 'video in frames': 'length?, count, times', 'video not shown': '', 'intent met again': 'place', 'intent limited': '', 'intent shows': 'files' } },
   SearchTheWebForWhatIsCurrent: {}, OpenThePagesAnIntentNames: {}, RunCodeToBeExact: {},
   AnswerTheWayANoteAsks: { may: 'member', lists: { asks: 'name, says' } },
   MakeWhatANoteDescribes: { needs: 'words', may: 'before, video, tree' }
 });
+// does the skill that tells the talks before this one say with whom each was? Then those with the other AI models and agents are told too (tell, below)
+const saysWhom = () => { try { const h = /** @type {any} */ (skill.held('TellTheTalksBeforeThisOne')); return !!(h && h.whole && h.whole.names && h.whole.names.has('whom')); } catch (e) { return false; } };
 const { aloneIn } = require('./10430366'), { holds } = require('../rights');      // the entities that stand alone on a line of an intent; and what somebody was given
 const route = require('./5705432'), harness = require('./5705434'), failures = require('./5706136'), outbound = require('../outbound'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying, { RANK_RULE } = require('./5706584'), commands = require('./7661794'), talks = require('./7723776.conversation');      // the harness: @Auto's rules, and the entities a member's choices are kept under
 
@@ -1313,8 +1315,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const book = noted && noted.on ? { ...noted, text: never(noted.text) ? '' : noted.text } : null;
     // whom it finds is handed over beside its answer, where an agent that looks for leads answers, or the intent names them (apps/5699101.found.js)
     const alone = !via.rank && !via.check && !via.flow && !via.team && !via.teamSaid, hands = leadsFound && alone ? await leadsFound.told(me, { agent, intent: N(p.id) }).catch(() => '') : '';
-    // the talks its member had with it before this one, a line for each: where a message in Messages asks it, and they alone read the answer (apps/3541686.chats.js, earlierTalks). One that holds a word they never send is left out
-    const forMe = x => !x.open && x.who.length === 1 && x.who[0] === N(me.id), past = talksBefore && record && alone && !me.viaLoop && !me.viaKey && forMe(besides) ? (await talksBefore(me, agent ? agent.id : app.id, { at: N(p.id), over: talk.ids, away: [...shut.keys()] }).catch(e => { log('[ai] the talks before #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); return []; })).filter(t => !never(t.words + '\n' + t.answer)) : [];
+    // the talks its member had before this one, a line for each: where a message in Messages asks it, and they alone read the answer (apps/3541686.chats.js, earlierTalks). With it, and with the other AI models and agents they wrote to
+    // only where the skill says with whom each was ({{whom}}): told without that, what another one answered would read as its own. One that holds a word they never send is left out
+    const forMe = x => !x.open && x.who.length === 1 && x.who[0] === N(me.id), past = talksBefore && record && alone && !me.viaLoop && !me.viaKey && forMe(besides) ? (await talksBefore(me, agent ? agent.id : app.id, { at: N(p.id), over: talk.ids, away: [...shut.keys()], others: saysWhom() }).catch(e => { log('[ai] the talks before #' + p.hashtag + ' could not be read: ' + String(e && e.message).slice(0, 160)); return []; })).filter(t => !never(t.words + '\n' + (t.answer || '') + '\n' + (t.theirs || ''))) : [];
     const earlier = past.length ? skill('TellTheTalksBeforeThisOne', { member: me.handle, talks: past }) : ''; spoken.beside.push(...past.flatMap(t => t.ids));
     // what they said no to before, whichever model proposed it, and that what is worth remembering of what they say is handed over beside the answer: both where they alone read it. (An agent proposes what it learned by an action of its own)
     const chose = await harnessOf(me, via.check ? 0 : p.id).catch(() => ({})), theirsAlone = record && alone && !me.viaKey && forMe(besides);

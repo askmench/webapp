@@ -102,16 +102,17 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
     return { two: two.map(k => N(k.id)), all: [...top.map(k => N(k.id)), ...(deep.length ? (await mench.links(q, { entity_type: INCLUDE, entity_in: deep, entity_out: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)) : [])] };
   });
 
-  // the homes of a member where a text is kept to a project that has them: the one a home came in for, one under it or one above it
-  async function homesOf(me, kept, p) {
-    const near = (a, b) => a === b || spaces.above(p, a).includes(b) || spaces.above(p, b).includes(a), rows = kept.length ? await homes(me).catch(() => []) || [] : [];
-    return [...new Map(rows.filter(x => kept.every(k => (x.at || []).some(at => near(N(at), k)))).flatMap(x => x.all).map(y => [N(y.id), { id: N(y.id), h: y.h, t: y.t, cover: '', used: true }])).values()];
+  // the homes of a member where a text is kept to a project that has them: the one a home came in for, one under it or one above it. `alone`: nobody but its writer reads it, so each of their homes is one
+  async function homesOf(me, kept, p, alone = false) {
+    const near = (a, b) => a === b || spaces.above(p, a).includes(b) || spaces.above(p, b).includes(a), rows = alone || kept.length ? await homes(me).catch(() => []) || [] : [];
+    return [...new Map(rows.filter(x => alone || kept.every(k => (x.at || []).some(at => near(N(at), k)))).flatMap(x => x.all).map(y => [N(y.id), { id: N(y.id), h: y.h, t: y.t, cover: '', used: true }])).values()];
   }
-  /** The names in `text` for whoever writes it: [{ says, of: [{ h, t, cover, a: its first line, tells }], on }]. `had`: the numbers of what the text references already; `kept`: those of the projects it is kept to */
-  async function found(me, text, had = [], kept = []) {
+  /** The names in `text` for whoever writes it: [{ says, of: [{ h, t, cover, a: its first line, tells }], on }]. `had`: the numbers of what the text references already; `kept`: those of the projects it is kept to; `alone`: its writer
+      alone reads it, as what they ask an AI model in Messages */
+  async function found(me, text, had = [], kept = [], alone = false) {
     if (!me || !me.id || me.viaKey || me.viaLoop) return []; const k = await at(); if (!k.list) return [];
     const how = usage(), share = w => how.get(w); if (!held.at) return []; const p = await spaces.now(), plain = stretches(text, share), names = [...new Map(plain.map(s => [same(s.name), s.name])).values()].slice(0, MAY.asked);
-    const [hits, mine] = await Promise.all([names.length ? things.found(names.map(name => ({ name })), { me }) : [], homesOf(me, kept.map(N).filter(id => p.byId.has(id)), p)]), homeBy = new Map(mine.map(y => [same(y.t), y])), list = [...homesIn(text, mine), ...plain].sort((a, b) => b.n - a.n || b.how - a.how || a.at - b.at);
+    const [hits, mine] = await Promise.all([names.length ? things.found(names.map(name => ({ name })), { me }) : [], homesOf(me, kept.map(N).filter(id => p.byId.has(id)), p, alone === true)]), homeBy = new Map(mine.map(y => [same(y.t), y])), list = [...homesIn(text, mine), ...plain].sort((a, b) => b.n - a.n || b.how - a.how || a.at - b.at);
     const byName = new Map(names.map((name, i) => [same(name), hits[i]])), ids = [...new Set(hits.flat().map(u => u.id))].filter(id => !had.includes(id)); if (!list.length || (!ids.length && !mine.length)) return [];
     const [part, human, list$, set, tongues, linked] = await Promise.all([parts(ids), people(ids), kinds(), mench.links(q, { entity_type: INCLUDE, entity_out: ids, entity_in: mench.SOME, alone: true }, 'l.entity_out AS id, l.entity_in AS list'), languages(), connections()]);
     const under = new Set(list$.all), two = new Set(list$.two), lists = new Map(); for (const r of set) lists.set(N(r.id), [...(lists.get(N(r.id)) || []), N(r.list)]);
@@ -142,10 +143,10 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
   }
   // the words this member said no to
   const stay = async (me, k) => new Set(k.words ? (await mench.links(q, { entity_type: INCLUDE, entity_in: k.words, entity_out: me.id, alone: true, value: mench.SOME }, 'l.value')).map(r => String(r.value).toLowerCase()) : []);
-  /* POST /api/names { text, space }: the names in what is written in another box than the window New, such as a new task of that project;  { stays: 'Render' }: a word that stays a word for this member from now on, and with off: true no longer */
+  /* POST /api/names { text, space, alone }: the names in what is written in another box than the window New, such as a new task of that project, or with `alone` what only its writer reads;  { stays: 'Render' }: a word that stays a word for this member from now on, and with off: true no longer */
   async function act(site, me, body = {}) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); const k = await at();
-    if (body.stays === undefined) { const text = String(body.text || '').slice(0, pub.MOST.text), p = await spaces.now(), t = [...p.byId.values()].find(x => x.handle.toLowerCase() === String(body.space || '').replace(/^@/, '').toLowerCase()); return { ok: true, names: await found(me, text, (await pub.parse(q, text)).refs.filter(r => r.sign === '@' && r.node).map(r => N(r.node.id)), t ? [t.id] : []) }; }
+    if (body.stays === undefined) { const text = String(body.text || '').slice(0, pub.MOST.text), p = await spaces.now(), t = [...p.byId.values()].find(x => x.handle.toLowerCase() === String(body.space || '').replace(/^@/, '').toLowerCase()); return { ok: true, names: await found(me, text, (await pub.parse(q, text)).refs.filter(r => r.sign === '@' && r.node).map(r => N(r.node.id)), t ? [t.id] : [], body.alone === true) }; }
     const word = String(body.stays || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 120), mine = k.words && word ? await mench.links(q, { entity_type: INCLUDE, entity_in: k.words, entity_out: me.id, alone: true }, 'l.id, l.value', 'l.id') : [], had = mine.filter(l => l.value === word); if (!k.words || !word) throw new pub.Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     if (body.off === true) { if (had.length) await together(pool, run => mench.takeBack(run, site.id, me.id, had.map(l => N(l.id)))); return { ok: true }; }
     if (!had.length && mine.length < MAY.words) await together(pool, run => mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.words, entity_out: me.id, value: word })); return { ok: true };

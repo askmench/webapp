@@ -51,6 +51,6 @@ async function whole(url) {
     is(await look('1657'), {}, 'not by what an answer of an AI model says it took');
     const skills = require('../skills'); skills.put('KnowWhichWordsMeanTheSame', ''); is(await look('parkade'), {}); skills.put('KnowWhichWordsMeanTheSame', 'A line for each thing\n\nparking: park, parkade, car park\nrefund: money back'); try { is([await look('parkade'), await look('car park'), await look('money back kenji')], [{ Maya: review }, { Maya: review }, { Kenji: k2 }], 'and by a word that means the same, as Mench says it'); } finally { skills.put('KnowWhichWordsMeanTheSame', ''); }
     // a word that is in more messages than are read through is found wherever it stands
-    const numbers = require('../numbers'), was = numbers.use({ now: new Map([['messagesasearchreads', 2], ['charactersinasearchofmessages', 120]]), lost: [], missing: [] }); try { is(await look('airbnb'), { Kenji: k2, Maya: review }); } finally { numbers.use(was); }
+    const numbers = require('../numbers'), was = numbers.use({ now: new Map([['messagesasearchreads', 2], ['charactersinasearchofmessages', 120], ['wordsasearchofmessageslooksfor', 6], ['lettersawordbeginsanotherfrom', 3], ['charactersshownbeforewhatwasfound', 16]]), lost: [], missing: [] }); try { is(await look('airbnb'), { Kenji: k2, Maya: review }); } finally { numbers.use(was); }
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

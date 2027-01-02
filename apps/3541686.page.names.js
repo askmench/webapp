@@ -15,6 +15,15 @@
       let is = false; lines.forEach((l, i) => { for (let at = meantAt(l, says); at >= 0; at = meantAt(l, says)) { is = true; l = lines[i] = l.slice(0, at) + '\u0000'.repeat(says.length) + l.slice(at + says.length); } }); if (is) its.push('@' + h + ' "' + says + '"'); }
     return its.length ? [String(text).replace(/\s+$/, ''), ...its].join('\n') : String(text || '');
   };
+  /* The names in the words of a box of a member's own conversation that have no @ before them are found while it is written, as in the window New (page/meant.js), and the server finds those that are sure once more as the
+     message is sent: an Enter is faster than the names are (sendMessage, apps/3541686.chats.js).
+       saidFrom(box, text)   the words as they are sent: with the lines of what was taken by its nickname, and of what is ticked under the box
+       plainIn(box)          the words under it that their writer said are words: the server adds nothing for those */
+  const saidFrom = (box, text = box.value) => { const words = standsFor(text).replace(/\s+$/, ''), had = new Set(words.split('\n').map(l => l.trim().toLowerCase())), m = box && meantBy.get(box), off = l => { const x = m && MEANT.exec(l.trim()); return !!x && m.said.get(meantKey(x[2])) === ''; };
+    return [...words.split('\n').filter(l => !off(l)), ...(box ? meantLines(box) : []).filter(l => !had.has(l.toLowerCase()))].join('\n'); };
+  const plainIn = box => { const m = box && meantBy.get(box); return m ? m.names.filter(x => box.value.includes(x.says) && (x.stays || m.said.get(meantKey(x.says)) === '')).map(x => x.says) : []; };
+  // what is asked with them: the project the conversation is written in, or that nobody else reads it (a question to an AI model, a line to oneself): there every home its writer looks after is found by its nickname
+  const keptIn = (r, key) => (!r ? {} : r.kind === 'ai' || r.kind === 'self' ? { alone: true } : { space: r.space ? r.space.handle : r.shares ? (whereOf(r, key) || {}).handle || '' : '' });
   const standsOff = text => { const lines = String(text || '').split('\n'), says = lines.map(l => MEANT.exec(l.trim())), rest = lines.filter((l, i) => !says[i]), gone = new Set(says.filter(m => m && rest.some(l => meantAt(l, m[2]) >= 0))); for (const m of gone) cnStands.set(m[2], m[1]); return gone.size ? lines.filter((l, i) => !gone.has(says[i])).join('\n') : String(text || ''); };
   const cnm = { box: null, items: [], at: 0, from: 0, seq: 0, timer: 0 }, namesAt = box => box && box.form && box.form.querySelector('[data-namelist]');
   const namesShut = () => { clearTimeout(cnm.timer); const list = namesAt(cnm.box); Object.assign(cnm, { box: null, items: [] }); cnm.seq++; if (list && !list.hidden) { list.hidden = true; list.innerHTML = ''; } };

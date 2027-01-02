@@ -2339,7 +2339,7 @@ async function welcomed(site, me) {
 }
 // People and agents in one conversation: which of the agents there answers a message (apps/3541686.rooms.js)
 const rooms = require('./apps/3541686.rooms')({ q, areAgents: ids => ai.agents.among(ids), usable: me => ai.agents.usable(me), sql: me => api.messageSql(me), work: async (me, a) => { const g = await guides.of({ id: a.id }, me); return [...g.skill, ...g.goal, ...g.rule].flatMap(x => [x.title, x.about]).filter(Boolean); } });
-Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, goes: goingBy, greet: () => greet, rooms, LIMITS, NAMED, OPEN, T, ai, api,
+Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, goes: goingBy, greet: () => greet, rooms, names: () => namesMeant, LIMITS, NAMED, OPEN, T, ai, api,
   after: (...a) => sets.after(...a), made, pathOf, pool, present, q, quiet, reach, social, writeTo }));      // Messages: the chats of members
 const { firstSteps, hostSteps } = require('./apps/3901319')({ ai, api, q, social, trending, readable: me => pms.readable(me) });      // First Steps, a host's too
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered

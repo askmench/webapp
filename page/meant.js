@@ -3,11 +3,12 @@
      What stands in the words by the name of an entity is offered under them while they are written: found on the server by a rule, and by no AI model (apps/44403.names.js). What is ticked is referenced with them, in a line that
      says for which words it stands: @Airbnb "Airbnb". The words stay as they were written, and are the link (meantIn).
 
-       meantSoon(ta, more)    a box was typed in: its names are asked for a moment later, and stand in the line for them in its form (data-meant). more(): what is asked besides, such as the project a task will be in
+       meantSoon(ta, more, then)   a box was typed in: its names are asked for a moment later, and stand in the line for them in its form (data-meant). more(): what is asked besides, such as the project a task will be in; then(): once they stand there
        meantTake(ta, names)   the same where the answer came with another: the window New asks what publishing would write
        meantLines(ta)         the lines of what is ticked, to be written with the words
 
-     A name is ticked by itself where it is sure. Otherwise it is a question with the entities it may be, and its X says that it is a word like any other, now and from then on. What its writer said of one holds as long as the box does. */
+     A name is ticked by itself where it is sure. Otherwise it is a question with the entities it may be, and its X says that it is a word like any other, now and from then on. What its writer said of one holds as long as the box does.
+     A box whose form says what its words name in a line of its own (data-meant="asks": what an AI model goes by, in Messages) shows the questions alone. */
   const meantBy = new WeakMap(), meantKey = s => low(s).replace(/[^\p{L}\p{N}]+/gu, ''), meantOf = ta => { let m = meantBy.get(ta); if (!m) meantBy.set(ta, m = { names: [], said: new Map(), seq: 0, timer: 0 }); return m; };
   const meantIs = (m, x) => { const said = m.said.get(meantKey(x.says)); return said !== undefined && (!said || x.of.some(u => u.h === said)) ? said : x.on ? x.of[0].h : ''; };      // the handle it stands for now, or ''
   const meantNames = (text, h) => new RegExp('(^|[^A-Za-z0-9_])@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
@@ -18,15 +19,15 @@
       + icon(on ? 'check' : 'plus') + (u.cover ? avatar({ cover: u.cover, name: u.t }, 'xs') : '') + '<span>' + esc(u.t) + '</span>' + (more ? '<small>' + more + '</small>' : '') + '</button>'; };
     const at = x => { const h = meantIs(m, x); return h && x.of.find(u => u.h === h); }, on = list.filter(x => !x.stays && (x.on || at(x))), asks = list.filter(x => !x.stays && !on.includes(x)), no = x => Hx('SayStaysAWordAndIsNotAskedAgain56sj', "“{}” stays a word, and is not asked again", esc(x.says));
     const last = (x, u) => '<span class="mnq">' + chip(x, u, false) + '<button type="button" class="mnx" data-mnx="' + esc(x.says) + '" title="' + no(x) + '" aria-label="' + no(x) + '">' + icon('times') + '</button></span>';
-    const html = (on.length ? '<p><span class="dim">' + Hx('SayLinksTo', "Links to") + '</span>' + on.map(x => at(x) ? chip(x, at(x), true) : last(x, x.of[0])).join('') + '</p>' : '')
+    const html = (on.length && box.dataset.meant !== 'asks' ? '<p><span class="dim">' + Hx('SayLinksTo', "Links to") + '</span>' + on.map(x => at(x) ? chip(x, at(x), true) : last(x, x.of[0])).join('') + '</p>' : '')
       + asks.map(x => '<p><span class="dim">' + (x.of.length > 1 || meantKey(x.of[0].t) !== meantKey(x.says) ? Hx('SayWhatIs55o0', "What is “{}”?", esc(x.says)) : Hx('SayDoYouMean', "Do you mean")) + '</span>' + x.of.slice(0, -1).map(u => chip(x, u, false)).join('') + last(x, x.of[x.of.length - 1]) + '</p>').join('')
       + list.filter(x => x.stays).map(x => '<p class="dim"><span>' + Hx('SayStaysAWordFromNowOn6wt2', "“{}” stays a word from now on.", esc(x.says)) + '</span><button type="button" class="linkish" data-mnback="' + esc(x.says) + '">' + Hx('SayUndo', "Undo") + '</button></p>').join('');
     if (box.mnHtml !== html) { box.mnHtml = html; drawIn(box, html); } box.hidden = !html;
   }
   function meantTake(ta, names) { const m = meantOf(ta), stays = m.names.filter(x => x.stays); m.names = [...stays, ...names.filter(x => !stays.some(s => meantKey(s.says) === meantKey(x.says)))]; meantDraw(ta); }
-  function meantSoon(ta, more) {
+  function meantSoon(ta, more, then) {
     const m = meantOf(ta), mine = ++m.seq; clearTimeout(m.timer); meantDraw(ta); if (!ME || !ta.value.trim()) return;
-    m.timer = setTimeout(async () => { const r = await post('/api/names', { text: ta.value, ...(more ? more() : {}) }).catch(() => null); if (r && r.ok && mine === m.seq && ta.isConnected) meantTake(ta, r.names); }, 600);
+    m.timer = setTimeout(async () => { const r = await post('/api/names', { text: ta.value, ...(more ? more() : {}) }).catch(() => null); if (r && r.ok && mine === m.seq && ta.isConnected) { meantTake(ta, r.names); if (then) then(); } }, 600);
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-mn], [data-mnx], [data-mnback]'), f = b && b.closest('form'), ta = f && f.querySelector('textarea'); if (!ta) return; e.preventDefault(); e.stopPropagation();

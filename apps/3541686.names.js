@@ -10,7 +10,7 @@
      others    what Mench finds by such a name (publish.js, suggest): two of the list are theirs where it is full. Last come the homes that are found by their address alone
 
    Homes that are still being read hold no name up, and the next letter finds them. */
-const N = Number, MOST = require('../numbers')({ names: 'NamesSuggestedWhileTyping' }), SOON = 400, LATE = 2500, OTHERS = 2;      // how long names that were found wait for the homes, in milliseconds, and how long nothing but homes is waited for
+const N = Number, MOST = require('../numbers')({ names: 'NamesSuggestedWhileTyping', others: 'NamesOfOthersKeptAfterAnAt' }), SOON = 400, LATE = 2500;      // how long names that were found wait for the homes, in milliseconds, and how long nothing but homes is waited for
 /** @typedef {{ sign: string, name: string, title: string, cover: string, home?: string }} Row */
 /** @typedef {{ id: number, handle: string, name: string, cover?: string }} Own */
 
@@ -24,7 +24,7 @@ const fitting = (list, typed) => list.map((x, i) => ({ x, i, n: fit(x, typed) })
 function oneList({ names, own, homes, typed, most }) {
   const low = (/** @type {any} */ v) => String(v || '').trim().toLowerCase(), home = (/** @type {any} */ x) => ({ sign: '@', name: x.h, title: x.t, cover: '', home: [x.parent, x.city].filter(Boolean).join(' · ') }), seen = new Set(), just = names.filter(x => low(x.name) === low(typed).replace(/^@/, ''));
   const mine = own.map(u => ({ sign: '@', name: u.handle, title: u.name, cover: u.cover || '' })).filter(x => !just.some(j => low(j.name) === low(x.name))), at = homes.by.map(home), [a, b] = /\p{N}/u.test(typed) ? [at, mine] : [mine, at];
-  const others = names.filter(x => !just.includes(x) && !mine.some(m => low(m.name) === low(x.name))), room = most - just.length - Math.min(OTHERS, others.length), first = a.slice(0, Math.max(Math.ceil(most / 2), room - b.length)), then = b.slice(0, Math.max(0, room - first.length));
+  const others = names.filter(x => !just.includes(x) && !mine.some(m => low(m.name) === low(x.name))), room = most - just.length - Math.min(MOST.others, others.length), first = a.slice(0, Math.max(Math.ceil(most / 2), room - b.length)), then = b.slice(0, Math.max(0, room - first.length));
   return [...just, ...first, ...then, ...others, ...a.slice(first.length), ...b.slice(then.length), ...homes.more.map(home)].filter(x => !seen.has(low(x.name)) && seen.add(low(x.name))).slice(0, most);
 }
 
