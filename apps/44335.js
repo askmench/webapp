@@ -60,14 +60,15 @@ const compose = ({ words, form, parts, kept }) => [String(words).replace(/\s+$/,
  *   asks            { id of a form: what it asks } (apps/44328.js)
  *   within          readers.within: the limits an intent written inside another carries
  *   write           server.js, writeTogether: several intents written as one, under the rules of one
+ *   opened          (root, ids) → how often each page was opened by people who are not signed in (apps/44328.opened.js)
  */
-module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within, write }) => {
+module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within, write, opened = async () => new Map() }) => {
   const { Say, Refuse, parse } = pub;
   const known = async () => { const all = (await forms()).filter(f => asks[f.id]); return { list: all.map(f => ({ handle: f.handle, name: f.name, cover: f.cover, asks: asks[f.id] })), ids: new Map(all.map(f => [String(f.id), f.handle])), handles: new Map(all.map(f => [f.handle.toLowerCase(), f.handle])) }; };
   const changes = (me, p, loops) => N(p.creator) === me.id || (may(me, 'MayChangeIntents') && !loops.has(String(p.id)));      // (one that runs is changed by its author, or by its own Edit where publish.js lets)
   const tagged = s => String(s ?? '').replace(/^#/, '').trim();
 
-  // The tree for whoever builds it: what each intent asks, its parts, which of them this member may change, and how many people got to each
+  // The tree for whoever builds it: what each intent asks, its parts, which of them this member may change, how many people got to each, and how often visitors opened it
   async function page(site, me, tag) {
     const t = await tree(site, tag, me);
     if (!t || !t.intents.length || t.intents[0].closed) return null;
@@ -80,12 +81,13 @@ module.exports = ({ q, pub, idsOf, tree, source, bodiesFor, forms, asks, within,
     if (!changes(me, row.get(String(root.id)) || { creator: 0, id: root.id }, loops)) throw new Refuse(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyIntentCanB8568', "Only its author, or whoever may change any {intent}, can build its tree"));
     const tagOf = new Map(open.map(p => [String(p.id), p.hashtag])), isForm = n => f.ids.has(String(n));
     const got = new Map(ids.length ? (await mench.links(q, { entity_type: [ID.START, ID.WENT, ID.SKIP], intent_out: root.id, intent_in: ids, entity_in: mench.SOME, by: 'l.intent_in' }, 'l.intent_in AS id, count(DISTINCT l.entity_in) AS n')).map(r => [String(r.id), N(r.n)]) : []);
+    const seen = await opened(root.id, ids);
     const intents = t.intents.map(p => {
       if (p.closed) return { hashtag: p.hashtag, parent: p.parent, depth: p.depth, closed: true };
       const r = row.get(String(p.id)), body = bodies.get(String(p.id)), own = r && body !== null && body !== undefined ? read(body, isForm) : null;
       // (a part its words name and the tree does not have, past how far it was read, leaves the intent to its own Edit: the list here would drop it)
       const parts = own ? own.parts.map(x => tagOf.get(String(x.name))) : [], whole = parts.every(Boolean);
-      return { hashtag: p.hashtag, parent: p.parent, depth: p.depth, title: p.title, text: p.text, known: p.known, limited: p.limited || undefined, got: got.get(String(p.id)) || 0, blank: (!!own && !String(body).trim()) || undefined,      // (one only ever named: nobody has written its words)
+      return { hashtag: p.hashtag, parent: p.parent, depth: p.depth, title: p.title, text: p.text, known: p.known, limited: p.limited || undefined, got: got.get(String(p.id)) || 0, seen: seen.get(String(p.id)) || undefined, blank: (!!own && !String(body).trim()) || undefined,      // (one only ever named: nobody has written its words)
         may: !!own && whole && changes(me, r, loops) || undefined, v: r ? String(r.version) : undefined,
         parts: parts.filter(Boolean), form: own && own.form.name ? f.ids.get(String(own.form.name)) : '',
         others: (p.next || []).filter(h => !parts.includes(h)) };

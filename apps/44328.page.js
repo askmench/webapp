@@ -24,7 +24,7 @@
        draws   (intent) => the slide of an entity (`of`)       counts  () => [its place in the list, how many there are]
        further () => goes on once more of them are there       again   () => from the first one on
        back    () => true where the way back leads to what was in front before, and not out of the walk       from    () => what it is called there, where the way on leads back there too, since this one is over; returns (pressed) => true where it went there */
-  const fx = { box: null, own: false, next: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null, goes: 0, door: 0, link: null, links: new Map() };
+  const fx = { box: null, own: false, next: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null, goes: 0, door: 0, link: null, links: new Map(), told: new Set(), tells: [], telling: 0 };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxIntent = tag => fx.data.intents[tag];
   const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', vals: {}, file: '', drawn: '', mode: 'type', agree: false });
@@ -348,7 +348,7 @@
   };
   function fxShow(html, dir) {
     const el = fx.look.put(fx.box.querySelector('.fxstage'), fxNow(), html, dir), calm = !fx.moving;
-    sigHere(); fxFoot(); fx.look.ahead(); fxKeep();
+    sigHere(); fxFoot(); fx.look.ahead(); fxCount(); fxKeep();
     const typing = el.querySelector('#fxv, [data-fxk]');
     if (typing && window.matchMedia('(pointer: fine)').matches) setTimeout(() => typing.focus({ preventScroll: true }), calm ? 0 : 310); else el.focus({ preventScroll: true });
   }
@@ -366,8 +366,17 @@
       if (fx.box && fx.box.open) fxFoot();
     });
   }
+  /* How often a page of a tree is opened by people who are not signed in is counted (apps/44328.opened.js). So the server is told which tree this is and which of its pages were shown for the first time in this walk, a few
+     at a time and as the page is left: nothing of who they are, and nothing of what they answered. Which pages were told is kept with the walk, so going back and forth counts none of them twice. The form of an app and a form
+     opened by the link of a home are no such pages */
+  const FX_TELLS = 4000;                                     // how long it waits for the next page before it tells
+  function fxCount() {
+    const data = fx.data; if (!data || data.signed || data.visit || data.list || fx.done || fxApp()) return;
+    const tag = fxCur().tag; if (fx.told.has(tag)) return; fx.told.add(tag); fx.tells.push(tag); clearTimeout(fx.telling); fx.telling = setTimeout(fxTell, FX_TELLS);
+  }
+  function fxTell(how) { clearTimeout(fx.telling); const pages = fx.tells.splice(0); if (fx.data && pages.length) post('/api/opened', { tree: fx.data.root, pages }, how).catch(() => {}); }
   /* A visitor's walk is kept in their own browser: what they answered and the step they stand at, of the dozen trees they went through last. So they find it where they left it, and can go back and forth for as long as they
-     like. Nothing of it is sent anywhere. Whoever then signs in from the walk (fxDoor, within the hour) takes it along: it goes to Mench as a member's walk does, and out of the browser (focusOpen). A file and a signature are
+     like. Of all that only which pages were opened is told, to be counted (above). Whoever then signs in from the walk (fxDoor, within the hour) takes it along: it goes to Mench as a member's walk does, and out of the browser (focusOpen). A file and a signature are
      never part of it: they need a member. (`door`: when the link to sign in was pressed) */
   const WALKS_KEPT = 12, HOUR = 3600000;
   const fxWalks = () => { try { const all = JSON.parse(stored('mench.walk') || '{}'); return all && typeof all === 'object' ? all : {}; } catch (e) { return {}; } };
@@ -375,7 +384,7 @@
   function fxKeep() {
     const data = fx.data; if (!data || data.signed || data.visit) return; fxTake(); const v = !fx.done && fxNow() && fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
     const said = {}; for (const [t, a] of Object.entries(fx.ans)) { const vals = Object.fromEntries(Object.entries(a.vals).filter(([, x]) => x)), one = { ...(a.picks.length ? { picks: a.picks } : {}), ...(a.value ? { value: a.value } : {}), ...(Object.keys(vals).length ? { vals } : {}) }; if (Object.keys(one).length) said[t] = one; }
-    const all = fxWalks(), key = data.root.toLowerCase(); delete all[key]; if (data.list ? !fx.done && fxCur().tag !== data.root : fx.path.length > 1 || Object.keys(said).length) all[key] = { at: fxCur().tag, over: fx.done || undefined, door: fx.door || undefined, said }; for (const k of Object.keys(all).slice(0, -WALKS_KEPT)) delete all[k];
+    const all = fxWalks(), key = data.root.toLowerCase(); delete all[key]; if (data.list ? !fx.done && fxCur().tag !== data.root : fx.path.length > 1 || Object.keys(said).length) all[key] = { at: fxCur().tag, over: fx.done || undefined, door: fx.door || undefined, said, told: fx.told.size ? [...fx.told] : undefined }; for (const k of Object.keys(all).slice(0, -WALKS_KEPT)) delete all[k];
     fxWalksKeep(all);
   }
   // what is written in each field of a step that asks several things, kept as it stands
@@ -446,7 +455,7 @@
     if (href) { if (history.state && history.state.fx && !list) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }      // (what an entity of a list leads to comes after it: the way back is to that very slide)
     if (history.state && history.state.fx) history.go(-history.state.fx); else render();
   }
-  const fxShut = () => { clearTimeout(fx.goes); fx.own = false; if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; fileDoor = null; fxKeys(); };
+  const fxShut = () => { clearTimeout(fx.goes); fxTell(); fx.own = false; if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; fileDoor = null; fxKeys(); };
   // A phone's keys lie over the page, and the window stays as high as it was. While they are up the walk is as high as what is left to see, so its buttons stand on them and what is written stays in sight
   function fxKeys() {
     const d = fx.box, v = window.visualViewport; if (!d || !v) return;
@@ -454,7 +463,7 @@
     d.style.setProperty('--full', Math.round(whole.height) + 'px'); d.style.height = up ? Math.round(v.height) + 'px' : ''; d.style.top = up ? Math.round(v.offsetTop) + 'px' : '';
     if (!d.open || d.style.height === was) return; if (fx.look.sized) fx.look.sized(); const at = document.activeElement; if (up && at && at.closest('.fxslide')) at.scrollIntoView({ block: 'nearest' });
   }
-  addEventListener('pagehide', () => { if (fx.box && fx.box.open && fx.data) fxKeep(); });
+  addEventListener('pagehide', () => { if (fx.box && fx.box.open && fx.data) fxKeep(); fxTell({ keepalive: true }); });
   if (window.visualViewport) for (const k of ['resize', 'scroll']) window.visualViewport.addEventListener(k, fxKeys);
   // left, and the page under it is there again: going back shuts every window, so one that is to open next waits for that
   const fxLeft = () => new Promise(done => { const back = !!(history.state && history.state.fx); if (back) addEventListener('popstate', () => setTimeout(done, 0), { once: true }); fxLeave(); setTimeout(done, back ? 2000 : 0); });
@@ -609,6 +618,7 @@
     // Whoever was here before goes on where they left it: a member at the first intent they have not been through, a visitor at the step they stood at. Somebody who has just signed in goes on as the visitor they were,
     // and all they did is written to Mench now
     const kept = fxWalks()[data.root.toLowerCase()], along = kept && data.signed && !data.app && Date.now() - kept.door < HOUR; fx.path = [{ tag: data.root, pending: [] }];
+    fx.told = new Set(kept && !data.signed && Array.isArray(kept.told) ? kept.told.filter(t => data.intents[t]) : []); fx.tells = [];
     if (kept && (along || (!data.signed && !data.visit))) {
       for (const [t, x] of Object.entries(kept.said || {})) if (data.intents[t]) Object.assign(fxAns(t), { picks: (x.picks || []).filter(o => data.intents[t].next.includes(o)), value: String(x.value || ''), vals: { ...x.vals } });
       const over = fxReach(c => (kept.over || c.tag !== kept.at) && !fxHeld(fxIntent(c.tag))); if (kept.over && !over && along) fxReach(c => !!fxAfter(c));      // (gone through to its end before they signed in: all of it is written, and they stand at the last step again)

@@ -546,9 +546,10 @@ process.on('SIGTERM', () => {
   console.log('[stop] asked to stop' + (under().length ? ': ' + under().map(r => '#' + r.hashtag).join(', ') + (under().length === 1 ? ' is' : ' are') + ' given twenty seconds to end' : ', with no loop running')
     + (answers() ? '; ' + answers() + ' AI answers under way are given twenty-two seconds to come' : ''));
   try { jobs.stop(); } catch (e) { /* not set up yet */ }
-  // the calls a PMS made that still wait to be read are kept on Mench for the server that follows (apps/3900164.js, keepCalls): five seconds at the most
-  let kept = false;
-  Promise.resolve().then(() => pms.keepCalls()).catch(e => console.error('[stop] the calls that waited were not kept: ' + quiet(e))).finally(() => { kept = true; });
+  // the calls a PMS made that still wait to be read are kept on Mench for the server that follows (apps/3900164.js, keepCalls), and so is what this server counted of the pages visitors opened
+  // (apps/44328.opened.js): five seconds at the most, and the one is kept where the other could not be
+  let kept = false; const keeps = (what, does) => Promise.resolve().then(does).catch(e => console.error('[stop] ' + what + ' not kept: ' + quiet(e)));
+  Promise.all([keeps('the calls that waited were', () => pms.keepCalls()), keeps('what visitors opened was', () => pagesOpened.keep())]).finally(() => { kept = true; });
   const wait = setInterval(() => {
     let left = []; try { left = under(); } catch (e) { /* it goes all the same */ }
     if (!kept && Date.now() - stopping.at < 5000) return;
@@ -2442,9 +2443,11 @@ const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, F
 const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
+// ...and how often each page of a tree was opened by people who are not signed in: counted here, and written on Mench by the site itself (apps/44328.opened.js)
+const pagesOpened = require('./apps/44328.opened')({ q, write: change => together(pool, change), walk: (site, tag) => api.discover(site, tag, null), list: () => born.idOf(q, 'OpenedByVisitors').catch(() => 0), log: line => console.log(line) });
 const slides = require('./apps/44172')({ q, home: () => HOME.id, page: (...a) => api.entity(...a), readable: me => READABLE(me), viewless: (kind, ids) => viewless(kind, ids), covers: async site => (site.covers ? covers.of(site) : []), imported: h => IMPORTED.test(h),      // Slide: what stands under an entity, gone through one at a time
   cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`), { lean: true }) });
-const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether });      // a tree read with what each intent asks, and a draft of it written as one
+const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether, opened: (root, ids) => pagesOpened.of(root, ids) });      // a tree read with what each intent asks, and a draft of it written as one
 const treeDrafts = require('./apps/44335.drafts')({ pool, q, forms: () => treeBuild.known(), page: (...a) => treeBuild.page(...a), begin: () => treeBuild.begin() });      // ...and what somebody built and has not published, which waits on Mench
 const treeAI = require('./apps/44335.ai')({ ai: { aside: (...a) => ai.aside(...a), resolveModel: (...a) => ai.resolveModel(...a) }, source: (me, typed) => distillApp.sourceOf(me, typed), forms: async () => { const all = (await listUnder(ID.FORMS) || { items: [] }).items, known = (await treeBuild.known()).list; return known.map(f => ({ ...f, about: (all.find(x => x.handle === f.handle) || {}).about })); },
   drafts: treeDrafts, app: async () => ((await mench.entities(q, { id: ID.TREE_MAP }, 'handle'))[0] || { handle: 'TreeMap' }).handle, log: line => console.log('[tree] ' + line) });      // an AI model of a member's drafts a tree
@@ -3178,6 +3181,7 @@ jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () =
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (apps/7880109.js)
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (apps/7937350.js)
+jobs.add({ key: 'JobPagesOpened', app: 'DiscoveryTree', run: async () => { const n = await pagesOpened.keep(); return n ? n + (n === 1 ? ' page' : ' pages') + ' that visitors opened, counted' : ''; } });      // what each server counted since it last wrote: each adds its own (apps/44328.opened.js)
 jobs.add({ key: 'JobMeasureDatabase', app: 'BackgroundView', single: true, run: ({ by }) => weighDatabase(!!by) });      // once a week, at night; at once where an administrator asks for it (db/measure.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
@@ -3630,7 +3634,8 @@ const DOORS = new Map(Object.entries({
     leadpage: (site, me, body, x) => leadPages.send(site, body, x.from),      // what somebody with no account sends a space through one of its pages
     forms: (site, me, body, x) => visits.send(site, me, body, x.from),      // a form that is opened by the link of a home, and needs no account (apps/6016312.visits.js)
     gueststay: (site, me, body, x) => guestStay.guest(site, body, x.from, async () => whereAsked(x.req) + '/' + String(((await legend()).words.yourstay || {}).handle || 'GuestStay').toLowerCase()),      // the page of one stay, by the word in its guest's link
-    homecodes: (site, me, body, x) => homeCodes.guest(site, me, body, x.from)      // the page of a home, by the word in the code on its wall (apps/11542291.js)
+    homecodes: (site, me, body, x) => homeCodes.guest(site, me, body, x.from),      // the page of a home, by the word in the code on its wall (apps/11542291.js)
+    opened: (site, me, body, x) => pagesOpened.opened(site, me, body, x.from)      // the pages of a tree that somebody who is not signed in has just opened: counted, and nothing of who they are (apps/44328.opened.js)
   },
   member: {
     // intents
@@ -3745,7 +3750,7 @@ const appAt = path => (path.startsWith('app/') ? saidApps.bornOf(path.slice(4)) 
 const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') || path === 'entities/many' || path === 'entities/tie' ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'entities/tie': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000, reconciliation: () => 3000000 };      // the ones that take more than most
-const UNSAID = new Set(['seen', 'shown', 'drafts', 'treemap/keep', 'inbox/begun']);         // written all day long: the log does not say each
+const UNSAID = new Set(['seen', 'shown', 'drafts', 'treemap/keep', 'inbox/begun', 'opened']);         // written all day long: the log does not say each
 const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'names', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag', 'ai/before']);      // ...and what is only asked for while writing: these change no number of the left menu
 const MANY = new Set(['entities/many', 'entities/tie', 'law/many', 'pms/apps', 'pms/skills']);      // an import, sent in parts: a thousand things in a row, heard with the pulse (apps/4341.pulse.js) as a program's are
 // A press that only shows what would be done and changes nothing: the first step of a window of two, or what it opens with. Whoever may do it with a yes first is answered these as well, and what waits for that yes is the step that does it (rights.js, looking)
