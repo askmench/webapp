@@ -1211,6 +1211,8 @@
  "SecondsOfSoundAtOnce": 180,
  "CharactersOfACallRead": 200000,
  "NamesAskedOfAtOnce": 10,
+  "DaysOfAIFeatureUseShown": 30,
+  "HoursOfAIAnswersChecked": 24,
  "QuestionsOfOlderWordsThatWait": 5,
  "CharactersOfALineAboutAnOlderWord": 160
 }
