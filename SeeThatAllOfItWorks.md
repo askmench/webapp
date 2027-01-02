@@ -383,6 +383,14 @@ Once a week, in the small hours, the server says here what the database of Mench
 
 #SeeWhatTheDatabaseWeighsEachWeek @JobMeasureDatabase
 
+### See how each fork is doing
+
+A few times a day the server asks each fork under @ForksOfMench which version of the code it runs, when it was last updated, how many of its tests pass and how many customers it has. What changed is written on the entity of that fork, so its history says how it did over time. One that does not answer keeps what it said last, and Fork says since when it is silent. Nobody on it is named, and nothing else is asked.
+
+- @Loops 21600
+
+#SeeHowEachForkIsDoing @JobForks
+
 ## Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.

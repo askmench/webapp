@@ -31,7 +31,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 
 Feed has two lists: For You, and the intents of those you follow, newest first.
 
-- For You is ranked by fixed rules, with no AI model. What people liked, saved and answered counts most, and so does what the people you follow wrote or liked. Each intent says why it is there.
+- For You is ranked by fixed rules, with no AI model. What people liked, saved and answered counts most, and so does what the people you follow wrote or liked. Each intent says why it is there. What counts for how much stands on Mench, a number each, under @WhatForYouGoesBy.
 - An intent counts for less as it gets older, but is never gone.
 - Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well: they are blocked from @feed.
 - An intent you had at least half on your screen counts as seen, once in half an hour.
@@ -2727,6 +2727,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 - The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
 - Whoever signs up there starts projects, connects apps and AI models, answers their guests and makes agents, skills, loops and forms by themselves, until its administrator keeps any of that to some in Superpowers.
 - From then on it is yours. Each newer version of the code you start brings along what is new on Mench, and leaves alone whatever was changed on yours.
+- Let others see that it is there, if you like: turn on in Fork on yours that it says how it is doing, and add its address in Fork on mench.com. It then has a page there with its version, when it was last updated, how many of its tests pass and how many customers it has. Nobody on it is named.
 
 #TakeACopyToStartYourOwn @fork
 
@@ -3125,6 +3126,14 @@ Once a week, in the small hours, the server says here what the database of Mench
 - @BackgroundView shows it among the work the server does by itself
 
 #SeeWhatTheDatabaseWeighsEachWeek @JobMeasureDatabase
+
+#### See how each fork is doing
+
+A few times a day the server asks each fork under @ForksOfMench which version of the code it runs, when it was last updated, how many of its tests pass and how many customers it has. What changed is written on the entity of that fork, so its history says how it did over time. One that does not answer keeps what it said last, and Fork says since when it is silent. Nobody on it is named, and nothing else is asked.
+
+- @Loops 21600
+
+#SeeHowEachForkIsDoing @JobForks
 
 ### Look at what was reported
 
