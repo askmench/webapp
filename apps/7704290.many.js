@@ -4,7 +4,7 @@
 /* A skill is an intent that references the entity of Skills (apps/7704290.js). Most of them say what can be done with an app, and reference that app beside. An import writes a hundred thousand of those in a day, so none
    of them is read whole to answer a guest or to draw a page. Here is what is kept of them: how many each app has, and which of all the skills are NOT an app's. Those are few, and apps/7704290.js reads them as it always did.
 
-     an app's       it references an app by itself (a connector, a view, an agent everybody may ask), names no space, and everybody may read it. Those of an agent are what it is made of (apps/7694826.store.js)
+     an app's       it references an app by itself (a connector, a view, an agent everybody may ask), names no space, does not come with Genie (@GenieSkillSet), and everybody may read it. Those of an agent are what it is made of (apps/7694826.store.js)
      of a tab       an app that is a tab of another is a part of it: its skills are that one's (`at`)
      its effect     what using it comes to: it references one of what @SkillEffects holds (it only reads, it changes something, or it deletes), for whoever is to be asked before it is used
      in place       whoever runs Mench wrote it, or the site itself, or whoever made the app. What anybody else writes for an app waits for a yes, as a skill for a space does (`own` holds it)
@@ -44,7 +44,7 @@ function wholeOf(words, apps) {
   return out;
 }
 
-/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
+/* q           asks the database;  kinds: the entities a skill references (ids);  spaces: every space there is, and what says that a skill comes with Genie: one that names any of them is no app's (ids);  makers: whose skills for an app are in place (ids);  over: Map(an app that is a tab of another → that one)
    worksOn       of some words, the kinds of thing they name, which skills are tied to (apps/3904406.tied.js): { list, kinds: [ids], rest: the words that are left }, or null
    pub, LIMITS   how a title is read of an intent's words, and which types of link keep an intent to some */
 module.exports = ({ q, pub, kinds, spaces, makers, over = async () => new Map(), worksOn = async () => null, LIMITS, now = Date.now, log = () => {} }) => {
