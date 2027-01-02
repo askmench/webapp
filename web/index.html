@@ -4,6 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>/* what breaks before the page's code runs is kept for it, and told from here where that code never runs at all (page/broke.js) */ window.MENCH_BROKE = []; addEventListener('error', function (e) { if (window.MENCH_BROKE && e.message) window.MENCH_BROKE.push(e); });
+setTimeout(function () { var e = (window.MENCH_BROKE || [])[0]; if (e && window.fetch) fetch('/api/broke', { method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ is: (/\w+Error/.exec(e.message) || [''])[0], says: e.message, at: [[String(e.filename).replace(location.origin, ''), e.lineno]] }) }).catch(function () {}); }, 15000);</script>
 <script>/* whom the page was sent to (page/begin.js); and who reads it is asked while the code is on its way (apps/44403.page.typing.js). Before the stylesheets, which a script under them waits for */ window.MENCH_FOR = '{{who}}'; window.MENCH_ME = fetch('/api/me', { headers: { accept: 'application/json' } }).then(r => r.ok ? r.json() : null).catch(() => null);</script>
 {{early}}<title>{{title}}</title>
 <meta name="description" content="{{about}}">

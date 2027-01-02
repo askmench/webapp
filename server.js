@@ -20,7 +20,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
 // Whatever is said as an error in the log is heard by Mench Tests as well: what comes again and again is known without anyone reading the log (apps/3904955.errors.js)
-const errors = require('./apps/3904955.errors')(), sayError = console.error;
+const errorsOf = require('./apps/3904955.errors'), errors = errorsOf(), sayError = console.error;
 console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
 
 /* ---------- the database ---------- */
@@ -2224,7 +2224,8 @@ const healthOf = require('./apps/3904955'), testWorld = {
   // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
   jobs: async () => (await ownLoops.list()).filter(j => !j.kept).map(j => ({ key: j.key, called: j.hashtag ? '#' + j.hashtag : '@' + j.handle, state: j.state, by: j.paused ? j.paused.by : '', said: j.state === 'failing' ? (j.lastFail || j.last || {}).said || '' : '' })),
   untied: async () => ({ loops: await loopsUntied(), agents: await ai.agents.store.bare() }),      // the loops of Mench and the intents of the agents that name nothing of what they work with
-  loopsStand: () => loopsStand(), errors: () => repairs.notFine(errors.again()),
+  loopsStand: () => loopsStand(),
+  errors: async () => { const list = await repairs.notFine(errors.again()), ids = list.flatMap(e => e.app || []), names = new Map((ids.length ? await mench.entities(q, { id: ids }, 'u.id, u.name, u.handle') : []).map(u => [Number(u.id), u.name || u.handle])); return list.map(e => (e.on ? { ...e, on: e.on.map(k => errorsOf.ON.name(k)), app: e.app.map(id => names.get(id)).filter(Boolean) } : e)); },
   memory: () => vitals.memory(), lag: () => vitals.lag(), answers: () => vitals.answers(15),
   starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
   // the cases and groups as Mench names them today, by the handles they were born with
@@ -2448,6 +2449,7 @@ const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
 // ...and how often each page of a tree was opened by people who are not signed in: counted here, and written on Mench by the site itself (apps/44328.opened.js)
 const pagesOpened = require('./apps/44328.opened')({ q, write: change => together(pool, change), walk: (site, tag) => api.discover(site, tag, null), list: () => born.idOf(q, 'OpenedByVisitors').catch(() => 0), log: line => console.log(line) });
+const brokenPages = require('./apps/3904955.broke')({ came: errors.came, app: h => appDir.find(h) });      // what breaks on a page, on anybody's phone or computer
 const slides = require('./apps/44172')({ q, home: () => HOME.id, page: (...a) => api.entity(...a), readable: me => READABLE(me), viewless: (kind, ids) => viewless(kind, ids), covers: async site => (site.covers ? covers.of(site) : []), imported: h => IMPORTED.test(h),      // Slide: what stands under an entity, gone through one at a time
   cards: async (ids, me) => present(await mench.intents(q, { id: ids, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me ? me.id : 0)} AS granted`), { lean: true }) });
 const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether, opened: (root, ids) => pagesOpened.of(root, ids) });      // a tree read with what each intent asks, and a draft of it written as one
@@ -3643,7 +3645,8 @@ const DOORS = new Map(Object.entries({
     forms: (site, me, body, x) => visits.send(site, me, body, x.from),      // a form that is opened by the link of a home, and needs no account (apps/6016312.visits.js)
     gueststay: (site, me, body, x) => guestStay.guest(site, body, x.from, async () => whereAsked(x.req) + '/' + String(((await legend()).words.yourstay || {}).handle || 'GuestStay').toLowerCase()),      // the page of one stay, by the word in its guest's link
     homecodes: (site, me, body, x) => homeCodes.guest(site, me, body, x.from),      // the page of a home, by the word in the code on its wall (apps/11542291.js)
-    opened: (site, me, body, x) => pagesOpened.opened(site, me, body, x.from)      // the pages of a tree that somebody who is not signed in has just opened: counted, and nothing of who they are (apps/44328.opened.js)
+    opened: (site, me, body, x) => pagesOpened.opened(site, me, body, x.from),      // the pages of a tree that somebody who is not signed in has just opened: counted, and nothing of who they are (apps/44328.opened.js)
+    broke: (site, me, body, x) => brokenPages.told(body, { from: x.from, agent: x.req.headers['user-agent'] })      // something broke on a page: where in the code, in which app and on what kind of device, and nothing of who it was (apps/3904955.broke.js)
   },
   member: {
     // intents
@@ -3759,7 +3762,7 @@ const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('ma
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'entities/tie': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000, reconciliation: () => 3000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts', 'treemap/keep', 'inbox/begun', 'opened']);         // written all day long: the log does not say each
-const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'names', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag', 'ai/before']);      // ...and what is only asked for while writing: these change no number of the left menu
+const STILL = new Set([...UNSAID, 'broke', 'phone/read', 'preview', 'sendpreview', 'naming', 'names', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag', 'ai/before']);      // ...and what is only asked for while writing: these change no number of the left menu
 const MANY = new Set(['entities/many', 'entities/tie', 'law/many', 'pms/apps', 'pms/skills']);      // an import, sent in parts: a thousand things in a row, heard with the pulse (apps/4341.pulse.js) as a program's are
 // A press that only shows what would be done and changes nothing: the first step of a window of two, or what it opens with. Whoever may do it with a yes first is answered these as well, and what waits for that yes is the step that does it (rights.js, looking)
 const unsure = body => body.confirmed !== true, FIRST_STEP = new Map(Object.entries({ 'reservations/new': b => !b.confirm, 'reservations/change': b => !b.confirm, 'reservations/nights': b => !b.confirm, 'pms/settings': unsure, pacereport: b => b.do === 'nights' && unsure(b), 'listings/editor': b => b.do !== 'let' && unsure(b),

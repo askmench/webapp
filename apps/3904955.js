@@ -403,8 +403,8 @@ const RUN = {
   },
   // an error that comes back again and again, whatever it is: the log alone would be the only one to know (3904955.errors.js)
   async TestErrorsQuiet(x) {
-    const again = await x.errors();
-    return again.length ? fail(again.map(e => Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind)).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainWithinTheLastDay', "No error came again and again within the last day"));
+    const again = await x.errors();      // (of a page, 3904955.broke.js: what the apps it broke in and the kinds of devices are called)
+    return again.length ? fail(again.map(e => (e.on ? Sx('SayBrokeTimesWithinADayOn5f5q', "{} broke {} times within a day, on {}: {}", e.app.join(', ') || Sx('SayAPage', "A page"), e.times, e.on.join(', '), e.kind) : Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind))).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainWithinTheLastDay', "No error came again and again within the last day"));
   },
   // A chat that builds Mench keeps what it knows on Mench, so that another one goes on where it stopped (https://mench.com/KeepWhatYourChatKnowsOnMench). One that worked lately and wrote none of it down since is named here.
   // It is nobody's fault and that chat's to do: the case waits, and fails nothing

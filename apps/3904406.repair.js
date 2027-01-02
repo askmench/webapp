@@ -3,7 +3,7 @@
 // A loop that references @ErrorRepair, of somebody who may run Mench Tests, holds what goes wrong on the site and mends it at each of its runs, as its writer, with what they connected. Where its changes go, who puts them live and what
 // keeps them from doing harm: apps/3904406.coding.js
 //   the log   an error of the server stands among the views of the loop as it comes (@LoopViewsError), as often a day as @ErrorsOfAKind says at the most: by Mench Tests, which hears it (apps/3904955.errors.js), with the entity whose code
-//             said it, and its words without what is of somebody. Such a view is no run, and takes none of the loop's times away
+//             said it, and its words without what is of somebody. Such a view is no run, and takes none of the loop's times away. So does what broke on a page (apps/3904955.broke.js), after the kind of device it was on
 //   what      the tests of Mench Tests that fail as the run begins, and the errors that came as often as that within a day, the most frequent first. Not one whose repair went out a moment ago (@HoursUntilARepairShows), one that waits for
 //             an answer of the loop's writer, or one they said is fine
 //   how       the model is told its words and what was tried before (#RepairAnError), and is shown the lines of the code they stand in. It may ask for others, @LooksAtTheCodeForAnError times. What it changes is looked at a second time,
@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), mench = require('../interactions'), pub = require('../publish'), defaultBorn = require('../born'), rights = require('../rights');
 const { MENTION, LISTED_INTENT: LISTED } = require('../ids');
-const { objectIn } = require('./5699954'), { PmsError } = require('./43017'), { onList } = require('../listed'), { kindOf } = require('./3904955.errors'), code = require('./6287.code');
+const { objectIn } = require('./5699954'), { PmsError } = require('./43017'), { onList } = require('../listed'), { kindOf, ON } = require('./3904955.errors'), { placesIn, within } = require('./3904955.broke'), code = require('./6287.code');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { isRead, changesIn, mayChange, line, bare, apply, guards } = require('./3904406.coding');
 const skill = require('../skills').reads({ RepairAnError: { needs: 'error, rules', may: 'test, times, since, before, decided', holds: ['"look"', '"cause"', '"says"', '"changes"', '"cannot"'] } });
@@ -49,10 +49,10 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.its, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `${names('p.id', k.loops)} AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE ${onList('o', k.paused)} AND o.intent_out = p.id AND o.intent_in IS NULL)` }, 'p.id, p.entity_creator AS by', 'p.id')) if (await mayRun(N(r.by))) return { intent: N(r.id), by: N(r.by) };
     return null;
   }
-  // the errors that stand with the loop since a moment: Map(kind → { kind, of, at: when it came, most: the most of them within a day })
+  // the errors that stand with the loop since a moment: Map(kind → { kind, of, at: when it came, on: of a page on what kind of device each time, most: the most of them within a day })
   async function logged(intent, k, since) {
     const out = new Map(); for (const r of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: k.error, intent_out: intent, 'c.time': { over: new Date(since) } }, 'l.entity_in AS of, l.value, c.time', 'l.id')) {
-      const x = out.get(r.value) || out.set(r.value, { kind: r.value, of: 0, at: [], most: 0 }).get(r.value), t = new Date(r.time).getTime(); x.of = N(r.of) || x.of; x.at.push(t); x.most = Math.max(x.most, x.at.filter(a => t - a < DAY).length); }
+      const on = ON.of(r.value), kind = on ? ON.rest(r.value) : r.value, x = out.get(kind) || out.set(kind, { kind, of: 0, at: [], on: [], most: 0 }).get(kind), t = new Date(r.time).getTime(); x.of = N(r.of) || x.of; x.at.push(t); x.on.push(on); x.most = Math.max(x.most, x.at.filter(a => t - a < DAY).length); }
     return out;
   }
   // what was done about each already, the oldest first: [{ kind, of, time, did: what was written of it }]
@@ -63,8 +63,8 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
   /* ---------- the log ---------- */
   /** What goes wrong stands with the loop, where there is one (apps/3904955.errors.js, keep) */
   const log = {
-    async there() { const l = await loop(); return l ? [...(await logged(l.intent, await ids(), now() - DAY)).values()].flatMap(x => x.at.map(time => ({ kind: x.kind, time: new Date(time) }))) : []; },
-    async put(kind, of) { const l = await loop(), k = await ids(); if (!l) return false; await mench.write(q, home(), k.tests, LISTED, { entity_in: of || null, entity_out: k.error, intent_out: l.intent, num: Math.floor(now() / 60000), value: kind }); return true; }
+    async there() { const l = await loop(); return l ? [...(await logged(l.intent, await ids(), now() - DAY)).values()].flatMap(x => x.at.map((time, i) => ({ kind: x.kind, time: new Date(time), on: x.on[i] }))) : []; },
+    async put(kind, of, on = '') { const l = await loop(), k = await ids(); if (!l) return false; await mench.write(q, home(), k.tests, LISTED, { entity_in: of || null, entity_out: k.error, intent_out: l.intent, num: Math.floor(now() / 60000), value: on ? ON.say(on, kind) : kind }); return true; }
   };
   /** Of these kinds of errors those that the loop's writer did not say are fine @param {{ kind: string, times: number }[]} list */
   async function notFine(list) { const l = list.length ? await loop() : null, yes = l ? await asks.asked({ id: l.by }, { of: l.intent, say: 'yes' }) : []; return list.filter(e => !about(yes, e.kind).length); }
@@ -85,12 +85,15 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     }
     for (const e of [...errors.values()].sort((a, b) => b.most - a.most)) {
       const before = did.filter(h => h.kind === e.kind), last = before[before.length - 1], decided = about(said, e.kind);
-      if (e.most >= HOW.again && !(last && e.at[e.at.length - 1] - last.time < HOW.shows) && decided.every(x => x.say === 'no')) out.push({ kind: e.kind, of: e.of, most: e.most, since: new Date(e.at[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', before, decided });
+      if (e.most >= HOW.again && !(last && e.at[e.at.length - 1] - last.time < HOW.shows) && decided.every(x => x.say === 'no')) out.push({ kind: e.kind, of: e.of, on: [...new Set(e.on.filter(Boolean))].map(k => ON.name(k)), most: e.most, since: new Date(e.at[0]).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', before, decided });
     }
     return out.sort((a, b) => a.before.length - b.before.length);
   }
+  // Where something broke on a page, as its kind says itself: the line each of its functions begins with → [{ path, find }]
+  const brokeIn = kind => placesIn(kind).filter(p => files().includes(p.file) && isRead(p.file)).map(({ name, file }) => ({ path: file, find: read(file).split('\n').find((l, i, all) => l.includes(name) && within(all, i + 1) === name) || name })).filter(p => read(p.path).includes(p.find));
   // Where the words of an error stand in the code as it runs here: the lines whose texts say the most of it, in the files of whoever said it, and where none of these does in every file; of a test, the test itself first → [{ path, find: the line }]
   async function placesOf(e) {
+    const on = (e.on || []).length ? brokeIn(e.kind) : []; if (on.length) return on;
     const kind = (e.says ? kindOf(e.says) + ' ' : '') + e.kind, hits = [], own = e.test ? [] : of(e.of), out = [];
     const look = async list => { for (const f of list.filter(isRead)) { for (const l of read(f).split('\n')) { const n = e.born && l.toLowerCase().includes('async ' + e.born + '(') ? 1e6 : SAID.some(x => l.includes(x)) ? says(l, kind) : 0; if (n > 7) hits.push({ path: f, find: l, n }); } await breathe(); } };
     await look(own); if (!hits.some(h => h.n > 15)) await look(files().filter(f => !own.includes(f)));
@@ -108,7 +111,7 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
     const think = async (system, text) => { const r = await w.think(system, text), cost = N(r.cost) || 0; by = r.by; took.push(r.lines || []); spent.cost += cost; spent.rate = Math.max(spent.rate, cost / (system.length + text.length)); return r.text; }, tooMuch = () => Sx('SayARunTakesUSDollarsAtTheMostAndThisWouldTakeM9eis', "a run takes {} US dollars at the most, and this would take more", HOW.dollars), unread = () => new pub.Say(Sx('SayTheAnswerCouldNotBeRead3und', "the answer could not be read"));
     for (const p of await placesOf(e)) await show(p);
     const was = e.before.length ? await mench.intents(q, { id: e.before.map(b => b.did).filter(Boolean) }, 'id, body', 'id') : [], before = was.map(p => '- ' + line(String(p.body || '').split('\n').filter(l => !/^\W{0,2}@/.test(l)).join(' '), 500)).join('\n');
-    const system = skill('RepairAnError', { error: e.test || e.kind, test: e.says, times: e.most, since: e.since, before, decided: e.decided.filter(x => x.words).map(x => '- ' + x.words).join('\n'), rules });
+    const system = skill('RepairAnError', { error: e.test || e.kind + ((e.on || []).length ? ' (' + Sx('SayOnAPageOn5nb8', "on a page, on {}", e.on.join(', ')) + ')' : ''), test: e.says, times: e.most, since: e.since, before, decided: e.decided.filter(x => x.words).map(x => '- ' + x.words).join('\n'), rules });
     let a = null; for (let looks = HOW.looks; ; looks--) {
       const lines = shown.map(s => 'FILE ' + s.path + '\n' + held.get(s.path).slice(s.from, s.to)), size = system.length + lines.join('').length, more = may(spent, size, size + AT_ONCE * HOW.around, size) ? looks : 0;      // (one more look is offered where the answer after it, and the second look at that, can be paid for too)
       if (!may(spent, size)) { a = { look: [], changes: [], cause: '', says: '', cannot: tooMuch() }; break; }
@@ -129,7 +132,7 @@ module.exports = ({ q, coding, asks, home, born = defaultBorn, can = rights.can,
   }
   // Is it fine to leave it? Why it goes wrong first, in words for somebody who does not read code, and below what the server said
   const ask = (at, me, loop, by, e, why, under) => asks.put(at, me, { by, of: loop.intent, under: under || loop.hashtag, title: Sx('SayIsItFineToLeaveThisAsItIs6c4s', "Is it fine to leave this as it is: {}?", bare(line(why, 150))), like: had => about([had], e.kind).length > 0,
-    text: Sx('SayTheServerSaysUpToTimesADay4zkt', "The server says, up to {} times a day: {}", e.most, e.kind) + '\n' + Sx('SayYesItIsLeftAndNothingFailsBecauseOfItAnyMore6jbt', "Yes: it is left, and nothing fails because of it any more. No: it is tried again the next night, with what you add.") });
+    text: ((e.on || []).length ? Sx('SayItBreaksOnAPageUpToTimesADayOn7089', "It breaks on a page, up to {} times a day, on {}: {}", e.most, e.on.join(', '), e.kind) : Sx('SayTheServerSaysUpToTimesADay4zkt', "The server says, up to {} times a day: {}", e.most, e.kind)) + '\n' + Sx('SayYesItIsLeftAndNothingFailsBecauseOfItAnyMore6jbt', "Yes: it is left, and nothing fails because of it any more. No: it is tried again the next night, with what you add.") });
 
   /** One run of the loop, as its writer `me`, for the minute `since` → { found, trouble } */
   async function loopRun(at, me, loop, since = now()) {

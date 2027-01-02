@@ -1,4 +1,5 @@
 {
+  "ErrorsHeardFromOneAddressAnHour": 20,
   "PagesCountedFromOneAddressAnHour": 600,
   "LinesShownOfAStatement": 4,
   "DaysAheadInDayPlan": 7,

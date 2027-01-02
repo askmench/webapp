@@ -43,7 +43,7 @@
     let r = why ? { error: why } : { ok: true }; const how = { ...((JSON.stringify(body) || '').length < 30000 ? { keepalive: true } : {}), saw: c.saw };      // (it arrives even where the page is left meanwhile; a browser sends no more than so much that way)
     if (body && !why) for (let i = 0; ; i++) { r = await post(c.to, body, how).catch(() => null); if (r || these.some(x => x.again === false) || i >= TRIES.length) break; await new Promise(go => setTimeout(go, TRIES[i])); } else await null;
     telling.lanes--; const ok = !!(r && r.ok); telling.wrote = ok && (telling.wrote || these.some(x => !x.quiet)); for (const x of these) { if (ok) Object.assign(x, { told: Date.now(), got: r }); else undone.splice(undone.indexOf(x), 1); }
-    for (const x of these) try { if (!ok) tellNot(x, r); else if (x.yes) x.yes(r); } catch (e) { console.error(e); } finally { for (const end of x.ends) end(ok); }
+    for (const x of these) try { if (!ok) tellNot(x, r); else if (x.yes) x.yes(r); } catch (e) { console.error(e); broke(e); } finally { for (const end of x.ends) end(ok); }
     if (undone.length > KEPT) { const i = undone.findIndex(x => x.told); if (i >= 0) undone.splice(i, 1); }
     stale = true; tellNext();      // (what the server makes of it is read with the next beat, and drawn where it is something else: page/current.js)
   }

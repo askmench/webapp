@@ -372,6 +372,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('an error that came again and again is named with how often it did, and an interaction that names no app with which was the last', async () => {
     let c = caseOf(await health(world({ errors: () => [{ kind: '[ratings] no key for member …', times: 9 }] }).x).run(), 'TestErrorsQuiet');
     assert.ok(!c.ok && /9 times within a day: \[ratings\] no key for member …/.test(c.says), c.says);
+    c = caseOf(await health(world({ errors: () => [{ kind: 'x is not a function, in taskRow (apps/1.page.js)', times: 3, app: ['Tasks'], on: ['iPhone', 'Mac'] }] }).x).run(), 'TestErrorsQuiet'); assert.ok(!c.ok && c.says.startsWith('Tasks broke 3 times within a day, on iPhone, Mac: x is not a function, in taskRow'), c.says);
     const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.entity_app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
     c = caseOf(await health(w.x).run(), 'TestInteractionsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 interactions/.test(c.says) && /7931002/.test(c.says), c.says);
   });

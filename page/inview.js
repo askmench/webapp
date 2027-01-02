@@ -121,7 +121,7 @@
       if (ready) ready(); narrowSay(); narrowed.told();
       watchMore(); shownOver(began);
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
-    } catch (e) { if (heard === said) heard = null; if (mine === turn) { drawnPage = page; $('main').innerHTML = e.lacks ? (APP_VIEWS[name] ? appHead(APP_VIEWS[name]) : head(SITE.name)) + notGiven(e.lacks.power) : head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
+    } catch (e) { if (heard === said) heard = null; const ours = broke(e); if (mine === turn) { drawnPage = page; $('main').innerHTML = e.lacks ? (APP_VIEWS[name] ? appHead(APP_VIEWS[name]) : head(SITE.name)) + notGiven(e.lacks.power) : head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), ours ? Tx('SaySomethingInThisPageBrokeItWasReportedWithout4nb5', "Something in this page broke. It was reported, without your name. Try again in a moment.") : Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }
     finally { if (mine === turn) { render.where = location.pathname + location.search; if (going) pageBar(false); waits.read = Date.now(); waitAnew(); } }      // (a page may have put its own address right)
   }
 

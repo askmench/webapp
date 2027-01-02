@@ -88,7 +88,7 @@
         + (r.closed ? '<p class="say">' + (r.closed === 1 ? Hx('Say1IntentIsLimitedToItItStaysClosedFromThenOnO7eai', "1 {intent} is limited to it. It stays closed: from then on only whoever wrote it and {administrators} can read it.") : Hx('SayIntentsAreLimitedToItTheyStayClosedFromThenO5lc7', "{} {intents} are limited to it. They stay closed: from then on only whoever wrote them and {administrators} can read them.", n(r.closed))) + '</p>' : '')
         + (r.typed ? fl('rc', Tx('SayTypeToGoOn7ja6', "Type {} to go on", r.name), '<input class="field" id="rc" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false">') : '')
         + dlgEnd(entry.name, true), { save: entity ? 'removeEntity' : 'removeIntent', id: r.id, name: r.name });
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(broke(e) ? Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") : e.message); }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-editme]'); if (b) { e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.editme, own: true }); } });      // a member's own profile: one press opens its editor
   /* What a window does as its form is saved, by the data-save of the form. What every page can open is said here; what is an app's own is said by the app, as its code comes: saves.merge = … (apps/7688806.page.js).
@@ -113,6 +113,6 @@
     e.preventDefault();
     const save = saves[form.dataset.save], btn = form.querySelector('[type=submit]'); if (!save || !btn || btn.disabled) return;
     btn.disabled = true; sayIn(form, '');
-    const wrong = await save(form, new FormData(form), btn).catch(() => Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    const wrong = await save(form, new FormData(form), btn).catch(e => (broke(e) ? '' : Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")));
     if (typeof wrong === 'string') { btn.disabled = false; sayIn(form, wrong || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
   });
